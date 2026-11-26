@@ -1044,8 +1044,8 @@ test("HOTFIX legacy evaluator snapshot and behavior use the same scalar semantic
 
 test("API permission policy follows the Phase 2 contract", () => {
   assert.equal(requiredPermission("/api/v1/students", "GET"), "student.read");
-  assert.equal(requiredPermission("/api/v1/students/import", "POST"), "student.import");
-  assert.equal(requiredPermission("/api/v1/students/x/decisions/y", "DELETE"), "decision.delete");
+  assert.equal(requiredPermission("/api/v1/students/import", "POST"), "academic_term.manage");
+  assert.equal(requiredPermission("/api/v1/students/x/decisions/y", "DELETE"), "academic_term.manage");
   assert.equal(requiredPermission("/api/v1/training-progress/plans/x/calculate", "POST"), "progress.calculate");
   assert.equal(requiredPermission("/api/v1/training-progress/runs", "GET"), "progress.read");
   assert.equal(requiredPermission("/api/v1/rbac/roles/x/permissions", "PUT"), "role.manage");
@@ -2479,12 +2479,12 @@ test("legacy partial no-risk becomes normal without changing risk states or miss
 });
 
 test("Proxy catalog permission policy splits GET vs mutating methods", () => {
-  assert.deepEqual(requiredPermission("/api/v1/classes", "GET"), ["class.manage", "student.read", "progress.read"]);
-  assert.equal(requiredPermission("/api/v1/classes", "POST"), "class.manage");
-  assert.equal(requiredPermission(`/api/v1/classes/${IDS.student}`, "DELETE"), "class.manage");
+  assert.deepEqual(requiredPermission("/api/v1/classes", "GET"), ["student.read", "progress.read"]);
+  assert.equal(requiredPermission("/api/v1/classes", "POST"), "academic_term.manage");
+  assert.equal(requiredPermission(`/api/v1/classes/${IDS.student}`, "DELETE"), "academic_term.manage");
 
-  assert.deepEqual(requiredPermission("/api/v1/cohorts", "GET"), ["class.manage", "student.read", "progress.read"]);
-  assert.equal(requiredPermission("/api/v1/cohorts", "POST"), "class.manage");
+  assert.deepEqual(requiredPermission("/api/v1/cohorts", "GET"), ["student.read", "progress.read"]);
+  assert.equal(requiredPermission("/api/v1/cohorts", "POST"), "academic_term.manage");
 
   assert.deepEqual(requiredPermission("/api/v1/academic-years", "GET"), ["academic_term.manage", "progress.read", "student.read"]);
   assert.equal(requiredPermission("/api/v1/academic-years", "POST"), "academic_term.manage");

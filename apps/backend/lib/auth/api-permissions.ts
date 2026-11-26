@@ -8,60 +8,25 @@ export function requiredPermission(pathname: string, method: string): string | s
     pathname.startsWith("/api/v1/rbac/advisor-assignments")
   ) return "advisor_assignment.manage";
 
-  if (pathname.startsWith("/api/v1/students")) {
-    if (pathname.includes("/grades")) {
-      if (pathname.includes("/export")) return "grade.export";
-      return "grade.read";
-    }
-    if (pathname.includes("/decisions")) {
-      if (pathname.includes("/export")) return "decision.export";
-      if (method === "POST") return "decision.create";
-      if (method === "PATCH" || method === "PUT") return "decision.update";
-      if (method === "DELETE") return "decision.delete";
-      return "decision.read";
-    }
-    if (pathname.includes("/fee-policies")) {
-      if (pathname.includes("/export")) return "fee_policy.export";
-      if (method === "POST") return "fee_policy.create";
-      if (method === "PATCH" || method === "PUT") return "fee_policy.update";
-      if (method === "DELETE") return "fee_policy.delete";
-      return "fee_policy.read";
-    }
-    if (pathname.includes("/import")) return "student.import";
-    if (pathname.includes("/export")) return "student.export";
-    if (method === "POST") return "student.create";
-    if (method === "PATCH" || method === "PUT") return "student.update";
-    if (method === "DELETE") return "student.delete";
-    return "student.read";
-  }
+  // School data is read-only: every other method is denied unless the caller may finalize term grades.
+  if (/^\/api\/v1\/(students|grades|decisions|decision-types|fee-policies|fee-policy-types|classes|cohorts|courses|academic-years|training-programs)(\/|$)/.test(pathname)
+    && !["GET", "HEAD", "OPTIONS"].includes(method)) return "academic_term.manage";
 
-  if (pathname.startsWith("/api/v1/grades/import")) return "grade.import";
-  if (pathname.startsWith("/api/v1/decisions/import")) return "decision.import";
-  if (pathname.startsWith("/api/v1/decision-types")) {
-    if (method === "POST") return "decision.create";
-    if (method === "PATCH" || method === "PUT") return "decision.update";
-    if (method === "DELETE") return "decision.delete";
-    return "decision.read";
+  if (pathname.startsWith("/api/v1/students")) {
+    if (pathname.includes("/grades")) return pathname.includes("/export") ? "grade.export" : "grade.read";
+    if (pathname.includes("/decisions")) return pathname.includes("/export") ? "decision.export" : "decision.read";
+    if (pathname.includes("/fee-policies")) return pathname.includes("/export") ? "fee_policy.export" : "fee_policy.read";
+    return pathname.includes("/export") ? "student.export" : "student.read";
   }
-  if (pathname.startsWith("/api/v1/fee-policies/import")) return "fee_policy.import";
-  if (pathname.startsWith("/api/v1/fee-policy-types")) {
-    if (method === "POST") return "fee_policy.create";
-    if (method === "PATCH" || method === "PUT") return "fee_policy.update";
-    if (method === "DELETE") return "fee_policy.delete";
-    return "fee_policy.read";
-  }
-  if (pathname.startsWith("/api/v1/classes") || pathname.startsWith("/api/v1/cohorts")) {
-    if (method === "GET") return ["class.manage", "student.read", "progress.read"];
-    return "class.manage";
-  }
+  if (pathname.startsWith("/api/v1/grades")) return "grade.read";
+  if (pathname.startsWith("/api/v1/decisions") || pathname.startsWith("/api/v1/decision-types")) return "decision.read";
+  if (pathname.startsWith("/api/v1/fee-policies") || pathname.startsWith("/api/v1/fee-policy-types")) return "fee_policy.read";
+  if (pathname.startsWith("/api/v1/classes") || pathname.startsWith("/api/v1/cohorts")) return ["student.read", "progress.read"];
   if (
     pathname.startsWith("/api/v1/academic-years") ||
     pathname.startsWith("/api/v1/courses") ||
     pathname.startsWith("/api/v1/training-programs")
-  ) {
-    if (method === "GET") return ["academic_term.manage", "progress.read", "student.read"];
-    return "academic_term.manage";
-  }
+  ) return ["academic_term.manage", "progress.read", "student.read"];
   if (pathname.startsWith("/api/v1/training-progress")) {
     if (
       pathname.includes("/calculate") ||
