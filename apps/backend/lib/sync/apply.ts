@@ -104,9 +104,19 @@ async function write(tx: SyncDb, plan: SyncPlan, runId: string) {
     }
   }
   await ensureDefaultPolicies(tx);
-  const history = plan.changes.map(change => ({ id: randomUUID(), runId, tableName: change.table, naturalKey: change.key, action: change.action,
-    ...(change.before ? { before: toJson(change.before) } : {}), ...(change.after ? { after: toJson(change.after) } : {}) }));
-  for (const batch of chunks(history)) await tx.syncChange.createMany({ data: batch as never });
+  await recordChanges(tx, plan, runId);
+}
+
+/** One history row per change, readable without the plan: references are written as natural keys. */
+export function historyRows(plan: Pick<SyncPlan, "changes">, runId: string) {
+  return plan.changes.map(change => ({ id: randomUUID(), runId, tableName: change.table, naturalKey: change.key, action: change.action,
+    ...(change.before ? { before: toJson(change.before) } : {}),
+    ...(change.after ? { after: toJson({ ...change.after, ...Object.fromEntries(Object.entries(change.refs || {}).map(([field, [, key]]) => [field, key])) }) } : {}) }));
+}
+
+/** Stores the list of changes of a run; on its own it writes no school data. */
+export async function recordChanges(db: SyncDb, plan: SyncPlan, runId: string) {
+  for (const batch of chunks(historyRows(plan, runId))) await db.syncChange.createMany({ data: batch as never });
 }
 
 /** Writes a plan in one transaction: either every change and its history is stored, or nothing is. */

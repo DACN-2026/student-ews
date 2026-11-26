@@ -67,6 +67,11 @@
   "GET /students/{param}/grades/summary",
   "GET /students/{param}/registrations",
   "GET /students/{param}/training-progress",
+  "GET /sync/classes",
+  "GET /sync/runs",
+  "GET /sync/runs/{param}",
+  "GET /sync/runs/{param}/changes",
+  "GET /sync/status",
   "GET /training-programs",
   "GET /training-programs/{param}",
   "GET /training-programs/{param}/courses",
@@ -116,6 +121,8 @@
   "POST /rbac/advisors",
   "POST /rbac/users",
   "POST /rbac/users/{param}/roles",
+  "POST /sync/runs",
+  "POST /sync/runs/{param}/recalculate",
   "POST /training-progress/completion-runs",
   "POST /training-progress/completion-runs/preview",
   "POST /training-progress/completion/runs",
@@ -130,5 +137,6 @@
   "PUT /academic-warnings/actions/{param}",
   "PUT /rbac/roles/{param}/permissions",
   "PUT /rbac/users/{param}",
+  "PUT /sync/classes",
   "PUT /training-progress/plans/{param}"
 ]

@@ -31,6 +31,7 @@ export function hasInvalidUuidSegment(pathname: string): boolean {
     /^\/api\/v1\/academic-warnings\/interventions\/(?!summary(?:\/|$))([^/]+)/,
     /^\/api\/v1\/graduation-evaluations\/(?!preview(?:\/|$))([^/]+)/,
     /^\/api\/v1\/rbac\/(?:users|roles|advisors|advisor-assignments)\/([^/]+)/,
+    /^\/api\/v1\/sync\/runs\/([^/]+)/,
   ];
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   return patterns.some((pattern) => {
