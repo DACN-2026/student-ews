@@ -8,6 +8,8 @@ export type DisplayGrade = {
 export function displayedCourseOutcome(grade: DisplayGrade): "passed" | "failed" | "pending" | "unknown" {
   const marker = (grade.specialCode || grade.letterCode || grade.letterGrade || "").trim().toUpperCase();
   const pass = grade.isPass ?? grade.isPassed;
+  // I (exam deferred) and X (marks incomplete) are not results yet.
+  if ((marker === "I" || marker === "X") && pass !== true) return "pending";
   if ((marker === "VT" || grade.isRecognized) && typeof pass === "boolean") return pass ? "passed" : "failed";
   if (grade.notScore === true || grade.scoreStatus === "pending") return "pending";
   if (marker === "VT") return "unknown";

@@ -82,7 +82,7 @@ export class AcademicWarningEvidenceService {
     const failed = calculateAssessmentTermFailedCredits(term.id, offerings.map((offering) => {
       const grade = gradesById.get(offering.id);
       return { offeringId: offering.id, academicTermId: term.id, credits: offering.sCredits, courseCode: offering.sCurriculumId, courseName: offering.sCourseName,
-        scoreStatus: grade?.scoreStatus ?? null, hasFinalGrade: grade?.scoreStatus === "graded", isPass: grade?.specialCode?.trim().toUpperCase() === "VT" ? sourcePassOutcome(grade.sourcePayload) : grade?.isPass ?? null, specialCode: grade?.specialCode, notScore: grade?.notScore ?? null };
+        scoreStatus: grade?.scoreStatus ?? null, hasFinalGrade: grade?.scoreStatus === "graded", isPass: grade?.specialCode?.trim().toUpperCase() === "VT" ? sourcePassOutcome(grade.sourcePayload) : grade?.isPass ?? null, specialCode: grade?.specialCode, letterCode: grade?.letterCode, notScore: grade?.notScore ?? null };
     }));
     const progressSignal = progress ? academicWarningProgressSignal(progress, run.trainingProgramId) : null;
     const sameProgram = progress?.curriculum.programCode === result.sProgramCode;

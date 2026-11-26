@@ -47,6 +47,12 @@ test("transcript never invents F for VT or a pass for an unknown result", () => 
   assert.equal(displayedCourseOutcome({ isPassed: null, notScore: false, scoreStatus: "unknown" }), "unknown");
 });
 
+test("I and X are waiting for a result unless the School already recorded a pass", () => {
+  for (const specialCode of ["I", "X"]) assert.equal(displayedCourseOutcome({ specialCode, isPassed: false, notScore: false, scoreStatus: "special" }), "pending");
+  assert.equal(displayedCourseOutcome({ letterGrade: "i", isPass: false, notScore: false, scoreStatus: "graded", score10: 0 }), "pending");
+  assert.equal(displayedCourseOutcome({ specialCode: "I", isPass: true, notScore: false, scoreStatus: "special" }), "passed");
+});
+
 test("cross-cohort pending registration shows the actual source code and period without inventing a result", () => {
   const items = [{ courseCode: "TN1001D", courseName: "Toán cao cấp B1", credits: 3, academicYear: "2026-2027", termCode: "HK01" }];
   const html = renderToStaticMarkup(createElement(PendingRegistrations, { items }));

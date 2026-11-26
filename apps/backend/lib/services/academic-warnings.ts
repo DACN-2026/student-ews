@@ -1,6 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
 import { monitoredStudentResultWhere, studentMonitoringSql } from "../student-monitoring-scope";
-import { academicOfferingPredicate } from "../academic-course-sql";
+import { academicOfferingPredicate, awaitingGradePredicate } from "../academic-course-sql";
 import { loadAcademicDebt } from "./academic-debt";
 import { sourcePassOutcome } from "../academic-course-rules";
 import { prisma } from "@/lib/prisma";
@@ -301,13 +301,14 @@ async function loadAssessmentTermCourseAttempts(
     has_final_grade: boolean;
     is_pass: boolean | null;
     special_code: string | null;
+    letter_code: string | null;
     course_code: string;
     course_name: string;
     not_score: boolean | null;
     source_payload: unknown;
   }> = await prisma.$queryRaw`
     SELECT o.student_id::text, o.id::text AS offering_id, o.academic_term_id::text,
-           o.s_credits AS credits, o.s_curriculum_id AS course_code, o.s_course_name AS course_name, g.score_status, g.special_code,
+           o.s_credits AS credits, o.s_curriculum_id AS course_code, o.s_course_name AS course_name, g.score_status, g.special_code, g.letter_code,
            (g.offering_id IS NOT NULL AND (
              (g.score_status = 'graded' AND
                (g.score_10 IS NOT NULL OR g.score_4 IS NOT NULL OR NULLIF(BTRIM(g.letter_code), '') IS NOT NULL))
@@ -330,6 +331,7 @@ async function loadAssessmentTermCourseAttempts(
       hasFinalGrade: row.has_final_grade,
       isPass: row.source_payload == null ? row.is_pass : sourcePassOutcome(row.source_payload),
       specialCode: row.special_code,
+      letterCode: row.letter_code,
       notScore: row.not_score,
       courseCode: row.course_code,
       courseName: row.course_name,
@@ -686,8 +688,8 @@ async function loadSummerMonitoringContext(
         SELECT o.student_id::text,
                COUNT(*) AS offering_count,
                COALESCE(SUM(o.s_credits) FILTER (WHERE ${academicOfferingPredicate}), 0) AS registered_credits,
-               COUNT(*) FILTER (WHERE g.offering_id IS NULL OR g.score_status = 'pending') AS pending_results,
-               COUNT(*) FILTER (WHERE g.offering_id IS NOT NULL AND g.score_status <> 'pending' AND NOT g.is_pass) AS failed_courses
+               COUNT(*) FILTER (WHERE g.offering_id IS NULL OR g.score_status = 'pending' OR ${awaitingGradePredicate}) AS pending_results,
+               COUNT(*) FILTER (WHERE g.offering_id IS NOT NULL AND g.score_status <> 'pending' AND NOT g.is_pass AND NOT ${awaitingGradePredicate}) AS failed_courses
         FROM student_course_offerings o
         LEFT JOIN student_course_grades g ON g.offering_id = o.id
         WHERE o.academic_term_id = ${assessmentTermId}::uuid
