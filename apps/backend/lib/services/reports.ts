@@ -36,6 +36,8 @@ type WarningStudent = {
   cumulativeGpa4: number | null;
   severity: WarningLevel;
   reasonCodes: string[];
+  /** The sentence saved with each reason, for files and other readers who should not see codes. */
+  reasonTitles: string[];
   reasonCount: number;
   academicWarningDecisions: number;
   resolvedActions: number;
@@ -290,7 +292,7 @@ export class ReportsService {
       selectedResultIds.length
         ? prisma.academicWarningReason.findMany({
             where: { studentResultId: { in: selectedResultIds } },
-          select: { studentResultId: true, reasonCode: true },
+          select: { studentResultId: true, reasonCode: true, title: true },
           })
         : [],
       studentIds.length
@@ -323,11 +325,11 @@ export class ReportsService {
     ]);
     const rulesByResult = new Map(selectedRules.map(result => [result.id, result.ruleResults]));
     const snapshotByRun = new Map(exclusionSnapshots.map(run => [run.id, run.sourceSnapshot]));
-    const reasonCodesByResult = new Map<string, string[]>();
+    const reasonsByResult = new Map<string, typeof reasons>();
     for (const reason of reasons) {
-      const values = reasonCodesByResult.get(reason.studentResultId) || [];
-      values.push(reason.reasonCode);
-      reasonCodesByResult.set(reason.studentResultId, values);
+      const values = reasonsByResult.get(reason.studentResultId) || [];
+      values.push(reason);
+      reasonsByResult.set(reason.studentResultId, values);
     }
     const resolvedCounts = new Map<string, number>();
     for (const action of actions) resolvedCounts.set(action.studentId, (resolvedCounts.get(action.studentId) || 0) + 1);
@@ -399,7 +401,8 @@ export class ReportsService {
         termGpa4: numberOrNull(result?.termGpa4),
         cumulativeGpa4: numberOrNull(result?.cumulativeGpa4),
         severity,
-        reasonCodes: result ? reasonCodesByResult.get(result.id) || [] : [],
+        reasonCodes: (result && reasonsByResult.get(result.id) || []).map((reason) => reason.reasonCode),
+        reasonTitles: (result && reasonsByResult.get(result.id) || []).map((reason) => reason.title),
         reasonCount: result?.reasonCount || 0,
         academicWarningDecisions: result?.academicWarningDecisions || 0,
         resolvedActions: resolvedCounts.get(student.id) || 0,

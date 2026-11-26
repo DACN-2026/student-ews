@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import FilterBar from "@/components/ui/FilterBar";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { dashboardHeading } from "@/lib/user-role";
 import { forecastCardView, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
 import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/dashboard-charts";
 import { useAuthStore } from "@/stores/authStore";
@@ -66,17 +67,7 @@ export default function DashboardPage() {
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
   const isFacultyBoard = user?.role === "FACULTY_BOARD";
 
-  const dashboardTitle = isClassAdvisor
-    ? `Dashboard Lớp ${user?.className || "phụ trách"}`
-    : isFacultyBoard
-    ? "Dashboard Ban chủ nhiệm Khoa"
-    : "Dashboard Quản trị Hệ thống";
-
-  const dashboardSubtitle = isClassAdvisor
-    ? "Theo dõi kết quả học tập, tiến độ và cảnh báo sớm học vụ của lớp phụ trách"
-    : isFacultyBoard
-    ? "Theo dõi kết quả, tiến độ CTĐT và cảnh báo sớm học vụ theo phạm vi Khoa"
-    : "Theo dõi toàn diện kết quả đào tạo, tiến độ và cảnh báo học vụ toàn trường";
+  const { title: dashboardTitle, subtitle: dashboardSubtitle } = dashboardHeading(user);
 
   const scopeBadgeText = isClassAdvisor
     ? null

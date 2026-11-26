@@ -10,6 +10,8 @@ import { studyTimeline } from "@/lib/academic-timeline";
 import Link from "next/link";
 import { DATA_TAB_HREF } from "@/lib/settings-tabs";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { advisorPageTitle } from "@/lib/user-role";
+import { runOnScreen } from "@/lib/graduation-run-view";
 import Modal from "@/components/ui/Modal";
 import dynamic from "next/dynamic";
 const ForecastDetail = dynamic(() => import("@/components/graduation/ForecastDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tốt nghiệp…" /> });
@@ -111,7 +113,7 @@ export default function GraduationForecastPage() {
     : null;
 
   const pageTitle = isClassAdvisor
-    ? `Dự kiến tốt nghiệp • Lớp ${user?.className || ""}`
+    ? advisorPageTitle("Dự kiến tốt nghiệp", user?.className)
     : isFacultyBoard
     ? "Dự kiến tốt nghiệp Khoa"
     : "Dự kiến tốt nghiệp";
@@ -308,7 +310,9 @@ export default function GraduationForecastPage() {
     return categoryRuns.filter((r) => r.cohortCode === cohortFilter);
   }, [categoryRuns, cohortFilter]);
 
-  const selectedTotalCreditsThreshold = configuredThreshold(selectedRun?.sourceSnapshot, "TOTAL_CREDITS", null);
+  // A group without runs keeps the earlier selection, whose figures must not appear under it.
+  const shownRun = runOnScreen(selectedRun, filteredRuns);
+  const selectedTotalCreditsThreshold = configuredThreshold(shownRun?.sourceSnapshot, "TOTAL_CREDITS", null);
 
   // Graduation status options, counted within the selected class scope.
   const finalYearStatusOptions = useMemo(() => [
@@ -534,7 +538,7 @@ export default function GraduationForecastPage() {
       </section>
 
       {/* 3. KHU VỰC THỐNG KÊ TỔNG QUAN & DANH SÁCH SINH VIÊN */}
-      {selectedRun && (
+      {shownRun && (
         <section
           aria-labelledby="student-list-heading"
           className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"
@@ -547,11 +551,11 @@ export default function GraduationForecastPage() {
                   2
                 </span>
                 <h2 id="student-list-heading" className="text-base font-bold text-slate-900">
-                  Dự kiến tốt nghiệp sinh viên: {selectedRun.cohortCode} • {selectedRun.programName || selectedRun.programCode}
+                  Dự kiến tốt nghiệp sinh viên: {shownRun.cohortCode} • {shownRun.programName || shownRun.programCode}
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-slate-500 pl-8">
-                Đợt xét: {selectedRun.assessmentTermCode} ({selectedRun.assessmentAcademicYear}) • Tổng số:{" "}
+                Đợt xét: {shownRun.assessmentTermCode} ({shownRun.assessmentAcademicYear}) • Tổng số:{" "}
                 <strong className="text-slate-800">{statisticsReady ? statusCounts.all : "…"} sinh viên {classFilter !== "all" && `(Lớp ${batchClasses.find((cls) => cls.classId === classFilter)?.className || classFilter})`}</strong>
                 {" • "}Chuẩn CTĐT: <strong className="text-slate-800">{selectedTotalCreditsThreshold == null ? "Chưa có định mức" : `${selectedTotalCreditsThreshold} tín chỉ`}</strong>
               </p>
@@ -562,14 +566,14 @@ export default function GraduationForecastPage() {
               {can("graduation.export") && (
                 <div className="flex items-center gap-1.5 ml-2">
                   <a
-                    href={`/api/v1/graduation-evaluations/${selectedRun.id}/export?format=xlsx`}
+                    href={`/api/v1/graduation-evaluations/${shownRun.id}/export?format=xlsx`}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-emerald-700 cursor-pointer"
                   >
                     <Download size={13} />
                     Xuất Excel
                   </a>
                   <a
-                    href={`/api/v1/graduation-evaluations/${selectedRun.id}/export?format=pdf`}
+                    href={`/api/v1/graduation-evaluations/${shownRun.id}/export?format=pdf`}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-rose-700 cursor-pointer"
                   >
                     <Download size={13} />
@@ -614,7 +618,7 @@ export default function GraduationForecastPage() {
                   </div>
                   <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">{statisticsReady ? statusCounts.all : "…"}</p>
                   <p className="mt-1 text-[11px] text-slate-500">
-                    {classFilter === "all" ? `Khóa ${selectedRun.cohortCode}` : `Lớp ${classFilter}`} • Bấm để xem tất cả
+                    {classFilter === "all" ? `Khóa ${shownRun.cohortCode}` : `Lớp ${classFilter}`} • Bấm để xem tất cả
                   </p>
                 </div>
 
@@ -863,7 +867,7 @@ export default function GraduationForecastPage() {
                             {/* Khóa / Lớp */}
                             <td className="px-3 py-3.5 text-center table-cell-center">
                               <TextLabel className="inline-block font-mono text-xs font-semibold text-slate-700">
-                                {student.sClassName || selectedRun.cohortCode || "—"}
+                                {student.sClassName || shownRun.cohortCode || "—"}
                               </TextLabel>
                             </td>
 

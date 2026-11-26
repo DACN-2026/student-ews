@@ -9,6 +9,7 @@ import { useAuthStore, type SessionPayload } from "@/stores/authStore";
 import LoadingState from "@/components/ui/LoadingState";
 import NetworkActivity from "@/components/ui/NetworkActivity";
 import DataFreshness from "@/components/DataFreshness";
+import { isAdvisorWithoutClass, NO_CLASS_NOTICE } from "@/lib/user-role";
 
 export default function DashboardShell({
   children,
@@ -17,7 +18,7 @@ export default function DashboardShell({
   children: React.ReactNode;
   initialSession: SessionPayload;
 }) {
-  const { initializeSession, status } = useAuthStore();
+  const { initializeSession, status, user } = useAuthStore();
   const [readySession, setReadySession] = useState<SessionPayload | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -71,7 +72,16 @@ export default function DashboardShell({
         <div className="relative min-h-0 flex-1">
           <NetworkActivity />
         <main className="h-full overflow-y-auto bg-[var(--color-bg)]">
-          {readySession !== initialSession || status === "idle" || status === "loading" ? <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải phiên làm việc…" /></div> : children}
+          {readySession !== initialSession || status === "idle" || status === "loading" ? <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải phiên làm việc…" /></div> : (
+            <>
+              {isAdvisorWithoutClass(user) && (
+                <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6">
+                  <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">{NO_CLASS_NOTICE}</p>
+                </div>
+              )}
+              {children}
+            </>
+          )}
         </main>
         </div>
       </div>

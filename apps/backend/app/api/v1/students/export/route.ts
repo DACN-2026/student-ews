@@ -7,6 +7,7 @@ import { studentScopeWhere } from "@/lib/auth/data-scope";
 import { parseStudentFilter } from "@/lib/services/student-filters";
 import { hasPermission } from "@/lib/auth/types";
 import { apiErrorResponse } from "@/lib/utils/api-error";
+import { vietnamDate } from "@/lib/utils/local-date";
 
 export async function GET(req: NextRequest) {
   try {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     const includeWarnings = hasPermission(auth.actor, "academic_warning.read");
     if (format === "json") return jsonResponse(await StudentsService.exportAll(scope, filter, includeWarnings));
     const body = await workbookBuffer(await StudentsService.exportTable(scope, filter, includeWarnings));
-    const fileName = `danh_sach_sinh_vien_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `danh_sach_sinh_vien_${vietnamDate()}.xlsx`;
     return new Response(new Uint8Array(body), {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

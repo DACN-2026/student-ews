@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SETTINGS_PERMISSIONS } from "@/lib/settings-tabs";
 import { usePathname } from "next/navigation";
 import { useAuthStore, type Role } from "@/stores/authStore";
+import { roleLabel } from "@/lib/user-role";
 
 export type NavItem = {
   id: string;
@@ -158,44 +159,41 @@ const coreNavItems: NavItem[] = [
   },
 ];
 
-const roleLabels: Record<Role, { label: string; badgeClass: string; avatar: string }> = {
+const roleBadges: Record<Role, { badgeClass: string; avatar: string }> = {
   SYSTEM_ADMIN: {
-    label: "Quản trị hệ thống",
     badgeClass: "bg-purple-100 text-purple-700 border-purple-200",
     avatar: "AD",
   },
   FACULTY_BOARD: {
-    label: "Ban chủ nhiệm Khoa",
     badgeClass: "bg-amber-100 text-amber-700 border-amber-200",
     avatar: "KN",
   },
   CLASS_ADVISOR: {
-    label: "GVCN / CVHT",
     badgeClass: "bg-emerald-100 text-emerald-700 border-emerald-200",
     avatar: "CV",
   },
   FACULTY_STAFF: {
-    label: "Giáo vụ Khoa",
     badgeClass: "bg-blue-100 text-blue-700 border-blue-200",
     avatar: "GV",
   },
   STUDENT_AFFAIRS_ASSISTANT: {
-    label: "Trợ lý CTSV",
     badgeClass: "bg-indigo-100 text-indigo-700 border-indigo-200",
     avatar: "CT",
   },
   COMMS_ASSISTANT: {
-    label: "Truyền thông",
     badgeClass: "bg-teal-100 text-teal-700 border-teal-200",
     avatar: "TT",
+  },
+  OTHER: {
+    badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+    avatar: "ND",
   },
 };
 
 export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const { user, can } = useAuthStore();
-  const currentRole = user?.role || "SYSTEM_ADMIN";
-  const roleMeta = roleLabels[currentRole] || roleLabels.SYSTEM_ADMIN;
+  const roleMeta = user ? roleBadges[user.role] : null;
 
   // Permission-based menu filtering matching SWE logic
   const filteredItems = coreNavItems.filter((item) => {
@@ -247,7 +245,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
       </div>
 
       {/* Role Badge Indicator */}
-      {!collapsed && (
+      {!collapsed && roleMeta && (
         <div className="px-3.5 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg)]/40">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-lg bg-[var(--color-surface)] flex items-center justify-center text-[10px] font-bold text-[var(--color-primary)] border border-[var(--color-border)] shadow-xs">
@@ -260,7 +258,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
               <div
                 className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border mt-0.5 truncate inline-block ${roleMeta.badgeClass}`}
               >
-                {roleMeta.label}
+                {roleLabel(user?.role)}
               </div>
             </div>
           </div>

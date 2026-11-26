@@ -586,10 +586,12 @@ export default function RbacPage() {
     setLoading(false);
   };
 
+  // Without access the page only explains that, so nothing is asked of the server.
   useEffect(() => {
+    if (!canAccess) return;
     const timeout = window.setTimeout(() => void loadData(), 0);
     return () => window.clearTimeout(timeout);
-  }, []);
+  }, [canAccess]);
 
   // Filter only class_advisor users for Advisor Assignment Modal
   const eligibleAdvisors = useMemo(() => {
@@ -1102,7 +1104,7 @@ export default function RbacPage() {
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            <span>+ Thêm người dùng</span>
+            <span>Thêm người dùng</span>
           </button>
         </div>
       </div>

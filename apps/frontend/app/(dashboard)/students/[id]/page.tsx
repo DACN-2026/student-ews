@@ -16,9 +16,10 @@ import WarningBadge from "@/components/WarningBadge";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import { formatDate } from "@/lib/dates";
 import { studentListHref } from "@/lib/student-list-query";
 import { apiFetch } from "@/lib/api-client";
-import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
+import { fetchAllApiItems, loadIssueSummary, readApiJson } from "@/lib/api-data";
 import type { FeePolicyItem } from "@/lib/fee-policy-types";
 import dynamic from "next/dynamic";
 const StudentProgressDetail = dynamic(() => import("@/components/training-progress/StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
@@ -59,12 +60,6 @@ type ConductResponse = {
   total: number;
   approved: number;
   pending: number;
-};
-
-const formatDate = (value?: string | Date | null) => {
-  if (!value) return "Chưa cập nhật";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("vi-VN");
 };
 
 const scheduleLabel = (status?: string | null) => {
@@ -437,7 +432,7 @@ export default function StudentDetailPage() {
 
       {loadIssues.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">
-          <strong>Một số phần chưa tải được:</strong> {loadIssues.join(", ")}. Hãy kiểm tra quyền truy cập hoặc thử tải lại trang.
+          <strong>Một số phần chưa tải được:</strong> {loadIssueSummary(loadIssues)}
         </div>
       )}
       {profileExportError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800" role="alert">{profileExportError}</div>}

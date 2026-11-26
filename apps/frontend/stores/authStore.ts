@@ -7,7 +7,8 @@ export type Role =
   | "CLASS_ADVISOR"
   | "FACULTY_STAFF"
   | "STUDENT_AFFAIRS_ASSISTANT"
-  | "COMMS_ASSISTANT";
+  | "COMMS_ASSISTANT"
+  | "OTHER";
 
 export interface Grant {
   role: string;
@@ -116,15 +117,7 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "student.read",
     "grade.read",
   ],
-};
-
-export const ROLE_USER_PRESETS: Record<Role, { name: string; unit: string; username: string }> = {
-  SYSTEM_ADMIN: { name: "Quản trị viên Hệ thống", unit: "Toàn hệ thống", username: "admin" },
-  FACULTY_BOARD: { name: "Ban Chủ nhiệm Khoa", unit: "Phạm vi Khoa", username: "dean.demo" },
-  CLASS_ADVISOR: { name: "Cố vấn học tập / GVCN", unit: "Lớp phụ trách", username: "advisor.demo" },
-  FACULTY_STAFF: { name: "Giáo vụ Khoa", unit: "Phạm vi Khoa", username: "staff.demo" },
-  STUDENT_AFFAIRS_ASSISTANT: { name: "Chuyên viên CTSV", unit: "Phòng Công tác SV", username: "ctsv.demo" },
-  COMMS_ASSISTANT: { name: "Tổ Truyền thông", unit: "Tổ Truyền thông", username: "comms.demo" },
+  OTHER: [],
 };
 
 interface AuthState {
@@ -294,5 +287,6 @@ function roleFromGrants(grants: Grant[]): Role {
   if (code === "class_advisor") return "CLASS_ADVISOR";
   if (code === "student_affairs" || code === "ctsv_staff") return "STUDENT_AFFAIRS_ASSISTANT";
   if (code === "communications") return "COMMS_ASSISTANT";
-  return "FACULTY_STAFF";
+  if (code === "faculty_staff") return "FACULTY_STAFF";
+  return "OTHER";
 }

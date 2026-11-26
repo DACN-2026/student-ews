@@ -1,3 +1,4 @@
+import { vietnamDate } from "../utils/local-date";
 import { compareStudentOrder } from "../student-list-order";
 import { monitoredStudentWhere } from "../student-monitoring-scope";
 import ExcelJS from "exceljs";
@@ -71,7 +72,7 @@ export function buildExportFileName(type: ExportType, format: ExportFormat, date
     support: "nhat_ky_ho_tro",
     "student-profile": "ho_so_sinh_vien",
   };
-  return `${safeExportStem(labels[type])}_${date.toISOString().slice(0, 10)}.${format}`;
+  return `${safeExportStem(labels[type])}_${vietnamDate(date)}.${format}`;
 }
 
 export function parseExportParameter<T extends string>(value: string | null, allowed: readonly T[], name: string): T {
@@ -225,11 +226,6 @@ async function warningTable(filters: ReportExportFilters, studentScope: Prisma.S
     items.push(...next.items);
   }
   const level = (severity: string) => severity === "high" ? "Đỏ - Nguy cơ cao" : "Vàng - Cần lưu ý";
-  const reason = (code: string) => ({
-    LOW_TERM_GPA: "GPA học kỳ dưới ngưỡng",
-    LOW_CUMULATIVE_GPA: "GPA tích lũy dưới ngưỡng",
-    ACADEMIC_WARNING_DECISION: "Có quyết định cảnh báo",
-  }[code] || code);
   const isSummer = report.reportContext.isSummer;
   return {
     title: isSummer
@@ -258,7 +254,7 @@ async function warningTable(filters: ReportExportFilters, studentScope: Prisma.S
       severity: level(item.severity),
       termGpa4: item.termGpa4,
       cumulativeGpa4: item.cumulativeGpa4,
-      reasons: item.reasonCodes.map(reason).join("; "),
+      reasons: item.reasonTitles.join("; "),
       resolvedActions: item.resolvedActions,
     })),
     summary: [

@@ -5,6 +5,8 @@ import { UserRound } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { apiFetch } from "@/lib/api-client";
+import { advisorPageTitle } from "@/lib/user-role";
+import { formatDate, localDateStamp } from "@/lib/dates";
 import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
 import { useRouter } from "next/navigation";
 import FilterBar from "@/components/ui/FilterBar";
@@ -44,7 +46,7 @@ export default function StudentsPage() {
   const isFacultyBoard = user?.role === "FACULTY_BOARD";
 
   const pageTitle = isClassAdvisor
-    ? `Hồ sơ Sinh viên • Lớp ${user?.className || ""}`
+    ? advisorPageTitle("Hồ sơ Sinh viên", user?.className)
     : isFacultyBoard
     ? "Hồ sơ Sinh viên Khoa"
     : "Quản trị Hồ sơ Sinh viên";
@@ -144,7 +146,7 @@ export default function StudentsPage() {
           fullName: s.sFullName || s.fullName || `${s.sFirstName || ""} ${s.sLastName || ""}`.trim() || "Sinh viên",
           firstName: s.sFirstName || s.firstName || "",
           lastName: s.sLastName || s.lastName || "",
-          birthDate: s.dBirthDate ? new Date(s.dBirthDate).toISOString().split("T")[0] : s.birthDate || "",
+          birthDate: s.dBirthDate ? formatDate(s.dBirthDate) : "",
           gender: s.sGender || s.gender || "Nam",
           classId: s.sClassStudentId || s.classId || "",
           className: s.sClassStudentId || s.className || "Chưa xếp lớp",
@@ -198,7 +200,7 @@ export default function StudentsPage() {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `Danh_sach_sinh_vien_${new Date().toISOString().split("T")[0]}.xlsx`;
+        a.download = `Danh_sach_sinh_vien_${localDateStamp(new Date())}.xlsx`;
         document.body.appendChild(a);
         a.click();
         a.remove();

@@ -5,6 +5,8 @@ import { ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react"
 import TextLabel from "@/components/ui/TextLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, hasApiData, peekApiData, hasSessionTask, runSessionTask, invalidateApiCache } from "@/lib/api-client";
+import { advisorPageTitle } from "@/lib/user-role";
+import { classFilterOptions } from "@/lib/class-filter-options";
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
 import { useRouter } from "next/navigation";
 import { WARNING_TAB_HREF } from "@/lib/settings-tabs";
@@ -772,7 +774,7 @@ export default function ReportsPage() {
   // ────────────────────────────────────────────────────────────────────────
 
   const pageTitle = isClassAdvisor
-    ? `Cảnh báo học tập • Lớp ${user?.className || ""}`
+    ? advisorPageTitle("Cảnh báo học tập", user?.className)
     : isFacultyManager
     ? "Cảnh báo học tập Khoa"
     : "Cảnh báo học tập";
@@ -783,28 +785,11 @@ export default function ReportsPage() {
     ? `Phạm vi: ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}`
     : null;
 
-  const classOptions = (() => {
-    const options = new Map<string, string>();
-    summary?.byClass?.forEach((item) => {
-      if (item.classId) options.set(item.classId, item.classCode || item.classId);
-    });
-    report?.classBreakdown?.forEach((item) => {
-      if (item.classCode && ![...options.values()].includes(item.classCode)) {
-        options.set(item.classCode, item.classCode);
-      }
-    });
-    queueData?.items.forEach((item) => {
-      const value = item.student.classId || item.student.classCode;
-      if (value) options.set(value, item.student.classCode || item.student.className || value);
-    });
-    historyData?.items.forEach((item) => {
-      const value = item.student.classId || item.student.classCode;
-      if (value) options.set(value, item.student.classCode || item.student.className || value);
-    });
-    return [...options.entries()]
-      .map(([value, label]) => ({ value, label }))
-      .sort((left, right) => left.label.localeCompare(right.label, "vi"));
-  })();
+  const classOptions = classFilterOptions([
+    ...(summary?.byClass ?? []),
+    ...(report?.classBreakdown ?? []),
+    ...[...(queueData?.items ?? []), ...(historyData?.items ?? [])].map((item) => item.student),
+  ]);
 
   const academicTermOptions = (report?.filterOptions?.terms || []).map((term) => ({
     value: term.value,

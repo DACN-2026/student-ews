@@ -4,6 +4,7 @@ import TextLabel from "@/components/ui/TextLabel";
 import StudentProgressLookupTab from "@/components/training-progress/StudentProgressLookupTab";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import { advisorPageTitle } from "@/lib/user-role";
 
 export default function TrainingProgressPage() {
   const { user, can, status } = useAuthStore();
@@ -18,7 +19,7 @@ export default function TrainingProgressPage() {
     : null;
 
   const pageTitle = isClassAdvisor
-    ? `Tiến độ Đào tạo • Lớp ${user?.className || ""}`
+    ? advisorPageTitle("Tiến độ Đào tạo", user?.className)
     : isFacultyBoard
     ? "Theo dõi Tiến độ Đào tạo Khoa"
     : "Theo dõi Tiến độ Đào tạo";

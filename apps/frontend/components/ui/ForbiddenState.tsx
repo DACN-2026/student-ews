@@ -1,8 +1,8 @@
 "use client";
 
-import TextLabel from "@/components/ui/TextLabel";
 import Link from "next/link";
 import { useAuthStore } from "@/stores/authStore";
+import { roleLabel } from "@/lib/user-role";
 
 interface ForbiddenStateProps {
   title?: string;
@@ -17,16 +17,7 @@ export default function ForbiddenState({
 }: ForbiddenStateProps) {
   const { user } = useAuthStore();
 
-  const roleLabels: Record<string, string> = {
-    SYSTEM_ADMIN: "Quản trị hệ thống",
-    FACULTY_BOARD: "Ban chủ nhiệm Khoa",
-    CLASS_ADVISOR: "GVCN / CVHT",
-    FACULTY_STAFF: "Giáo vụ Khoa",
-    STUDENT_AFFAIRS_ASSISTANT: "Trợ lý CTSV",
-    COMMS_ASSISTANT: "Tổ Truyền thông",
-  };
-
-  const currentRoleName = user?.role ? roleLabels[user.role] || user.role : "Chưa xác thực";
+  const currentRoleName = roleLabel(user?.role) || "Chưa xác thực";
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-6">
@@ -48,11 +39,6 @@ export default function ForbiddenState({
             <line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
         </div>
-
-        {/* 403 Badge */}
-        <TextLabel className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
-          <span>Mã lỗi: 403 Forbidden</span>
-        </TextLabel>
 
         {/* Title & Description */}
         <div className="space-y-1.5">

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useAuthStore, ROLE_USER_PRESETS } from "@/stores/authStore";
+import { useAuthStore } from "@/stores/authStore";
+import { roleLabel } from "@/lib/user-role";
 
 interface HeaderProps {
   title?: string;
@@ -12,16 +13,6 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
   const router = useRouter();
   const { user, logout } = useAuthStore();
 
-  const getRoleDisplayName = (role?: string) => {
-    if (role === "SYSTEM_ADMIN") return "Quản trị hệ thống";
-    if (role === "FACULTY_BOARD") return "Ban chủ nhiệm Khoa";
-    if (role === "CLASS_ADVISOR") return "GVCN / CVHT";
-    if (role === "FACULTY_STAFF") return "Giáo vụ Khoa";
-    if (role === "STUDENT_AFFAIRS_ASSISTANT") return "Trợ lý CTSV";
-    if (role === "COMMS_ASSISTANT") return "Tổ Truyền thông";
-    return "Người dùng";
-  };
-
   const getScopeDisplayName = () => {
     if (!user) return "";
     if (user.role === "SYSTEM_ADMIN") return "Toàn hệ thống";
@@ -29,18 +20,18 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
       return user.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa";
     }
     if (user.role === "CLASS_ADVISOR") {
-      return user.className ? `Lớp ${user.className}` : (user.classFullName || "Lớp phụ trách");
+      return user.className ? `Lớp ${user.className}` : (user.classFullName || "Chưa được phân lớp");
     }
     return user.facultyCode ? `Khoa ${user.facultyCode}` : "";
   };
 
-  const roleName = getRoleDisplayName(user?.role);
+  const roleName = roleLabel(user?.role);
   const scopeName = getScopeDisplayName();
-  const unitText = scopeName ? `${roleName} • ${scopeName}` : roleName;
 
+  // Blank until the account is known, rather than naming a role it may not have.
   const userInfo = {
-    name: user?.fullName || (user ? ROLE_USER_PRESETS[user.role]?.name : "Quản trị viên"),
-    unit: user ? unitText : "Quản trị hệ thống",
+    name: user?.fullName || "",
+    unit: scopeName ? `${roleName} • ${scopeName}` : roleName,
   };
 
   return (

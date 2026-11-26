@@ -1,7 +1,7 @@
 /** Translate technical wording in saved academic explanations without modifying stored evidence. */
 export function academicExplanation(text: string) {
   return text
-    .replace(/\bMISSING_RULE:\s*/g, "")
+    .replace(/\b(?:MISSING_RULE|UNKNOWN_REQUIREMENT):\s*/g, "")
     .replace(/\bisPass của API Trường\b/gi, "kết quả đạt hoặc không đạt do Trường ghi nhận")
     .replace(/\bisPass\b/gi, "kết quả đạt hoặc không đạt")
     .replace(/theo API(?: Trường)?\b/g, "theo kết quả do Trường ghi nhận")
