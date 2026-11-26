@@ -13,10 +13,10 @@ test("fetching from the stub reproduces the data it was built from", async () =>
 });
 
 test("a failing or unsuccessful response rejects the whole fetch", async () => {
-  await assert.rejects(fetchSourceData(async () => { throw new Error("offline"); }, ["L1"]), /offline/);
+  await assert.rejects(fetchSourceData(async () => { throw new Error("offline"); }, ["ITK47A"]), /offline/);
   const call = createSourceCall(config, async () => new Response(JSON.stringify({ ok: false })));
   await assert.rejects(call("LayDanhSachQuyetDinh", { p1: "x" }), /LayDanhSachQuyetDinh/);
-  await assert.rejects(fetchSourceData(async endpoint => endpoint === "LayDanhSachSinhVienTheoLop" ? { not: "a list" } : [], ["L1"]), /L1/);
+  await assert.rejects(fetchSourceData(async endpoint => endpoint === "LayDanhSachSinhVienTheoLop" ? { not: "a list" } : [], ["ITK47A"]), /ITK47A/);
 });
 
 test("a request is retried before it fails", async () => {

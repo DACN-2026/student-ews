@@ -17,13 +17,13 @@ const grade = (code: string, program: string, year: string, term: string, course
     IsPass: "x", TB_HK_4: "3.00", TB_HK_10: "7.00", TB_TL_HK_4: "3.00", TB_TL_HK_10: "7.00", Dat_HK: "3", Dat_TL_HK: "3", ...over },
 });
 
-export const classCodes = ["L1", "L2"];
+export const classCodes = ["ITK47A", "ITK47B"];
 export const sample: SourceData = {
   classResults: [
-    { classCode: "L1", students: [student("SV01", "L1", "CQ23CT-PM"), student("SV02", "L1", "CQ23CT")] },
-    { classCode: "L2", students: [student("SV03", "L2", "CQ23CT")] },
+    { classCode: "ITK47A", students: [student("SV01", "ITK47A", "CQ23CT-PM"), student("SV02", "ITK47A", "CQ23CT")] },
+    { classCode: "ITK47B", students: [student("SV03", "ITK47B", "CQ23CT")] },
   ],
-  students: [student("SV01", "L1", "CQ23CT-PM"), student("SV02", "L1", "CQ23CT"), student("SV03", "L2", "CQ23CT")],
+  students: [student("SV01", "ITK47A", "CQ23CT-PM"), student("SV02", "ITK47A", "CQ23CT"), student("SV03", "ITK47B", "CQ23CT")],
   programCodes: ["CQ23CT", "CQ23CT-PM"],
   curricula: [
     curriculum("CQ23CT", "20CT1101", 1, "HK01", "2025-2026"),
@@ -38,8 +38,8 @@ export const sample: SourceData = {
   ],
   unscopedGradeRows: [{ studentId: "SV02", reason: "MISSING_ACADEMIC_PERIOD",
     grade: { StudentID: "SV02", NamHoc: "1", HocKy: "1", YearStudy: "", TermID: "", CurriculumID: "CHUNGCHI", CurriculumName: "Chứng chỉ", Credits: "0" } }],
-  conductRows: [{ yearCode: "2025-2026", termCode: "HK02", classCode: "L1",
-    record: { StudentID: "SV01", ClassStudentID: "L1", Orders: 1, StudentScore: 85, ClassScore: 82, DepartmentScore: 80, StatusID: "1", LastScore: 80, UpdateDay: "01/07/2026", UpdateStaff: "gv" } }],
+  conductRows: [{ yearCode: "2025-2026", termCode: "HK02", classCode: "ITK47A",
+    record: { StudentID: "SV01", ClassStudentID: "ITK47A", Orders: 1, StudentScore: 85, ClassScore: 82, DepartmentScore: 80, StatusID: "1", LastScore: 80, UpdateDay: "01/07/2026", UpdateStaff: "gv" } }],
   decisions: [{ StudentID: "SV01", YearStudy: "2025-2026", TermID: "HK02", DecisionTypeID: 16, DecisionName: "Quyết định khác", DecisionNumber: "10/TB",
     DecisionAlias: "10/TB", SignStaff: "", SignDate: "01/03/2026", Reason: "", FullText: "Cảnh báo học vụ(HK1, 2025-2026)", UpdateDate: "01/03/2026", UpdateStaff: null }],
   feePolicies: [{ StudentID: "SV02", YearStudy: "2025-2026", TermID: "HK01", Coefficient: "70 %", FeeObjectID: 8932, DecisionNumber: "282/QĐ", FeeObjectDicID: "CS", FeeObjectDicName: "Chính sách" }],
