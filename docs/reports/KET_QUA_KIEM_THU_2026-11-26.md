@@ -187,3 +187,18 @@ Sau ba sửa này đã chạy lại phép so đợt đánh giá trên bản sao 
 - Sinh viên không đăng ký học phần ở kỳ chưa ban hành quyết định đang là "chưa đủ căn cứ"; xử lý ở tín hiệu trong kỳ (đợt 3).
 - Một phạm vi đã lưu của HK02 2025–2026 không chạy lại được: "Khóa sinh viên không thuộc chương trình đào tạo đã chọn" (kiểm tra có từ trước đợt này).
 - E04, E05, E07–E28.
+
+## 11. Kiểm lại sau đợt 1a (26/11/2026)
+
+Đã sửa E04 (dữ liệu của Trường chỉ đọc). Kiểm trên bản sao CSDL A.
+
+| Mục | Kết quả |
+|---|---|
+| Test | Backend 462 (461 đạt, 1 bỏ qua), frontend 73/73; typecheck đạt; lint 0 lỗi, số cảnh báo như trước |
+| Migration | Chạy trên bản sao: quyền 39 → 25, lượt gán quyền 89 → 62; dữ liệu học vụ không đổi |
+| API đã bỏ | Gọi bằng quản trị: 404 hoặc 405; số dòng và thời điểm cập nhật dữ liệu Trường không đổi |
+| Việc của hệ thống | Tạo phiên bản, khoá, lưu trữ kế hoạch đào tạo; lưu quyền vai trò; xuất danh sách sinh viên chạy được; đường chốt điểm còn hoạt động (kỳ hè bị từ chối 422 như quy tắc) |
+| Giao diện | Sinh viên, hồ sơ, Đào tạo (năm, kỳ, học phần, khóa, lớp, kế hoạch), chi tiết CTĐT không còn nút ghi và có dòng "chỉ xem"; nút chốt điểm và "Tạo Kế hoạch mới" còn ([ảnh](evidence-qa-20261126/dot1a-academics-terms.jpg)) |
+
+Việc người vận hành cần làm trên CSDL thật: trong thư mục gốc chạy `npm run db:deploy`, rồi build lại và khởi động lại backend và frontend.
+
