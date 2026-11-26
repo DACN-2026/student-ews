@@ -116,12 +116,27 @@ test("early warning configuration requires management permission and preserves r
   const actor: Actor = { userId: ADVISOR_ID, username: "warning.admin", fullName: "Admin", grants: [{ role: "admin", scope: "system", permission: "academic_warning.policy.manage" }] };
   const definition = createQd600PolicyDefinition({ applicableCohortIds: [CASE_ID] });
   const calls: Array<Parameters<typeof AcademicWarningsService.createPolicy>[0]> = [];
+  const recalculations: unknown[] = [];
+  let recalculationError: Error | null = null;
+  let lookupError: Error | null = null;
+  let failedScopes = 0;
   const url = "http://backend:3001/api/v1/academic-warnings/policies/early-warning";
   const cleanups = [
     installActor(actor),
     mockMethod(prisma.academicWarningPolicy, "findMany", async () => [{ id: CASE_ID, name: "Monitoring", version: 3, policyDefinition: definition }]),
     mockMethod(AcademicWarningsService, "createPolicy", async (data: Parameters<typeof AcademicWarningsService.createPolicy>[0]) => {
       calls.push(data); return { id: ADVISOR_ID, version: 4 };
+    }),
+    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => null),
+    mockMethod(AcademicWarningAutomationService, "latestFinalizedMainTerm", async () => {
+      if (lookupError) throw lookupError;
+      return { id: CASE_ID, label: "HK02 (2025-2026)" };
+    }),
+    mockMethod(AcademicWarningAutomationService, "runForFinalizedMainTerm", async (input: unknown) => {
+      recalculations.push(input);
+      if (recalculationError) throw recalculationError;
+      return { scopeCount: 7, completed: 7 - failedScopes, skipped: 0, failed: failedScopes,
+        results: failedScopes ? [{ status: "failed", errorMessage: "Thiếu kế hoạch đào tạo." }] : [] };
     }),
   ];
   const post = async (body: unknown) => saveEarlyWarningConfiguration(await requestFor(actor, url, { method: "POST", body: JSON.stringify(body) }));
@@ -136,8 +151,26 @@ test("early warning configuration requires management permission and preserves r
       assert.equal((await post(invalid)).status, 422);
     }
     assert.equal((await post({ ...body, basePolicyId: ADVISOR_ID })).status, 409);
-    assert.equal((await post(body)).status, 201);
+    assert.equal(recalculations.length, 0);
+    const created = await post(body);
+    assert.equal(created.status, 201);
     assert.equal(calls.length, 1);
+    assert.deepEqual(recalculations, [{ termId: CASE_ID, actorId: ADVISOR_ID, facultyCode: null, syncInterventions: true }]);
+    const outcome = { termId: CASE_ID, termLabel: "HK02 (2025-2026)", scopeCount: 7, completed: 7, skipped: 0, failed: 0, error: null };
+    assert.deepEqual(await created.json(), { id: ADVISOR_ID, version: 4, recalculation: outcome });
+    failedScopes = 2;
+    assert.deepEqual((await (await post(body)).json()).recalculation,
+      { ...outcome, completed: 5, failed: 2, error: "Thiếu kế hoạch đào tạo." });
+    // The thresholds are saved even when the evaluation cannot run at all.
+    recalculationError = new Error("database is busy");
+    const saveOnly = await post(body);
+    assert.equal(saveOnly.status, 201);
+    const nothing = { scopeCount: 0, completed: 0, skipped: 0, failed: 0, error: "Không tính lại được cảnh báo." };
+    // The term stays known, so the page can offer to try again.
+    assert.deepEqual((await saveOnly.json()).recalculation, { termId: CASE_ID, termLabel: "HK02 (2025-2026)", ...nothing });
+    lookupError = new Error("database is busy");
+    assert.deepEqual((await (await post(body)).json()).recalculation, { termId: null, termLabel: null, ...nothing });
+    calls.length = 1;
     const saved = calls[0].policyDefinition as typeof definition;
     assert.deepEqual(saved.thresholds, definition.thresholds);
     assert.deepEqual(saved.regulatory, definition.regulatory);

@@ -7,8 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, hasApiData, peekApiData, hasSessionTask, runSessionTask, invalidateApiCache } from "@/lib/api-client";
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { EVALUATION_TAB_HREF, WARNING_TAB_HREF } from "@/lib/settings-tabs";
+import { WARNING_TAB_HREF } from "@/lib/settings-tabs";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
@@ -985,7 +984,6 @@ export default function ReportsPage() {
                       <p className="mt-1 text-xs leading-5 text-slate-600">
                         Hệ thống đang đánh giá cảnh báo cho các học kỳ chính đã kết thúc và đã có kết quả học tập. Kết quả được lưu theo học kỳ, năm học và hiển thị trong lịch sử của từng sinh viên.
                       </p>
-                      {canCalculateWarning && <p className="mt-2 text-xs"><Link href={EVALUATION_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở tab Đánh giá</Link></p>}
                     </div>
                   </div>
                 </div>

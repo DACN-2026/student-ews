@@ -1,6 +1,6 @@
 # Dồn thao tác đánh giá về tab Cấu hình
 
-Ngày: 2026-11-27. Trạng thái: đã duyệt và đã làm.
+Ngày: 2026-11-27. Trạng thái: đã được thay bằng [thiết kế đánh giá tự động](2026-11-27-automatic-evaluation-design.md).
 
 ## Mục đích
 

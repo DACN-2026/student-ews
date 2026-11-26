@@ -147,7 +147,7 @@ export async function startSync(input: { actorId: string | null; mode: "preview"
     await deps.apply(plan, run.id);
     summary.applied = true;
     await deps.runs.update(run.id, { summary: { ...summary, heartbeatAt: new Date().toISOString() } });
-    return plan.changes.length ? recalculateInto(summary, recalculationScope(plan.changes), input.actorId, deps) : "completed";
+    return recalculateInto(summary, recalculationScope(plan.changes), input.actorId, deps);
   });
   return { runId: run.id, done };
 }

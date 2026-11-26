@@ -113,10 +113,13 @@ export const defaultSteps: RecalculationSteps = {
   },
 };
 
-/** Every step is attempted; the data stays updated whatever happens here. */
+/** Every step is attempted; the data stays updated whatever happens here.
+ * Without changes only the graduation forecast runs again: it is what people expect
+ * an update to refresh, while the other results cannot differ. */
 export async function recalculate(scope: RecalculationScope, actorId: string | null, steps: RecalculationSteps = defaultSteps) {
   const results: RecalculationResult[] = [];
-  for (const step of ["departures", "progress", "warnings", "graduation"] as const) {
+  const wanted = scope.any ? ["departures", "progress", "warnings", "graduation"] as const : ["graduation"] as const;
+  for (const step of wanted) {
     try {
       await steps[step](scope, actorId);
       results.push({ step, ok: true });

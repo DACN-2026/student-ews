@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import DataSyncPanel from "@/components/settings/DataSyncPanel";
 import EarlyWarningSettingsPage from "@/components/settings/EarlyWarningSettingsPage";
-import EvaluationPanel from "@/components/settings/EvaluationPanel";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import LoadingState from "@/components/ui/LoadingState";
 import Tabs from "@/components/ui/Tabs";
@@ -13,7 +12,6 @@ import { useAuthStore } from "@/stores/authStore";
 const PANELS: Record<string, () => React.ReactNode> = {
   data: () => <DataSyncPanel />,
   warning: () => <EarlyWarningSettingsPage />,
-  evaluation: () => <EvaluationPanel />,
 };
 
 export default function SettingsPage() {

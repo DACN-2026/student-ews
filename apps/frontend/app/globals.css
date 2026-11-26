@@ -128,3 +128,13 @@ td.table-cell-left {
 .table-cell-center > div {
   margin-inline: auto;
 }
+
+/* Unsaved thresholds: what cannot be used until they are saved or discarded. */
+[data-unsaved-locked] {
+  opacity: 0.4;
+}
+
+[data-unsaved-locked],
+[data-unsaved-locked] * {
+  cursor: not-allowed !important;
+}

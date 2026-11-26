@@ -123,10 +123,20 @@ test("a run left by a stopped server is marked failed once its heartbeat is old"
   await run(deps, { actorId: null, mode: "preview" });
 });
 
-test("nothing changed means nothing is recalculated", async () => {
+test("an update without changes still asks for a recalculation", async () => {
   const { deps, runs, calls } = harness({ plan: plan([]) });
   await run(deps, { actorId: null, mode: "apply" });
-  assert.deepEqual([runs[0].status, calls.apply, calls.recalculate], ["completed", 1, 0]);
+  assert.deepEqual([runs[0].status, calls.apply, calls.recalculate], ["completed", 1, 1]);
+});
+
+test("without changes only the graduation forecast is recalculated", async () => {
+  const done: string[] = [];
+  const step = (name: string) => async () => { done.push(name); };
+  const results = await recalculate(recalculationScope([]), null, {
+    departures: step("departures"), progress: step("progress"), warnings: step("warnings"), graduation: step("graduation"),
+  });
+  assert.deepEqual(done, ["graduation"]);
+  assert.deepEqual(results, [{ step: "graduation", ok: true }]);
 });
 
 test("a failed recalculation keeps the data, says so and can be run again", async () => {

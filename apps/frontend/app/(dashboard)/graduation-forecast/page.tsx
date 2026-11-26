@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
 import Link from "next/link";
-import { EVALUATION_TAB_HREF } from "@/lib/settings-tabs";
+import { DATA_TAB_HREF } from "@/lib/settings-tabs";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import Modal from "@/components/ui/Modal";
 import dynamic from "next/dynamic";
@@ -485,7 +485,8 @@ export default function GraduationForecastPage() {
             <p className="font-bold text-slate-800">Chưa có đợt đánh giá nào trong nhóm này</p>
             <p className="text-xs text-slate-500 mt-1">
               Hãy chuyển sang nhóm khác để xem kết quả.
-              {can("graduation.evaluate") && <> Hoặc <Link href={EVALUATION_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở tab Đánh giá</Link> để tạo đợt mới.</>}
+              {" "}Đợt mới được tạo khi dữ liệu được cập nhật.
+              {can("data.sync") && <> <Link href={DATA_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở Cập nhật dữ liệu</Link></>}
             </p>
           </div>
         ) : (

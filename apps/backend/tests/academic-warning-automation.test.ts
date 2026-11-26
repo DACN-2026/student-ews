@@ -366,3 +366,42 @@ test("a scope with no active completed run is retried through the existing Acade
     cleanups.reverse().forEach((cleanup) => cleanup());
   }
 });
+
+const warningTerm = (id: string, academicYearId: string, sTermOrder: number, extra: { sIsSummer?: boolean; isCurrent?: boolean; finalized?: boolean } = {}) => ({
+  id, academicYearId, sTermOrder, sTermCode: `HK0${sTermOrder}`, sIsSummer: extra.sIsSummer ?? false, isCurrent: extra.isCurrent ?? false,
+  gradesFinalizedAt: extra.finalized === false ? null : new Date("2026-09-01T00:00:00Z"), startDate: null, endDate: null,
+});
+
+async function latestTerm(terms: ReturnType<typeof warningTerm>[]) {
+  const cleanups = [
+    mockMethod(prisma.academicTerm, "findMany", async () => terms),
+    mockMethod(prisma.academicYear, "findMany", async () => [{ id: "y1", sYearCode: "2025-2026" }, { id: "y2", sYearCode: "2026-2027" }]),
+  ];
+  try {
+    return await AcademicWarningAutomationService.latestFinalizedMainTerm();
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+  }
+}
+
+test("saving thresholds targets the newest finalized main term before the current one", async () => {
+  assert.deepEqual(await latestTerm([
+    warningTerm("next", "y2", 2),
+    warningTerm("current", "y2", 1, { isCurrent: true }),
+    warningTerm("summer", "y1", 3, { sIsSummer: true }),
+    warningTerm("hk2", "y1", 2),
+    warningTerm("hk1", "y1", 1),
+  ]), { id: "hk2", label: "HK02 (2025-2026)" });
+});
+
+test("a current summer term still hides the terms after it", async () => {
+  assert.equal((await latestTerm([
+    warningTerm("next", "y2", 1), warningTerm("summer", "y1", 3, { sIsSummer: true, isCurrent: true }), warningTerm("hk2", "y1", 2),
+  ]))?.id, "hk2");
+});
+
+test("nothing is recalculated while no earlier main term has final grades", async () => {
+  assert.equal(await latestTerm([
+    warningTerm("current", "y2", 1, { isCurrent: true }), warningTerm("hk2", "y1", 2, { finalized: false }),
+  ]), null);
+});

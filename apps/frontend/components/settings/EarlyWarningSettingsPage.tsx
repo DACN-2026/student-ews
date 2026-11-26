@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Info, Save } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/authStore";
-import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { useUnsavedLock } from "@/lib/use-unsaved-lock";
+import { UNSAVED_ALLOWED } from "@/lib/unsaved-lock";
+import { recalculationAfterRetry, savedNotice, type WarningRecalculation } from "@/lib/warning-recalculation";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import LoadingState from "@/components/ui/LoadingState";
 import WarningPolicyReference, { WarningRegulationDocument } from "./WarningPolicyReference";
 import WarningNumberField from "./WarningNumberField";
 import ConductSourceNotice from "./ConductSourceNotice";
-import RunWarningDialog, { type WarningRunOutcome } from "@/components/warnings/RunWarningDialog";
 import {
   conductSignalsAvailable, gpaAdvisoryExample, signalFields, signalGroups, signalDisplayValue, signalStoredValue,
   validateWarningConfiguration, warningNumber, warningConfigurationKey,
@@ -28,9 +29,9 @@ export default function EarlyWarningSettingsPage() {
   const [savedConfiguration, setSavedConfiguration] = useState<WarningConfiguration | null>(null);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
-  const [success, setSuccess] = useState("");
-  const [recalculating, setRecalculating] = useState(false);
-  const [outcome, setOutcome] = useState<WarningRunOutcome | null>(null);
+  const [saved, setSaved] = useState<{ version: number; recalculation: WarningRecalculation } | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -42,7 +43,7 @@ export default function EarlyWarningSettingsPage() {
     void (async () => {
       await Promise.resolve();
       if (controller.signal.aborted) return;
-      setLoading(true); setError(""); setConflict(false); setSuccess("");
+      setLoading(true); setError(""); setConflict(false); setSaved(null);
       try {
         const response = await apiFetch("/api/v1/academic-warnings/policies/early-warning", { signal: controller.signal, cache: "no-store" });
         const data = await response.json();
@@ -61,8 +62,8 @@ export default function EarlyWarningSettingsPage() {
   const dirty = Boolean(configuration && savedConfiguration && (
     warningConfigurationKey(configuration) !== warningConfigurationKey(savedConfiguration)
   ));
-  useUnsavedChanges(dirty);
-  function edited() { setSuccess(""); setOutcome(null); setError(""); }
+  useUnsavedLock(dirty, formRef);
+  function edited() { setSaved(null); setError(""); }
   function setting(key: keyof WarningSettings, value: WarningSettings[keyof WarningSettings]) {
     if ((key === "conductScoreBelow" || key === "conductScoreDrop") && value !== null
       && configuration && !conductSignalsAvailable(configuration.settings)) return;
@@ -77,7 +78,7 @@ export default function EarlyWarningSettingsPage() {
     event.preventDefault();
     if (!configuration || !permitted || saving || !dirty) return;
     if (invalid) { setError("Kiểm tra các ô được đánh dấu trước khi lưu."); return; }
-    setSaving(true); setError(""); setSuccess(""); setOutcome(null);
+    setSaving(true); setError(""); setSaved(null);
     const nextSettings = { ...configuration.settings };
     try {
       const response = await apiFetch("/api/v1/academic-warnings/policies/early-warning", {
@@ -86,11 +87,29 @@ export default function EarlyWarningSettingsPage() {
       });
       const data = await response.json();
       if (!response.ok) { setConflict(response.status === 409); throw new Error(data.error?.message || "Không thể lưu cấu hình."); }
-      const saved = { ...configuration, name: configuration.name.trim(), settings: nextSettings, id: data.id, version: data.version };
-      setConfiguration(saved); setSavedConfiguration(saved); setConflict(false);
-      setSuccess(`Đã lưu phiên bản ${data.version}. Cấu hình được dùng cho các lần đánh giá tiếp theo. Học kỳ đã có kết quả chỉ đổi khi được tính lại.`);
+      const stored = { ...configuration, name: configuration.name.trim(), settings: nextSettings, id: data.id, version: data.version };
+      setConfiguration(stored); setSavedConfiguration(stored); setConflict(false);
+      setSaved({ version: data.version, recalculation: data.recalculation ?? null });
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể lưu cấu hình."); }
     finally { setSaving(false); }
+  }
+
+  async function retryRecalculation() {
+    const previous = saved?.recalculation;
+    if (!saved || !previous?.termId || retrying) return;
+    setRetrying(true);
+    let next: WarningRecalculation;
+    try {
+      const response = await apiFetch(`/api/v1/academic-warnings/terms/${previous.termId}/retry`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmGradesFinalized: false }),
+      });
+      next = recalculationAfterRetry(previous, { ok: response.ok, body: await response.json() });
+    } catch (failure) {
+      next = recalculationAfterRetry(previous, { ok: false, body: { error: { message: failure instanceof Error ? failure.message : undefined } } });
+    }
+    // Ignored when the thresholds were edited in the meantime.
+    setSaved(current => current?.version === saved.version ? { version: saved.version, recalculation: next } : current);
+    setRetrying(false);
   }
 
   if (status !== "loading" && status !== "idle" && !permitted) return <ForbiddenState title="Không có quyền cấu hình chính sách" description="Chức năng này dành cho người được cấp quyền quản lý chính sách cảnh báo học tập." requiredPermission="academic_warning.policy.manage" />;
@@ -119,6 +138,7 @@ export default function EarlyWarningSettingsPage() {
     || configuration?.regulatory.cumulativeGpaByYear[0];
   const enabledSignals = configuration ? (Object.keys(signalFields) as OptionalField[]).filter(key => configuration.settings[key] !== null).length : 0;
   const conductAvailable = configuration ? conductSignalsAvailable(configuration.settings) : false;
+  const notice = saved ? savedNotice(saved.version, saved.recalculation) : null;
 
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
@@ -128,10 +148,10 @@ export default function EarlyWarningSettingsPage() {
       <Link href="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:text-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700"><ArrowLeft size={15} aria-hidden="true" />Về Cảnh báo học tập</Link>
     </header>
     <WarningRegulationDocument />
-    {error && <div id="configuration-error" role="alert" className="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{error}
+    {error && <div id="configuration-error" {...{ [UNSAVED_ALLOWED]: "" }} role="alert" className="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{error}
       {(!configuration || conflict) && <button type="button" onClick={() => setRetry(value => value + 1)} className="ml-2 min-h-9 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">{conflict ? "Tải bản mới và bỏ thay đổi đang nhập" : "Thử tải lại"}</button>}
     </div>}
-    {configuration && <form onSubmit={save} noValidate>
+    {configuration && <form ref={formRef} {...{ [UNSAVED_ALLOWED]: "" }} onSubmit={save} noValidate>
       <fieldset disabled={saving} className="min-w-0">
         <legend className="sr-only">Cấu hình ngưỡng hỗ trợ sớm</legend>
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
@@ -177,16 +197,18 @@ export default function EarlyWarningSettingsPage() {
           <WarningPolicyReference regulatory={configuration.regulatory} />
         </div>
       </fieldset>
-      {success && <div role="status" className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800"><Check size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><div>{success}<Link href="/reports" className="ml-1 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Mở Cảnh báo học tập</Link>
-        {can("academic_warning.calculate") && <div className="mt-2"><button type="button" onClick={() => { setOutcome(null); setRecalculating(true); }} className="min-h-11 rounded-lg border border-emerald-300 bg-white px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700">Tính lại cảnh báo</button></div>}
-        {outcome && <p className={`mt-2 ${outcome.failed ? "text-amber-900" : ""}`}>{outcome.message}</p>}
-      </div></div>}
-      <div className="sticky bottom-0 z-10 mt-6 flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-4 shadow-[0_-4px_16px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:rounded-t-xl">
-        <div><p className={`text-xs font-medium ${invalid || error ? "text-red-700" : "text-slate-800"}`} aria-live="polite">{saving ? "Đang lưu cấu hình…" : error ? "Cấu hình chưa được lưu" : invalid ? "Cần kiểm tra các ô được đánh dấu" : dirty ? "Có thay đổi chưa lưu" : `Đang sử dụng phiên bản ${configuration.version}`}{error && <a href="#configuration-error" className="ml-2 inline-flex min-h-8 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Xem lỗi</a>}</p><p className="mt-1 text-xs leading-5 text-slate-500">Lưu tạo phiên bản mới. Kết quả đánh giá đã lưu chỉ cập nhật khi tính lại.</p></div>
-        <div className="flex shrink-0 gap-2"><button type="button" onClick={discard} disabled={!dirty || saving} className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700 disabled:cursor-default disabled:opacity-40">Hủy thay đổi</button><button type="submit" disabled={!dirty || invalid || saving} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-lime-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"><Save size={16} aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cấu hình"}</button></div>
+      <div className="sticky bottom-0 z-10 mt-6">
+        {notice && <div role="status" className={`mb-2 flex items-start gap-2 rounded-xl border p-4 text-sm leading-6 ${notice.problem ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
+          {notice.problem ? <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0" /> : <Check size={18} aria-hidden="true" className="mt-0.5 shrink-0" />}
+          <div>{notice.message}<Link href="/reports" className="ml-1 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700">Mở Cảnh báo học tập</Link>
+            {notice.retryTermId && can("academic_warning.calculate") && <div className="mt-2"><button type="button" disabled={retrying} onClick={() => void retryRecalculation()} className="min-h-11 rounded-lg border border-amber-300 bg-white px-4 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700 disabled:cursor-wait disabled:opacity-60">{retrying ? "Đang tính lại…" : "Thử lại"}</button></div>}
+          </div>
+        </div>}
+        <div className="flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-4 shadow-[0_-4px_16px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between sm:rounded-t-xl">
+          <div><p className={`text-xs font-medium ${invalid || error ? "text-red-700" : "text-slate-800"}`} aria-live="polite">{saving ? "Đang lưu và tính lại cảnh báo…" : error ? "Cấu hình chưa được lưu" : invalid ? "Cần kiểm tra các ô được đánh dấu" : dirty ? "Có thay đổi chưa lưu · lưu hoặc hủy để dùng phần còn lại" : `Đang sử dụng phiên bản ${configuration.version}`}{error && <a href="#configuration-error" className="ml-2 inline-flex min-h-8 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Xem lỗi</a>}</p><p className="mt-1 text-xs leading-5 text-slate-500">Lưu tạo phiên bản mới và tính lại cảnh báo của học kỳ chính đã chốt điểm gần nhất.</p></div>
+          <div className="flex shrink-0 gap-2"><button type="button" onClick={discard} disabled={!dirty || saving} className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700 disabled:cursor-default disabled:opacity-40">Hủy thay đổi</button><button type="submit" disabled={!dirty || invalid || saving} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-lime-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"><Save size={16} aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cấu hình"}</button></div>
+        </div>
       </div>
     </form>}
-    {/* Outside the thresholds form: the dialog has a form of its own. */}
-    {recalculating && <RunWarningDialog onClose={() => setRecalculating(false)} onDone={setOutcome} />}
   </div>;
 }

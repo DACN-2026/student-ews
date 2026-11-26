@@ -63,6 +63,16 @@ export function pastMainTermsWithGradeData(
     .sort(compareAcademicTerms);
 }
 
+/** The newest finalized main term that is already over: not the current one, nor any after it. */
+export function latestFinalizedPastMainTerm<T extends WarningReconciliationTerm & { gradesFinalizedAt: Date | string | null }>(terms: T[]) {
+  // The current term may be a summer one, so it is looked up among all terms.
+  const current = terms.find((term) => term.isCurrent);
+  return terms
+    .filter((term) => isMainTermReadyForAutomaticWarning(term) && !term.isCurrent && (!current || compareAcademicTerms(term, current) < 0))
+    .sort(compareAcademicTerms)
+    .at(-1) ?? null;
+}
+
 export function isMainTermReadyForAutomaticWarning(term: {
   isSummer: boolean;
   gradesFinalizedAt: Date | string | null;
@@ -312,6 +322,22 @@ export class AcademicWarningAutomationService {
       status: failed ? (completed || skipped ? "partial_failure" : "failed") : "completed",
       results,
     };
+  }
+
+  /** The term newly saved thresholds are applied to: the latest result people look at. Older terms keep theirs. */
+  static async latestFinalizedMainTerm() {
+    const [terms, years] = await Promise.all([
+      prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+      prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
+    ]);
+    const yearCodeById = new Map(years.map((year) => [year.id, year.sYearCode]));
+    const term = latestFinalizedPastMainTerm(terms.map((item) => ({
+      ...item,
+      academicYearCode: yearCodeById.get(item.academicYearId) || "",
+      termOrder: item.sTermOrder,
+      isSummer: item.sIsSummer,
+    })));
+    return term ? { id: term.id, label: `${term.sTermCode} (${term.academicYearCode})` } : null;
   }
 
   /**

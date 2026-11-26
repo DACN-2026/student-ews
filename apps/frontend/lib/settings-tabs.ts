@@ -4,11 +4,10 @@ type Can = (permission: string) => boolean;
 const TABS = [
   { id: "data", label: "Dữ liệu từ nguồn", permissions: ["data.sync"] },
   { id: "warning", label: "Cấu hình cảnh báo", permissions: ["academic_warning.policy.manage"] },
-  { id: "evaluation", label: "Đánh giá", permissions: ["academic_warning.calculate", "graduation.evaluate"] },
 ];
 
 export const SETTINGS_PERMISSIONS = TABS.flatMap((tab) => tab.permissions);
-export const EVALUATION_TAB_HREF = "/settings?tab=evaluation";
+export const DATA_TAB_HREF = "/settings?tab=data";
 export const WARNING_TAB_HREF = "/settings?tab=warning";
 
 export const settingsTabs = (can: Can) =>
