@@ -6,6 +6,9 @@ export type SourceEndpoint = typeof SOURCE_ENDPOINTS[number];
 export type SourceCall = (endpoint: SourceEndpoint, body: Record<string, string>) => Promise<unknown>;
 export type SourceConfig = { baseUrl: string; apiKey: string; retryDelayMs?: number };
 
+/** The source answers 404 for a class code it does not know. It publishes no list of classes. */
+export const NO_SUCH_CLASS = Symbol("no such class");
+
 const DEFAULT_BASE_URL = "https://quan-ly-dao-tao-api.nguyentronghieu.io.vn/api/v1";
 
 /** The key is read from the environment only; it is never discovered elsewhere. */
@@ -24,6 +27,7 @@ export function createSourceCall(config: SourceConfig, fetchImpl: typeof fetch =
       try {
         const response = await fetchImpl(`${config.baseUrl}/${endpoint}`, { method: "POST",
           headers: { "Content-Type": "application/json", "X-API-KEY": config.apiKey }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+        if (response.status === 404 && endpoint === "LayDanhSachSinhVienTheoLop") return NO_SUCH_CLASS;
         if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
         const payload = await response.json() as { ok?: boolean; body?: unknown } | null;
         if (!payload || payload.ok !== true) throw new Error("the source reported an unsuccessful result");

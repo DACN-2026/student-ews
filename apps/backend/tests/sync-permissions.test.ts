@@ -5,7 +5,7 @@ import { requiredPermission } from "../lib/auth/api-permissions";
 
 test("only data.sync may reach sync endpoints; the freshness line is open to signed-in users", () => {
   assert.equal(requiredPermission("/api/v1/sync/status", "GET"), null);
-  for (const [path, method] of [["/api/v1/sync/runs", "GET"], ["/api/v1/sync/runs", "POST"], ["/api/v1/sync/classes", "PUT"], ["/api/v1/sync/status", "POST"]] as const) {
+  for (const [path, method] of [["/api/v1/sync/runs", "GET"], ["/api/v1/sync/runs", "POST"], ["/api/v1/sync/status", "POST"]] as const) {
     assert.equal(requiredPermission(path, method), "data.sync", `${method} ${path}`);
   }
 });

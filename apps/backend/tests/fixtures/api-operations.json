@@ -68,7 +68,6 @@
   "GET /students/{param}/grades/summary",
   "GET /students/{param}/registrations",
   "GET /students/{param}/training-progress",
-  "GET /sync/classes",
   "GET /sync/runs",
   "GET /sync/runs/{param}",
   "GET /sync/runs/{param}/changes",
@@ -138,6 +137,5 @@
   "PUT /academic-warnings/actions/{param}",
   "PUT /rbac/roles/{param}/permissions",
   "PUT /rbac/users/{param}",
-  "PUT /sync/classes",
   "PUT /training-progress/plans/{param}"
 ]

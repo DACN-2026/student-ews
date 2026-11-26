@@ -8,11 +8,10 @@ export type EmptiedRow = { table: string; owners: number };
 export type SyncRecalculation = { step: string; ok: boolean; message?: string };
 export type SyncRun = {
   id: string; mode: SyncMode; status: SyncStatus; actorName: string | null; startedAt: string; completedAt: string | null; error: string | null;
-  summary: { progress?: string; changes?: number; counts?: Record<string, SyncCounts>; shrinking?: ShrinkRow[]; emptiedClasses?: string[]; emptied?: EmptiedRow[]; unconfirmedRemovals?: number; applied?: boolean; recalculation?: SyncRecalculation[] };
+  summary: { progress?: string; changes?: number; counts?: Record<string, SyncCounts>; shrinking?: ShrinkRow[]; emptiedClasses?: string[]; emptied?: EmptiedRow[]; unconfirmedRemovals?: number; applied?: boolean; newClasses?: string[]; recalculation?: SyncRecalculation[] };
 };
 export type SyncChange = { id: string; tableName: string; naturalKey: string; action: SyncAction; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 export type SyncStatusSummary = { lastCompletedAt: string | null; running: boolean; recalculationPending: boolean };
-export type SyncClass = { classCode: string; isActive: boolean };
 
 export const SYNC_TABLE_LABELS: Record<string, string> = {
   cohorts: "Khoá", classes: "Lớp", students: "Sinh viên", trainingPrograms: "Chương trình đào tạo", courses: "Học phần",
@@ -53,6 +52,8 @@ export function freshnessLabel(lastCompletedAt: string | null, recalculationPend
 
 export const tableLabel = (table: string) => SYNC_TABLE_LABELS[table] || table;
 export const shrinkMessage = (rows: ShrinkRow[]) => rows.map(row => `${tableLabel(row.table)}: ${row.before} → ${row.after}`).join("; ");
+
+export const newClassesMessage = (codes: string[]) => `Lớp mới: ${codes.join(", ")}`;
 
 const OWNER_LABELS: Record<string, string> = { studentCourseOfferings: "lượt sinh viên – học kỳ", studentConductRecords: "lượt lớp – học kỳ" };
 /** Students or classes that held rows and now get none from the source. */

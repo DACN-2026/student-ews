@@ -1,5 +1,5 @@
 import { sourceAcademicPeriod } from "../source-academic-period.cjs";
-import type { SourceCall } from "./source-client";
+import { NO_SUCH_CLASS, type SourceCall } from "./source-client";
 import { clean, validYear } from "./values";
 
 export type SourceRecord = Record<string, unknown>;
@@ -13,6 +13,8 @@ export type SourceData = {
   conductRows: Array<{ yearCode: string; termCode: string; classCode: string; record: SourceRecord }>;
   decisions: SourceRecord[];
   feePolicies: SourceRecord[];
+  /** Classes found by discovery that were not recorded before. */
+  newClasses?: string[];
 };
 
 export async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>) {
@@ -48,14 +50,63 @@ export function deduplicateCurricula(curricula: SourceRecord[]) {
   return [...byProgramAndCode.values()];
 }
 
-/** Reads everything from the source before anything is compared or written. */
-export async function fetchSourceData(call: SourceCall, classCodes: string[], onProgress: (message: string) => void = () => {}): Promise<SourceData> {
+const CLASS_CODE = /^([A-Z]*K)(\d{2})([A-Z])$/;
+const LETTERS = ["A", "B", "C", "D", "E", "F"];
+
+/** Class codes worth asking for: other letters of the recorded cohorts and of the cohort after the newest one. */
+export function candidateClassCodes(known: string[]) {
+  const cohorts = new Map<string, Set<number>>();
+  for (const code of known) {
+    const match = CLASS_CODE.exec(code);
+    if (!match) continue;
+    cohorts.set(match[1], (cohorts.get(match[1]) ?? new Set<number>()).add(Number(match[2])));
+  }
+  const taken = new Set(known);
+  return [...cohorts].flatMap(([prefix, numbers]) => [...numbers, Math.max(...numbers) + 1].sort((a, b) => a - b)
+    .flatMap(number => LETTERS.map(letter => `${prefix}${String(number).padStart(2, "0")}${letter}`)))
+    .filter(code => !taken.has(code));
+}
+
+async function classStudents(call: SourceCall, classCode: string) {
+  const students = await call("LayDanhSachSinhVienTheoLop", { Id: classCode });
+  if (students === NO_SUCH_CLASS) return null;
+  if (!Array.isArray(students)) throw new Error(`Student answer for ${classCode} is not a list`);
+  return students as SourceRecord[];
+}
+
+/** Asks for candidate codes until a round finds nothing: a newly found cohort opens the next one. */
+async function discoverClasses(call: SourceCall, recorded: string[]) {
+  const found: Array<{ classCode: string; students: SourceRecord[] }> = [];
+  const tried = new Set<string>();
+  for (;;) {
+    const round = candidateClassCodes([...recorded, ...found.map(item => item.classCode)]).filter(code => !tried.has(code));
+    round.forEach(code => tried.add(code));
+    const answers = await mapLimit(round, 5, async classCode => ({ classCode, students: await classStudents(call, classCode) }));
+    const fresh = answers.flatMap(({ classCode, students }) => students?.length ? [{ classCode, students }] : []);
+    if (!fresh.length) return found.sort((a, b) => a.classCode.localeCompare(b.classCode));
+    found.push(...fresh);
+  }
+}
+
+/** Reads everything from the source before anything is compared or written.
+ * With `discover` (every recorded class code) it also looks for classes not recorded yet. */
+export async function fetchSourceData(call: SourceCall, classCodes: string[], onProgress: (message: string) => void = () => {},
+  options: { discover?: string[] } = {}): Promise<SourceData> {
   onProgress(`Lấy sinh viên của ${classCodes.length} lớp`);
-  const classResults = await mapLimit(classCodes, 5, async classCode => {
-    const students = await call("LayDanhSachSinhVienTheoLop", { Id: classCode });
-    if (!Array.isArray(students)) throw new Error(`Student answer for ${classCode} is not a list`);
-    return { classCode, students: students as SourceRecord[] };
+  // A recorded class the source no longer knows is read as empty: the update then asks before removing its students.
+  const missing = new Set<string>();
+  const recordedResults = await mapLimit(classCodes, 5, async classCode => {
+    const students = await classStudents(call, classCode);
+    if (!students) missing.add(classCode);
+    return { classCode, students: students ?? [] };
   });
+  let discovered: typeof recordedResults = [];
+  if (options.discover) {
+    onProgress("Tìm lớp mới");
+    discovered = await discoverClasses(call, options.discover);
+  }
+  const classResults = [...recordedResults, ...discovered];
+  const readClasses = classResults.map(item => item.classCode).filter(code => !missing.has(code));
   const studentsByCode = new Map<string, SourceRecord>();
   for (const { classCode, students } of classResults) {
     for (const student of students) {
@@ -105,7 +156,7 @@ export async function fetchSourceData(call: SourceCall, classCodes: string[], on
   }
 
   const academicYears = [...new Set([...gradeRows.map(row => row.yearCode), ...curricula.map(row => clean(row.YearStudy)).filter(validYear)])].sort();
-  const requests = academicYears.flatMap(yearCode => ["HK01", "HK02", "HK03"].flatMap(termCode => classCodes.map(classCode => ({ yearCode, termCode, classCode }))));
+  const requests = academicYears.flatMap(yearCode => ["HK01", "HK02", "HK03"].flatMap(termCode => readClasses.map(classCode => ({ yearCode, termCode, classCode }))));
   onProgress(`Lấy điểm rèn luyện của ${requests.length} lượt lớp – học kỳ`);
   const conductRows = (await mapLimit(requests, 8, async request => {
     const body = await call("LayBangDiemRenLuyenTheoLop", { YearStudy: request.yearCode, TermId: request.termCode, Id: request.classCode }) as { resultDanhSach?: unknown } | null;
@@ -117,5 +168,6 @@ export async function fetchSourceData(call: SourceCall, classCodes: string[], on
   })).flat();
 
   return { classResults, students, programCodes, curricula, gradeRows, unscopedGradeRows, conductRows,
-    decisions: perStudent.flatMap(item => item.decisions), feePolicies: perStudent.flatMap(item => item.feePolicies) };
+    decisions: perStudent.flatMap(item => item.decisions), feePolicies: perStudent.flatMap(item => item.feePolicies),
+    ...(options.discover ? { newClasses: discovered.map(item => item.classCode) } : {}) };
 }

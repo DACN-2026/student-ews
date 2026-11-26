@@ -29,6 +29,8 @@ export type SyncDeps = {
   apply(plan: SyncPlan, runId: string): Promise<void>;
   recordChanges(plan: SyncPlan, runId: string): Promise<void>;
   recalculate(scope: RecalculationScope, actorId: string | null): Promise<RecalculationResult[]>;
+  /** Classes whose students were just stored are asked for by name from now on. */
+  rememberClasses(classCodes: string[]): Promise<void>;
 };
 
 /** A run reports in while it works; one silent this long and not ours was left by a stopped process. */
@@ -57,14 +59,16 @@ export function defaultDeps(): SyncDeps {
     },
     fetch: async progress => {
       const call = createSourceCall(sourceConfig(process.env));
-      const classes = await prisma.syncClass.findMany({ where: { isActive: true }, orderBy: { classCode: "asc" } });
+      const recorded = await prisma.syncClass.findMany({ orderBy: { classCode: "asc" } });
+      const classes = recorded.filter(item => item.isActive);
       if (!classes.length) throw new ApiError("Chưa cấu hình lớp nào để cập nhật.", "SYNC_NO_CLASSES", 422);
-      return fetchSourceData(call, classes.map(item => item.classCode), progress);
+      return fetchSourceData(call, classes.map(item => item.classCode), progress, { discover: recorded.map(item => item.classCode) });
     },
     plan: async data => planSync(await loadExisting(prisma), mapSource(data)),
     apply: (plan, runId) => applySync(prisma, plan, runId),
     recordChanges: (plan, runId) => recordChanges(prisma, plan, runId),
     recalculate: (scope, actorId) => recalculate(scope, actorId),
+    rememberClasses: async codes => { await prisma.syncClass.createMany({ data: codes.map(classCode => ({ classCode })), skipDuplicates: true }); },
   };
 }
 
@@ -131,6 +135,8 @@ export async function startSync(input: { actorId: string | null; mode: "preview"
     const data = await deps.fetch(message => { summary.progress = message; report(); });
     const plan = await deps.plan(data);
     delete summary.progress;
+    const newClasses = data.newClasses ?? [];
+    if (newClasses.length) summary.newClasses = newClasses;
     Object.assign(summary, { changes: plan.changes.length, counts: plan.counts, shrinking: plan.shrinking, emptiedClasses: plan.emptiedClasses, emptied: plan.emptied });
     let needsConfirmation = plan.shrinking.length > 0 || plan.emptiedClasses.length > 0 || plan.emptied.length > 0;
     if (needsConfirmation && input.confirmRunId) {
@@ -147,6 +153,7 @@ export async function startSync(input: { actorId: string | null; mode: "preview"
     await deps.apply(plan, run.id);
     summary.applied = true;
     await deps.runs.update(run.id, { summary: { ...summary, heartbeatAt: new Date().toISOString() } });
+    if (newClasses.length) await deps.rememberClasses(newClasses);
     return recalculateInto(summary, recalculationScope(plan.changes), input.actorId, deps);
   });
   return { runId: run.id, done };
@@ -215,21 +222,4 @@ export async function listChanges(runId: string, filter: { table?: string | null
 export async function pendingConfirmationId() {
   const latest = await prisma.syncRun.findFirst({ where: { mode: "apply" }, orderBy: { startedAt: "desc" }, select: { id: true, status: true } });
   return latest?.status === "needs_confirmation" ? latest.id : null;
-}
-
-export const listClasses = () => prisma.syncClass.findMany({ orderBy: { classCode: "asc" }, select: { classCode: true, isActive: true } });
-
-/** Classes are switched on and off, never removed: the list records what the update has ever read. */
-export async function saveClasses(classes: Array<{ classCode: string; isActive: boolean }>) {
-  await prisma.$transaction(classes.map(item => prisma.syncClass.upsert({ where: { classCode: item.classCode }, create: item, update: { isActive: item.isActive } })));
-  return listClasses();
-}
-
-export function parseSyncClasses(body: unknown) {
-  const classes = (body as { classes?: unknown } | null)?.classes;
-  if (!Array.isArray(classes) || !classes.length || classes.some(item => !item || typeof item.classCode !== "string" || !/^[A-Z0-9]{3,16}$/.test(item.classCode)
-    || !/K\d{2}/.test(item.classCode) || typeof item.isActive !== "boolean") || !classes.some(item => item.isActive)) {
-    throw new ApiError("Danh sách lớp không hợp lệ: mã lớp gồm chữ in và số, có khoá (ví dụ ITK50A), và cần ít nhất một lớp đang bật.", "INVALID_REQUEST", 422);
-  }
-  return classes.map(item => ({ classCode: item.classCode as string, isActive: item.isActive as boolean }));
 }

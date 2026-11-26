@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { latestPerScope, recalculate, recalculationScope, termsToRecalculate, type RecalculationSteps } from "../lib/sync/recalculate";
-import { markStaleRuns, parseSyncClasses, retryRecalculation, startSync, type SyncDeps, type SyncRunRow } from "../lib/sync/sync-service";
+import { markStaleRuns, retryRecalculation, startSync, type SyncDeps, type SyncRunRow } from "../lib/sync/sync-service";
 import { historyRows } from "../lib/sync/apply";
 import type { Change } from "../lib/sync/diff";
 import type { SyncPlan } from "../lib/sync/plan-sync";
@@ -12,7 +12,7 @@ const plan = (changes: Change[], over: Partial<SyncPlan> = {}) => ({ changes, co
 
 function harness(options: { plan?: SyncPlan; fetchError?: Error; stepsOk?: boolean; hold?: Promise<void> } = {}) {
   const runs: SyncRunRow[] = [];
-  const calls = { apply: 0, record: 0, recalculate: 0 };
+  const calls = { apply: 0, record: 0, recalculate: 0, remembered: [] as string[][] };
   const recorded = new Map<string, Change[]>();
   const deps: SyncDeps = {
     runs: {
@@ -40,6 +40,7 @@ function harness(options: { plan?: SyncPlan; fetchError?: Error; stepsOk?: boole
     apply: async () => { calls.apply++; },
     recordChanges: async (stored, id) => { calls.record++; recorded.set(id, stored.changes); },
     recalculate: async () => { calls.recalculate++; return [{ step: "warnings", ok: options.stepsOk !== false }]; },
+    rememberClasses: async codes => { calls.remembered.push(codes); },
   };
   return { deps, runs, calls };
 }
@@ -174,13 +175,6 @@ test("a new row names its term through its references, in the plan and in the st
   assert.deepEqual(recalculationScope([{ table: "studentTermSummaries", key: stored.naturalKey, after: stored.after as Record<string, unknown> }]).terms, ["2025-2026|HK01"]);
 });
 
-test("only a complete list of valid classes with one of them active is accepted", () => {
-  assert.deepEqual(parseSyncClasses({ classes: [{ classCode: "ITK50A", isActive: true, extra: 1 }] }), [{ classCode: "ITK50A", isActive: true }]);
-  for (const classes of [[], [{ classCode: "itk50a", isActive: true }], [{ classCode: "ABCDEF", isActive: true }], [{ classCode: "ITK50A", isActive: false }], [{ classCode: "ITK50A" }]]) {
-    assert.throws(() => parseSyncClasses({ classes }), (error: { code?: string }) => error.code === "INVALID_REQUEST");
-  }
-});
-
 test("warnings are recalculated from the earliest affected finalized main term", () => {
   const scope = recalculationScope([change("studentCourseGrades", "SV|2025-2026|HK02|C|U|")]);
   assert.deepEqual(scope, { terms: ["2025-2026|HK02"], any: true });
@@ -210,4 +204,22 @@ test("each graduation scope keeps its own latest evaluation", () => {
   const row = (id: string, targetType: string, specialization: string | null) => ({ id, cohortId: "K47", trainingProgramId: "P", targetType, specialization });
   const rows = [row("new-final", "final_year", null), row("overdue", "overdue", null), row("branch", "final_year", "PM"), row("old-final", "final_year", null)];
   assert.deepEqual(latestPerScope(rows).map(item => item.id).sort(), ["branch", "new-final", "overdue"]);
+});
+
+test("new classes are remembered only once their students are stored", async () => {
+  const { deps, runs, calls } = harness({ plan: plan([change("students", "A")], { emptiedClasses: ["ITK46A"] }) });
+  deps.fetch = async () => ({ newClasses: ["ITK50A"] }) as SourceData;
+  await run(deps, { actorId: null, mode: "preview" });
+  const waiting = await run(deps, { actorId: null, mode: "apply" });
+  assert.deepEqual([runs[1].status, calls.remembered], ["needs_confirmation", []]);
+  assert.deepEqual((runs[0].summary as { newClasses: string[] }).newClasses, ["ITK50A"]);
+  await run(deps, { actorId: null, mode: "apply", confirmRunId: waiting });
+  assert.deepEqual([runs[2].status, calls.remembered], ["completed", [["ITK50A"]]]);
+});
+
+test("an update that finds no new class records none", async () => {
+  const { deps, runs, calls } = harness();
+  deps.fetch = async () => ({ newClasses: [] as string[] }) as SourceData;
+  await run(deps, { actorId: null, mode: "apply" });
+  assert.deepEqual([calls.remembered, "newClasses" in (runs[0].summary as object)], [[], false]);
 });

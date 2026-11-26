@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
 import {
-  changedFields, countsSummary, DATA_UPDATED_EVENT, emptiedMessage, formatSyncTime, RECALCULATION_STEP_LABELS, shrinkMessage, syncStatusLabel,
-  SYNC_ACTION_LABELS, tableLabel, type SyncChange, type SyncClass, type SyncMode, type SyncRun, type SyncStatus,
+  changedFields, countsSummary, DATA_UPDATED_EVENT, emptiedMessage, formatSyncTime, newClassesMessage, RECALCULATION_STEP_LABELS, shrinkMessage, syncStatusLabel,
+  SYNC_ACTION_LABELS, tableLabel, type SyncChange, type SyncMode, type SyncRun, type SyncStatus,
 } from "@/lib/data-sync";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { LoadingIndicator } from "@/components/ui/LoadingState";
@@ -71,58 +71,6 @@ function RunChanges({ run }: { run: SyncRun }) {
       </div>
     </>}
   </div>;
-}
-
-function ClassList({ disabled }: { disabled: boolean }) {
-  const [saved, setSaved] = useState<SyncClass[] | null>(null);
-  const [classes, setClasses] = useState<SyncClass[]>([]);
-  const [code, setCode] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void read<SyncClass[]>("/api/v1/sync/classes", controller.signal).then(data => { setSaved(data); setClasses(data); })
-      .catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
-    return () => controller.abort();
-  }, []);
-
-  const dirty = saved !== null && JSON.stringify(saved) !== JSON.stringify(classes);
-  function add(event: React.FormEvent) {
-    event.preventDefault();
-    const value = code.trim().toUpperCase();
-    if (!/^[A-Z0-9]{3,16}$/.test(value) || !/K\d{2}/.test(value)) { setError("Mã lớp gồm chữ và số, có khoá, ví dụ ITK50A."); return; }
-    if (classes.some(item => item.classCode === value)) { setError(`Lớp ${value} đã có trong danh sách.`); return; }
-    setClasses([...classes, { classCode: value, isActive: true }].sort((a, b) => a.classCode.localeCompare(b.classCode)));
-    setCode(""); setError(""); setNotice("");
-  }
-  async function save() {
-    setSaving(true); setError(""); setNotice("");
-    try {
-      const data = await readApiJson<SyncClass[]>(await apiFetch("/api/v1/sync/classes", json({ classes }, "PUT")));
-      setSaved(data); setClasses(data); setNotice("Đã lưu. Danh sách được dùng từ lần cập nhật tiếp theo.");
-    } catch (failure) { setError(message(failure)); }
-    finally { setSaving(false); }
-  }
-
-  return <section className={`${sectionClass} space-y-3 p-5 sm:p-6`} aria-labelledby="sync-classes-title">
-    <div><h2 id="sync-classes-title" className="font-semibold text-slate-900">Lớp lấy từ nguồn</h2>
-      <p className="mt-1.5 text-xs leading-5 text-slate-600">Cập nhật chỉ lấy sinh viên của các lớp được chọn. Bỏ chọn một lớp thì sinh viên lớp đó bị gỡ ở lần cập nhật sau và hệ thống sẽ hỏi xác nhận trước.</p></div>
-    {saved === null && !error ? <LoadingIndicator label="Đang tải danh sách lớp…" /> : <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-      {classes.map(item => <li key={item.classCode}><label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-800">
-        <input type="checkbox" checked={item.isActive} disabled={saving || disabled} className="size-4 accent-lime-700"
-          onChange={event => { setClasses(classes.map(row => row.classCode === item.classCode ? { ...row, isActive: event.target.checked } : row)); setNotice(""); }} />{item.classCode}</label></li>)}
-    </ul>}
-    <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-      <label className="text-xs font-semibold text-slate-700">Thêm lớp
-        <input value={code} onChange={event => setCode(event.target.value)} maxLength={16} placeholder="ITK50A" className="mt-1.5 block min-h-11 w-40 rounded-lg border border-slate-300 px-3 text-sm font-normal uppercase" /></label>
-      <button type="submit" className={secondaryButton} disabled={!code.trim() || saving || disabled}>Thêm</button>
-      <button type="button" className={primaryButton} onClick={save} disabled={!dirty || saving || disabled || !classes.some(item => item.isActive)}>{saving ? "Đang lưu…" : "Lưu danh sách lớp"}</button>
-    </form>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-  </section>;
 }
 
 export default function DataSyncPanel() {
@@ -221,11 +169,10 @@ export default function DataSyncPanel() {
       </div>}
       {open && <div className="space-y-3 border-t border-slate-100 pt-3">
         <h3 className="text-sm font-semibold text-slate-900">Thay đổi của lượt {formatSyncTime(open.startedAt)} {open.mode === "preview" || open.status === "needs_confirmation" ? "(chưa ghi)" : ""}</h3>
+        {Boolean(open.summary.newClasses?.length) && <p className="text-sm font-semibold text-lime-800">{newClassesMessage(open.summary.newClasses!)}</p>}
         {open.status === "running" ? <p className="text-sm text-slate-600">Danh sách có sau khi lượt này kết thúc.</p> : <RunChanges key={open.id} run={open} />}
       </div>}
     </section>
-
-    <ClassList disabled={Boolean(running)} />
 
     <ConfirmDialog isOpen={Boolean(confirming)} onClose={() => setConfirming(null)} onConfirm={() => confirming && start("apply", confirming.id)} loading={starting} isDangerous
       title="Xác nhận cập nhật dữ liệu" confirmText="Cập nhật"

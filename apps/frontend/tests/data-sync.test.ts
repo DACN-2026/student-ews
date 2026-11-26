@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { settingsTabs } from "../lib/settings-tabs";
 import fs from "node:fs";
 import test from "node:test";
-import { changedFields, countsSummary, emptiedMessage, freshnessLabel, shrinkMessage, syncStatusLabel, SYNC_TABLE_LABELS } from "../lib/data-sync";
+import { changedFields, countsSummary, emptiedMessage, freshnessLabel, newClassesMessage, shrinkMessage, syncStatusLabel, SYNC_TABLE_LABELS } from "../lib/data-sync";
 
 test("sync states and freshness read in Vietnamese", () => {
   assert.deepEqual((["running", "completed", "failed", "needs_confirmation", "recalculation_failed"] as const).map(status => syncStatusLabel(status)),
@@ -23,6 +23,13 @@ test("confirming names the run that was reviewed", () => {
   const panel = fs.readFileSync("components/settings/DataSyncPanel.tsx", "utf8");
   assert.match(panel, /confirmRunId/);
   assert.doesNotMatch(panel, /confirmShrink/);
+});
+
+test("classes come from the source: nothing to pick, and new ones are named", () => {
+  const panel = fs.readFileSync("components/settings/DataSyncPanel.tsx", "utf8");
+  assert.doesNotMatch(panel, /sync\/classes|ClassList|type="checkbox"/);
+  assert.match(panel, /newClassesMessage\(open\.summary\.newClasses!?\)/);
+  assert.equal(newClassesMessage(["ITK50A", "ITK50B"]), "Lớp mới: ITK50A, ITK50B");
 });
 
 test("every synced table has a name and counts leave out what did not happen", () => {
