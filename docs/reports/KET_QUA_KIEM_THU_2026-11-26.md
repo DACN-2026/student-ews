@@ -219,7 +219,28 @@ Việc người vận hành cần làm trên CSDL thật: trong thư mục gốc
 | Khởi động lại máy chủ khi đang chạy | Trong 2 phút đầu lượt dở vẫn giữ chỗ (409), sau đó thành "Thất bại" và chạy lại được |
 | API | Chưa đăng nhập 401; mã lượt sai 400; không có 404; chế độ hoặc danh sách lớp sai 422; cố vấn gọi 403 |
 | Giao diện | [Panel](evidence-qa-20261126/dot1b-panel.jpg), [đang chạy](evidence-qa-20261126/dot1b-running.jpg), [chờ xác nhận](evidence-qa-20261126/dot1b-needs-confirmation.jpg), [thay đổi](evidence-qa-20261126/dot1b-history-changes.jpg), [điện thoại](evidence-qa-20261126/dot1b-mobile.jpg), [quyền](evidence-qa-20261126/dot1b-rbac.jpg). Tắt một lớp thì hệ thống hỏi trước khi gỡ. Cố vấn chỉ thấy dòng "Dữ liệu cập nhật lúc …", không có nút và không có mục Cấu hình |
-| Test | Backend 503 (502 đạt, 1 bỏ qua), frontend 77/77, typecheck đạt |
+| Test | Backend 507 (506 đạt, 1 bỏ qua), frontend 79/79, typecheck đạt (sau khi sửa theo rà soát) |
+
+**Rà soát độc lập và sửa**
+
+Không có lỗi nghiêm trọng; bốn lỗi quan trọng đã sửa, mỗi lỗi có test:
+
+1. Nguồn trả rỗng cho riêng một sinh viên hoặc một lớp – học kỳ thì dữ liệu của họ bị xoá mà không hỏi. Nay dừng chờ xác nhận.
+2. Xác nhận cập nhật bỏ qua mọi kiểm tra ở lần lấy nguồn mới. Nay xác nhận chỉ cho phép gỡ đúng những dòng đã xem; có thêm dòng thì hỏi lại.
+3. Bấm "Chạy lại tính toán" hai lần cùng lúc thì tính hai lượt song song. Nay chỉ một lượt được nhận.
+4. Tính lại tốt nghiệp chỉ làm mới một đợt cho mỗi khóa – chương trình. Nay làm mới theo từng chuyên ngành và đối tượng xét.
+
+Kiểm lại trên bản sao: tắt một lớp thì chờ xác nhận và chưa ghi gì; xác nhận thì gỡ 57 sinh viên; bật lại thì khôi phục đủ số dòng, mã nội bộ sinh viên và ngày chốt điểm không đổi; chạy thêm lần nữa 0 thay đổi. Giao diện sau sửa chưa chụp lại.
+
+Còn lại (mức nhỏ, chưa sửa):
+
+- Lượt chạy bị coi là đã chết sau 2 phút im lặng vẫn có thể ghi đè trạng thái nếu thực ra còn sống.
+- Máy chủ dừng đúng lúc vừa ghi xong dữ liệu thì lượt bị ghi "Thất bại" và không có nút tính lại.
+- Hai dòng miễn giảm trùng mã của một sinh viên thì chỉ giữ dòng sau.
+- Đợt cảnh báo đang chạy dở được tính là đạt ở bước tính lại.
+- Dòng "Đang cập nhật dữ liệu…" hiện cả khi chỉ xem trước; lượt xem trước không báo trước việc bảng sẽ co lại.
+- Lịch sử thay đổi chứa dữ liệu cá nhân và chưa có hạn lưu.
+- Tên loại quyết định lấy theo dòng đầu tiên của nguồn nên có thể đổi khi danh sách lớp đổi.
 
 **Cần quyết định trước khi cập nhật CSDL thật:** theo đúng nguồn thì 521 sinh viên K47–K49 mất hai học phần tốt nghiệp (18 TC) khỏi chương trình khi xét tốt nghiệp, dù tài liệu của Trường có khối này (mục 3 của báo cáo lần đầu).
 
