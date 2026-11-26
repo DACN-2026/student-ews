@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     return jsonResponse({ items: advisors, total: advisors.length });
   } catch (err) {
     console.error("List advisors error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
+    return errorResponse("Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại.", "INTERNAL_ERROR", 500);
   }
 }
 
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     if (!auth.authorized) return auth.response;
     const body = await readJsonObject<{ userId?: string; classId?: string; academicTermId?: string }>(req);
     if (!body.userId || !body.classId || !body.academicTermId) {
-      return errorResponse("userId, classId and academicTermId are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn người dùng, lớp và học kỳ.", "INVALID_REQUEST", 400);
     }
     const assignment = await RbacService.assignAdvisor({
       userId: body.userId,

@@ -10,6 +10,6 @@ export async function GET(request: Request) {
     return jsonResponse({ items: roles, total: roles.length });
   } catch (err) {
     console.error("List roles error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
+    return errorResponse("Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại.", "INTERNAL_ERROR", 500);
   }
 }

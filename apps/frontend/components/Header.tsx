@@ -87,7 +87,7 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
           </div>
 
           <div
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-400 flex items-center justify-center text-white text-xs font-bold shadow-xs flex-shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-800 flex items-center justify-center text-white text-xs font-bold shadow-xs flex-shrink-0"
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
           >
             {userInfo.name.split(" ").pop()?.charAt(0) || "U"}

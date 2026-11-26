@@ -11,14 +11,14 @@ export async function POST(req: NextRequest) {
     const { username, password } = body;
 
     if (typeof username !== "string" || typeof password !== "string" || !username.trim() || !password) {
-      return errorResponse("Username and password are required", "INVALID_REQUEST", 400);
+      return errorResponse("Vui lòng nhập tên đăng nhập và mật khẩu.", "INVALID_REQUEST", 400);
     }
 
     const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const key = loginAttemptKey(forwardedFor || "unknown", username);
     const limit = checkLoginAttempt(key);
     if (!limit.allowed) {
-      const response = errorResponse("Too many failed login attempts", "RATE_LIMITED", 429);
+      const response = errorResponse("Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.", "RATE_LIMITED", 429);
       response.headers.set("Retry-After", String(limit.retryAfterSeconds));
       return response;
     }
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const result = await AuthService.login(username, password);
     if (!result) {
       recordLoginFailure(key);
-      return errorResponse("Invalid credentials or inactive account", "INVALID_CREDENTIALS", 401);
+      return errorResponse("Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khoá.", "INVALID_CREDENTIALS", 401);
     }
 
     clearLoginFailures(key);

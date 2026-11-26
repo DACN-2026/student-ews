@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { apiFetch, setApiCacheScope } from "@/lib/api-client";
+import { apiFetch, setApiCacheScope, networkFetch } from "@/lib/api-client";
 
 export type Role =
   | "SYSTEM_ADMIN"
@@ -160,10 +160,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   async login(param) {
     setApiCacheScope("");
     set({ status: "loading" });
-    const res = await fetch("/api/v1/auth/login", {
+    const res = await networkFetch("/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(param),
+    }).catch((error: unknown) => {
+      set({ status: "anonymous", isAuthenticated: false });
+      throw error;
     });
     if (!res.ok) {
       set({ status: "anonymous", isAuthenticated: false });

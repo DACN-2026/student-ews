@@ -22,7 +22,7 @@ const WarningAssessmentListModal = dynamic(() => import("@/components/warnings/W
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import type { WarningHistoryEvent } from "@/lib/warning-history";
-import { INTERVENTION_STATUS_LABELS } from "@/lib/intervention-workflow";
+import { INTERVENTION_STATUS_LABELS, type WarningBusinessStatus } from "@/lib/intervention-workflow";
 
 // ────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -30,7 +30,6 @@ import { INTERVENTION_STATUS_LABELS } from "@/lib/intervention-workflow";
 
 type ReportTab = "overview" | "queue" | "history";
 
-type WarningBusinessStatus = "NORMAL" | "PARTIAL_NO_RISK" | "MONITORING" | "HIGH_RISK" | "VERIFY_REQUIRED" | "INSUFFICIENT_DATA" | "NOT_APPLICABLE";
 type InterventionStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "ESCALATED" | "REOPENED";
 
 interface InterventionCaseItem {
@@ -74,6 +73,7 @@ interface InterventionSummary {
   academicTermId: string | null;
   allPeriods: { total: number; studentCount: number; otherPeriodCases: number; otherPeriodStudents: number; unlinkedCases: number };
   history: { total: number; studentCount: number; resolved: number; unlinkedCases: number };
+  closable: number;
   open: number;
   inProgress: number;
   resolved: number;
@@ -420,13 +420,14 @@ export default function ReportsPage() {
   const [queueError, setQueueError] = useState("");
   const [queuePage, setQueuePage] = useState(1);
   const [queueFilters, setQueueFilters] = useState<{
+    view: "" | "closable";
     status: string;
     businessStatus: string;
     classId: string;
     academicTermId: string;
     overdue: string;
     search: string;
-  }>({ status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
+  }>({ view: "", status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
   const [queueSearch, setQueueSearch] = useState("");
   const queueSearchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -519,6 +520,7 @@ export default function ReportsPage() {
     try {
       setQueueError("");
       const params = new URLSearchParams({ page: String(page), pageSize: "20" });
+      if (filters.view) params.set("view", filters.view);
       if (filters.status) params.set("status", filters.status);
       if (filters.businessStatus) params.set("businessStatus", filters.businessStatus);
       if (filters.classId) params.set("classId", filters.classId);
@@ -812,7 +814,7 @@ export default function ReportsPage() {
   const advisorClassCount = report?.classBreakdown?.length ?? (user?.className ? 1 : 0);
   const hideClassContext = isClassAdvisor && advisorClassCount <= 1;
   const activeQueueFilterCount = Object.entries(queueFilters)
-    .filter(([key, value]) => key !== "search" && Boolean(value)).length + (queueFilters.search ? 1 : 0);
+    .filter(([key, value]) => key !== "search" && key !== "view" && Boolean(value)).length + (queueFilters.search ? 1 : 0);
   const activeHistoryFilterCount = Object.entries(historyFilters)
     .filter(([key, value]) => key !== "search" && Boolean(value)).length + (historyFilters.search ? 1 : 0);
 
@@ -827,8 +829,18 @@ export default function ReportsPage() {
     if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
     setQueueSearch("");
     setQueuePage(1);
-    setQueueFilters({ status: "", businessStatus: "", classId: "", academicTermId: allPeriods ? "" : report?.latestPeriod?.academicTermId || "", overdue: "", search: "", ...filters });
+    setQueueFilters({ view: "", status: "", businessStatus: "", classId: "", academicTermId: allPeriods ? "" : report?.latestPeriod?.academicTermId || "", overdue: "", search: "", ...filters });
     setActiveTab("queue");
+  };
+  // Each list starts unfiltered, so the number on "Chờ đóng" is what it shows.
+  const showQueueView = (view: "" | "closable") => {
+    if (view === queueFilters.view) return;
+    if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
+    setQueueSearch("");
+    setQueuePage(1);
+    setQueueData(null);
+    setQueueLoading(true);
+    setQueueFilters({ view, status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
   };
 
   const distributionChartData = (() => {
@@ -1278,13 +1290,19 @@ export default function ReportsPage() {
       ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === "queue" && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Danh sách hồ sơ">
+            {([["", "Cần can thiệp"], ["closable", summary ? `Chờ đóng (${summary.closable})` : "Chờ đóng"]] as const).map(([view, label]) => (
+              <button key={view} type="button" aria-pressed={queueFilters.view === view} onClick={() => showQueueView(view)} className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${queueFilters.view === view ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}</button>
+            ))}
+          </div>
+          {queueFilters.view === "closable" && <p className="text-xs leading-5 text-slate-600">Kết quả mới nhất không còn cảnh báo các sinh viên này nhưng hồ sơ vẫn mở. Mở từng hồ sơ để đánh dấu hoàn tất.</p>}
           <p className="text-xs leading-5 text-slate-600">Hồ sơ hiện hành · {queueFilters.academicTermId ? academicTermOptions.find((term) => term.value === queueFilters.academicTermId)?.label || "Học kỳ đã chọn" : "Toàn bộ học kỳ"}{!queueLoading && queueData ? ` · ${queueData.total} hồ sơ phù hợp bộ lọc` : ""}. Mỗi sinh viên được tính một hồ sơ; các đợt hỗ trợ trước được lưu trong Lịch sử can thiệp.</p>
           {/* Filter Bar */}
           <FilterBar
             onReset={() => {
               if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
               setQueueSearch("");
-              setQueueFilters({ status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
+              setQueueFilters(f => ({ view: f.view, status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" }));
               setQueuePage(1);
             }}
             actions={activeQueueFilterCount > 0 ? (
@@ -1305,7 +1323,7 @@ export default function ReportsPage() {
               <option value="ACTIVE_PROCESSING">Đang xử lý, mở lại hoặc chuyển cấp</option>
               <option value="RESOLVED">Hoàn tất</option>
             </select>
-            <select
+            {queueFilters.view !== "closable" && <select
               value={queueFilters.businessStatus}
               onChange={(e) => { setQueueFilters(f => ({ ...f, businessStatus: e.target.value })); setQueuePage(1); }}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[160px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
@@ -1317,7 +1335,7 @@ export default function ReportsPage() {
               <option value="MONITORING">Cần chú ý</option>
               <option value="VERIFY_REQUIRED">Cần xác minh (Nguy cơ cao)</option>
               <option value="INSUFFICIENT_DATA">Chưa đủ dữ liệu</option>
-            </select>
+            </select>}
             <select
               value={queueFilters.academicTermId}
               onChange={(e) => { setQueueFilters(f => ({ ...f, academicTermId: e.target.value })); setQueuePage(1); }}
@@ -1367,7 +1385,7 @@ export default function ReportsPage() {
           ) : queueError ? (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{queueError}<button type="button" onClick={() => { invalidateApiCache(); void loadQueue(queuePage, queueFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
           ) : !queueData?.items.length ? (
-            <EmptyState message={queueFilters.overdue === "true" ? "Không có trường hợp quá hạn theo dõi." : "Hiện không có sinh viên nào cần can thiệp trong phạm vi của bạn."} />
+            <EmptyState message={queueFilters.overdue === "true" ? "Không có trường hợp quá hạn theo dõi." : queueFilters.view === "closable" ? "Không có hồ sơ nào chờ đóng." : "Hiện không có sinh viên nào cần can thiệp trong phạm vi của bạn."} />
           ) : (
             <DataTable<InterventionCaseItem & Record<string, ApiData>>
               columns={[

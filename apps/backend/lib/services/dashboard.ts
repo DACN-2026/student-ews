@@ -705,7 +705,8 @@ export class DashboardService {
     const gradForecast = summer ? null : graduationForecastCounts(
       uniqueGradStudents, new Map(cohorts.map((c) => [c.id, c.sCohortCode])), Boolean(filters.cohortId));
     const graduationForecastRate = gradForecast
-      ? { ...percentage(gradForecast.onTime, gradForecast.total), ...(gradForecast.scopeLabel ? { scopeLabel: gradForecast.scopeLabel } : {}) }
+      ? { ...percentage(gradForecast.onTime, gradForecast.total), eligible: gradForecast.eligible, pendingGrade: gradForecast.pendingGrade,
+        ...(gradForecast.scopeLabel ? { scopeLabel: gradForecast.scopeLabel } : {}) }
       : unavailableMetric(summer?.reason || "Chưa có đợt");
     const currentYear = selectedYear || years.find((year) => year.isCurrent) || null;
     const terms = currentYear

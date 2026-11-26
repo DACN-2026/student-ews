@@ -15,8 +15,7 @@ import FilterBar from "@/components/ui/FilterBar";
 import Modal from "@/components/ui/Modal";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
-
-type AcademicsTab = "years" | "terms" | "courses" | "programs" | "cohorts" | "classes" | "plans";
+import { academicsTab, type AcademicsTab } from "@/lib/page-links";
 
 export default function AcademicsPage() {
   const { user, can, status } = useAuthStore();
@@ -29,6 +28,12 @@ export default function AcademicsPage() {
     ? `Ban chủ nhiệm Khoa • ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}`
     : null;
   const [activeTab, setActiveTab] = useState<AcademicsTab>("years");
+  useEffect(() => {
+    queueMicrotask(() => {
+      const tab = academicsTab(window.location.search);
+      if (tab) setActiveTab(tab);
+    });
+  }, []);
   const [loading, setLoading] = useState(true);
 
   // Data collections

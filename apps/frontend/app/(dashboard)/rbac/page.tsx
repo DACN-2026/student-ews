@@ -6,7 +6,8 @@ import TableAction from "@/components/ui/TableAction";
 import { Pencil, ShieldCheck, Eye, UserRoundCog, UserRoundMinus } from "lucide-react";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
 import { useState, useEffect, useMemo } from "react";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { loadFailureMessage, loadRbacData, type RbacResource } from "@/lib/rbac-load";
 import Tabs from "@/components/ui/Tabs";
 import FilterBar from "@/components/ui/FilterBar";
 import Modal from "@/components/ui/Modal";
@@ -508,6 +509,7 @@ export default function RbacPage() {
 
   const [activeTab, setActiveTab] = useState<RbacTab>("users");
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState<RbacResource[]>([]);
 
   // Data collections
   const [users, setUsers] = useState<ApiData[]>([]);
@@ -571,46 +573,17 @@ export default function RbacPage() {
 
   // Load all RBAC data
   const loadData = async () => {
-    try {
-      setLoading(true);
-      const [uRes, rRes, pRes, aRes, clRes, yRes] = await Promise.all([
-        apiFetch("/api/v1/rbac/users"),
-        apiFetch("/api/v1/rbac/roles"),
-        apiFetch("/api/v1/rbac/permissions"),
-        apiFetch("/api/v1/rbac/advisors"),
-        apiFetch("/api/v1/classes"),
-        apiFetch("/api/v1/academic-years"),
-      ]);
-
-      if (uRes.ok) {
-        const uJson = await uRes.json();
-        setUsers(Array.isArray(uJson.items) ? uJson.items : Array.isArray(uJson) ? uJson : []);
-      }
-      if (rRes.ok) {
-        const rJson = await rRes.json();
-        setRoles(Array.isArray(rJson.items) ? rJson.items : Array.isArray(rJson) ? rJson : []);
-      }
-      if (pRes.ok) {
-        const pJson = await pRes.json();
-        setPermissions(Array.isArray(pJson.items) ? pJson.items : Array.isArray(pJson) ? pJson : []);
-      }
-      if (aRes.ok) {
-        const aJson = await aRes.json();
-        setAdvisors(Array.isArray(aJson.items) ? aJson.items : Array.isArray(aJson) ? aJson : []);
-      }
-      if (clRes.ok) {
-        const clJson = await clRes.json();
-        setClasses(Array.isArray(clJson.items) ? clJson.items : Array.isArray(clJson) ? clJson : []);
-      }
-      if (yRes.ok) {
-        const yJson = await yRes.json();
-        setYears(Array.isArray(yJson.items) ? yJson.items : Array.isArray(yJson) ? yJson : []);
-      }
-    } catch (err) {
-      console.error("RBAC load error:", err);
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true);
+    const { data, failed } = await loadRbacData<ApiData>(apiFetch);
+    // A list that failed keeps what it showed before and is named in the notice below.
+    if (data.users) setUsers(data.users);
+    if (data.roles) setRoles(data.roles);
+    if (data.permissions) setPermissions(data.permissions);
+    if (data.advisors) setAdvisors(data.advisors);
+    if (data.classes) setClasses(data.classes);
+    if (data.years) setYears(data.years);
+    setFailed(failed);
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -1134,22 +1107,31 @@ export default function RbacPage() {
         </div>
       </div>
 
+      {failed.length > 0 && !loading && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          <span>{loadFailureMessage(failed)}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); void loadData(); }} className="font-semibold underline cursor-pointer">Thử lại</button>
+        </div>
+      )}
+
       {/* 2. Top Statistic Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
           <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tài khoản người dùng</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {users.length}
+            {failed.includes("users") ? "—" : users.length}
           </div>
           <div className="text-[11px] text-emerald-600 mt-0.5 flex items-center gap-1 font-medium">
-            <span>●</span> {users.filter((u) => u.isActive !== false).length} đang hoạt động
+            {failed.includes("users")
+              ? <span className="text-amber-700">Chưa tải được dữ liệu</span>
+              : <><span>●</span> {users.filter((u) => u.isActive !== false).length} đang hoạt động</>}
           </div>
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
           <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Vai trò đang sử dụng</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {roles.length}
+            {failed.includes("roles") ? "—" : roles.length}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5 truncate">Ban chủ nhiệm, GVCN, Quản trị...</div>
         </div>
@@ -1157,7 +1139,7 @@ export default function RbacPage() {
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
           <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Cố vấn đang phân công</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {advisors.length}
+            {failed.includes("advisors") ? "—" : advisors.length}
           </div>
           <div className="text-[11px] text-blue-600 mt-0.5 font-medium">Phân công theo lớp & học kỳ</div>
         </div>
@@ -1165,10 +1147,10 @@ export default function RbacPage() {
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
           <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tài khoản cần thiết lập</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {inactiveUsersCount}
+            {failed.includes("users") ? "—" : inactiveUsersCount}
           </div>
-          <div className={`text-[11px] mt-0.5 font-medium ${inactiveUsersCount > 0 ? "text-amber-600" : "text-slate-500"}`}>
-            {inactiveUsersCount > 0 ? "Tài khoản tạm khóa cần kiểm tra" : "Tất cả tài khoản sẵn sàng"}
+          <div className={`text-[11px] mt-0.5 font-medium ${failed.includes("users") || inactiveUsersCount > 0 ? "text-amber-600" : "text-slate-500"}`}>
+            {failed.includes("users") ? "Chưa tải được dữ liệu" : inactiveUsersCount > 0 ? "Tài khoản tạm khóa cần kiểm tra" : "Tất cả tài khoản sẵn sàng"}
           </div>
         </div>
       </div>
@@ -1176,9 +1158,9 @@ export default function RbacPage() {
       {/* 3. Navigation Tabs */}
       <Tabs
         tabs={[
-          { id: "users", label: "Tài khoản người dùng", badge: users.length },
-          { id: "roles", label: "Vai trò & Quyền hạn", badge: roles.length },
-          { id: "advisors", label: "Phân công Cố vấn học tập", badge: advisors.length },
+          { id: "users", label: "Tài khoản người dùng", badge: failed.includes("users") ? undefined : users.length },
+          { id: "roles", label: "Vai trò & Quyền hạn", badge: failed.includes("roles") ? undefined : roles.length },
+          { id: "advisors", label: "Phân công Cố vấn học tập", badge: failed.includes("advisors") ? undefined : advisors.length },
         ]}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as RbacTab)}
@@ -1186,6 +1168,8 @@ export default function RbacPage() {
 
       {loading ? (
         <LoadingState label="Đang tải tài khoản và phân quyền…" />
+      ) : failed.includes(activeTab) ? (
+        <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-600">Chưa tải được danh sách này. Bấm “Thử lại” ở thông báo phía trên.</p>
       ) : (
         <>
           {/* TAB 1: USERS */}

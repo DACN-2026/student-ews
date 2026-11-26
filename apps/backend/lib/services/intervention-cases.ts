@@ -18,6 +18,10 @@ import {
 import { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
 export { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
 export const ACTIVE_INTERVENTION_STATUSES = ["OPEN", "IN_PROGRESS", "ESCALATED", "REOPENED"] as const;
+/** current: cần can thiệp · closable: còn mở nhưng sinh viên đã hết cảnh báo · all: hồ sơ hiện hành ở mọi mức · history: đã hoàn tất. */
+const QUEUE_VIEWS = ["current", "closable", "all", "history"] as const;
+/** A clock slightly ahead of the server's is still accepted. */
+const CLOCK_SKEW_MS = 5 * 60_000;
 export const INTERVENTION_TRIGGER_STATUSES = ["MONITORING", "HIGH_RISK", "VERIFY_REQUIRED"] as const;
 export const INTERVENTION_TYPES = [
   "REMINDER",
@@ -44,7 +48,7 @@ export type InterventionType = (typeof INTERVENTION_TYPES)[number];
 export type WarningBusinessStatus = "NORMAL" | "PARTIAL_NO_RISK" | "MONITORING" | "HIGH_RISK" | "VERIFY_REQUIRED" | "INSUFFICIENT_DATA";
 
 export type InterventionQueueFilters = {
-  view?: "current" | "history";
+  view?: (typeof QUEUE_VIEWS)[number];
   status?: string;
   businessStatus?: string;
   classId?: string;
@@ -82,6 +86,11 @@ export function isInterventionCaseOverdue(
   return input.status !== "RESOLVED" && input.nextFollowUpAt !== null && input.nextFollowUpAt.getTime() < now.getTime();
 }
 
+/** Still open, and the newest assessment no longer warns about the student. */
+function isBackToNormal(input: { status: string; latestBusinessStatus: string | null }) {
+  return input.status !== "RESOLVED" && normalizeWarningBusinessStatus(input.latestBusinessStatus) === "NORMAL";
+}
+
 function eventKey(caseId: string, runId: string, eventType: string) {
   return `${caseId}:${runId}:${eventType}`;
 }
@@ -89,7 +98,7 @@ function eventKey(caseId: string, runId: string, eventType: string) {
 function parseDateTime(value: Date | string, fieldName: string) {
   const parsed = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    throw new ApiError(`${fieldName} must be a valid date-time`, "INVALID_DATE_TIME", 400);
+    throw new ApiError(`Thời gian nhập vào không hợp lệ (${fieldName}).`, "INVALID_DATE_TIME", 400);
   }
   return parsed;
 }
@@ -111,13 +120,13 @@ function validateQueueFilters(filters: Pick<InterventionQueueFilters, "status" |
   const statuses = ["OPEN", "IN_PROGRESS", "RESOLVED", "ESCALATED", "REOPENED", "ACTIVE_PROCESSING"];
   const businessStatuses = ["NORMAL", "PARTIAL_NO_RISK", "MONITORING", "HIGH_RISK", "VERIFY_REQUIRED", "INSUFFICIENT_DATA", "HIGH_RISK_OR_VERIFY"];
   if (filters.status && !statuses.includes(filters.status)) {
-    throw new ApiError(`status must be one of: ${statuses.join(", ")}`, "INVALID_STATUS", 400);
+    throw new ApiError(`Trạng thái xử lý không hợp lệ. Giá trị nhận: ${statuses.join(", ")}.`, "INVALID_STATUS", 400);
   }
   if (filters.businessStatus && !businessStatuses.includes(filters.businessStatus)) {
-    throw new ApiError(`businessStatus must be one of: ${businessStatuses.join(", ")}`, "INVALID_BUSINESS_STATUS", 400);
+    throw new ApiError(`Mức cảnh báo không hợp lệ. Giá trị nhận: ${businessStatuses.join(", ")}.`, "INVALID_BUSINESS_STATUS", 400);
   }
-  if (filters.view && !["current", "history"].includes(filters.view)) {
-    throw new ApiError("view must be current or history", "INVALID_FILTER", 400);
+  if (filters.view && !QUEUE_VIEWS.includes(filters.view)) {
+    throw new ApiError(`Kiểu danh sách không hợp lệ. Giá trị nhận: ${QUEUE_VIEWS.join(", ")}.`, "INVALID_FILTER", 400);
   }
 }
 
@@ -267,13 +276,14 @@ async function assertCanMutateInterventionCase(caseId: string, actor: Actor) {
       caseType: true,
       latestWarningRunId: true,
       latestWarningResultId: true,
+      latestBusinessStatus: true,
       status: true,
       nextFollowUpAt: true,
       updatedAt: true,
     },
   });
   if (!interventionCase || interventionCase.caseType !== EARLY_WARNING_CASE_TYPE) {
-    throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
   }
 
   if (actorHasRole(actor, "admin") || actorHasScope(actor, "system")) {
@@ -283,10 +293,10 @@ async function assertCanMutateInterventionCase(caseId: string, actor: Actor) {
 
   const isAdvisor = actorHasRole(actor, "class_advisor") && actorHasScope(actor, "assigned_classes");
   if (!isAdvisor) {
-    throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
   }
   if (!interventionCase.latestWarningRunId || !interventionCase.latestWarningResultId) {
-    throw new ApiError("Intervention case has incomplete warning provenance", "FORBIDDEN", 403);
+    throw new ApiError("Hồ sơ can thiệp chưa gắn với kết quả cảnh báo.", "FORBIDDEN", 403);
   }
 
   const [run, result] = await Promise.all([
@@ -300,7 +310,7 @@ async function assertCanMutateInterventionCase(caseId: string, actor: Actor) {
     }),
   ]);
   if (!run || !result?.classId || result.studentId !== interventionCase.studentId) {
-    throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
   }
   const assignment = await prisma.classAdvisorAssignment.findFirst({
     where: {
@@ -312,7 +322,7 @@ async function assertCanMutateInterventionCase(caseId: string, actor: Actor) {
     select: { id: true },
   });
   if (!assignment) {
-    throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
   }
   await assertStudentSupportAllowed(interventionCase.studentId);
   return interventionCase;
@@ -513,7 +523,9 @@ export class InterventionCasesService {
     // Tab Cần can thiệp mặc định chỉ chứa Vàng/Đỏ hiện hành. Hồ sơ đã
     // vượt khỏi ngưỡng vẫn được giữ nguyên để tra cứu lịch sử; trạng thái
     // "Hoàn tất" của can thiệp không tự thay đổi kết quả cảnh báo học vụ.
+    const view = filters.view ?? "current";
     const rows = candidates.filter(row => {
+      if (view === "closable" && !isBackToNormal({ status: row.interventionStatus, latestBusinessStatus: row.latestBusinessStatus })) return false;
       if (filters.academicTermId && row.assessmentAcademicTermId !== filters.academicTermId) return false;
       if (filters.status && (filters.status === "ACTIVE_PROCESSING"
         ? !["IN_PROGRESS", "ESCALATED", "REOPENED"].includes(row.interventionStatus)
@@ -523,7 +535,7 @@ export class InterventionCasesService {
           ? ["NORMAL", "PARTIAL_NO_RISK"] : filters.businessStatus === "HIGH_RISK_OR_VERIFY"
             ? ["HIGH_RISK", "VERIFY_REQUIRED"] : [filters.businessStatus];
         if (!row.latestBusinessStatus || !allowed.includes(row.latestBusinessStatus)) return false;
-      } else if (filters.view !== "history" && filters.status !== "RESOLVED" && !isInterventionTriggerStatus(row.latestBusinessStatus)) return false;
+      } else if (view === "current" && filters.status !== "RESOLVED" && !isInterventionTriggerStatus(row.latestBusinessStatus)) return false;
       return filters.overdue === undefined || row.overdue === filters.overdue;
     });
     rows.sort((left, right) => compareStudentOrder(
@@ -600,6 +612,8 @@ export class InterventionCasesService {
     }
     return {
       ...counts,
+      // Across every term: a case that only waits to be closed has no work left in a particular one.
+      closable: currentRows.filter(row => isBackToNormal({ status: row.interventionStatus, latestBusinessStatus: row.latestBusinessStatus })).length,
       total: rows.length,
       studentCount: new Set(rows.map((row) => row.student.id)).size,
       academicTermId: filters.academicTermId || null,
@@ -624,7 +638,7 @@ export class InterventionCasesService {
 
   static async getDetail(caseId: string, actor: Actor) {
     const [queueCase] = await scopedQueueRows(actor, { caseId }, true);
-    if (!queueCase) throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    if (!queueCase) throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
     const student = await prisma.student.findFirst({ where: { id: queueCase.student.id, deletedAt: null },
       select: { sIsInClass: true, leftClassEffectiveAt: true, studySuspensions: { where: suspensionWhere() } } });
     const assignedUser = queueCase.assignedUserId ? await prisma.user.findFirst({
@@ -704,9 +718,9 @@ export class InterventionCasesService {
         completedAt: true,
       },
     });
-    if (!run) throw new ApiError("Academic warning run not found", "NOT_FOUND", 404);
+    if (!run) throw new ApiError("Không tìm thấy lượt đánh giá cảnh báo.", "NOT_FOUND", 404);
     if (run.status !== "completed" || run.runMode !== "OFFICIAL") {
-      throw new ApiError("Only completed OFFICIAL warning runs can create intervention cases", "INVALID_WARNING_RUN", 409);
+      throw new ApiError("Chỉ lượt đánh giá chính thức đã hoàn tất mới tạo hồ sơ can thiệp.", "INVALID_WARNING_RUN", 409);
     }
 
     const monitoringScope = await monitoredStudentResultWhere();
@@ -767,13 +781,16 @@ export class InterventionCasesService {
     const scopedCase = await assertCanMutateInterventionCase(caseId, actor);
     const currentStatus = parseWarningActionStatus(scopedCase.status);
     const status = parseWarningActionStatus(nextStatus);
-    assertWarningActionTransition(currentStatus, status);
+    // Nothing is left to follow up once the warning is gone, so any open case may be closed directly.
+    const closing = status === "RESOLVED" && isBackToNormal({ status: currentStatus, latestBusinessStatus: scopedCase.latestBusinessStatus });
+    if (!closing) assertWarningActionTransition(currentStatus, status);
     if (status === currentStatus) return prisma.warningAction.findUniqueOrThrow({ where: { id: caseId } });
     const now = new Date();
 
     return prisma.$transaction(async (tx) => {
       const changed = await tx.warningAction.updateMany({
-        where: { id: caseId, caseType: EARLY_WARNING_CASE_TYPE, status: currentStatus },
+        where: { id: caseId, caseType: EARLY_WARNING_CASE_TYPE, status: currentStatus,
+          ...(closing ? { latestBusinessStatus: scopedCase.latestBusinessStatus } : {}) },
         data: {
           status,
           resolvedAt: status === "RESOLVED" ? now : currentStatus === "RESOLVED" ? null : undefined,
@@ -781,7 +798,7 @@ export class InterventionCasesService {
         },
       });
       if (changed.count !== 1) {
-        throw new ApiError("Intervention case changed concurrently; reload and retry", "CONCURRENT_UPDATE", 409);
+        throw new ApiError("Hồ sơ vừa được người khác thay đổi. Vui lòng tải lại rồi thử lại.", "CONCURRENT_UPDATE", 409);
       }
       await tx.warningActionEvent.create({
         data: {
@@ -818,16 +835,19 @@ export class InterventionCasesService {
     const scopedCase = await assertCanMutateInterventionCase(caseId, actor);
     const interventionType = data.interventionType as InterventionType;
     if (!INTERVENTION_TYPES.includes(interventionType)) {
-      throw new ApiError(`interventionType must be one of: ${INTERVENTION_TYPES.join(", ")}`, "INVALID_INTERVENTION_TYPE", 400);
+      throw new ApiError(`Hình thức hỗ trợ không hợp lệ. Giá trị nhận: ${INTERVENTION_TYPES.join(", ")}.`, "INVALID_INTERVENTION_TYPE", 400);
     }
     const content = data.content?.trim() || null;
     const occurredAt = parseDateTime(data.occurredAt, "occurredAt");
+    if (occurredAt.getTime() > Date.now() + CLOCK_SKEW_MS) {
+      throw new ApiError("Thời gian thực hiện không được sau thời điểm hiện tại.", "FUTURE_OCCURRED_AT", 400);
+    }
     const nextFollowUpAt = data.nextFollowUpAt == null
       ? data.nextFollowUpAt
       : parseDateTime(data.nextFollowUpAt, "nextFollowUpAt");
     const currentStatus = parseWarningActionStatus(scopedCase.status);
     if (currentStatus === "RESOLVED") {
-      throw new ApiError("Reopen a resolved case before recording an intervention", "INVALID_STATUS_TRANSITION", 409);
+      throw new ApiError("Hồ sơ đã hoàn tất. Hãy mở lại trước khi ghi nhận can thiệp.", "INVALID_STATUS_TRANSITION", 409);
     }
     const status: WarningActionStatus = currentStatus === "OPEN" ? "IN_PROGRESS" : currentStatus;
     const now = new Date();
@@ -842,7 +862,7 @@ export class InterventionCasesService {
         },
       });
       if (changed.count !== 1) {
-        throw new ApiError("Intervention case changed concurrently; reload and retry", "CONCURRENT_UPDATE", 409);
+        throw new ApiError("Hồ sơ vừa được người khác thay đổi. Vui lòng tải lại rồi thử lại.", "CONCURRENT_UPDATE", 409);
       }
       if (status !== currentStatus) {
         await tx.warningActionEvent.create({
@@ -900,7 +920,7 @@ export class InterventionCasesService {
         data: { nextFollowUpAt, updatedAt: now },
       });
       if (changed.count !== 1) {
-        throw new ApiError("Intervention case changed concurrently; reload and retry", "CONCURRENT_UPDATE", 409);
+        throw new ApiError("Hồ sơ vừa được người khác thay đổi. Vui lòng tải lại rồi thử lại.", "CONCURRENT_UPDATE", 409);
       }
       await tx.warningActionEvent.create({
         data: {
@@ -921,15 +941,15 @@ export class InterventionCasesService {
 
   static async assign(caseId: string, assignedUserId: string, actor: Actor) {
     if (!hasPermission(actor, "academic_warning.case.assign")) {
-      throw new ApiError("Assignment permission is required", "FORBIDDEN", 403);
+      throw new ApiError("Bạn không có quyền phân công hồ sơ.", "FORBIDDEN", 403);
     }
     const canAssign = actorHasRole(actor, "admin") || actorHasScope(actor, "system") ||
       (actorHasRole(actor, "faculty_manager") && actorHasScope(actor, "faculty"));
-    if (!canAssign) throw new ApiError("Assignment permission is required", "FORBIDDEN", 403);
+    if (!canAssign) throw new ApiError("Bạn không có quyền phân công hồ sơ.", "FORBIDDEN", 403);
     const [queueCase] = await scopedQueueRows(actor, { caseId });
-    if (!queueCase) throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    if (!queueCase) throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
     if (!queueCase.student.classId || !queueCase.assessmentAcademicTermId) {
-      throw new ApiError("Case has incomplete class or academic-term provenance", "INVALID_ASSIGNMENT", 409);
+      throw new ApiError("Hồ sơ chưa xác định được lớp hoặc học kỳ.", "INVALID_ASSIGNMENT", 409);
     }
     const [target, advisorRole] = await Promise.all([
       prisma.user.findFirst({
@@ -939,7 +959,7 @@ export class InterventionCasesService {
       prisma.role.findUnique({ where: { code: "class_advisor", isActive: true, deletedAt: null }, select: { id: true } }),
     ]);
     if (!target || !advisorRole) {
-      throw new ApiError("Target user is not an active class advisor", "INVALID_ASSIGNEE", 400);
+      throw new ApiError("Người được chọn không phải cố vấn học tập đang hoạt động.", "INVALID_ASSIGNEE", 400);
     }
     const [roleMembership, assignment] = await Promise.all([
       prisma.userRole.findUnique({
@@ -958,13 +978,13 @@ export class InterventionCasesService {
       }),
     ]);
     if (!roleMembership || !assignment) {
-      throw new ApiError("Target advisor is not assigned to this class and academic term", "INVALID_ASSIGNEE", 400);
+      throw new ApiError("Cố vấn được chọn không phụ trách lớp này trong học kỳ này.", "INVALID_ASSIGNEE", 400);
     }
     const current = await prisma.warningAction.findUnique({
       where: { id: caseId },
       select: { assignedUserId: true, updatedAt: true },
     });
-    if (!current) throw new ApiError("Intervention case not found", "NOT_FOUND", 404);
+    if (!current) throw new ApiError("Không tìm thấy hồ sơ can thiệp.", "NOT_FOUND", 404);
     if (current.assignedUserId === assignedUserId) return prisma.warningAction.findUniqueOrThrow({ where: { id: caseId } });
     const previousAssignedUserId = current.assignedUserId;
     const now = new Date();
@@ -974,7 +994,7 @@ export class InterventionCasesService {
         data: { assignedUserId, updatedAt: now },
       });
       if (changed.count !== 1) {
-        throw new ApiError("Intervention case changed concurrently; reload and retry", "CONCURRENT_UPDATE", 409);
+        throw new ApiError("Hồ sơ vừa được người khác thay đổi. Vui lòng tải lại rồi thử lại.", "CONCURRENT_UPDATE", 409);
       }
       await tx.warningActionEvent.create({
         data: {

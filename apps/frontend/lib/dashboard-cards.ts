@@ -1,6 +1,6 @@
 export type PeriodAnchor = { academicTermId?: string; academicYear: string; termCode: string; label: string };
 export type CardView = { value: string; caption: string; anchor?: PeriodAnchor };
-type Metric = { status?: string; value?: number | null; reason?: string; numerator?: number; denominator?: number; scopeLabel?: string; unassessed?: number };
+type Metric = { status?: string; value?: number | null; reason?: string; numerator?: number; denominator?: number; scopeLabel?: string; unassessed?: number; eligible?: number; pendingGrade?: number };
 export type DashboardCardSource = {
   metrics?: { warningStudents?: Metric; graduationForecastRate?: Metric };
   counts?: { red?: number; yellow?: number };
@@ -24,5 +24,7 @@ export function forecastCardView(summary: DashboardCardSource): CardView {
   const metric = summary?.metrics?.graduationForecastRate;
   if (metric?.status !== "available" || typeof metric.value !== "number") return unavailable(summary, metric);
   const scope = metric.scopeLabel ? ` · ${metric.scopeLabel}` : "";
-  return { value: `${metric.value.toFixed(1)}%`, caption: `${metric.numerator ?? 0}/${metric.denominator ?? 0} SV${scope}` };
+  const counted = metric.eligible === undefined ? `${metric.numerator ?? 0}`
+    : `${metric.eligible} đủ yêu cầu · ${metric.pendingGrade ?? 0} đang hoàn thiện `;
+  return { value: `${metric.value.toFixed(1)}%`, caption: `${counted}/${metric.eligible === undefined ? "" : " "}${metric.denominator ?? 0} SV${scope}` };
 }

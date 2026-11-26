@@ -48,7 +48,7 @@ interface ProgressPoint {
 }
 
 const THEME_COLORS = {
-  primary: "#90C63B",
+  primary: "#4D7C0F",
   active: "#F97316",
   red: "#EF4444",
   yellow: "#F59E0B",
@@ -459,7 +459,7 @@ export default function DashboardPage() {
               {metricPercent(completionMetric)}
             </div>
             <p className="text-[10px] text-emerald-700/80 mt-1">
-              {metricRatio(completionMetric, "Chưa có lần tính tiến độ", "Đúng hạn")}
+              {metricRatio(completionMetric, "Chưa có lần tính tiến độ", "Đáp ứng yêu cầu đến mốc")}
             </p>
           </div>
 
@@ -483,7 +483,7 @@ export default function DashboardPage() {
             title="Nhấn để xem chi tiết Dự báo tốt nghiệp"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-cyan-800 uppercase tracking-wider block">Dự kiến tốt nghiệp đúng hạn</span>
+              <span className="text-[11px] font-semibold text-cyan-800 uppercase tracking-wider block">Dự kiến tốt nghiệp</span>
               <span className="text-[10px] text-cyan-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
                 Chi tiết →
               </span>
@@ -673,7 +673,7 @@ export default function DashboardPage() {
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} />
-                  <Bar dataKey="pass" name="Đúng tiến độ" stackId="a" fill={THEME_COLORS.green} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
+                  <Bar dataKey="pass" name="Đáp ứng yêu cầu đến mốc" stackId="a" fill={THEME_COLORS.green} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
                   <Bar dataKey="fail" name="Chậm tiến độ" stackId="a" fill={THEME_COLORS.red} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
                   <Bar dataKey="pending" name="Chờ kết quả" stackId="a" fill={THEME_COLORS.yellow} maxBarSize={36} />
                   <Bar dataKey="error" name="Chưa thể kết luận / chưa đến kỳ đánh giá" stackId="a" fill={THEME_COLORS.slate} maxBarSize={36} />
@@ -726,7 +726,7 @@ export default function DashboardPage() {
               <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
                 Phân bố điểm rèn luyện
               </h3>
-              <p className="text-xs text-slate-500">Chỉ tính điểm lastScore đã được công nhận trong học kỳ</p>
+              <p className="text-xs text-slate-500">Chỉ tính điểm rèn luyện đã được công nhận trong học kỳ</p>
             </div>
             <TextLabel className="text-xs font-semibold text-violet-700">Thang 100</TextLabel>
           </div>

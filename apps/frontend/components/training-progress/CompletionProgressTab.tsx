@@ -399,7 +399,7 @@ export default function CompletionProgressTab() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 text-xs font-bold text-slate-950 transition hover:brightness-95 active:translate-y-px shadow-xs"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 text-xs font-bold text-white transition hover:brightness-95 active:translate-y-px shadow-xs"
             >
               <Play size={13} className="fill-slate-950" />
               Tạo đợt đánh giá mới
@@ -931,7 +931,7 @@ export default function CompletionProgressTab() {
               type="button"
               onClick={() => void createRun()}
               disabled={runLoading || !preview?.canRun}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-slate-950 transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 shadow-xs"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 shadow-xs"
             >
               {runLoading ? <LoaderCircle size={15} className="animate-spin" /> : <Play size={15} className="fill-slate-950" />}
               Bắt đầu đánh giá

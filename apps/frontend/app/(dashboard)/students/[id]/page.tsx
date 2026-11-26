@@ -16,6 +16,7 @@ import WarningBadge from "@/components/WarningBadge";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import { studentListHref } from "@/lib/student-list-query";
 import { apiFetch } from "@/lib/api-client";
 import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
 import type { FeePolicyItem } from "@/lib/fee-policy-types";
@@ -67,7 +68,7 @@ const formatDate = (value?: string | Date | null) => {
 };
 
 const scheduleLabel = (status?: string | null) => {
-  if (status === "on_track") return "Đúng tiến độ";
+  if (status === "on_track") return "Đáp ứng yêu cầu đến mốc";
   if (status === "behind_schedule") return "Chậm tiến độ";
   if (status === "pending_result") return "Chờ kết quả";
   if (status === "no_due_plan") return "Chưa đến hạn đánh giá";
@@ -243,7 +244,7 @@ export default function StudentDetailPage() {
           setWarningData(data);
           const studentCode = String(student.studentCode || student.studentId || "").trim();
           if (studentCode) {
-            const interventionResponse = await apiFetch(`/api/v1/academic-warnings/interventions?search=${encodeURIComponent(studentCode)}&pageSize=100`, { signal: controller.signal });
+            const interventionResponse = await apiFetch(`/api/v1/academic-warnings/interventions?view=all&search=${encodeURIComponent(studentCode)}&pageSize=100`, { signal: controller.signal });
             if (!interventionResponse.ok) throw new Error("Không thể tải hồ sơ can thiệp hiện tại");
             const interventions = await interventionResponse.json();
             if (controller.signal.aborted) return;
@@ -285,7 +286,7 @@ export default function StudentDetailPage() {
         <div className="text-base font-semibold text-slate-800">Không tìm thấy hồ sơ sinh viên</div>
         <p className="text-xs text-slate-400 mt-1">Sinh viên không tồn tại hoặc không thuộc phạm vi quản lý của tài khoản hiện tại.</p>
         <button
-          onClick={() => router.push("/students")}
+          onClick={() => router.push(studentListHref())}
           className="mt-4 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition cursor-pointer"
         >
           Quay lại danh sách
@@ -342,7 +343,7 @@ export default function StudentDetailPage() {
       {/* Top Breadcrumb / Back Button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
-          onClick={() => router.push("/students")}
+          onClick={() => router.push(studentListHref())}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors cursor-pointer"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -362,7 +363,7 @@ export default function StudentDetailPage() {
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
         <div className="flex min-w-0 items-center gap-4">
           <div
-            className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-500 flex items-center justify-center text-white text-2xl font-black shadow-md flex-shrink-0"
+            className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-800 flex items-center justify-center text-white text-2xl font-black shadow-md flex-shrink-0"
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
           >
             {sName.split(" ").pop()?.charAt(0) || "S"}
@@ -510,7 +511,7 @@ export default function StudentDetailPage() {
                           fontSize: "12px",
                         }}
                       />
-                      <Line type="monotone" dataKey="gpa4" name="GPA kỳ chính" stroke="#90C63B" strokeWidth={2.5} dot={{ r: 4 }} connectNulls />
+                      <Line type="monotone" dataKey="gpa4" name="GPA kỳ chính" stroke="#4D7C0F" strokeWidth={2.5} dot={{ r: 4 }} connectNulls />
                       <Line type="monotone" dataKey="cumGpa4" name="GPA tích lũy kỳ chính" stroke="#2563EB" strokeWidth={2.5} dot={{ r: 4 }} connectNulls />
                       <Scatter dataKey="summerGpa4" name="GPA hè mô tả" fill="#F59E0B" shape="diamond" />
                     </ComposedChart>

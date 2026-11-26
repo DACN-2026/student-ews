@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     return jsonResponse({ items: users, total: users.length });
   } catch (err) {
     console.error("List users error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
+    return errorResponse("Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại.", "INTERNAL_ERROR", 500);
   }
 }
 
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
       roleCodes?: string[];
     }>(req);
     if (!body.username || !body.fullName) {
-      return errorResponse("username and fullName are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần nhập tên đăng nhập và họ tên.", "INVALID_REQUEST", 400);
     }
     const created = await RbacService.createUser({
       username: body.username,

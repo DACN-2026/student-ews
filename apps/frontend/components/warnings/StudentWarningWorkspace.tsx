@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { AlertCircle, CalendarClock, ChevronDown, ClipboardList, MessageSquarePlus } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/authStore";
-import { ALLOWED_TRANSITIONS, INTERVENTION_STATUS_LABELS, INTERVENTION_TYPE_LABELS, TRANSITION_ACTION_LABELS, type InterventionStatus } from "@/lib/intervention-workflow";
+import { INTERVENTION_STATUS_LABELS, INTERVENTION_TYPE_LABELS, TRANSITION_ACTION_LABELS, interventionTransitions, isBackToNormal, type InterventionStatus, type WarningBusinessStatus } from "@/lib/intervention-workflow";
 import { formatHistoryDate, formatWarningHistoryEvent, interventionHistoryDetails, type WarningHistoryEvent } from "@/lib/warning-history";
 import { numericWarningValue, studentWarningEndpoint, visibleWarningReasons, warningReasonSummary, warningRuleCode, warningSemesterHistory, warningThresholdLabel, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
 import { getLegalInfo, getHumanUnEvaluatedExplanation, humanRuleName } from "@/lib/warning-rule-details";
@@ -19,7 +19,7 @@ import { termGpaWarningGroup } from "@/lib/student-warning-view";
 import WarningTermGpaCard from "./WarningTermGpaCard";
 import { warningAssessmentGaps } from "@/lib/warning-assessment-gaps";
 
-export type StudentInterventionCase = { caseId: string; interventionStatus: InterventionStatus; nextFollowUpAt: string | null; overdue?: boolean; latestWarningResultId?: string | null; assignedUserName?: string | null; readOnly?: boolean };
+export type StudentInterventionCase = { caseId: string; interventionStatus: InterventionStatus; nextFollowUpAt: string | null; overdue?: boolean; latestWarningResultId?: string | null; latestBusinessStatus?: WarningBusinessStatus | null; assignedUserName?: string | null; readOnly?: boolean };
 export type StudentWarningData = {
   presentationState: string; warningLevel: string; warningReasons: ProfileWarningReason[];
   warningInfo: { id: string; termGpa4: number | null; regulatoryCoverage?: string; ruleResults?: unknown } | null;
@@ -248,7 +248,8 @@ export default function StudentWarningWorkspace({ student, warning, intervention
           </div>}
           {loadError && <div role="alert" className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{loadError}<button type="button" onClick={() => { setLoadFailure(null); setAttempt(value => value + 1); }} className="ml-2 font-semibold underline">Thử lại</button></div>}
           {canRecord && !formOpen && <button ref={formTriggerRef} type="button" onClick={startForm} disabled={busy} className={`${action} mt-5 w-full bg-slate-900 py-3 text-white hover:bg-slate-800`}><MessageSquarePlus size={16} />Ghi nhận can thiệp</button>}
-          {canChange && !formOpen && <div className="mt-3 flex flex-wrap gap-2">{(ALLOWED_TRANSITIONS[current?.interventionStatus || ""] || []).map(status => <button key={status} type="button" disabled={busy} onClick={() => changeStatus(status)} className={`${action} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{TRANSITION_ACTION_LABELS[status]}</button>)}</div>}
+          {canChange && !formOpen && isBackToNormal(current?.interventionStatus || "", current?.latestBusinessStatus) && <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">Kết quả mới nhất không còn cảnh báo sinh viên này. Có thể đánh dấu hoàn tất để đóng hồ sơ.</p>}
+          {canChange && !formOpen && <div className="mt-3 flex flex-wrap gap-2">{interventionTransitions(current?.interventionStatus || "", current?.latestBusinessStatus).map(status => <button key={status} type="button" disabled={busy} onClick={() => changeStatus(status)} className={`${action} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{TRANSITION_ACTION_LABELS[status]}</button>)}</div>}
           {formOpen && canRecord && <form ref={formRef} onSubmit={event => {
             event.preventDefault();
             if (!form.occurredAt) return;
@@ -257,7 +258,7 @@ export default function StudentWarningWorkspace({ student, warning, intervention
             <h4 className="text-sm font-semibold text-slate-900">Ghi nhận can thiệp</h4>
             <fieldset disabled={busy} className="min-w-0 space-y-4">
               <div><Label htmlFor="profile-iv-type">Hình thức hỗ trợ</Label><select id="profile-iv-type" value={form.interventionType} onChange={event => setForm({ ...form, interventionType: event.target.value })} className={control}>{Object.entries(INTERVENTION_TYPE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-              <div><Label htmlFor="profile-iv-date">Thời gian thực hiện *</Label><input id="profile-iv-date" type="datetime-local" required value={form.occurredAt} onChange={event => setForm({ ...form, occurredAt: event.target.value })} className={control} /></div>
+              <div><Label htmlFor="profile-iv-date">Thời gian thực hiện *</Label><input id="profile-iv-date" type="datetime-local" required max={localDateTime()} value={form.occurredAt} onChange={event => setForm({ ...form, occurredAt: event.target.value })} className={control} /></div>
               <div><Label htmlFor="profile-iv-note">Ghi chú <span className="font-normal text-slate-500">(không bắt buộc)</span></Label><textarea id="profile-iv-note" rows={4} value={form.note} onChange={event => setForm({ ...form, note: event.target.value })} placeholder="Ghi chú thêm về hoạt động hỗ trợ sinh viên…" className={control} /></div>
               <p className="text-[11px] leading-relaxed text-slate-500">{current?.interventionStatus === "OPEN" ? "Lưu hoạt động sẽ chuyển hồ sơ sang Đang xử lý. " : ""}Hoạt động được lưu vào nhật ký hỗ trợ.</p>
               <div className="flex justify-end gap-2"><button type="button" onClick={() => { setFormOpen(false); requestAnimationFrame(() => formTriggerRef.current?.focus()); }} className={`${action} text-slate-600 hover:bg-slate-50`}>Hủy</button><button type="submit" className={`${action} bg-slate-900 text-white hover:bg-slate-800`}>{busy ? "Đang lưu…" : "Lưu can thiệp"}</button></div>

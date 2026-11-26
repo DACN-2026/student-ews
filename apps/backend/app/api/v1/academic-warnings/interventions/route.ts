@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth/authorize";
-import { InterventionCasesService } from "@/lib/services/intervention-cases";
+import { InterventionCasesService, type InterventionQueueFilters } from "@/lib/services/intervention-cases";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse, jsonResponse, parsePagination } from "@/lib/utils/api-response";
 
@@ -8,7 +8,7 @@ function optionalBoolean(value: string | null, name: string) {
   if (value === null) return undefined;
   if (value === "true") return true;
   if (value === "false") return false;
-  throw new Error(`${name} must be true or false`);
+  throw new Error(`Bộ lọc ${name} chỉ nhận true hoặc false.`);
 }
 
 export async function GET(req: NextRequest) {
@@ -20,11 +20,11 @@ export async function GET(req: NextRequest) {
     try {
       overdue = optionalBoolean(searchParams.get("overdue"), "overdue");
     } catch (error) {
-      return errorResponse(error instanceof Error ? error.message : "Invalid boolean filter", "INVALID_FILTER", 400);
+      return errorResponse(error instanceof Error ? error.message : "Bộ lọc không hợp lệ.", "INVALID_FILTER", 400);
     }
     const { page, pageSize } = parsePagination(searchParams, 100);
     return jsonResponse(await InterventionCasesService.list({
-      view: (searchParams.get("view") || "current") as "current" | "history",
+      view: (searchParams.get("view") || "current") as InterventionQueueFilters["view"],
       status: searchParams.get("status") || undefined,
       businessStatus: searchParams.get("businessStatus") || undefined,
       classId: searchParams.get("classId") || undefined,

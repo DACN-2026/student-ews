@@ -14,10 +14,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const auth = await requirePermission("academic_warning.case.assign", req);
     if (!auth.authorized) return auth.response;
     const { caseId } = await params;
-    if (!isUUID(caseId)) return errorResponse("Invalid intervention case id", "INVALID_ID", 400);
+    if (!isUUID(caseId)) return errorResponse("Mã hồ sơ can thiệp không hợp lệ.", "INVALID_ID", 400);
     const body = await readJsonBody<{ assignedUserId?: string }>(req, 16 * 1024);
     if (typeof body.assignedUserId !== "string" || !isUUID(body.assignedUserId)) {
-      return errorResponse("assignedUserId must be a UUID", "INVALID_ID", 400);
+      return errorResponse("Mã người được phân công không hợp lệ.", "INVALID_ID", 400);
     }
     const updated = await InterventionCasesService.assign(caseId, body.assignedUserId, auth.actor);
     return jsonResponse({ id: updated.id, assignedUserId: updated.assignedUserId, updatedAt: updated.updatedAt });

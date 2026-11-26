@@ -39,6 +39,8 @@ export function graduationForecastCounts(rows: Array<{ finalStatus: string; coho
   return {
     total: target.length,
     onTime: count("EXPECTED_ELIGIBLE", "PENDING_GRADE"),
+    eligible: count("EXPECTED_ELIGIBLE"),
+    pendingGrade: count("PENDING_GRADE"),
     conditional: count("PENDING_REQUIREMENT"),
     incomplete: count("NOT_ELIGIBLE"),
     cannotDetermine: count("MANUAL_REVIEW"),

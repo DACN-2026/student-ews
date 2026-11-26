@@ -14,9 +14,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const auth = await requirePermission("academic_warning.action.update", req);
     if (!auth.authorized) return auth.response;
     const { caseId } = await params;
-    if (!isUUID(caseId)) return errorResponse("Invalid intervention case id", "INVALID_ID", 400);
+    if (!isUUID(caseId)) return errorResponse("Mã hồ sơ can thiệp không hợp lệ.", "INVALID_ID", 400);
     const body = await readJsonBody<{ status?: string }>(req, 16 * 1024);
-    if (typeof body.status !== "string") return errorResponse("status is required", "INVALID_REQUEST", 400);
+    if (typeof body.status !== "string") return errorResponse("Cần chọn trạng thái.", "INVALID_REQUEST", 400);
     const updated = await InterventionCasesService.transitionStatus(caseId, body.status, auth.actor);
     return jsonResponse({ id: updated.id, status: updated.status, resolvedAt: updated.resolvedAt, updatedAt: updated.updatedAt });
   } catch (error) {

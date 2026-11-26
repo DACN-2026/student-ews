@@ -5,6 +5,18 @@ import { trackNetworkRequest } from "./network-activity";
 
 let refreshPromise: Promise<boolean> | null = null;
 
+export const NETWORK_ERROR_MESSAGE = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
+
+/** The browser reports a lost connection as an English TypeError; a cancelled request is left as it is. */
+export async function networkFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (error instanceof TypeError) throw new TypeError(NETWORK_ERROR_MESSAGE, { cause: error });
+    throw error;
+  }
+}
+
 function requestPath(input: RequestInfo | URL): string {
   try {
     const value = input instanceof Request ? input.url : input.toString();
@@ -51,7 +63,7 @@ function redirectToLogin() {
  */
 async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const retryInput = input instanceof Request ? input.clone() : input;
-  const response = await fetch(input, init);
+  const response = await networkFetch(input, init);
   const pathname = requestPath(input);
 
   if (response.status !== 401 || !canRefresh(pathname)) return response;
@@ -59,7 +71,7 @@ async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit):
   invalidateApiCache();
 
   if (await refreshSession()) {
-    return fetch(retryInput, init);
+    return networkFetch(retryInput, init);
   }
 
   redirectToLogin();

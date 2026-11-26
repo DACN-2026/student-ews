@@ -27,8 +27,10 @@ test("E02: no graduation evaluation gives no forecast", () => {
   const rows = [{ finalStatus: "EXPECTED_ELIGIBLE", cohortId: "a" }, { finalStatus: "NOT_ELIGIBLE", cohortId: "b" }];
   assert.equal(graduationForecastCounts([], codes, false), null);
   assert.deepEqual(graduationForecastCounts(rows, codes, false),
-    { total: 1, onTime: 1, conditional: 0, incomplete: 0, cannotDetermine: 0, scopeLabel: "Khóa tốt nghiệp" });
+    { total: 1, onTime: 1, eligible: 1, pendingGrade: 0, conditional: 0, incomplete: 0, cannotDetermine: 0, scopeLabel: "Khóa tốt nghiệp" });
   assert.equal(graduationForecastCounts(rows, codes, true)?.total, 2);
+  const mixed = graduationForecastCounts([...rows, { finalStatus: "PENDING_GRADE", cohortId: "a" }], codes, false);
+  assert.deepEqual([mixed?.onTime, mixed?.eligible, mixed?.pendingGrade], [2, 1, 1]);
 });
 
 test("selecting a summer term never asks the warning report for that term", async context => {

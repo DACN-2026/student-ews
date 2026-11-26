@@ -12,12 +12,12 @@ export async function GET(req: NextRequest) {
 
     const data = await AuthService.getMe(auth.actor.userId, auth.actor);
     if (!data) {
-      return errorResponse("User not found", "NOT_FOUND", 404);
+      return errorResponse("Không tìm thấy người dùng.", "NOT_FOUND", 404);
     }
 
     return jsonResponse(data);
   } catch (err) {
     console.error("GetMe error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
+    return errorResponse("Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại.", "INTERNAL_ERROR", 500);
   }
 }

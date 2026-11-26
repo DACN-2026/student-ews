@@ -12,6 +12,7 @@ import DataTable, { Column } from "@/components/ui/DataTable";
 import WarningBadge, { type WarningLevel } from "@/components/WarningBadge";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import { readStudentList, rememberStudentList, studentListQuery } from "@/lib/student-list-query";
 
 interface StudentItem {
   id: string;
@@ -75,6 +76,27 @@ export default function StudentsPage() {
   const [filterGender, setFilterGender] = useState("all");
   const [filterInClass, setFilterInClass] = useState("all");
   const [filterWarning, setFilterWarning] = useState("all");
+
+  // The address holds the page and filters: they are read once, then written back on every change.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    queueMicrotask(() => {
+      const saved = readStudentList(window.location.search);
+      setPage(saved.page);
+      setSearch(saved.search);
+      setFilterClass(saved.filterClass);
+      setFilterGender(saved.filterGender);
+      setFilterInClass(saved.filterInClass);
+      setFilterWarning(saved.filterWarning);
+      setRestored(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    const query = studentListQuery({ page, search, filterClass, filterGender, filterInClass, filterWarning });
+    window.history.replaceState(null, "", `/students${query}`);
+    rememberStudentList(query);
+  }, [restored, page, search, filterClass, filterGender, filterInClass, filterWarning]);
 
   // Options
   const [classList, setClassList] = useState<ApiData[]>([]);
@@ -151,18 +173,19 @@ export default function StudentsPage() {
   }, [page, pageSize, search, filterClass, filterGender, filterInClass, filterWarning, canReadWarnings]);
 
   useEffect(() => {
+    if (!restored) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => void fetchStudents(controller.signal), 200);
     return () => {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [fetchStudents]);
+  }, [restored, fetchStudents]);
 
   // Handle Export
   const handleExport = async () => {
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ format: "xlsx" });
       if (search.trim()) params.set("search", search.trim());
       if (filterClass !== "all") params.set("classStudentId", filterClass);
       if (filterGender !== "all") params.set("gender", filterGender);
@@ -175,7 +198,7 @@ export default function StudentsPage() {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `Danh_sach_sinh_vien_${new Date().toISOString().split("T")[0]}.json`;
+        a.download = `Danh_sach_sinh_vien_${new Date().toISOString().split("T")[0]}.xlsx`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -314,7 +337,7 @@ export default function StudentsPage() {
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>Xuất kết quả lọc (JSON)</span>
+              <span>Xuất Excel (theo bộ lọc)</span>
             </button>
           )}
 

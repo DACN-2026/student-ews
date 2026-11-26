@@ -420,7 +420,7 @@ export async function requireStudentPermission(
   if (!student) {
     return {
       authorized: false,
-      response: errorResponse("Student not found or outside data scope", "NOT_FOUND", 404),
+      response: errorResponse("Không tìm thấy sinh viên trong phạm vi phụ trách của bạn.", "NOT_FOUND", 404),
     };
   }
   return auth;

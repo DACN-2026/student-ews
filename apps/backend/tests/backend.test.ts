@@ -1765,8 +1765,8 @@ test("warning action state machine accepts workflow paths and rejects invalid ju
     () => assertWarningActionTransition("OPEN", "RESOLVED"),
     (error: unknown) => error instanceof ApiError && error.code === "INVALID_STATUS_TRANSITION" && error.status === 409,
   );
-  assert.throws(() => assertWarningActionTransition("ESCALATED", "RESOLVED"), /Cannot transition/);
-  assert.throws(() => parseWarningActionStatus("CLOSED"), /status must be one of/);
+  assert.throws(() => assertWarningActionTransition("ESCALATED", "RESOLVED"), /Không thể chuyển trạng thái/);
+  assert.throws(() => parseWarningActionStatus("CLOSED"), /Trạng thái xử lý không hợp lệ/);
 });
 
 test("warning reports aggregate persisted results without reclassifying GPA", () => {

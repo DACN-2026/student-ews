@@ -171,7 +171,11 @@ function installMemoryDatabase(state: MemoryState) {
   cleanups.push(mockMethod(prisma.academicWarningStudentResult, "findUnique", async ({ where }: any) =>
     state.results.find((row) => row.id === where.id) ?? null,
   ));
-  cleanups.push(mockMethod(prisma.warningAction, "findUnique", warningAction.findUnique));
+  // Like the database, answer only the selected columns.
+  cleanups.push(mockMethod(prisma.warningAction, "findUnique", async (args: any) => {
+    const row = await warningAction.findUnique(args);
+    return row && args.select ? Object.fromEntries(Object.keys(args.select).map(key => [key, row[key]])) : row;
+  }));
   cleanups.push(mockMethod(prisma.warningAction, "findUniqueOrThrow", warningAction.findUniqueOrThrow));
   cleanups.push(mockMethod(prisma.warningAction, "findMany", async ({ where }: any) =>
     state.cases.filter((row) => matchesCase(row, where)),
@@ -506,7 +510,7 @@ test("state machine accepts required paths and rejects arbitrary status jumps", 
     () => assertWarningActionTransition("OPEN", "RESOLVED"),
     (error: unknown) => error instanceof ApiError && error.code === "INVALID_STATUS_TRANSITION",
   );
-  assert.throws(() => assertWarningActionTransition("ESCALATED", "RESOLVED"), /Cannot transition/);
+  assert.throws(() => assertWarningActionTransition("ESCALATED", "RESOLVED"), /Không thể chuyển trạng thái/);
 });
 
 test("a recomputed earlier semester cannot replace the active episode's later-semester result", async () => {
@@ -1087,4 +1091,69 @@ test("faculty assignment validates permission, advisor role, exact class-term, a
   } finally {
     cleanup();
   }
+});
+
+async function twoStudentsOneBackToNormal(state: MemoryState) {
+  addRun(state, "closable-risk", [{ studentId: IDS.studentA, status: "HIGH_RISK" }, { studentId: IDS.studentB, status: "MONITORING" }]);
+  await InterventionCasesService.syncInterventionCasesForRun("closable-risk");
+  addRun(state, "closable-normal", [{ studentId: IDS.studentA, status: "PARTIAL_NO_RISK" }, { studentId: IDS.studentB, status: "MONITORING" }]);
+  await InterventionCasesService.syncInterventionCasesForRun("closable-normal");
+  return {
+    back: state.cases.find(row => row.studentId === IDS.studentA),
+    warned: state.cases.find(row => row.studentId === IDS.studentB),
+  };
+}
+
+test("an open case whose student is back to normal waits in its own view and stays reachable", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const page = { page: 1, pageSize: 20 };
+  const ids = (result: { items: Array<{ caseId: string }> }) => result.items.map(row => row.caseId).sort();
+  try {
+    const { back, warned } = await twoStudentsOneBackToNormal(state);
+    assert.deepEqual(ids(await InterventionCasesService.list(page, adminActor)), [warned.id]);
+    assert.deepEqual(ids(await InterventionCasesService.list({ ...page, view: "closable" }, adminActor)), [back.id]);
+    assert.deepEqual(ids(await InterventionCasesService.list({ ...page, view: "all" }, adminActor)), [back.id, warned.id].sort());
+    const summary = await InterventionCasesService.summary(adminActor, { academicTermId: "previous-term" });
+    assert.equal(summary.closable, 1, "the waiting count covers every term");
+    back.status = "RESOLVED";
+    assert.deepEqual(ids(await InterventionCasesService.list({ ...page, view: "closable" }, adminActor)), []);
+    assert.deepEqual(ids(await InterventionCasesService.list({ ...page, view: "all" }, adminActor)), [back.id, warned.id].sort());
+    assert.equal((await InterventionCasesService.summary(adminActor)).closable, 0);
+  } finally { cleanup(); }
+});
+
+test("a case may be closed straight away only once its student is back to normal", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const refused = (error: unknown) => error instanceof ApiError && error.code === "INVALID_STATUS_TRANSITION";
+  try {
+    const { back, warned } = await twoStudentsOneBackToNormal(state);
+    await assert.rejects(InterventionCasesService.transitionStatus(warned.id, "RESOLVED", adminActor), refused);
+    assert.equal(warned.status, "OPEN");
+    await InterventionCasesService.transitionStatus(back.id, "RESOLVED", adminActor);
+    assert.equal(back.status, "RESOLVED");
+    assert.ok(back.resolvedAt instanceof Date);
+    assert.equal(state.events.filter(event => event.warningActionId === back.id && event.eventType === "CASE_RESOLVED").length, 1);
+    back.status = "ESCALATED";
+    await InterventionCasesService.transitionStatus(back.id, "RESOLVED", adminActor);
+    assert.equal(back.status, "RESOLVED");
+  } finally { cleanup(); }
+});
+
+test("an activity cannot be dated in the future", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  try {
+    addRun(state, "run-future", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("run-future");
+    const caseId = state.cases[0].id;
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    await assert.rejects(InterventionCasesService.recordIntervention(caseId, { interventionType: "CONTACT", occurredAt: at(60) }, adminActor),
+      (error: unknown) => error instanceof ApiError && error.code === "FUTURE_OCCURRED_AT" && error.status === 400);
+    assert.equal(state.cases[0].status, "OPEN");
+    assert.equal(state.events.filter(event => event.eventType === "INTERVENTION_RECORDED").length, 0);
+    await InterventionCasesService.recordIntervention(caseId, { interventionType: "CONTACT", occurredAt: at(2) }, adminActor);
+    assert.equal(state.cases[0].status, "IN_PROGRESS");
+  } finally { cleanup(); }
 });

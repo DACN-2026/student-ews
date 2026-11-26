@@ -539,7 +539,7 @@ export default function RegistrationProgressTab() {
                 <button
                   type="button"
                   onClick={() => setConfirmCalculatePlan(activeCard.plan)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-95 shadow-xs"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white transition hover:brightness-95 shadow-xs"
                 >
                   <Play size={14} className="fill-slate-950" />
                   Bắt đầu kiểm tra Khóa này ngay

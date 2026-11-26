@@ -65,14 +65,14 @@ export class RbacService {
     roleCodes?: string[];
   }) {
     const password = data.password?.trim() || "";
-    if (password.length < 8) throw new ApiError("Password must contain at least 8 characters", "INVALID_PASSWORD", 400);
+    if (password.length < 8) throw new ApiError("Mật khẩu phải có ít nhất 8 ký tự.", "INVALID_PASSWORD", 400);
     const passwordHash = await hashPassword(password);
     return prisma.$transaction(async (tx) => {
       const roles = await tx.role.findMany({
         where: { code: { in: data.roleCodes || [] }, isActive: true, deletedAt: null },
       });
       if (roles.length !== new Set(data.roleCodes || []).size) {
-        throw new ApiError("One or more role codes are invalid", "INVALID_ROLE", 400);
+        throw new ApiError("Có vai trò không hợp lệ.", "INVALID_ROLE", 400);
       }
       const user = await tx.user.create({
         data: {
@@ -113,7 +113,7 @@ export class RbacService {
     if (data.isActive !== undefined) updatePayload.isActive = Boolean(data.isActive);
     if (data.password) {
       if (data.password.trim().length < 8) {
-        throw new ApiError("Password must contain at least 8 characters", "INVALID_PASSWORD", 400);
+        throw new ApiError("Mật khẩu phải có ít nhất 8 ký tự.", "INVALID_PASSWORD", 400);
       }
       updatePayload.passwordHash = await hashPassword(data.password.trim());
     }
@@ -124,7 +124,7 @@ export class RbacService {
           where: { code: { in: data.roleCodes }, isActive: true, deletedAt: null },
         });
         if (roles.length !== new Set(data.roleCodes).size) {
-          throw new ApiError("One or more role codes are invalid", "INVALID_ROLE", 400);
+          throw new ApiError("Có vai trò không hợp lệ.", "INVALID_ROLE", 400);
         }
         await tx.userRole.deleteMany({ where: { userId } });
         if (roles.length) {
@@ -141,7 +141,7 @@ export class RbacService {
 
   static async listUserRoles(userId: string) {
     const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
-    if (!user) throw new ApiError("User not found", "NOT_FOUND", 404);
+    if (!user) throw new ApiError("Không tìm thấy người dùng.", "NOT_FOUND", 404);
     const links = await prisma.userRole.findMany({ where: { userId } });
     const items = await prisma.role.findMany({
       where: { id: { in: links.map((link) => link.roleId) }, deletedAt: null },
@@ -156,8 +156,8 @@ export class RbacService {
         tx.user.findFirst({ where: { id: userId, deletedAt: null } }),
         tx.role.findFirst({ where: { code: roleCode, deletedAt: null, isActive: true } }),
       ]);
-      if (!user) throw new ApiError("User not found", "NOT_FOUND", 404);
-      if (!role) throw new ApiError("Role not found", "NOT_FOUND", 404);
+      if (!user) throw new ApiError("Không tìm thấy người dùng.", "NOT_FOUND", 404);
+      if (!role) throw new ApiError("Không tìm thấy vai trò.", "NOT_FOUND", 404);
       await tx.userRole.upsert({
         where: { userId_roleId: { userId, roleId: role.id } },
         create: { userId, roleId: role.id },
@@ -169,9 +169,9 @@ export class RbacService {
 
   static async removeUserRole(userId: string, roleCode: string) {
     const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
-    if (!user) throw new ApiError("User not found", "NOT_FOUND", 404);
+    if (!user) throw new ApiError("Không tìm thấy người dùng.", "NOT_FOUND", 404);
     const role = await prisma.role.findFirst({ where: { code: roleCode, deletedAt: null } });
-    if (!role) throw new ApiError("Role not found", "NOT_FOUND", 404);
+    if (!role) throw new ApiError("Không tìm thấy vai trò.", "NOT_FOUND", 404);
     await prisma.userRole.deleteMany({ where: { userId, roleId: role.id } });
     return { updated: true };
   }
@@ -212,7 +212,7 @@ export class RbacService {
 
   static async listRolePermissions(roleId: string) {
     const role = await prisma.role.findFirst({ where: { id: roleId, deletedAt: null } });
-    if (!role) throw new ApiError("Role not found", "NOT_FOUND", 404);
+    if (!role) throw new ApiError("Không tìm thấy vai trò.", "NOT_FOUND", 404);
     const links = await prisma.rolePermission.findMany({ where: { roleId } });
     return prisma.permission.findMany({
       where: { id: { in: links.map((link) => link.permissionId) } },
@@ -223,11 +223,11 @@ export class RbacService {
   static async replaceRolePermissions(roleId: string, permissionCodes: string[]) {
     return prisma.$transaction(async (tx) => {
       const role = await tx.role.findFirst({ where: { id: roleId, deletedAt: null } });
-      if (!role) throw new ApiError("Role not found", "NOT_FOUND", 404);
+      if (!role) throw new ApiError("Không tìm thấy vai trò.", "NOT_FOUND", 404);
       const uniqueCodes = [...new Set(permissionCodes)];
       const permissions = await tx.permission.findMany({ where: { code: { in: uniqueCodes }, isAssignable: true } });
       if (permissions.length !== uniqueCodes.length) {
-        throw new ApiError("One or more permissions are invalid or not assignable", "INVALID_PERMISSION", 400);
+        throw new ApiError("Có quyền không hợp lệ hoặc không được phép gán.", "INVALID_PERMISSION", 400);
       }
       await tx.rolePermission.deleteMany({ where: { roleId } });
       if (permissions.length) {
@@ -285,7 +285,7 @@ export class RbacService {
       prisma.academicTerm.findUnique({ where: { id: data.academicTermId } }),
     ]);
     if (!user || !classRecord || !term) {
-      throw new ApiError("User, class, or academic term does not exist", "INVALID_REFERENCE", 400);
+      throw new ApiError("Người dùng, lớp hoặc học kỳ không tồn tại.", "INVALID_REFERENCE", 400);
     }
     return prisma.classAdvisorAssignment.upsert({
       where: { classId_academicTermId: { classId: data.classId, academicTermId: data.academicTermId } },
@@ -311,6 +311,6 @@ export class RbacService {
       where: { id: assignmentId, status: "active" },
       data: { status: "revoked", revokedAt: new Date(), revokedById },
     });
-    if (!result.count) throw new ApiError("Active advisor assignment not found", "NOT_FOUND", 404);
+    if (!result.count) throw new ApiError("Không tìm thấy phân công cố vấn đang hiệu lực.", "NOT_FOUND", 404);
   }
 }

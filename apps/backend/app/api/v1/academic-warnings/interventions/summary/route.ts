@@ -11,10 +11,10 @@ export async function GET(req: NextRequest) {
     if (!auth.authorized) return auth.response;
     const academicTermId = req.nextUrl.searchParams.get("academicTermId") || undefined;
     if (academicTermId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(academicTermId)) {
-      return errorResponse("Invalid academic term ID", "INVALID_ACADEMIC_TERM", 400);
+      return errorResponse("Mã học kỳ không hợp lệ.", "INVALID_ACADEMIC_TERM", 400);
     }
     if (academicTermId && !await prisma.academicTerm.findFirst({ where: { id: academicTermId, deletedAt: null }, select: { id: true } })) {
-      return errorResponse("Academic term not found", "INVALID_ACADEMIC_TERM", 400);
+      return errorResponse("Không tìm thấy học kỳ.", "INVALID_ACADEMIC_TERM", 400);
     }
     return jsonResponse(await InterventionCasesService.summary(auth.actor, { academicTermId }));
   } catch (error) {
