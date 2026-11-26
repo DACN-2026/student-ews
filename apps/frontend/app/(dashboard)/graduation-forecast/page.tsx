@@ -4,15 +4,15 @@ import LoadingState, { LoadingIndicator, TableSkeletonRows } from "@/components/
 
 import TableAction from "@/components/ui/TableAction";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Play, RefreshCw, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
-import { cohortOptionLabel, defaultTermId, graduationRunDefaults, programOptionLabel, termOptionLabel, type RunCohort, type RunProgram, type RunTerm, type RunYear } from "@/lib/graduation-run-options";
+import { type RunYear } from "@/lib/graduation-run-options";
+import RunEvaluationDialog from "@/components/graduation/RunEvaluationDialog";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import Modal from "@/components/ui/Modal";
 import dynamic from "next/dynamic";
 const ForecastDetail = dynamic(() => import("@/components/graduation/ForecastDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tốt nghiệp…" /> });
-import { toast } from "@/components/ui/Toast";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -117,8 +117,6 @@ export default function GraduationForecastPage() {
     : "Dự kiến tốt nghiệp";
 
   const [runs, setRuns] = useState<ApiData[]>([]);
-  const [cohorts, setCohorts] = useState<RunCohort[]>([]);
-  const [programs, setPrograms] = useState<RunProgram[]>([]);
   const [years, setYears] = useState<RunYear[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -163,14 +161,6 @@ export default function GraduationForecastPage() {
 
   // New evaluation run modal
   const [showRunModal, setShowRunModal] = useState(false);
-  const [selectedCohort, setSelectedCohort] = useState("");
-  const [selectedProgram, setSelectedProgram] = useState("");
-  const [selectedYear, setSelectedYear] = useState("");
-  const [selectedTerm, setSelectedTerm] = useState("");
-  const [targetType, setTargetType] = useState("all_students");
-  const [preview, setPreview] = useState<ApiData | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [runLoading, setRunLoading] = useState(false);
 
   const changeStatusFilter = (value: string) => { setStatusFilter(value); setStudentPage(1); };
   const changeClassFilter = (value: string) => { setClassFilter(value); setStudentPage(1); };
@@ -221,23 +211,17 @@ export default function GraduationForecastPage() {
     setLoading(true);
     setLoadError("");
     try {
-      const [runResponse, cohortResponse, programResponse, yearResponse] = await Promise.all([
+      const [runResponse, yearResponse] = await Promise.all([
         apiFetch("/api/v1/graduation-evaluations?pageSize=100&status=completed&latestPerScope=true"),
-        apiFetch("/api/v1/cohorts?pageSize=100"),
-        apiFetch("/api/v1/training-programs?pageSize=100"),
         apiFetch("/api/v1/academic-years?pageSize=100"),
       ]);
       if (!runResponse.ok) throw new Error("Không thể tải danh sách đợt xét tốt nghiệp.");
-      const [runData, cohortData, programData, yearData] = await Promise.all([
+      const [runData, yearData] = await Promise.all([
         runResponse.json(),
-        cohortResponse.ok ? cohortResponse.json() : { items: [] },
-        programResponse.ok ? programResponse.json() : { items: [] },
         yearResponse.ok ? yearResponse.json() : { items: [] },
       ]);
       const fetchedRuns: ApiData[] = Array.isArray(runData.items) ? runData.items : [];
       setRuns(fetchedRuns);
-      setCohorts(Array.isArray(cohortData.items) ? cohortData.items : Array.isArray(cohortData) ? cohortData : []);
-      setPrograms(Array.isArray(programData.items) ? programData.items : Array.isArray(programData) ? programData : []);
       setYears(Array.isArray(yearData.items) ? yearData.items : Array.isArray(yearData) ? yearData : []);
 
       // Mặc định ưu tiên sinh viên năm cuối / đợt tốt nghiệp (K46)
@@ -289,83 +273,6 @@ export default function GraduationForecastPage() {
       if (!controller.signal.aborted) setStudentError(error instanceof Error ? error.message : "Không thể tải chi tiết sinh viên.");
     } finally {
       if (!controller.signal.aborted) setStudentLoading(false);
-    }
-  };
-
-  const termsForSelectedYear = useMemo(
-    () => years.find((year) => year.id === selectedYear)?.terms || [],
-    [years, selectedYear],
-  );
-
-  const openRunModal = () => {
-    const defaults = graduationRunDefaults(cohorts, programs, years);
-    setSelectedCohort(defaults.cohortId);
-    setSelectedProgram(defaults.programId);
-    setSelectedYear(defaults.yearId);
-    setSelectedTerm(defaults.termId);
-    setTargetType("all_students");
-    setPreview(null);
-    setShowRunModal(true);
-  };
-
-  const runPreview = async () => {
-    if (!selectedCohort || !selectedProgram || !selectedTerm) return;
-    setPreview(null);
-    setPreviewLoading(true);
-    try {
-      const response = await apiFetch("/api/v1/graduation-evaluations/preview", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          cohortId: selectedCohort,
-          trainingProgramId: selectedProgram,
-          assessmentAcademicTermId: selectedTerm,
-          targetType,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || "Không thể kiểm tra dữ liệu.");
-      setPreview(data);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể kiểm tra dữ liệu.");
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
-  const submitEvaluation = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!can("graduation.evaluate") || !selectedCohort || !selectedProgram || !selectedTerm) return;
-    if (!preview) {
-      await runPreview();
-      toast.info("Đã kiểm tra dữ liệu. Hãy xem kết quả dự kiến trước khi bấm xác nhận chạy.");
-      return;
-    }
-    if (!preview.canRun) {
-      toast.error("Dữ liệu hoặc bộ quy tắc chưa đủ để chạy đánh giá.");
-      return;
-    }
-    setRunLoading(true);
-    try {
-      const response = await apiFetch("/api/v1/graduation-evaluations", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          cohortId: selectedCohort,
-          trainingProgramId: selectedProgram,
-          assessmentAcademicTermId: selectedTerm,
-          targetType,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || "Không thể chạy đánh giá.");
-      toast.success("Đã chạy xong đợt đánh giá mới thành công!");
-      setShowRunModal(false);
-      await loadInitial();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể chạy đánh giá.");
-    } finally {
-      setRunLoading(false);
     }
   };
 
@@ -485,7 +392,7 @@ export default function GraduationForecastPage() {
           {can("graduation.evaluate") && (
             <button
               type="button"
-              onClick={openRunModal}
+              onClick={() => setShowRunModal(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-lime-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-lime-700 focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-2 cursor-pointer"
             >
               <Play size={14} fill="currentColor" />
@@ -1150,165 +1057,10 @@ export default function GraduationForecastPage() {
         })()}
       </Modal>
 
-      {/* 5. MODAL CHẠY ĐỢT ĐÁNH GIÁ MỚI */}
-      <Modal
-        isOpen={showRunModal}
-        onClose={() => setShowRunModal(false)}
-        title="Chạy đợt dự kiến tốt nghiệp / tiến độ mới"
-        description="Chọn khóa sinh viên, chương trình đào tạo và học kỳ đánh giá."
-        maxWidth="lg"
-      >
-        <form onSubmit={submitEvaluation} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Khóa sinh viên</label>
-            <select
-              value={selectedCohort}
-              onChange={(e) => {
-                setSelectedCohort(e.target.value);
-                setPreview(null);
-              }}
-              className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
-            >
-              {cohorts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {cohortOptionLabel(c)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Chương trình đào tạo</label>
-            <select
-              value={selectedProgram}
-              onChange={(e) => {
-                setSelectedProgram(e.target.value);
-                setPreview(null);
-              }}
-              className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
-            >
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {programOptionLabel(p)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Năm học đánh giá</label>
-              <select
-                value={selectedYear}
-                onChange={(e) => {
-                  const y = e.target.value;
-                  setSelectedYear(y);
-                  setSelectedTerm(defaultTermId(years.find((year) => year.id === y)));
-                  setPreview(null);
-                }}
-                className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
-              >
-                {years.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.yearCode}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Học kỳ đánh giá</label>
-              <select
-                value={selectedTerm}
-                onChange={(e) => {
-                  setSelectedTerm(e.target.value);
-                  setPreview(null);
-                }}
-                className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
-              >
-                {termsForSelectedYear.map((t: RunTerm) => (
-                  <option key={t.id} value={t.id}>
-                    {termOptionLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Đối tượng sinh viên</label>
-            <select
-              value={targetType}
-              onChange={(e) => {
-                setTargetType(e.target.value);
-                setPreview(null);
-              }}
-              className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
-            >
-              <option value="all_students">Tất cả sinh viên trong khóa / ngành</option>
-              <option value="active_students">Chỉ sinh viên đang còn học (bỏ nghỉ/thôi học)</option>
-            </select>
-          </div>
-
-          {preview && (
-            <div className={`rounded-xl border p-3 space-y-2 text-xs ${preview.canRun ? "border-emerald-200 bg-emerald-50/60" : "border-rose-200 bg-rose-50/70"}`}>
-              <p className={`font-bold ${preview.canRun ? "text-emerald-800" : "text-rose-800"}`}>
-                {preview.canRun ? "Dữ liệu hợp lệ, có thể chạy đánh giá" : "Chưa thể chạy đánh giá"}
-              </p>
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <p>Tổng sinh viên xét: <strong>{preview.summary?.studentCount ?? preview.dataReadiness?.studentCount ?? "—"}</strong></p>
-                <p>Số kế hoạch CTĐT: <strong>{preview.summary?.planCount ?? "—"}</strong></p>
-                <p>Thiếu GPA: <strong>{preview.dataReadiness?.missingGpa ?? "—"}</strong></p>
-                <p>Chờ xác nhận GDTC/GDQP: <strong>{preview.dataReadiness?.missingVerifiedRequirements ?? "—"}</strong></p>
-              </div>
-              {Array.isArray(preview.blockers) && preview.blockers.length > 0 && (
-                <ul className="space-y-1 text-[11px] text-rose-700">
-                  {preview.blockers.map((item: ApiData, index: number) => (
-                    <li key={`${String(item.code || "blocker")}-${index}`} className="flex gap-1.5">
-                      <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                      <span>{String(item.message || "Dữ liệu chưa hợp lệ.")}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {Array.isArray(preview.warnings) && preview.warnings.length > 0 && (
-                <ul className="space-y-1 text-[11px] text-amber-700">
-                  {preview.warnings.map((item: ApiData, index: number) => (
-                    <li key={`${String(item.code || "warning")}-${index}`} className="flex gap-1.5">
-                      <Info size={13} className="mt-0.5 shrink-0" />
-                      <span>{String(item.message || "Cần lưu ý dữ liệu đầu vào.")}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={() => setShowRunModal(false)}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              disabled={previewLoading || runLoading}
-              onClick={runPreview}
-              className="rounded-xl border border-lime-500 px-4 py-2 text-xs font-bold text-lime-700 hover:bg-lime-50 cursor-pointer disabled:opacity-50"
-            >
-              {previewLoading ? "Đang kiểm tra..." : "Kiểm tra trước"}
-            </button>
-            <button
-              type="submit"
-              disabled={previewLoading || runLoading || Boolean(preview && !preview.canRun)}
-              className="rounded-xl bg-lime-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-lime-700 cursor-pointer disabled:opacity-50"
-            >
-              {runLoading ? "Đang xử lý..." : "Xác nhận chạy"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      {/* 5. CẬP NHẬT DỰ KIẾN TỐT NGHIỆP */}
+      {showRunModal && (
+        <RunEvaluationDialog years={years} viewed={selectedRun} onClose={() => setShowRunModal(false)} onDone={loadInitial} />
+      )}
     </div>
   );
 }

@@ -264,18 +264,25 @@ function scopedNotFound(message: string): AuthResult {
   };
 }
 
+type ProgressScope = { cohortId: string; trainingProgramId: string; academicTermId: string };
+
+/** Which cohort, program and term combinations the actor may work on. */
+export async function progressScopeFilter(actor: Actor): Promise<(scope: ProgressScope) => boolean> {
+  if (hasGlobalDataScope(actor)) return () => true;
+  const [programIds, pairs] = await Promise.all([facultyProgramIds(actor), assignedCohortTerms(actor)]);
+  return (scope) => programIds.includes(scope.trainingProgramId) || pairs.some((pair) =>
+    pair.cohortId === scope.cohortId && pair.academicTermId === scope.academicTermId,
+  );
+}
+
 export async function requireProgressScopePermission(
   request: Request,
-  scope: { cohortId: string; trainingProgramId: string; academicTermId: string },
+  scope: ProgressScope,
   permission: string,
 ): Promise<AuthResult> {
   const auth = await requirePermission(permission, request);
   if (!auth.authorized) return auth;
-  if (hasGlobalDataScope(auth.actor)) return auth;
-  const [programIds, pairs] = await Promise.all([facultyProgramIds(auth.actor), assignedCohortTerms(auth.actor)]);
-  const allowed = programIds.includes(scope.trainingProgramId) || pairs.some((pair) =>
-    pair.cohortId === scope.cohortId && pair.academicTermId === scope.academicTermId,
-  );
+  const allowed = (await progressScopeFilter(auth.actor))(scope);
   return allowed ? auth : scopedNotFound("Requested scope is not accessible");
 }
 

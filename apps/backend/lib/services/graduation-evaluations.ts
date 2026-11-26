@@ -396,6 +396,35 @@ export class GraduationEvaluationsService {
     return rows.filter(row => GRADUATION_STATUSES.includes(row.finalStatus));
   }
 
+  /** The cohort and program pairs that can be evaluated at a term: those with
+   * students under the same monitoring condition the preview applies. */
+  static async listGroups(assessmentAcademicTermId: string) {
+    const term = await prisma.academicTerm.findFirst({ where: { id: assessmentAcademicTermId, deletedAt: null } });
+    const year = term ? await prisma.academicYear.findFirst({ where: { id: term.academicYearId, deletedAt: null } }) : null;
+    if (!term || !year) return [];
+    const [students, classes, cohorts, programs] = await Promise.all([
+      prisma.student.findMany({ where: monitoredStudentWhere({ yearCode: year.sYearCode, termOrder: term.sTermOrder }),
+        select: { sClassStudentId: true, sStudyProgramId: true } }),
+      prisma.class.findMany({ where: { deletedAt: null }, select: { classId: true, cohortId: true } }),
+      prisma.cohort.findMany({ where: { deletedAt: null }, select: { id: true, sCohortCode: true } }),
+      prisma.trainingProgram.findMany({ where: { deletedAt: null }, select: { id: true, sProgramCode: true, sProgramName: true } }),
+    ]);
+    const cohortByClass = new Map(classes.map((item) => [item.classId, cohorts.find((cohort) => cohort.id === item.cohortId)]));
+    const programByCode = new Map(programs.map((program) => [program.sProgramCode, program]));
+    const groups = new Map<string, { cohortId: string; cohortCode: string; trainingProgramId: string; programCode: string; programName: string; studentCount: number }>();
+    for (const student of students) {
+      const cohort = cohortByClass.get(student.sClassStudentId ?? "");
+      const program = programByCode.get(student.sStudyProgramId ?? "");
+      if (!cohort || !program) continue;
+      const key = `${cohort.id}|${program.id}`;
+      const group = groups.get(key) ?? { cohortId: cohort.id, cohortCode: cohort.sCohortCode, trainingProgramId: program.id,
+        programCode: program.sProgramCode, programName: program.sProgramName, studentCount: 0 };
+      group.studentCount++;
+      groups.set(key, group);
+    }
+    return [...groups.values()].sort((a, b) => a.cohortCode.localeCompare(b.cohortCode) || a.programCode.localeCompare(b.programCode));
+  }
+
   static async preview(scope: EvaluationScope) {
     const completionPreview = await TrainingProgressService.previewCompletionRun({
       cohortId: scope.cohortId,
@@ -471,6 +500,9 @@ export class GraduationEvaluationsService {
     const specializationNotDue = isK44StandardProgram(program?.sProgramCode) && !program?.sProgramCode.includes("-") && semesterNo < 6;
 
     const targetBlockers = [
+      ...(students.length === 0
+        ? [{ code: "NO_STUDENTS", message: "Khóa và chương trình đào tạo này không có sinh viên đang theo học ở học kỳ đã chọn." }]
+        : []),
       ...(targetType === "final_year"
         ? [{ code: "TARGET_TYPE_UNSUPPORTED", message: "Chưa có quy tắc chính thức để xác định nhóm sinh viên năm cuối." }]
         : []),

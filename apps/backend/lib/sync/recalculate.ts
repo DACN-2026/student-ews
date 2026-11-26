@@ -42,6 +42,11 @@ export function termsToRecalculate(termKeys: string[], terms: Array<{ id: string
   return start ? finalized.filter(term => term.key.localeCompare(start) >= 0).map(term => term.id) : [];
 }
 
+/** A saved run whose group has no students any more cannot be run again. */
+export function evaluableScopes<T extends Pick<Scope, "cohortId" | "trainingProgramId">>(scopes: T[], groups: Array<Pick<Scope, "cohortId" | "trainingProgramId">>) {
+  return scopes.filter(scope => groups.some(group => group.cohortId === scope.cohortId && group.trainingProgramId === scope.trainingProgramId));
+}
+
 async function currentTermId() {
   return (await prisma.academicTerm.findFirst({ where: { isCurrent: true, deletedAt: null }, select: { id: true } }))?.id ?? null;
 }
@@ -89,7 +94,8 @@ export const defaultSteps: RecalculationSteps = {
     if (!termId) return;
     const evaluations = await prisma.graduationEvaluation.findMany({ where: { status: "completed", assessmentAcademicTermId: termId },
       orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }], select: { cohortId: true, trainingProgramId: true, specialization: true, targetType: true } });
-    await each(latestPerScope(evaluations), scope => GraduationEvaluationsService.createEvaluation({ ...scope, assessmentAcademicTermId: termId, evaluatedBy: actorId }));
+    const groups = await GraduationEvaluationsService.listGroups(termId);
+    await each(evaluableScopes(latestPerScope(evaluations), groups), scope => GraduationEvaluationsService.createEvaluation({ ...scope, assessmentAcademicTermId: termId, evaluatedBy: actorId }));
   },
 };
 

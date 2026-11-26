@@ -45,6 +45,7 @@ export function requiredPermission(pathname: string, method: string): string | s
   if (pathname.startsWith("/api/v1/graduation-evaluations")) {
     if (pathname.includes("/export")) return "graduation.export";
     if (pathname.endsWith("/preview")) return "graduation.read";
+    if (pathname.endsWith("/groups")) return "graduation.evaluate";
     if (method === "POST") return "graduation.evaluate";
     return "graduation.read";
   }
