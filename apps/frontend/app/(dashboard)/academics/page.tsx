@@ -8,6 +8,7 @@ import TextLabel from "@/components/ui/TextLabel";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { fetchAllApiItems } from "@/lib/api-data";
+import { formatCatalogCredits, formatCourseHours } from "@/lib/course-requirement";
 import { useRouter } from "next/navigation";
 import Tabs, { TabItem } from "@/components/ui/Tabs";
 import FilterBar from "@/components/ui/FilterBar";
@@ -597,7 +598,6 @@ export default function AcademicsPage() {
                         <th className="py-3 px-4 text-left table-cell-left">Tên học phần</th>
                         <th className="py-3 px-4 text-center table-cell-center">Số tín chỉ</th>
                         <th className="py-3 px-4 text-center table-cell-center">Lý thuyết / Thực hành</th>
-                        <th className="py-3 px-4 text-center table-cell-center">Học phần tiên quyết</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -616,13 +616,10 @@ export default function AcademicsPage() {
                               {c.sCourseName || c.courseName}
                             </td>
                             <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 text-center table-cell-center">
-                              {c.nCredits || c.credits} TC
+                              {formatCatalogCredits(c.creditValues)}
                             </td>
                             <td className="py-3.5 px-4 text-slate-600 text-center table-cell-center">
-                              {c.nTheoryHours ?? 45} LT / {c.nPracticeHours ?? 0} TH
-                            </td>
-                            <td className="py-3.5 px-4 text-slate-400 text-center table-cell-center">
-                              {c.prerequisites ? c.prerequisites.join(", ") : "Không có"}
+                              {formatCourseHours(c.theoryHours, c.practiceHours)}
                             </td>
                           </tr>
                         ))}

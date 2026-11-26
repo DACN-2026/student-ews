@@ -193,6 +193,13 @@ export function buildGraduationForecast(input: {
   const pendingElectiveCredits = elective.filter((course) => course.state === "no_score").reduce((sum, course) => sum + course.credits, 0);
   const pendingTotalCredits = assessed.filter((course) => course.state === "no_score").reduce((sum, course) => sum + course.credits, 0);
 
+  // A failed elective asks for nothing once its choice block, or for an
+  // ungrouped one the whole elective requirement, is already complete.
+  const completeGroups = new Set(electiveGroups.filter(group => group.status === "PASS").flatMap(group => group.courseIds));
+  const groupedCourses = new Set(electiveGroups.flatMap(group => group.courseIds));
+  const settledElectives = new Set(elective.filter(course => completeGroups.has(course.courseId)
+    || !groupedCourses.has(course.courseId) && remainingElectiveCredits === 0).map(course => course.courseId));
+
   return {
     curriculumComplete,
     summary: { requiredCredits, completedCredits, remainingCredits, pendingCredits: pendingTotalCredits, completionPercent: requiredCredits && completedCredits !== null ? Math.round(completedCredits / requiredCredits * 10000) / 100 : null },
@@ -204,7 +211,7 @@ export function buildGraduationForecast(input: {
       noScore: mandatory.filter((course) => course.state === "no_score"),
     },
     missingRequiredCourses,
-    failedCourses: assessed.filter((course) => course.state === "failed"),
+    failedCourses: assessed.filter((course) => course.state === "failed" && !settledElectives.has(course.courseId)),
     noScoreCourses: assessed.filter((course) => course.state === "no_score"),
     graduationRequirements: missingRequiredCourses.filter((course) => course.schedule?.isProgramFinal),
     electiveGroups,

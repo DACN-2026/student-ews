@@ -30,6 +30,27 @@ function mapCourse(course: Course) {
   return { id: course.id, courseCode: course.sCourseCode, courseName: course.sCourseName };
 }
 
+/** A course has no credits or hours of its own: curricula record them, and a
+ * course outside every curriculum has only the credits of its registrations.
+ * Hours are reported only where the curricula that state them agree. */
+async function catalogCourseFacts(courseIds: string[]) {
+  const [curriculum, registrations] = courseIds.length ? await Promise.all([
+    prisma.trainingProgramCourse.findMany({ where: { courseId: { in: courseIds } },
+      select: { courseId: true, sCredits: true, sTheoryHours: true, sPracticeHours: true } }),
+    prisma.studentCourseOffering.groupBy({ by: ["courseId", "sCredits"], where: { courseId: { in: courseIds } } }),
+  ]) : [[], []];
+  const distinct = (values: Array<number | null>) => [...new Set(values.filter((value): value is number => value != null))].sort((a, b) => a - b);
+  const agreed = (values: Array<number | null>) => distinct(values).length === 1 ? distinct(values)[0] : null;
+  return (courseId: string) => {
+    const listed = curriculum.filter((row) => row.courseId === courseId);
+    return {
+      creditValues: distinct((listed.length ? listed : registrations.filter((row) => row.courseId === courseId)).map((row) => row.sCredits)),
+      theoryHours: agreed(listed.map((row) => row.sTheoryHours)),
+      practiceHours: agreed(listed.map((row) => row.sPracticeHours)),
+    };
+  };
+}
+
 function mapAcademicYear(year: AcademicYear) {
   return {
     id: year.id,
@@ -676,9 +697,11 @@ export class TrainingProgramsService {
       }),
     ]);
 
+    const facts = await catalogCourseFacts(items.map((c) => c.id));
     return {
       items: items.map((c) => ({
         ...mapCourse(c),
+        ...facts(c.id),
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
       })),

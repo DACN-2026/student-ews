@@ -28,6 +28,7 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/graduation-block.test.ts",
   "tests/credit-recognition.test.ts",
   "tests/unfinished-grade-letters.test.ts",
+  "tests/review-display-fixes.test.ts",
   "tests/auth-session-revocation.test.ts",
   "tests/pdf-export-regression.test.ts",
   "tests/warning-run-export.test.ts",

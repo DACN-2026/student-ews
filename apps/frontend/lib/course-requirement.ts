@@ -13,6 +13,11 @@ export function requirementLabel(value?: string | null) {
   return kind === "mandatory" ? "Bắt buộc" : kind === "elective" ? "Tự chọn" : value?.trim() || "Chưa rõ";
 }
 
+/** Credits of a catalog course; curricula may record different values. */
+export function formatCatalogCredits(values?: number[] | null) {
+  return values?.length ? `${values.join(" / ")} TC` : "—";
+}
+
 export function formatCourseHours(theory?: number | null, practice?: number | null) {
   if (theory == null && practice == null) return "—";
   const hours = (value?: number | null) => value == null ? "—" : `${value}h`;

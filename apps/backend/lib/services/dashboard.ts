@@ -1,4 +1,5 @@
 import { monitoredStudentWhere } from "../student-monitoring-scope";
+import { distributeAcademicBands } from "../academic-bands";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
@@ -641,16 +642,7 @@ export class DashboardService {
       : null;
     const aggregateGpa = gpaAggregation === "average" ? averageGpa : median(gpaValues);
 
-    const gradeGroups = new Map<string, number>();
-    for (const value of gpaValues) {
-      const name = value >= 3.6 ? "Xuất sắc" : value >= 3.2 ? "Giỏi" : value >= 2.5 ? "Khá" : value >= 2 ? "Trung bình" : "Yếu";
-      gradeGroups.set(name, (gradeGroups.get(name) || 0) + 1);
-    }
-    const gradeDistribution = [...gradeGroups].map(([name, count]) => ({
-      name,
-      count,
-      rate: gpaValues.length ? Number(((count * 100) / gpaValues.length).toFixed(1)) : 0,
-    }));
+    const gradeDistribution = distributeAcademicBands(gpaValues);
 
     const byCohort = cohorts.map((cohort) => progressPoint(
       cohort.sCohortCode,

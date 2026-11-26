@@ -12,6 +12,7 @@ import {
 import FilterBar from "@/components/ui/FilterBar";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { forecastCardView, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
+import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/dashboard-charts";
 import { useAuthStore } from "@/stores/authStore";
 
 interface FilterState {
@@ -56,8 +57,6 @@ const THEME_COLORS = {
   purple: "#8B5CF6",
   slate: "#94A3B8",
 };
-
-const CHART_PALETTE = ["#3B82F6", "#10B981", "#F59E0B", "#F97316", "#8B5CF6", "#64748B"];
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -211,7 +210,8 @@ export default function DashboardPage() {
   const programProgressData = toPercentages(summaryData?.programProgress || []);
   const classProgressData = toPercentages(summaryData?.classProgress || []);
   const cohortProgressData = toPercentages(summaryData?.cohortProgress || []);
-  const warningByClassData = Array.isArray(summaryData?.warningByClass) ? summaryData.warningByClass.slice(0, 7) : [];
+  const warningChart = warningChartLayout<ApiData>(Array.isArray(summaryData?.warningByClass) ? summaryData.warningByClass : []);
+  const warningByClassData = warningChart.rows;
   const mainTermOptions = termOptions.filter((term: ApiData) => !term.isSummer);
   const summerTermOptions = termOptions.filter((term: ApiData) => term.isSummer);
   const summerContext = summaryData?.summerContext;
@@ -533,7 +533,7 @@ export default function DashboardPage() {
               <p className="text-xs text-slate-500">Tỷ lệ xếp loại học lực toàn khoa</p>
             </div>
             <TextLabel className="text-xs font-semibold text-slate-600">
-              5 mức
+              {ACADEMIC_BANDS.length} mức
             </TextLabel>
           </div>
 
@@ -553,8 +553,8 @@ export default function DashboardPage() {
                     outerRadius={90}
                     paddingAngle={3}
                   >
-                    {gradeDistributionData.map((_: unknown, index: number) => (
-                      <Cell key={`cell-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
+                    {gradeDistributionData.map((item: { name: string }) => (
+                      <Cell key={item.name} fill={academicBandColor(item.name)} />
                     ))}
                   </Pie>
                   <Tooltip
@@ -570,13 +570,13 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-slate-100 text-[11px] text-slate-600">
-            {gradeDistributionData.map((item: { name: string; rate: number }, idx: number) => (
+            {gradeDistributionData.map((item: { name: string; count: number; rate: number }) => (
               <div key={item.name} className="flex items-center gap-2">
                 <span
                   className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: CHART_PALETTE[idx % CHART_PALETTE.length] }}
+                  style={{ backgroundColor: academicBandColor(item.name) }}
                 />
-                <span className="truncate">{item.name.split("(")[0].trim()}</span>
+                <span className="truncate">{item.name}: {item.count} SV ({Number(item.rate || 0).toFixed(1)}%)</span>
               </div>
             ))}
           </div>
@@ -720,7 +720,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="h-[250px] w-full">
+          <div className="w-full" style={{ height: warningChart.height }}>
             {!mounted ? (
               <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
             ) : warningByClassData.length === 0 ? (
@@ -730,7 +730,7 @@ export default function DashboardPage() {
                 <BarChart data={warningByClassData} layout="vertical" margin={{ top: 10, right: 20, left: 20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
                   <XAxis type="number" tick={{ fontSize: 11, fill: "#64748B" }} />
-                  <YAxis type="category" dataKey="classId" tick={{ fontSize: 11, fill: "#64748B" }} width={70} />
+                  <YAxis type="category" dataKey="classId" interval={0} tick={{ fontSize: 11, fill: "#64748B" }} width={70} />
                   <Tooltip
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />

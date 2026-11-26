@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatCourseHours, requirementKind, requirementLabel } from "../lib/course-requirement";
+import { formatCatalogCredits, formatCourseHours, requirementKind, requirementLabel } from "../lib/course-requirement";
+
+test("catalog credits show what the source records and never a blank or a default", () => {
+  assert.equal(formatCatalogCredits([3]), "3 TC");
+  assert.equal(formatCatalogCredits([2, 3]), "2 / 3 TC");
+  assert.equal(formatCatalogCredits([0]), "0 TC");
+  assert.equal(formatCatalogCredits([]), "—");
+  assert.equal(formatCatalogCredits(undefined), "—");
+});
 
 test("both source spellings of a requirement type mean the same thing", () => {
   for (const v of ["Bắt Buộc", "bắt buộc", "mandatory", "compulsory"]) assert.equal(requirementKind(v), "mandatory");

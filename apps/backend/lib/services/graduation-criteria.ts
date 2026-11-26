@@ -15,6 +15,13 @@ export function graduationReasonsWithoutConduct(reasons: unknown) {
   }) : [];
 }
 
+/** Runs saved before settled electives were left out still ask to retake them;
+ * keep only the elective failures the forecast lists today. */
+export function reasonsWithoutSettledElectives(reasons: Array<Record<string, unknown>>, stillFailed: Array<{ courseCode: string }>) {
+  const listed = new Set(stillFailed.map(course => course.courseCode));
+  return reasons.filter(reason => reason.code !== "FAILED_COURSE" || reason.isMandatory !== false || listed.has(String(reason.courseCode)));
+}
+
 export function graduationSnapshotWithoutConduct(snapshot: Record<string, unknown>) {
   const result = { ...snapshot };
   if (Array.isArray(result.rules)) result.rules = result.rules.filter(rule => isGraduationCriterionEnabled(String(rule?.code || "")));

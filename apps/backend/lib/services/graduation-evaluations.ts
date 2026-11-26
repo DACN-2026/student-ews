@@ -11,7 +11,7 @@ import { runClassScopes } from "@/lib/auth/data-scope";
 import type { Actor } from "@/lib/auth/types";
 import { TrainingProgressService } from "@/lib/services/training-progress";
 import { GradesService } from "@/lib/services/grades";
-import { graduationReasonsWithoutConduct, graduationSnapshotWithoutConduct, isGraduationCriterionEnabled, omitGraduationConduct } from "./graduation-criteria";
+import { graduationReasonsWithoutConduct, graduationSnapshotWithoutConduct, isGraduationCriterionEnabled, omitGraduationConduct, reasonsWithoutSettledElectives } from "./graduation-criteria";
 import { buildGraduationForecast, type ForecastCourse, type ForecastGrade, type ForecastSchedule } from "@/lib/services/graduation-forecast";
 
 export const GRADUATION_STATUSES = [
@@ -1375,7 +1375,7 @@ export class GraduationEvaluationsService {
       ...omitGraduationConduct(student),
       finalStatus: details.length ? resolveGraduationStatus(details.map(detail => ({ ruleCode: detail.ruleCode, result: detail.result as DetailResult }))) : student.finalStatus,
       needsManualReview: details.some(detail => isGraduationCriterionEnabled(detail.ruleCode) && detail.result === "NOT_AVAILABLE"),
-      reasons: graduationReasonsWithoutConduct(student.reasons),
+      reasons: reasonsWithoutSettledElectives(graduationReasonsWithoutConduct(student.reasons) as Array<Record<string, unknown>>, forecast.failedCourses),
       assessmentAcademicYear: assessmentYear?.sYearCode ?? null,
       assessmentTermCode: assessmentTerm?.sTermCode ?? null,
       totalCredits: numberValue(student.totalCredits),
