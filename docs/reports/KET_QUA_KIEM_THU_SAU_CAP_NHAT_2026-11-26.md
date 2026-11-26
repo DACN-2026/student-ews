@@ -132,4 +132,4 @@ Quy tắc mới, chỉ áp cho kết quả Trường công nhận (`R`, `M`):
 | 13 kết quả công nhận đang có (3 sinh viên), đọc CSDL ở chế độ chỉ đọc | Tất cả bằng đúng số tín chỉ CTĐT, nên kết quả hiện tại không đổi |
 | Nợ học phần 625 sinh viên tại HK02 2025-2026 | Giống trước khi sửa |
 
-Chưa làm: trần 50% khối lượng công nhận (Điều 16.2b) và thời hạn 5 năm (Điều 16.6). Chưa kiểm qua giao diện. Số phiên bản phép tính giữ nguyên vì không có kết quả nào thay đổi. Thay đổi chưa commit và chưa áp vào hệ thống đang chạy.
+Chưa làm: trần 50% khối lượng công nhận (Điều 16.2b) và thời hạn 5 năm (Điều 16.6). Chưa kiểm qua giao diện. Số phiên bản phép tính giữ nguyên vì không có kết quả nào thay đổi. Mã sửa ở commit `1cb822c`, chưa áp vào hệ thống đang chạy.
