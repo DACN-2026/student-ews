@@ -8,6 +8,11 @@ export function requiredPermission(pathname: string, method: string): string | s
     pathname.startsWith("/api/v1/rbac/advisor-assignments")
   ) return "advisor_assignment.manage";
 
+  if (pathname.startsWith("/api/v1/sync")) {
+    // Every signed-in user sees when the data was last updated; the rest is for whoever may update it.
+    return pathname === "/api/v1/sync/status" && ["GET", "HEAD"].includes(method) ? null : "data.sync";
+  }
+
   // School data is read-only: every other method is denied unless the caller may finalize term grades.
   if (/^\/api\/v1\/(students|grades|decisions|decision-types|fee-policies|fee-policy-types|classes|cohorts|courses|academic-years|training-programs)(\/|$)/.test(pathname)
     && !["GET", "HEAD", "OPTIONS"].includes(method)) return "academic_term.manage";

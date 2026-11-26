@@ -24,6 +24,7 @@ const permissions = [
   ["fee_policy.read", "Xem chính sách học phí", "fee_policy", "read"],
   ["fee_policy.export", "Xuất chính sách học phí", "fee_policy", "export"],
   ["academic_term.manage", "Chốt điểm học kỳ", "academic_term", "manage"],
+  ["data.sync", "Cập nhật dữ liệu từ hệ thống Trường", "data", "sync"],
   ["progress.read", "Xem tiến độ", "progress", "read"],
   ["progress.plan.manage", "Quản lý kế hoạch tiến độ", "progress", "manage"],
   ["progress.calculate", "Tính tiến độ", "progress", "calculate"],

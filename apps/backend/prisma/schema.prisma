@@ -1116,3 +1116,41 @@ model WarningActionEvent {
   @@index([sourceRunId, eventType], map: "warning_action_events_source_run_idx")
   @@map("warning_action_events")
 }
+
+/// One update of the School's data from the source.
+model SyncRun {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  mode        String    @db.VarChar(16)
+  status      String    @db.VarChar(32)
+  actorId     String?   @map("actor_id") @db.Uuid
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  summary     Json      @default("{}")
+  error       String?
+
+  @@index([startedAt(sort: Desc)], map: "sync_runs_started_idx")
+  @@map("sync_runs")
+}
+
+/// A row an update added, changed or removed, with its value before and after.
+model SyncChange {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId      String @map("run_id") @db.Uuid
+  tableName  String @map("table_name") @db.VarChar(64)
+  naturalKey String @map("natural_key")
+  action     String @db.VarChar(16)
+  before     Json?
+  after      Json?
+
+  @@index([runId, tableName, naturalKey], map: "sync_changes_run_idx")
+  @@map("sync_changes")
+}
+
+/// Classes the update reads from the source.
+model SyncClass {
+  classCode String   @id @map("class_code") @db.VarChar(16)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("sync_classes")
+}
