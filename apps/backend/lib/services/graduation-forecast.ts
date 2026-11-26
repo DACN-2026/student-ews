@@ -1,5 +1,5 @@
 import { courseOutcome, isConditionalCourse, normalizeProgramCourseCode, curriculumElectiveGroup, isK44StandardProgram, K44_ELECTIVE_GROUPS, normalizeCourseName } from "../academic-course-rules";
-import { matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
+import { creditsSettle, matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
 import type { CourseOutcomeInput } from "../academic-course-rules";
 export { COURSE_CODE_ALIASES, normalizeCourseCode, normalizeCourseName } from "../academic-course-rules";
 
@@ -91,7 +91,7 @@ export function buildGraduationForecast(input: {
       });
       unmatchedGrades.push(grade); continue;
     }
-    if (grade.credits != null && grade.credits !== course.credits) {
+    if (!creditsSettle(grade, course.credits)) {
       recognitionIssues.push({ code: "COURSE_CREDIT_MAPPING_REVIEW", courseCodes: [course.courseCode], message: `Cần đối chiếu tín chỉ ${course.courseCode}: nguồn ${grade.credits}, CTĐT ${course.credits}.` });
       unmatchedGrades.push(grade); continue;
     }

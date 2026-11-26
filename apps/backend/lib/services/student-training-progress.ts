@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { inferStudentProgressCohort, studentProgressCohort } from "../student-progress-cohort";
 import { isBeforeCohortAdmission } from "./academic-standing";
-import { matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
+import { creditsSettle, matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
 import { loadSourceCreditRecognitions, type RecognitionPeriod, type RecognizedCreditAttempt } from "./source-credit-recognition";
 import { loadGraduationBlockRows, loadSpecializationRows } from "./program-curriculum";
 import { loadStudentProgressBatch, progressPassPayload, type ProgressOffering, type StudentProgressBatch } from "./student-progress-loader";
@@ -303,7 +303,7 @@ export function evaluateStudentTrainingProgress(input: {
       });
       continue;
     }
-    if (grade.credits != null && grade.credits !== matched.credits && !isConditionalCourse(matched.courseCode, matched.courseName)) {
+    if (!creditsSettle(grade, matched.credits) && !isConditionalCourse(matched.courseCode, matched.courseName)) {
       recognitionIssues.push({ code: "COURSE_CREDIT_MAPPING_REVIEW", courseCodes: [matched.courseCode],
         message: `Hệ thống cần đối chiếu cấu hình tín chỉ ${matched.courseCode}: nguồn ${grade.credits} TC, yêu cầu CTĐT ${matched.credits} TC; không tự quy đổi.` });
       unmatchedGrades.push({ ...grade, reason: "Chưa hoàn tất ánh xạ tín chỉ" });

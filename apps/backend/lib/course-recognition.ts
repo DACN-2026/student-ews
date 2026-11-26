@@ -14,6 +14,15 @@ export function suggestProgramCourses<T extends CourseIdentity>(name: string | n
   return key ? courses.filter(course => normalizeCourseName(course.courseName) === key) : [];
 }
 
+/** Whether a result's credits can settle a curriculum course. Điều 16.2a of
+ * QĐ 600 lets a result the School recognised carry the same number of credits
+ * or more, never fewer; the course still counts at its curriculum credits. An
+ * ordinary registration must match exactly. */
+export function creditsSettle(attempt: { credits?: number | null; isRecognized?: boolean }, requiredCredits: number): boolean {
+  if (attempt.credits == null) return true;
+  return attempt.isRecognized ? attempt.credits >= requiredCredits : attempt.credits === requiredCredits;
+}
+
 /** The caller supplies evidence bounded to its assessment cutoff. An actual
  * pass for a curriculum code settles that requirement independently of any
  * other, similarly named code in the transcript. This grants no equivalence. */
@@ -26,7 +35,7 @@ export function passedProgramCourseCodes(
   for (const attempt of attempts) {
     if (courseOutcome(attempt) !== "passed") continue;
     const course = matchProgramCourse(attempt.courseCode, courses, programCode);
-    if (course && (attempt.credits == null || attempt.credits === course.credits)) {
+    if (course && creditsSettle(attempt, course.credits)) {
       passed.add(normalizeProgramCourseCode(course.courseCode, programCode));
     }
   }

@@ -3,6 +3,7 @@ import { monitoredStudentResultWhere, studentMonitoringSql } from "../student-mo
 import { loadProgramCurriculum, loadProgramRows } from "./program-curriculum";
 import { loadEquivalentCourseIds } from "./course-equivalence";
 import { loadSourceCreditRecognitions } from "./source-credit-recognition";
+import { creditsSettle } from "../course-recognition";
 import { canonicalPlanCourseSnapshots } from "./plan-course-snapshot";
 import { isConditionalCourse, normalizeProgramCourseCode } from "../academic-course-rules";
 import { prisma } from "@/lib/prisma";
@@ -70,6 +71,8 @@ interface ProgressEvaluation {
 interface PassingEvidence {
   offeringId: string | null;
   recognition?: { sourceRecordId: string; decisionId: string };
+  /** Credits of the recognised record; the plan course decides if they suffice. */
+  recognizedCredits?: number;
   studentId: string;
   courseId: string;
   academicYear: string;
@@ -316,9 +319,17 @@ export function evaluateCompletionPlan(
 
   const groups = new Map<string, PlanCourse[]>();
   let pendingOnly = isDue;
+  /** Evidence whose credits can settle this plan course (Điều 16.2a). */
+  const evidenceFor = (course: PlanCourse) => {
+    const found = evidence.get(course.courseId);
+    if (!found) return null;
+    const covers = found.recognizedCredits === undefined || isConditionalCourse(course.courseCode, course.courseName)
+      || creditsSettle({ credits: found.recognizedCredits, isRecognized: true }, course.credits);
+    return covers ? found : null;
+  };
 
   for (const course of plan.courses) {
-    const courseEvidence = evidence.get(course.courseId) || null;
+    const courseEvidence = evidenceFor(course);
     const passed = Boolean(courseEvidence);
     const pendingResult = pendingEligible && !passed && registrations.has(course.courseId);
     const assumedPassed = passed || (forecast && pendingResult);
@@ -349,7 +360,7 @@ export function evaluateCompletionPlan(
     const selected: string[] = [];
     let credits = 0;
     for (const course of groupCourses) {
-      if (evidence.has(course.courseId) || (forecast && pendingEligible && registrations.has(course.courseId))) {
+      if (evidenceFor(course) || (forecast && pendingEligible && registrations.has(course.courseId))) {
         selected.push(course.courseCode);
         credits += course.credits;
       }
@@ -494,7 +505,7 @@ async function loadCalcOfferings(
   return { registrations, sourceRows, offeringCount: sourceRows.length };
 }
 
-async function loadPassingEvidence(
+export async function loadPassingEvidence(
   studentIds: string[],
   programCode: string,
   assessmentYear: string,
@@ -548,13 +559,16 @@ async function loadPassingEvidence(
     const catalog = await prisma.course.findMany({ where: { deletedAt: null }, select: { id: true, sCourseCode: true } });
     for (const [studentId, source] of recognition) {
       const byCourse = evidence.get(studentId) ?? new Map<string, PassingEvidence>();
-      for (const attempt of source.attempts) {
+      // Largest first: when a course has several records, keep the one most
+      // likely to cover its credits.
+      for (const attempt of [...source.attempts].sort((a, b) => b.credits - a.credits)) {
         const course = catalog.find(c => normalizeProgramCourseCode(c.sCourseCode, programCode) === normalizeProgramCourseCode(attempt.courseCode, programCode));
         if (!course) continue;
         for (const courseId of equivalentCourseIds.get(course.id) ?? [course.id]) {
           if (!byCourse.has(courseId)) byCourse.set(courseId, { offeringId: null, studentId, courseId: course.id,
             academicYear: attempt.academicYear, termCode: attempt.termCode,
-            termOrder: Number(attempt.termCode.replace(/\D/g, "")), scoreStatus: "recognized", recognition: attempt.recognition });
+            termOrder: Number(attempt.termCode.replace(/\D/g, "")), scoreStatus: "recognized", recognition: attempt.recognition,
+            recognizedCredits: attempt.credits });
         }
       }
       evidence.set(studentId, byCourse);

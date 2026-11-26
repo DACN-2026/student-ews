@@ -4,7 +4,7 @@ import { k44ElectiveMembership, type K44ElectiveBlock } from "../k44-elective-bl
 import { teachingSemesterSurplus } from "../semester-teaching-requirements";
 import { loadProgramCurriculum, loadProgramCurriculumCatalog, type CurriculumCatalogCourse } from "./program-curriculum";
 import type { ForecastCourse } from "./graduation-forecast";
-import { passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
+import { creditsSettle, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
 import { loadSourceCreditRecognitions } from "./source-credit-recognition";
 
 export type DebtAttempt = CourseOutcomeInput & { courseCode: string; courseName?: string | null; credits: number; academicYear?: string; termCode?: string };
@@ -114,11 +114,13 @@ export function calculateAcademicDebt(attempts: DebtAttempt[], courses: Forecast
       if (outcome === "failed" || outcome === "unknown" || k44ElectiveMembership(attempt.courseCode, programCode)) uncertain = true;
       continue;
     }
-    if (attempt.credits !== course.credits || conflictingCourses.has(identity(course.courseCode))) uncertain = true;
+    const creditsMatch = creditsSettle(attempt, course.credits);
+    if (!creditsMatch || conflictingCourses.has(identity(course.courseCode))) uncertain = true;
     const code = identity(course.courseCode);
     const state = states.get(code) ?? { course, failed: false, passed: false, unresolved: false, pending: false, absence: false };
     state.failed ||= outcome === "failed";
-    state.passed ||= outcome === "passed";
+    // A recognised result with too few credits cannot clear the obligation.
+    state.passed ||= outcome === "passed" && (creditsMatch || !attempt.isRecognized);
     state.unresolved ||= outcome === "unknown";
     state.pending ||= outcome === "pending";
     state.absence ||= absence && outcome === "unknown";
