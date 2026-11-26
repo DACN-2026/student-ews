@@ -16,6 +16,7 @@ const requestedTests = process.argv.slice(2);
 const testFiles = requestedTests.length ? requestedTests : [
   "tests/backend.test.ts",
   "tests/dashboard-historical-scope.test.ts",
+  "tests/dashboard-period.test.ts",
   "tests/auth-session-revocation.test.ts",
   "tests/pdf-export-regression.test.ts",
   "tests/warning-run-export.test.ts",

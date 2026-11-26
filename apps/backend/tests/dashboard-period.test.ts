@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { graduationForecastCounts, summerScope, warningStudentsMetric } from "../lib/services/dashboard-period";
+import { DashboardService } from "../lib/services/dashboard";
+import { ReportsService } from "../lib/services/reports";
+import { prisma } from "../lib/prisma";
+
+const years = [{ id: "y25", sYearCode: "2024-2025" }];
+const terms = [1, 2, 3].map(order => ({ id: `hk${order}`, academicYearId: "y25", sTermOrder: order, sTermCode: `HK0${order}`, sIsSummer: order === 3 }));
+
+test("a summer term points at the preceding main term", () => {
+  assert.equal(summerScope("hk2", terms, years), null);
+  assert.deepEqual(summerScope("hk3", terms, years), { reason: "Xét theo kỳ chính HK02 2024-2025",
+    anchor: { academicTermId: "hk2", academicYear: "2024-2025", termCode: "HK02", label: "HK02 2024-2025" } });
+  assert.deepEqual(summerScope("hk3", [terms[2]], years), { reason: "Kỳ hè không xét cảnh báo", anchor: null });
+});
+
+test("E03: nobody evaluated is not zero warnings", () => {
+  assert.deepEqual(warningStudentsMetric({ red: 0, yellow: 0, evaluated: 0, scoped: 622 }), { value: null, status: "unavailable", reason: "Chưa đánh giá" });
+  assert.deepEqual(warningStudentsMetric({ red: 2, yellow: 3, evaluated: 600, scoped: 622 }),
+    { value: 5, numerator: 5, denominator: 622, status: "available", evaluated: 600, unassessed: 22 });
+  assert.equal(warningStudentsMetric({ red: 0, yellow: 0, evaluated: 10, scoped: 10 }).value, 0);
+});
+
+test("E02: no graduation evaluation gives no forecast", () => {
+  const codes = new Map([["a", "K46"], ["b", "K48"]]);
+  const rows = [{ finalStatus: "EXPECTED_ELIGIBLE", cohortId: "a" }, { finalStatus: "NOT_ELIGIBLE", cohortId: "b" }];
+  assert.equal(graduationForecastCounts([], codes, false), null);
+  assert.deepEqual(graduationForecastCounts(rows, codes, false),
+    { total: 1, onTime: 1, conditional: 0, incomplete: 0, cannotDetermine: 0, scopeLabel: "Khóa tốt nghiệp" });
+  assert.equal(graduationForecastCounts(rows, codes, true)?.total, 2);
+});
+
+test("selecting a summer term never asks the warning report for that term", async context => {
+  const cleanup: Array<() => void> = [];
+  const mock = (target: object, key: string, value: unknown) => { const record = target as Record<string, unknown>, old = record[key]; record[key] = value; cleanup.push(() => { record[key] = old; }); };
+  context.after(() => cleanup.reverse().forEach(restore => restore()));
+  mock(prisma.academicTerm, "findFirst", async () => ({ ...terms[2] }));
+  // The first read is the summer lookup; the next one is the first query after the warning report step.
+  const stop = new Error("STOP_AFTER_WARNING_REPORT");
+  let termReads = 0;
+  mock(prisma.academicTerm, "findMany", async () => { if (++termReads > 1) throw stop; return terms; });
+  mock(prisma.academicYear, "findFirst", async () => years[0]);
+  mock(prisma.academicYear, "findMany", async () => years);
+  mock(prisma.student, "findMany", async () => []);
+  mock(ReportsService, "academicWarningStudents", async () => { throw new Error("REPORT_CALLED"); });
+  await assert.rejects(DashboardService.getSummary({ academicTermId: "hk3" }), error => error === stop);
+});

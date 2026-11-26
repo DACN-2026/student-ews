@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
 import { buildAcademicTermLinks } from "@/lib/academic-terms";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
+import { graduationForecastCounts, summerScope, warningStudentsMetric } from "./dashboard-period";
 
 interface DashboardFilters {
   academicYear?: string;
@@ -45,10 +46,10 @@ const availableMetric = (value: number, numerator?: number, denominator?: number
   status: "available",
 });
 
-const unavailableMetric = () => ({
+const unavailableMetric = (reason = "Chưa có dữ liệu cho bộ lọc đã chọn.") => ({
   value: null,
   status: "unavailable",
-  reason: "Chưa có dữ liệu cho bộ lọc đã chọn.",
+  reason,
 });
 
 export function dashboardProgressStatus(status: string) {
@@ -202,7 +203,12 @@ export class DashboardService {
     const scopedStudentIds = scopedStudents.map((student) => student.id);
 
     const hasExplicitTermFilter = Boolean(filters.academicTermId || filters.termCode);
-    const liveWarningReport = includeAcademicWarnings
+    const summer = hasExplicitTermFilter && selectedTerm?.sIsSummer
+      ? summerScope(selectedTerm.id,
+          await prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+          await prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }))
+      : null;
+    const liveWarningReport = includeAcademicWarnings && !summer
       ? await ReportsService.academicWarningStudents(
           {
             page,
@@ -620,7 +626,7 @@ export class DashboardService {
     const classes = allVisibleClasses.filter((item) => classCodes.has(item.classId));
     const red = liveWarningReport.counts.high;
     const yellow = liveWarningReport.counts.medium;
-    const warningStudents = red + yellow;
+    const warningsAssessed = includeAcademicWarnings && !summer && liveWarningReport.counts.evaluated > 0;
 
     const gpaValues = [...directGpaByStudent.values()];
     const averageGpa = gpaValues.length
@@ -697,45 +703,11 @@ export class DashboardService {
     }
     const uniqueGradStudents = [...latestGradByStudent.values()];
 
-    let gradTotal = 0;
-    let gradOnTime = 0;
-    let gradConditional = 0;
-    let gradIncomplete = 0;
-    let gradReview = 0;
-    let gradScopeLabel: string | undefined = undefined;
-
-    if (uniqueGradStudents.length > 0) {
-      const cohortCodeMap = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
-      const hasSpecificCohortFilter = Boolean(filters.cohortId);
-      const finalYearStudents = uniqueGradStudents.filter((s) => {
-        const code = (cohortCodeMap.get(s.cohortId || "") || "").toUpperCase();
-        const match = code.match(/^K(\d+)/);
-        if (match) return parseInt(match[1], 10) <= 46;
-        return code.includes("K46") || code.includes("K45") || code.includes("K44");
-      });
-
-      const targetGradStudents = !hasSpecificCohortFilter && finalYearStudents.length > 0
-        ? finalYearStudents
-        : uniqueGradStudents;
-
-      if (!hasSpecificCohortFilter && finalYearStudents.length > 0) {
-        gradScopeLabel = "Khóa tốt nghiệp";
-      }
-
-      gradTotal = targetGradStudents.length;
-      gradOnTime = targetGradStudents.filter((s) => s.finalStatus === "EXPECTED_ELIGIBLE" || s.finalStatus === "PENDING_GRADE").length;
-      gradConditional = targetGradStudents.filter((s) => s.finalStatus === "PENDING_REQUIREMENT").length;
-      gradIncomplete = targetGradStudents.filter((s) => s.finalStatus === "NOT_ELIGIBLE").length;
-      gradReview = targetGradStudents.filter((s) => s.finalStatus === "MANUAL_REVIEW").length;
-    } else {
-      gradTotal = scheduleAll.pass + scheduleAll.fail + scheduleAll.pending;
-      gradOnTime = scheduleAll.pass;
-      gradConditional = scheduleAll.pending;
-      gradIncomplete = scheduleAll.fail;
-      gradReview = scheduleAll.error;
-    }
-
-    const graduationForecastRate = percentage(gradOnTime, gradTotal);
+    const gradForecast = summer ? null : graduationForecastCounts(
+      uniqueGradStudents, new Map(cohorts.map((c) => [c.id, c.sCohortCode])), Boolean(filters.cohortId));
+    const graduationForecastRate = gradForecast
+      ? { ...percentage(gradForecast.onTime, gradForecast.total), ...(gradForecast.scopeLabel ? { scopeLabel: gradForecast.scopeLabel } : {}) }
+      : unavailableMetric(summer?.reason || "Chưa có đợt");
     const currentYear = selectedYear || years.find((year) => year.isCurrent) || null;
     const terms = currentYear
       ? await prisma.academicTerm.findMany({ where: { academicYearId: currentYear.id, deletedAt: null }, orderBy: { sTermOrder: "asc" } })
@@ -773,9 +745,11 @@ export class DashboardService {
         averageGpa: aggregateGpa === null ? unavailableMetric() : availableMetric(aggregateGpa, gpaValues.length, gpaValues.length),
         completionRate: percentage(scheduleAll.pass, scheduleAll.total),
         registrationRate: percentage(registrationAll.pass, registrationAll.total),
-        warningStudents: includeAcademicWarnings
-          ? availableMetric(warningStudents, warningStudents, scopedStudents.length)
-          : unavailableMetric(),
+        warningStudents: !includeAcademicWarnings
+          ? unavailableMetric()
+          : summer
+            ? unavailableMetric(summer.reason)
+            : warningStudentsMetric({ red, yellow, evaluated: liveWarningReport.counts.evaluated, scoped: scopedStudents.length }),
         graduationForecastRate,
         averageConductScore: conductValues.length
           ? availableMetric(conductValues.reduce((sum, score) => sum + score, 0) / conductValues.length, conductValues.length, scopedStudents.length)
@@ -795,15 +769,8 @@ export class DashboardService {
       registrationProgress: [registrationAll, ...registrationByCohort],
       programRegistrationProgress: [registrationAll, ...registrationByProgram],
       classRegistrationProgress: [registrationAll, ...registrationByClass],
-      graduationForecast: {
-        total: gradTotal,
-        onTime: gradOnTime,
-        conditional: gradConditional,
-        incomplete: gradIncomplete,
-        cannotDetermine: gradReview,
-        scopeLabel: gradScopeLabel,
-      },
-      academicWarnings: includeAcademicWarnings ? {
+      graduationForecast: gradForecast,
+      academicWarnings: includeAcademicWarnings && !summer ? {
         items: liveWarningReport.items.map((row) => ({
           studentId: row.studentId,
           studentCode: row.studentCode,
@@ -831,14 +798,15 @@ export class DashboardService {
           aggregation: gpaAggregation,
           availableStudents: gpaValues.length,
         },
-        warnings: includeAcademicWarnings ? {
+        warnings: !includeAcademicWarnings ? { code: "permission_required", label: "Yêu cầu academic_warning.read" }
+          : summer ? { code: "summer_term", label: summer.reason, anchor: summer.anchor } : {
           ...liveWarningReport.mode,
           academicTermId: liveWarningReport.latestPeriod?.academicTermId || null,
           periodLabel: liveWarningReport.latestPeriod?.label || null,
           policy: liveWarningReport.policy,
           evaluatedStudents: liveWarningReport.counts.evaluated,
           unassessedStudents: liveWarningReport.counts.unassessed,
-        } : { code: "permission_required", label: "Yêu cầu academic_warning.read" },
+        },
         progress: {
           code: liveProgressOverview !== null ? "curriculum_progress_at_period" : "completion_run_evaluations",
           label: liveProgressOverview !== null
@@ -866,14 +834,18 @@ export class DashboardService {
             ? "Nội dung phát sinh trong kỳ hè được dùng khi đánh giá kỳ chính tiếp theo."
             : null,
         },
-        graduationForecast: {
+        graduationForecast: gradForecast ? {
           academicTermId: selectedTerm?.id || null,
-          assessedStudents: gradTotal,
-          onTime: gradOnTime,
-          behindSchedule: gradIncomplete,
-          pending: gradConditional,
-          cannotDetermine: gradReview,
-          scopeLabel: gradScopeLabel,
+          assessedStudents: gradForecast.total,
+          onTime: gradForecast.onTime,
+          behindSchedule: gradForecast.incomplete,
+          pending: gradForecast.conditional,
+          cannotDetermine: gradForecast.cannotDetermine,
+          scopeLabel: gradForecast.scopeLabel,
+        } : {
+          academicTermId: selectedTerm?.id || null,
+          reason: summer?.reason || "Chưa có đợt",
+          anchor: summer?.anchor || null,
         },
       },
       filterOptions: {
@@ -928,9 +900,10 @@ export class DashboardService {
         previousMainTermId: selectedTermLinks?.previousMainTermId || null,
         nextMainTermId: selectedTermLinks?.nextMainTermId || null,
         classification: "descriptive",
+        anchor: summer?.anchor || null,
       } : null,
       counts: {
-        ...(includeAcademicWarnings ? {
+        ...(warningsAssessed ? {
           red,
           yellow,
           green: liveWarningReport.counts.safe,
@@ -941,7 +914,7 @@ export class DashboardService {
         conductPending: conductRows.filter((row) => row.statusId === "0").length,
         conductMissing: Math.max(0, scopedStudents.length - conductRows.length),
       },
-      topClasses: includeAcademicWarnings ? classes.map((item) => {
+      topClasses: warningsAssessed ? classes.map((item) => {
         const total = scopedStudents.filter((student) => student.sClassStudentId === item.classId).length;
         const warning = liveWarningReport.classBreakdown.find((row) => row.classCode === item.classId)?.warningStudents || 0;
         return {
@@ -953,7 +926,7 @@ export class DashboardService {
           faculty: selectedProgram?.s_faculty_code || "",
         };
       }).sort((a, b) => b.rate - a.rate).slice(0, 5) : [],
-      warningByClass: includeAcademicWarnings ? liveWarningReport.classBreakdown.map((item) => ({
+      warningByClass: warningsAssessed ? liveWarningReport.classBreakdown.map((item) => ({
         classId: item.classCode,
         className: item.className,
         red: item.high,
