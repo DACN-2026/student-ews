@@ -8,6 +8,7 @@ import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useMemo, useCallback, use } from "react";
 import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { formatCourseHours, requirementKind, requirementLabel } from "@/lib/course-requirement";
 import { useRouter } from "next/navigation";
 import FilterBar from "@/components/ui/FilterBar";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
@@ -79,8 +80,8 @@ export default function TrainingProgramDetailPage({
     courseName: "",
     semesterNo: 1,
     credits: 3,
-    theoryHours: 45,
-    practiceHours: 0,
+    theoryHours: null as number | null,
+    practiceHours: null as number | null,
     requirementType: "Bắt Buộc",
     departmentCode: "CNTT",
     facultyCode: "Khoa CNTT",
@@ -130,8 +131,8 @@ export default function TrainingProgramDetailPage({
       courseName: "",
       semesterNo: 1,
       credits: 3,
-      theoryHours: 45,
-      practiceHours: 0,
+      theoryHours: null,
+      practiceHours: null,
       requirementType: "Bắt Buộc",
       departmentCode: "CNTT",
       facultyCode: "Khoa CNTT",
@@ -153,9 +154,10 @@ export default function TrainingProgramDetailPage({
       courseName: course.courseName || "",
       semesterNo: course.semesterNo || 1,
       credits: course.credits || 3,
-      theoryHours: course.theoryHours ?? 45,
-      practiceHours: course.practiceHours ?? 0,
-      requirementType: course.requirementType || "Bắt Buộc",
+      theoryHours: course.theoryHours ?? null,
+      practiceHours: course.practiceHours ?? null,
+      requirementType: requirementKind(course.requirementType) === "mandatory" ? "Bắt Buộc"
+        : requirementKind(course.requirementType) === "elective" ? "Tự Chọn" : course.requirementType,
       departmentCode: course.departmentCode || "",
       facultyCode: course.facultyCode || "",
       note: course.note || "",
@@ -254,9 +256,7 @@ export default function TrainingProgramDetailPage({
         c.courseName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (c.departmentCode && c.departmentCode.toLowerCase().includes(searchQuery.toLowerCase()));
 
-      const matchType =
-        filterType === "all" ||
-        c.requirementType.toLowerCase() === filterType.toLowerCase();
+      const matchType = filterType === "all" || requirementKind(c.requirementType) === filterType;
 
       return matchQuery && matchType;
     });
@@ -287,12 +287,12 @@ export default function TrainingProgramDetailPage({
 
   // Statistics
   const totalCredits = allCourses.reduce((sum, c) => sum + (c.credits || 0), 0);
-  const mandatoryCount = allCourses.filter((c) => c.requirementType === "Bắt Buộc").length;
-  const electiveCount = allCourses.length - mandatoryCount;
-  const mandatoryCredits = allCourses
-    .filter((c) => c.requirementType === "Bắt Buộc")
-    .reduce((sum, c) => sum + (c.credits || 0), 0);
-  const electiveCredits = totalCredits - mandatoryCredits;
+  const mandatoryCourses = allCourses.filter((c) => requirementKind(c.requirementType) === "mandatory");
+  const electiveCourses = allCourses.filter((c) => requirementKind(c.requirementType) === "elective");
+  const mandatoryCount = mandatoryCourses.length;
+  const electiveCount = electiveCourses.length;
+  const mandatoryCredits = mandatoryCourses.reduce((sum, c) => sum + (c.credits || 0), 0);
+  const electiveCredits = electiveCourses.reduce((sum, c) => sum + (c.credits || 0), 0);
 
   if (loading) {
     return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải khung chương trình đào tạo…" /></div>;
@@ -483,8 +483,8 @@ export default function TrainingProgramDetailPage({
               className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
             >
               <option value="all">Tất cả loại học phần</option>
-              <option value="Bắt Buộc">Bắt buộc</option>
-              <option value="Tự Chọn">Tự chọn</option>
+              <option value="mandatory">Bắt buộc</option>
+              <option value="elective">Tự chọn</option>
             </select>
           </FilterBar>
 
@@ -569,16 +569,16 @@ export default function TrainingProgramDetailPage({
                                     </td>
                                     <td className="py-3 px-4 text-center table-cell-center">
                                       <TextLabel
-                                        className={`inline-flex items-center    text-[10px] font-bold ${course.requirementType === "Bắt Buộc"
+                                        className={`inline-flex items-center    text-[10px] font-bold ${requirementKind(course.requirementType) === "mandatory"
                                           ? "bg-blue-50 text-blue-700  "
                                           : "bg-amber-50 text-amber-700  "
                                           }`}
                                       >
-                                        {course.requirementType}
+                                        {requirementLabel(course.requirementType)}
                                       </TextLabel>
                                     </td>
                                     <td className="py-3 px-4 text-slate-600 font-mono text-center table-cell-center">
-                                      {course.theoryHours ?? 45}h / {course.practiceHours ?? 0}h
+                                      {formatCourseHours(course.theoryHours, course.practiceHours)}
                                     </td>
                                     <td className="py-3 px-4 text-slate-600 text-center table-cell-center">
                                       {course.departmentCode || "—"}
@@ -777,8 +777,8 @@ export default function TrainingProgramDetailPage({
               <input
                 type="number"
                 min={0}
-                value={formData.theoryHours}
-                onChange={(e) => setFormData({ ...formData, theoryHours: parseInt(e.target.value) || 0 })}
+                value={formData.theoryHours ?? ""}
+                onChange={(e) => setFormData({ ...formData, theoryHours: e.target.value === "" ? null : parseInt(e.target.value, 10) || 0 })}
                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
               />
             </div>
@@ -788,8 +788,8 @@ export default function TrainingProgramDetailPage({
               <input
                 type="number"
                 min={0}
-                value={formData.practiceHours}
-                onChange={(e) => setFormData({ ...formData, practiceHours: parseInt(e.target.value) || 0 })}
+                value={formData.practiceHours ?? ""}
+                onChange={(e) => setFormData({ ...formData, practiceHours: e.target.value === "" ? null : parseInt(e.target.value, 10) || 0 })}
                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
               />
             </div>
