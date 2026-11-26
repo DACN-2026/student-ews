@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { prisma } = require('../lib/prisma.ts');
-const source = require('./import-apidog-data.cjs');
+const source = require('./source-audit-helpers.cjs');
 const { sourceGradeStatus } = require('../lib/source-grade-status.cjs');
 const { sourceAcademicPeriod } = require('../lib/source-academic-period.cjs');
 const clean = source.clean;

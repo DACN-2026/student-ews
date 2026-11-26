@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const { prisma } = require("../lib/prisma.ts");
-const { fetchSourceData, clean } = require("./import-apidog-data.cjs");
+const { fetchSourceData, createSourceClient, clean } = require("./source-audit-helpers.cjs");
 const outputDirectory = path.resolve(__dirname, "../../../.tmp");
 const cachePath = path.join(outputDirectory, "data-integrity-source-cache.json.gz");
 const pick = (row, fields) => Object.fromEntries(fields.map(field => [field, row?.[field] ?? null]));
@@ -24,7 +24,8 @@ async function main() {
     prisma.trainingProgram.findMany(), prisma.trainingProgramCourse.findMany(), prisma.course.findMany(),
   ]);
   const cached = process.argv.includes("--cached");
-  const source = cached ? JSON.parse(zlib.gunzipSync(fs.readFileSync(cachePath))) : await fetchSourceData();
+  const source = cached ? JSON.parse(zlib.gunzipSync(fs.readFileSync(cachePath))) : await fetchSourceData(await createSourceClient(),
+    (await prisma.syncClass.findMany({ where: { isActive: true } })).map(row => row.classCode), message => console.log(message));
   if (!cached) fs.writeFileSync(cachePath, zlib.gzipSync(JSON.stringify(source)));
   const yearMap = new Map(years.map(year => [year.id, year.sYearCode]));
   const termMap = new Map(terms.map(term => [term.id, `${yearMap.get(term.academicYearId)}|${term.sTermCode}`]));
@@ -68,33 +69,17 @@ async function main() {
   const programMap = new Map(programs.map(row => [row.id, row.sProgramCode]));
   const courseMap = new Map(courses.map(row => [row.id, row.sCourseCode]));
   const curriculumMap = new Map(curriculum.map(row => [[programMap.get(row.trainingProgramId), courseMap.get(row.courseId)].join("|"), row]));
-  const sourceCurriculumMap = new Map(source.curricula.map(row => [[clean(row.MaCTDT), clean(row.MaHP)].join("|"), row]));
-  const sourceSemester = row => Number(clean(row.HocKy).match(/\d+/)?.[0] || 1);
   const curriculumIssues = [];
-  const configuredSemesterDifferences = [];
-  const inheritedCommonSemesters = [];
   for (const row of source.curricula) {
     const local = curriculumMap.get([clean(row.MaCTDT), clean(row.MaHP)].join("|"));
-    let semester = sourceSemester(row);
-    // Match the existing importer's explicit base/branch curriculum inheritance,
-    // rather than comparing branch section labels with the whole-course timeline.
-    if (semester === 1 && clean(row.MaCTDT).includes("-")) {
-      const base = sourceCurriculumMap.get([clean(row.MaCTDT).split("-")[0], clean(row.MaHP)].join("|"));
-      const branchSemesters = source.curricula.filter(item => item.MaCTDT === row.MaCTDT).map(sourceSemester).filter(value => value > 1);
-      const branchStart = branchSemesters.length ? Math.min(...branchSemesters) : 5;
-      if (base && sourceSemester(base) > 1 && sourceSemester(base) < branchStart) {
-        semester = sourceSemester(base);
-        inheritedCommonSemesters.push({ programCode: row.MaCTDT, courseCode: row.MaHP, sourceSemester: 1, commonSemester: semester });
-      }
-    }
+    const semester = Number(clean(row.HocKy).match(/\d+/)?.[0] || 1);
     if (!local || local.sCredits !== Number(row.STC)) {
       curriculumIssues.push({ programCode: row.MaCTDT, courseCode: row.MaHP, type: local ? "CREDITS_DIFFER" : "SOURCE_RECORD_NOT_IMPORTED" });
     } else if (local.sSemesterNo !== semester) {
-      configuredSemesterDifferences.push({ programCode: row.MaCTDT, courseCode: row.MaHP, sourceSemester: sourceSemester(row), configuredSemester: local.sSemesterNo,
-        configurationSource: "scripts/fix-training-program-semesters.cjs", note: "Existing explicit semester configuration; reported separately from source identity, credits and per-student missing-data checks. Not changed by this audit." });
+      curriculumIssues.push({ programCode: row.MaCTDT, courseCode: row.MaHP, type: "SEMESTER_DIFFERS", sourceSemester: semester, storedSemester: local.sSemesterNo });
     }
   }
-  const report = { checkedAt: new Date().toISOString(), cached, sourceCounts: { students: source.students.length, curricula: source.curricula.length, grades: source.gradeRows.length, unscoped: source.unscopedGradeRows.length, conductRaw: source.conductRows.length, conductUnique: uniqueConduct.size, decisionsRaw: source.decisions.length, decisionsUnique: uniqueDecisions.size, fees: source.feePolicies.length }, inheritedCommonSemesters, configuredSemesterDifferences, historicalQuarantines, outOfScopeConduct, gradeIssues, conductIssues, decisionIssues, rosterIssues, unscopedIssues, feeIssues, curriculumIssues };
+  const report = { checkedAt: new Date().toISOString(), cached, sourceCounts: { students: source.students.length, curricula: source.curricula.length, grades: source.gradeRows.length, unscoped: source.unscopedGradeRows.length, conductRaw: source.conductRows.length, conductUnique: uniqueConduct.size, decisionsRaw: source.decisions.length, decisionsUnique: uniqueDecisions.size, fees: source.feePolicies.length }, historicalQuarantines, outOfScopeConduct, gradeIssues, conductIssues, decisionIssues, rosterIssues, unscopedIssues, feeIssues, curriculumIssues };
   fs.writeFileSync(path.join(outputDirectory, "data-integrity-live-source-parity.json"), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ ...report, gradeIssues: gradeIssues.slice(0, 5), gradeIssueCount: gradeIssues.length }, null, 2));
 }

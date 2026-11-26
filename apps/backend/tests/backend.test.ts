@@ -985,7 +985,7 @@ test("HOTFIX historical legacy run snapshot is unchanged when QD600 definition i
 });
 
 test("QĐ600 importer seed keeps legacy active and QD600 non-executable", () => {
-  const { legacyAcademicWarningPolicyDefinition, qd600AcademicWarningPolicyDefinition } = require("../scripts/import-apidog-data.cjs") as {
+  const { legacyAcademicWarningPolicyDefinition, qd600AcademicWarningPolicyDefinition } = require("../lib/sync/default-policies") as {
     legacyAcademicWarningPolicyDefinition: () => unknown;
     qd600AcademicWarningPolicyDefinition: () => unknown;
   };
@@ -1865,7 +1865,7 @@ test("warning consumers share the persisted evaluator result instead of rebuildi
 
 test("curriculum import preserves distinct source codes even with identical names", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { deduplicateCurricula } = require("../scripts/import-apidog-data.cjs");
+  const { deduplicateCurricula } = require("../lib/sync/source-fetch");
   const curricula = [
     { MaCTDT: "CQ22CT-PM", MaHP: "20TN1202", TenHP: "Toán rời rạc", STC: 4, HocKy: "Học kỳ 1", BatBuoc: "Bắt Buộc" },
     { MaCTDT: "CQ22CT-PM", MaHP: "TN1008D", TenHP: "Toán rời rạc", STC: 4, HocKy: "Học kỳ 1", BatBuoc: "Bắt Buộc" },

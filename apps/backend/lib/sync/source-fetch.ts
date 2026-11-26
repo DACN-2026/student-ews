@@ -15,7 +15,7 @@ export type SourceData = {
   feePolicies: SourceRecord[];
 };
 
-async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>) {
+export async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>) {
   const result = new Array<R>(items.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {

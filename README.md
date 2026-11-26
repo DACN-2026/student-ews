@@ -84,9 +84,16 @@ npm run db:deploy
 npm run db:seed
 ```
 
-> **Tùy chọn**: Nạp bộ dữ liệu học vụ thực tế chuẩn hóa (K44–K46) và tính toán snapshot:
+> **Dữ liệu học vụ** lấy từ nguồn của Trường (hiện là bộ giả lập trên Apidog). Đặt khoá trong `apps/backend/.env.local`
+> (`APIDOG_SOURCE_API_KEY=...`), rồi bấm **Cập nhật dữ liệu** ở trang Cài đặt, hoặc chạy lệnh:
 > ```bash
-> npm run db:import-apidog
+> npm run db:sync                                  # xem trước, không ghi dữ liệu học vụ
+> npm run db:sync -- --apply                       # cập nhật
+> npm run db:sync -- --apply --confirm-shrink      # đã kiểm tra, chấp nhận nguồn trả ít dòng hơn đáng kể
+> ```
+> Cập nhật chỉ thêm, sửa, gỡ dữ liệu học vụ theo nguồn; tài khoản, phân quyền, hồ sơ hỗ trợ, đợt đánh giá và kế hoạch đào tạo được giữ nguyên.
+> Tính tiến độ và xét tốt nghiệp lần đầu:
+> ```bash
 > npm run db:sync-apidog-progress
 > npm run db:sync-apidog-graduation
 > ```

@@ -17,7 +17,7 @@ function cohortForClass(classCode: string) {
   return { code: `K${match[1]}`, name: `Khóa ${Number(match[1])} (${startYear}-${startYear + 4})` };
 }
 
-function scoreParts(value: unknown, max: number) {
+export function scoreParts(value: unknown, max: number) {
   const text = clean(value).toUpperCase();
   if (!text) return { value: null, special: null };
   const number = Number(text.replace(",", "."));
