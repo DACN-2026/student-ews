@@ -1,15 +1,10 @@
-import { createHash } from "node:crypto";
 import { isOfficialWarningDecision } from "../academic-decision-classifier.cjs";
 import { sourceGradeStatus } from "../source-grade-status.cjs";
 import { TABLE_ORDER, type SourceDataset, type SourceRow, type SyncTable } from "./dataset";
 import type { SourceData, SourceRecord } from "./source-fetch";
-import { clean, marker, normalizeTerm, nullable, parseDate, parseInteger, parseNumber, validYear } from "./values";
+import { canonicalJson, clean, marker, normalizeTerm, nullable, parseDate, parseInteger, parseNumber, sha256, validYear } from "./values";
 
 type Refs = SourceRow["refs"];
-const canonical = (value: unknown): string => value && typeof value === "object" && !Array.isArray(value)
-  ? `{${Object.keys(value as object).sort().map(key => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(",")}}`
-  : Array.isArray(value) ? `[${value.map(canonical).join(",")}]` : JSON.stringify(value) ?? "null";
-const sha256 = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
 const isConditionalCourse = (code: unknown, name: unknown) =>
   /^(?:QP\d|(?:25)?TC\d|SHCD)/i.test(clean(code)) || /giáo dục (?:thể chất|quốc phòng)|sinh hoạt công dân/i.test(clean(name));
 const termOrder = (termCode: string) => Number(termCode.slice(-1));
@@ -121,7 +116,7 @@ export function mapSource(source: SourceData): SourceDataset {
     const studyUnit = clean(grade.StudyUnitID), schedule = clean(grade.ScheduleStudyUnitID);
     const key = `${student}|${termKey}|${course}|${studyUnit}|${schedule}`;
     const previous = tables.studentCourseOfferings.get(key);
-    if (previous && canonical(previous.data.sourcePayload) !== canonical(grade)) {
+    if (previous && canonicalJson(previous.data.sourcePayload) !== canonicalJson(grade)) {
       throw new Error(`Conflicting source attempt for ${student}/${termKey}/${course}; reconciliation required`);
     }
     if (previous) continue;

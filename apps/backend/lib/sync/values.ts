@@ -1,4 +1,6 @@
-/** Reading of raw source values, shared by the fetch and mapping steps. */
+import { createHash } from "node:crypto";
+
+/** Reading of raw source values, shared by the fetch, mapping and apply steps. */
 export const clean = (value: unknown) => (value == null ? "" : String(value).trim());
 export const nullable = (value: unknown) => clean(value) || null;
 export const validYear = (value: unknown) => /^\d{4}-\d{4}$/.test(clean(value));
@@ -39,3 +41,9 @@ export function marker(value: unknown) {
   if (typeof value === "boolean") return value;
   return ["x", "1", "true", "yes"].includes(clean(value).toLowerCase());
 }
+
+/** JSON with sorted keys, so the database and the source spell the same content the same way. */
+export const canonicalJson = (value: unknown): string => value && typeof value === "object" && !Array.isArray(value)
+  ? `{${Object.keys(value as object).sort().map(key => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`).join(",")}}`
+  : Array.isArray(value) ? `[${value.map(canonicalJson).join(",")}]` : JSON.stringify(value) ?? "null";
+export const sha256 = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
