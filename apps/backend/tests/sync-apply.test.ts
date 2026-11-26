@@ -86,3 +86,16 @@ test("any write failure rejects the transaction", async () => {
   db.failOn("studentDecision");
   await assert.rejects(sync(db), /write failed/);
 });
+
+test("a hidden program with a training plan comes back once, and keeping it never asks for confirmation", async () => {
+  const db = memoryDb();
+  await sync(db);
+  const program = (id: string, code: string) => ({ id, sProgramCode: code, sProgramName: code, deletedAt: new Date("2026-11-26") });
+  db.rows("trainingProgram").push(program("planned", "CQ24CT-KHDL"), program("archived-only", "CQ24CT-OLD"));
+  db.rows("trainingProgressPlan").push({ id: "p1", trainingProgramId: "planned", status: "draft" }, { id: "p2", trainingProgramId: "archived-only", status: "archived" });
+  const plan = await sync(db);
+  assert.deepEqual(plan.changes.map(c => [c.table, c.key, c.action]), [["trainingPrograms", "CQ24CT-KHDL", "revive"]]);
+  assert.deepEqual(db.rows("trainingProgram").filter(row => ["planned", "archived-only"].includes(String(row.id))).map(row => Boolean(row.deletedAt)), [false, true]);
+  const again = planSync(await loadExisting(db.client), mapSource(sample));
+  assert.deepEqual([again.changes, again.shrinking], [[], []]);
+});

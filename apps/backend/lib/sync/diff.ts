@@ -1,7 +1,8 @@
 import type { SourceDataset, SourceRow, SyncTable } from "./dataset";
 import { TABLE_RULES } from "./table-rules";
 
-export type ExistingRow = { id: string; key: string; data: Record<string, unknown>; deletedAt: Date | null };
+/** `anchored`: the system's own records hang on the row, so it stays in force whatever the source says. */
+export type ExistingRow = { id: string; key: string; data: Record<string, unknown>; deletedAt: Date | null; anchored?: boolean };
 export type Change = {
   table: SyncTable; key: string; action: "insert" | "update" | "revive" | "remove"; id?: string;
   before?: Record<string, unknown>; after?: Record<string, unknown>; refs?: SourceRow["refs"];
@@ -77,7 +78,10 @@ export function diffTable(table: SyncTable, existing: ExistingRow[], incoming: S
   }
   if (removable) {
     for (const old of stored.values()) {
-      if (!present.has(old.key) && !old.deletedAt) changes.push({ table, key: old.key, action: "remove", id: old.id, before: old.data });
+      if (present.has(old.key)) continue;
+      if (old.anchored) {
+        if (old.deletedAt) changes.push({ table, key: old.key, action: "revive", id: old.id, before: {}, after: {}, refs: {} });
+      } else if (!old.deletedAt) changes.push({ table, key: old.key, action: "remove", id: old.id, before: old.data });
     }
   }
   return changes.sort((a, b) => a.key.localeCompare(b.key));

@@ -41,6 +41,15 @@ function requirementFor(semester: number, programCode: string): Requirement | nu
   }
 }
 
+/** The courses the 2026–2027 teaching plan gives each K48 specialization in semester 6. */
+export function plannedSpecializationCourses(programCode?: string | null): Array<Offering & { mandatory: boolean }> {
+  const code = (programCode ?? "").toUpperCase();
+  if (!/^CQ24CT-(?:MMT|PM|KHDL)$/.test(code)) return [];
+  const requirement = requirementFor(6, code)!;
+  return [...requirement.mandatory.map(item => ({ ...item, mandatory: true })),
+    ...requirement.groups.flatMap(choice => choice.courses.map(item => ({ ...item, mandatory: false })))];
+}
+
 export function teachingSemesterCredits(semester: number, programCode?: string | null): number | null {
   if (!isK44StandardProgram(programCode)) return null;
   const requirement = requirementFor(semester, programCode!.toUpperCase());

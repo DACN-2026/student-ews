@@ -1,6 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
 import { monitoredStudentResultWhere, studentMonitoringSql } from "../student-monitoring-scope";
-import { loadGraduationBlockRows, loadProgramCurriculum } from "./program-curriculum";
+import { loadProgramCurriculum, loadProgramRows } from "./program-curriculum";
 import { loadEquivalentCourseIds } from "./course-equivalence";
 import { loadSourceCreditRecognitions } from "./source-credit-recognition";
 import { canonicalPlanCourseSnapshots } from "./plan-course-snapshot";
@@ -719,12 +719,6 @@ async function validateCompletionCoverage(programId: string, plans: CompletionPl
     if (count > 1) issues.push(`Học phần xuất hiện trong nhiều kế hoạch: ${requirement.courseCode}`);
   }
   return { valid: issues.length === 0, issues: [...new Set(issues)].sort() };
-}
-
-/** A program's stored curriculum rows, with the graduation courses its program requires. */
-async function loadProgramRows(trainingProgramId: string) {
-  const stored = await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId } });
-  return [...stored, ...await loadGraduationBlockRows(trainingProgramId, stored.map((item) => item.courseId))];
 }
 
 async function validatePlanForLock(planId: string) {

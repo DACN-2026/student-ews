@@ -51,6 +51,10 @@ export async function loadExisting(db: SyncDb): Promise<ExistingData> {
     stored[table] = await (db as unknown as Record<string, { findMany(query: object): Promise<Stored[]> }>)[model].findMany({ select });
   }
 
+  // A program with a training plan in use is kept: the plan is the system's own record.
+  const planned = new Set((await db.trainingProgressPlan.findMany({ where: { status: { not: "archived" } }, select: { trainingProgramId: true } }))
+    .map(plan => plan.trainingProgramId));
+
   const keys = {} as Record<SyncTable, Map<unknown, string>>;
   const named = (table: SyncTable, key: (row: Stored) => string) => {
     keys[table] = new Map(stored[table].map(row => [row[MODELS[table].id], key(row)]));
@@ -85,5 +89,6 @@ export async function loadExisting(db: SyncDb): Promise<ExistingData> {
     key: keys[table].get(row[MODELS[table].id])!,
     data: Object.fromEntries(COLUMNS[table].map(name => [name, references[name] ? of(references[name], row[name]) : row[name] ?? null])),
     deletedAt: (row.deletedAt as Date | null) ?? null,
+    ...(table === "trainingPrograms" && planned.has(row.id as string) ? { anchored: true } : {}),
   }))])) as ExistingData;
 }

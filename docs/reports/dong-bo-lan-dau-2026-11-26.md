@@ -46,6 +46,8 @@ Không có quy tắc này, 521 sinh viên K47–K49 mất 18 tín chỉ khỏi c
 2. **Trang Đào tạo** hiện đúng dữ liệu nguồn: không có khối tốt nghiệp bổ sung và không có học phần chung ở chương trình chuyên ngành.
 3. **Khoá và sao chép kế hoạch của chương trình chuyên ngành** chỉ đối chiếu học phần riêng của chuyên ngành (nay thêm khối tốt nghiệp). Kế hoạch mới có học phần chung sẽ không khoá được. Bốn kế hoạch chuyên ngành đang khoá trên bản sao không có học phần nào như vậy.
 
+**Bổ sung sau lần cập nhật thật:** ba chương trình `CQ24CT-MMT`, `CQ24CT-PM`, `CQ24CT-KHDL` có kế hoạch đào tạo nên nay được giữ lại, và học kỳ 6 của chúng được bù theo Kế hoạch giảng dạy (mục 13 của báo cáo kiểm thử).
+
 ## 4. Ảnh hưởng lên kết quả
 
 | Kết quả | Số sinh viên so được | Đổi |

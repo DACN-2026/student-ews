@@ -10,7 +10,8 @@ export function memoryDb() {
   let failing = "";
   const rows = (model: string) => { if (!tables.has(model)) tables.set(model, []); return tables.get(model)!; };
   const matches = (row: Row, where: Row = {}) => Object.entries(where).every(([field, expected]) =>
-    expected && typeof expected === "object" && "in" in expected ? (expected as { in: unknown[] }).in.includes(row[field]) : row[field] === expected);
+    expected && typeof expected === "object" && "in" in expected ? (expected as { in: unknown[] }).in.includes(row[field])
+      : expected && typeof expected === "object" && "not" in expected ? row[field] !== (expected as { not: unknown }).not : row[field] === expected);
   const delegate = (model: string) => {
     const write = (op: string) => { log.push({ op, model }); if (failing === model) throw new Error("write failed"); };
     const key = primaryKeys[model] || "id";

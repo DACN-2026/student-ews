@@ -257,3 +257,24 @@ Còn lại (mức nhỏ, chưa sửa):
 3. Đặt `APIDOG_SOURCE_API_KEY` trong `apps/backend/.env.local`. Khoá cũ đã nằm công khai trên trang tài liệu nên đổi khoá mới.
 4. Bấm **Kiểm tra thay đổi** (hoặc `npm run db:sync`), đối chiếu với báo cáo lần đầu.
 5. Danh sách thay đổi đúng như mong đợi thì bấm **Cập nhật dữ liệu** rồi xác nhận. Lần này tự đặt lại cờ cảnh báo của đợt 0.
+
+## 13. Kế hoạch chuyên ngành K48 (26/11/2026)
+
+Lần cập nhật đầu trên CSDL thật (17:31) đạt 477 thay đổi, trùng bản sao, bốn bước tính lại đều đạt. Sau đó thấy ba kế hoạch học kỳ 2 của K48 (`CQ24CT-MMT`, `CQ24CT-PM`, `CQ24CT-KHDL`) trỏ tới chương trình đã bị ẩn vì nguồn không có sinh viên hay học phần.
+
+Đã sửa theo quyết định của người dùng:
+
+- Cập nhật dữ liệu không ẩn chương trình đang có kế hoạch đào tạo chưa lưu trữ; chương trình đã bị ẩn được hiện lại ở lần cập nhật tiếp theo (ghi trong lịch sử là "Khôi phục"). Việc giữ này không tính vào ngưỡng bảng co lại.
+- Chương trình chuyên ngành K48 mà nguồn không liệt kê học phần nào được bổ sung 7 học phần học kỳ 6 theo Kế hoạch giảng dạy 2026–2027 khi đọc để tính, hiển thị tiến độ, khoá và sao chép kế hoạch. Không ghi vào CSDL. Nguồn có bất kỳ học phần nào cho chương trình thì chỉ theo nguồn.
+
+| Kiểm trên bản sao của CSDL thật sau cập nhật | Kết quả |
+|---|---|
+| Cập nhật lần kế tiếp | 3 thay đổi (khôi phục 3 chương trình), không hỏi xác nhận; lần sau nữa 0 |
+| Chương trình dùng để tính, 3 chương trình K48 | 47 học phần mỗi chương trình, giống hệt trước lần cập nhật đầu |
+| Kế hoạch học kỳ 6 | Bản dự thảo KHDL khoá được; MMT, PM tạo phiên bản mới và khoá được |
+| Tiến độ hiển thị của 625 sinh viên | 0 khác biệt |
+| Test backend | 516 (515 đạt, 1 bỏ qua) |
+
+Chưa kiểm trên giao diện. Trang Đào tạo chỉ hiện dữ liệu nguồn nên ba chương trình này sẽ hiện không có học phần.
+
+Việc cần làm trên máy chạy thật: dừng backend, `npm run build:backend`, khởi động lại, rồi bấm **Cập nhật dữ liệu** một lần.

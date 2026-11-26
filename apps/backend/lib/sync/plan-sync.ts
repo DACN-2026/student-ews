@@ -26,7 +26,11 @@ export function planSync(existing: ExistingData, dataset: SourceDataset): SyncPl
   }
   const counts = Object.fromEntries(TABLE_ORDER.map(table => [table, { insert: 0, update: 0, revive: 0, remove: 0 }])) as SyncCounts;
   for (const change of changes) counts[change.table][change.action]++;
-  const active = Object.fromEntries(TABLE_ORDER.map(table => [table, existing[table].filter(row => !row.deletedAt).length])) as Record<SyncTable, number>;
+  // A row kept for the system's own records says nothing about how much the source answers with.
+  const active = Object.fromEntries(TABLE_ORDER.map(table => {
+    const answered = new Set(dataset[table].map(row => row.key));
+    return [table, existing[table].filter(row => !row.deletedAt && !(row.anchored && !answered.has(row.key))).length];
+  })) as Record<SyncTable, number>;
   const incoming = Object.fromEntries(TABLE_ORDER.map(table => [table, dataset[table].length])) as Record<SyncTable, number>;
   const ids = Object.fromEntries(TABLE_ORDER.map(table => {
     const byKey = new Map<string, string>();

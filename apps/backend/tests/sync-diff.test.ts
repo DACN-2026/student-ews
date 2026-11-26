@@ -80,3 +80,9 @@ test("one student's or one class's rows coming back empty needs confirmation tho
   incoming.studentConductRecords = [row("B|2025-2026|HK01", { sClassStudentId: "L1" }, { academicTermId: ["academicTerms", "2025-2026|HK01"] })];
   assert.deepEqual(emptiedOwners(existing, incoming), []);
 });
+
+test("a program the system holds plans for is never removed, and comes back if it was hidden", () => {
+  const held = (key: string, deletedAt: Date | null = null) => ({ ...old(key, {}, deletedAt), anchored: true });
+  const changes = diffTable("trainingPrograms", [held("P1"), held("P2", new Date()), old("P3", {})], []);
+  assert.deepEqual(changes.map(c => [c.key, c.action, c.id]), [["P2", "revive", "id-P2"], ["P3", "remove", "id-P3"]]);
+});

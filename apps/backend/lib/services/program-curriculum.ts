@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { isK44StandardProgram, normalizeProgramCourseCode } from "../academic-course-rules";
+import { plannedSpecializationCourses } from "../semester-teaching-requirements";
 import type { ForecastCourse } from "./graduation-forecast";
 
 export type CurriculumCatalogCourse = ForecastCourse & { catalogProgramCode: string };
@@ -27,6 +28,30 @@ export async function loadGraduationBlockRows(programId: string, presentCourseId
   });
 }
 
+/**
+ * Semester 6 of a K48 specialization the source lists no course for, as the teaching plan gives it, so its
+ * training plan has a curriculum to stand on. Added on reading only; once the source lists any course
+ * for the program, the source alone counts.
+ */
+export async function loadSpecializationRows(programId: string) {
+  const program = await prisma.trainingProgram.findUnique({ where: { id: programId } });
+  const planned = plannedSpecializationCourses(program?.sProgramCode);
+  if (!planned.length || (await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: programId }, take: 1 })).length) return [];
+  const courses = await prisma.course.findMany({ where: { deletedAt: null, sCourseCode: { in: planned.flatMap(item => [`${item.code}D`, item.code]) } } });
+  return planned.flatMap(item => {
+    const [course] = [`${item.code}D`, item.code].flatMap(code => courses.filter(found => found.sCourseCode === code));
+    return course ? [{ trainingProgramId: programId, courseId: course.id, course, sSemesterNo: 6, sCredits: item.credits,
+      sRequirementType: item.mandatory ? "Bắt Buộc" : "Tự Chọn" }] : [];
+  });
+}
+
+/** A program's own curriculum rows: the stored ones, completed by what the School's documents require. */
+export async function loadProgramRows(programId: string) {
+  const stored = await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: programId } });
+  const own = [...stored, ...await loadSpecializationRows(programId)];
+  return [...own, ...await loadGraduationBlockRows(programId, own.map(item => item.courseId))];
+}
+
 /** Recognition evidence only. A course in the base catalog is not automatically
  * a requirement of a specialization, especially from semester 6 onward. */
 export async function loadProgramCurriculumCatalog(programId: string): Promise<CurriculumCatalogCourse[]> {
@@ -34,7 +59,8 @@ export async function loadProgramCurriculumCatalog(programId: string): Promise<C
   if (!program) return [];
   const programs = await prisma.trainingProgram.findMany({ where: { deletedAt: null,
     sProgramCode: { in: [program.sProgramCode, program.sProgramCode.split("-")[0]] } } });
-  const rows = await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: programs.map(item => item.id) } } });
+  const rows = [...await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: programs.map(item => item.id) } } }),
+    ...await loadSpecializationRows(programId)];
   const catalog = await prisma.course.findMany({ where: { id: { in: rows.map(item => item.courseId) }, deletedAt: null } });
   const byId = new Map(catalog.map(course => [course.id, course]));
   const byProgram = new Map(programs.map(item => [item.id, item.sProgramCode]));
@@ -56,7 +82,8 @@ export async function loadProgramCurriculum(programId: string): Promise<Forecast
   const baseCode = program.sProgramCode.split("-")[0];
   const base = baseCode !== program.sProgramCode
     ? await prisma.trainingProgram.findFirst({ where: { sProgramCode: baseCode, deletedAt: null } }) : null;
-  const rows = await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: base ? [programId, base.id] : [programId] } } });
+  const rows = [...await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: base ? [programId, base.id] : [programId] } } }),
+    ...await loadSpecializationRows(programId)];
   const catalog = await prisma.course.findMany({ where: { id: { in: rows.map((item) => item.courseId) }, deletedAt: null } });
   const byId = new Map(catalog.map((course) => [course.id, course]));
   const baseByCode = new Map(rows.filter((row) => row.trainingProgramId === base?.id).map((row) => [normalizeProgramCourseCode(byId.get(row.courseId)?.sCourseCode, program.sProgramCode), row]));

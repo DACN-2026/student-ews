@@ -11,7 +11,7 @@ import { inferStudentProgressCohort, studentProgressCohort } from "../student-pr
 import { isBeforeCohortAdmission } from "./academic-standing";
 import { matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
 import { loadSourceCreditRecognitions, type RecognitionPeriod, type RecognizedCreditAttempt } from "./source-credit-recognition";
-import { loadGraduationBlockRows } from "./program-curriculum";
+import { loadGraduationBlockRows, loadSpecializationRows } from "./program-curriculum";
 import { loadStudentProgressBatch, progressPassPayload, type ProgressOffering, type StudentProgressBatch } from "./student-progress-loader";
 import { InFlightRequests } from "../utils/in-flight";
 
@@ -1136,6 +1136,12 @@ export class StudentTrainingProgressService {
             WHERE pc.training_program_id = ${program.id}::uuid
             ORDER BY pc.s_semester_no, c.s_course_code
           `;
+
+          // Before the base courses are inherited: how far they reach depends on where the specialization starts.
+          for (const item of await loadSpecializationRows(program.id)) {
+            rawCurriculumCourses.push({ course_id: item.courseId, s_course_code: item.course.sCourseCode, s_course_name: item.course.sCourseName,
+              s_credits: item.sCredits, s_requirement_type: item.sRequirementType, s_semester_no: item.sSemesterNo });
+          }
 
           if (programCode.includes("-")) {
             const baseCode = programCode.split("-")[0];

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../lib/prisma";
-import { loadProgramCurriculum, loadProgramCurriculumCatalog } from "../lib/services/program-curriculum";
+import { loadProgramCurriculum, loadProgramCurriculumCatalog, loadProgramRows } from "../lib/services/program-curriculum";
 import { TrainingProgressService } from "../lib/services/training-progress";
 
 function replace(t: object, key: string, value: unknown) {
@@ -85,9 +85,33 @@ test("a plan with the graduation courses can be copied to a program the source l
   assert.deepEqual(preview.items[0].issues, []);
 });
 
+const KHDL = ["20TN3111", "20CT3112D", "20CT3113D", "20CT3106D", "20CT3103D", "20CT3132D", "20CT3123D"];
+const withSpecialization = [...COURSES, ...KHDL.map(code => course(code, code))];
+
+test("a K48 specialization the source lists nothing for gets its semester 6 courses from the teaching plan", async () => {
+  await within(curriculum({ base: "CQ24CT", khdl: "CQ24CT-KHDL" }, [row("base", "c-basic", 1)], withSpecialization), async () => {
+    const expected = [["20CT3103D", 6, 4, "Tự Chọn"], ["20CT3106D", 6, 3, "Tự Chọn"], ["20CT3112D", 6, 3, "Bắt Buộc"], ["20CT3113D", 6, 4, "Bắt Buộc"],
+      ["20CT3123D", 6, 4, "Tự Chọn"], ["20CT3132D", 6, 3, "Tự Chọn"], ["20TN3111", 6, 3, "Bắt Buộc"]];
+    assert.deepEqual(brief((await loadProgramCurriculum("khdl")).filter(item => item.semesterNo === 6)), expected);
+    assert.equal((await loadProgramCurriculumCatalog("khdl")).filter(item => item.semesterNo === 6).length, 7);
+    // Plans are locked and copied against these rows.
+    assert.deepEqual((await loadProgramRows("khdl")).map(item => item.sSemesterNo).sort(), [6, 6, 6, 6, 6, 6, 6, 9, 9]);
+  });
+});
+
+test("once the source lists courses for a specialization, only the source counts", async () => {
+  await within(curriculum({ base: "CQ24CT", khdl: "CQ24CT-KHDL" }, [row("khdl", "c-basic", 6)], withSpecialization), async () => {
+    assert.deepEqual((await loadProgramCurriculum("khdl")).filter(item => item.semesterNo === 6).map(item => item.courseCode), ["20CT1101"]);
+  });
+  for (const code of ["CQ25CT-KHDL", "CQ24CT"]) {
+    await within(curriculum({ p: code }, [], withSpecialization), async () => assert.deepEqual(await loadProgramRows("p"), [], code));
+  }
+});
+
 test("every reader of a curriculum for a calculation applies the rule", async () => {
   const fs = await import("node:fs");
+  assert.match(fs.readFileSync("lib/services/student-training-progress.ts", "utf8"), /loadSpecializationRows\(/);
   for (const file of ["student-training-progress", "training-progress", "graduation-evaluations", "program-curriculum"]) {
-    assert.match(fs.readFileSync(`lib/services/${file}.ts`, "utf8"), /loadGraduationBlockRows/, file);
+    assert.match(fs.readFileSync(`lib/services/${file}.ts`, "utf8"), /loadProgramRows|loadGraduationBlockRows/, file);
   }
 });
