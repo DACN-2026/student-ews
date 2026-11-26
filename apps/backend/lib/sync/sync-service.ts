@@ -81,16 +81,17 @@ const alreadyRunning = () => new ApiError("Đang có một lượt cập nhật 
 const isConflict = (error: unknown) => (error as { code?: string } | null)?.code === "P2002";
 
 /** Keeps a running row alive, writing its summary in order, and finishes it exactly once. */
-async function tracked(runId: string, summary: Record<string, unknown>, deps: SyncDeps, work: () => Promise<SyncStatus>) {
+async function tracked(runId: string, summary: Record<string, unknown>, deps: SyncDeps, work: (report: () => void) => Promise<SyncStatus>) {
   activeRuns.add(runId);
   let queue: Promise<unknown> = Promise.resolve();
   const save = (data: Partial<SyncRunRow>) => (queue = queue.catch(() => {}).then(() => deps.runs.update(runId, data)));
-  const heartbeat = setInterval(() => { save({ summary: { ...summary, heartbeatAt: new Date().toISOString() } }).catch(() => {}); }, HEARTBEAT_MS);
+  const report = () => { save({ summary: { ...summary, heartbeatAt: new Date().toISOString() } }).catch(() => {}); };
+  const heartbeat = setInterval(report, HEARTBEAT_MS);
   heartbeat.unref?.();
   try {
     let status: SyncStatus, error: string | null = null;
     try {
-      status = await work();
+      status = await work(report);
     } catch (failure) {
       status = summary.applied ? "recalculation_failed" : "failed";
       error = safeMessage(failure);
@@ -120,9 +121,10 @@ export async function startSync(input: { actorId: string | null; mode: "preview"
     if (isConflict(error)) throw alreadyRunning();
     throw error;
   }
-  const done = tracked(run.id, summary, deps, async () => {
-    const data = await deps.fetch(message => { summary.progress = message; });
+  const done = tracked(run.id, summary, deps, async report => {
+    const data = await deps.fetch(message => { summary.progress = message; report(); });
     const plan = await deps.plan(data);
+    delete summary.progress;
     Object.assign(summary, { changes: plan.changes.length, counts: plan.counts, shrinking: plan.shrinking, emptiedClasses: plan.emptiedClasses });
     const needsConfirmation = plan.shrinking.length > 0 || plan.emptiedClasses.length > 0;
     if (input.mode === "preview" || (needsConfirmation && !input.confirmShrink)) {

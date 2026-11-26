@@ -44,6 +44,18 @@ test("a source error fails the run before anything is applied", async () => {
   assert.doesNotMatch(runs[0].error!, /u:p@h/);
 });
 
+test("the progress of a running update can be read at once", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const { deps, runs } = harness();
+  deps.fetch = async progress => { progress("Đã lấy 50/600 sinh viên"); await hold; return {} as SourceData; };
+  const started = await startSync({ actorId: null, mode: "preview" }, deps);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((runs[0].summary as { progress?: string }).progress, "Đã lấy 50/600 sinh viên");
+  release();
+  await started.done;
+});
+
 test("a shrinking table or an emptied class waits for confirmation", async () => {
   for (const waiting of [{ shrinking: [{ table: "students", before: 10, after: 5 }] }, { emptiedClasses: ["ITK49A"] }] as Partial<SyncPlan>[]) {
     const { deps, runs, calls } = harness({ plan: plan([change("students", "A")], waiting) });
