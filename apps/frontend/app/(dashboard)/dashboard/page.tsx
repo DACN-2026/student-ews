@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import FilterBar from "@/components/ui/FilterBar";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { forecastCardView, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
 import { useAuthStore } from "@/stores/authStore";
 
 interface FilterState {
@@ -180,13 +181,11 @@ export default function DashboardPage() {
 
   // Derived metrics
   const totalStudents = summaryData?.totalStudents ?? 0;
-  const redCount = summaryData?.counts?.red ?? 0;
-  const yellowCount = summaryData?.counts?.yellow ?? 0;
-  const warningTotal = redCount + yellowCount;
+  const warningCard = warningCardView(summaryData);
+  const forecastCard = forecastCardView(summaryData);
   const gpaMetric = summaryData?.metrics?.averageGpa as DashboardMetric | undefined;
   const completionMetric = summaryData?.metrics?.completionRate as DashboardMetric | undefined;
   const conductMetric = summaryData?.metrics?.averageConductScore as DashboardMetric | undefined;
-  const graduationForecastMetric = summaryData?.metrics?.graduationForecastRate as DashboardMetric | undefined;
   const selectedClass = classes.find((item) => item.id === filters.classId);
   const metricPercent = (metric?: DashboardMetric) => metric?.status === "available" && typeof metric.value === "number"
     ? `${metric.value.toFixed(1)}%`
@@ -216,6 +215,16 @@ export default function DashboardPage() {
   const mainTermOptions = termOptions.filter((term: ApiData) => !term.isSummer);
   const summerTermOptions = termOptions.filter((term: ApiData) => term.isSummer);
   const summerContext = summaryData?.summerContext;
+  const anchorButton = (anchor?: PeriodAnchor | null) => anchor ? (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); setFilters({ ...filters, academicYear: anchor.academicYear, termCode: anchor.termCode }); }}
+      onKeyDown={(e) => e.stopPropagation()}
+      className="mt-1 cursor-pointer text-[10px] font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
+    >
+      Xem {anchor.label}
+    </button>
+  ) : null;
 
   if (!summaryData && !summaryError) return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải thống kê tổng quan…" /><div className="mt-5"><LoadingState variant="chart" label="Đang tải biểu đồ…" /></div></div>;
 
@@ -406,7 +415,9 @@ export default function DashboardPage() {
               <p className="mt-0.5 text-xs leading-5 text-amber-800">
                 Có <strong>{summerContext.participantStudents}/{summerContext.scopedStudents} sinh viên</strong> trong phạm vi tham gia ({(Number(summerContext.coverage || 0) * 100).toFixed(1)}%).
                 Các chỉ số là số liệu mô tả và có thể không đại diện cho toàn khoa.
+                {summerContext.anchor && <> Cảnh báo và tốt nghiệp xét theo kỳ chính {summerContext.anchor.label}.</>}
               </p>
+              {anchorButton(summerContext.anchor)}
             </div>
           </div>
         </section>
@@ -480,9 +491,10 @@ export default function DashboardPage() {
           {canReadWarnings && <div className="bg-white border border-amber-200/80 rounded-2xl p-4 shadow-xs bg-amber-50/20 hover:border-amber-400 transition-all">
             <span className="text-[11px] font-semibold text-amber-800 uppercase tracking-wider block">Cảnh báo học tập</span>
             <div className="text-2xl font-bold text-amber-600 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              {warningTotal}
+              {warningCard.value}
             </div>
-            <p className="text-[10px] text-amber-700/80 mt-1">{redCount} Đỏ · {yellowCount} Vàng</p>
+            <p className="text-[10px] text-amber-700/80 mt-1">{warningCard.caption}</p>
+            {anchorButton(warningCard.anchor)}
           </div>}
 
           {/* Card 6: Graduation forecast */}
@@ -501,15 +513,10 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="text-2xl font-bold text-cyan-700 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              {metricPercent(graduationForecastMetric)}
+              {forecastCard.value}
             </div>
-            <p className="text-[10px] text-cyan-700/80 mt-1">
-              {metricRatio(
-                graduationForecastMetric,
-                "Chưa có kết quả dự báo",
-                graduationForecastMetric?.scopeLabel || (summaryData?.graduationForecast?.summary as { scopeLabel?: string } | undefined)?.scopeLabel
-              )}
-            </p>
+            <p className="text-[10px] text-cyan-700/80 mt-1">{forecastCard.caption}</p>
+            {anchorButton(forecastCard.anchor)}
           </div>
         </div>
       </div>
@@ -717,7 +724,7 @@ export default function DashboardPage() {
             {!mounted ? (
               <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
             ) : warningByClassData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">Chưa có cảnh báo theo lớp trong phạm vi đã chọn</div>
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">{warningCard.value === "—" ? warningCard.caption : "Chưa có cảnh báo theo lớp trong phạm vi đã chọn"}</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={warningByClassData} layout="vertical" margin={{ top: 10, right: 20, left: 20, bottom: 0 }}>
