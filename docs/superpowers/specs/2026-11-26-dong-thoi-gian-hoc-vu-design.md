@@ -101,6 +101,7 @@ Bấm Cập nhật
 - **Quyền:** mới, `data.sync`, chỉ quản trị.
 - **Khoá API:** chỉ đọc từ biến môi trường. Bỏ việc tự dò khoá trên trang tài liệu công khai. Khoá đã công khai cần chủ dịch vụ đổi (AT01).
 - **Danh sách lớp:** chuyển khỏi mã nguồn thành cấu hình của quản trị, để thêm khóa mới.
+- **Đúng theo nguồn (đã chốt 26/11):** dữ liệu học vụ trong CSDL đúng như nguồn Apidog (tài liệu `docs/Portal Online DLU Proxy.md`), không lưu thêm dữ liệu nào khác — kể cả học phần CTĐT từng bổ sung bằng tay hoặc suy ra từ chương trình gốc. Quy định về CTĐT trong `docs/` được áp dụng bằng quy tắc khi đọc, không ghi thành dữ liệu.
 - **Giao diện:** nút ở trang Cấu hình, trang lịch sử cập nhật, dòng "Dữ liệu cập nhật lúc …" trên mọi trang.
 
 ## 6. Chỉ đọc dữ liệu của Trường
@@ -167,9 +168,9 @@ Vắng thi hiện "Vắng thi — Trường ghi không đạt". Đầu hồ sơ 
 2. Kỳ nghỉ được duyệt nằm giữa hai kỳ cảnh báo: chuỗi **bỏ qua kỳ nghỉ và nối tiếp** (đề xuất) hay bắt đầu lại?
 3. Có cứu xét: chuỗi **giữ nguyên, gắn nhãn "đã cứu xét"** (đề xuất) hay đặt lại?
 
-Cần trước đợt 1:
+Đã chốt trước đợt 1:
 
-4. Trang Đào tạo chuyển hẳn sang chỉ đọc? (đề xuất: có; kế hoạch đào tạo vẫn do hệ thống quản lý)
+4. Trang Đào tạo chuyển hẳn sang chỉ đọc: **có**; kế hoạch đào tạo vẫn do hệ thống quản lý.
 
 Cần trước đợt 3:
 
