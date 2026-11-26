@@ -31,6 +31,7 @@
   "GET /academic-warnings/runs/{param}/students/{param}",
   "GET /academic-warnings/students/{param}",
   "GET /academic-warnings/students/{param}/monitoring",
+  "GET /academic-warnings/students/{param}/sequence",
   "GET /academic-warnings/students/{param}/standing",
   "GET /academic-years",
   "GET /academic-years/{param}",
