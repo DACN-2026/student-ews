@@ -147,7 +147,7 @@ Chỉ trong hai CSDL thử: tạo tài khoản `qa.admin` (A); đặt mật kh�
 
 | Mục | Kết quả |
 |---|---|
-| Test | Backend 457 (456 đạt, 1 bỏ qua), frontend 69/69; typecheck đạt; lint 0 lỗi, số cảnh báo như trước (2 và 14) |
+| Test | Backend 459 (458 đạt, 1 bỏ qua), frontend 71/71; typecheck đạt; lint 0 lỗi, số cảnh báo như trước (2 và 14) |
 | Build | Đạt trên bản sao mã trong môi trường thử (webpack, như đợt trước). Build ngay trong worktree không chạy được vì worktree không có `node_modules` |
 | E01 | Ô chọn hiện khóa, chương trình, năm học 2026–2027, HK01 ([ảnh](evidence-qa-20261126/dot0-grad-dialog.jpg)) |
 | E02 | HK02 2025–2026 và HK01 2023–2024 ghi "Chưa có đợt". Sửa thêm: chỉ chọn năm học vẫn hiện đợt của năm khác (2023–2024 hiện 76/104 của đợt 2026–2027) |
@@ -162,6 +162,18 @@ Chỉ trong hai CSDL thử: tạo tài khoản `qa.admin` (A); đặt mật kh�
 **30 sinh viên ở E29 trong HK02 2025–2026:** 18 hệ thống tính chạm tiêu chí (đúng con số đã báo), hiện "+ 1 dự kiến"; 2 không chạm, chuỗi hiện tại 0; 10 chưa đủ căn cứ vì đợt không có tín chỉ đăng ký hoặc GPA kỳ.
 
 **625 sinh viên đang theo dõi:** 18 ở mức nguy cơ buộc thôi học (2 quyết định + 1 dự kiến), 28 cần chú ý (18 gồm 1 quyết định + 1 dự kiến, 10 có 2 quyết định và kỳ sau chưa đủ căn cứ).
+
+### Rà soát toàn nhánh
+
+Một agent rà soát độc lập không thấy lỗi nghiêm trọng. Đã sửa thêm ba điểm, mỗi điểm có test chuyển từ trượt sang đạt:
+
+- Đợt đã lưu chỉ ghi kỳ ban hành đến kỳ xét, để quyết định của kỳ sau không làm đợt cũ bị báo "dữ liệu đã đổi".
+- Chi tiết quyết định không phải cảnh báo ghi "Quyết định khác", không còn "Khen thưởng / Khác".
+- Dự kiến nằm sau một kỳ chưa đủ căn cứ ghi "chưa cộng dồn", không viết "+ 1 dự kiến".
+
+Sau ba sửa này đã chạy lại phép so đợt đánh giá trên bản sao (kết quả như dòng "Đợt đánh giá mới"); giao diện không kiểm lại.
+
+Để sau: hồ sơ sinh viên đọc rộng hơn mức cần (chưa ảnh hưởng ở quy mô hiện tại); lệnh điền cờ không kiểm đủ trường của xác minh tay; hồ sơ có thể lấy nhầm đợt chạy theo bộ quy tắc cũ; chưa đánh dấu kỳ hiện tại thì kỳ đang học bị coi là đã chốt; quyết định chỉ nhận ra qua tên loại không làm kỳ được tính là đã ban hành.
 
 ### Việc người vận hành cần làm trên CSDL thật
 
