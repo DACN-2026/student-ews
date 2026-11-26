@@ -49,6 +49,7 @@ Cả 111 sinh viên K48 đang mang mã chung `CQ24CT`, nên hai kế hoạch K48
 | 18.2b, 5.2d | Vượt thời gian học tối đa | **Chưa có.** Chưa khóa nào chạm hạn | Thiếu |
 | 15.7 | Trình độ năm: dưới 35, 70, 105 tín chỉ | Đúng tại cả sáu mốc biên | Đạt |
 | 15.8 | Gộp học kỳ hè vào kỳ chính trước để xếp trình độ năm | Chưa xác minh được nguồn có gộp | Chưa rõ |
+| 13.5c | `I` (hoãn thi), `X` (chưa đủ điểm) là chưa có điểm | Phát hiện khi thử thêm: nguồn ghi `NotScore=0` thì bị tính trượt và tính nợ | Đã sửa (mục 9) |
 | 13.6, 15.5 | Học lại, cải thiện: tính kết quả cao nhất | GPA lấy của Trường; nợ học phần hết khi có một lần đạt | Đạt |
 | 3.3, 4.3b | Học phần tự chọn thay thế | Theo nhóm tự chọn K44 | Đạt |
 | 4.3a, 4.3c | Danh mục học phần tương đương do Khoa duyệt | Chỉ có vài cặp mã khai trong mã nguồn | **Thiếu** |
@@ -132,4 +133,28 @@ Quy tắc mới, chỉ áp cho kết quả Trường công nhận (`R`, `M`):
 | 13 kết quả công nhận đang có (3 sinh viên), đọc CSDL ở chế độ chỉ đọc | Tất cả bằng đúng số tín chỉ CTĐT, nên kết quả hiện tại không đổi |
 | Nợ học phần 625 sinh viên tại HK02 2025-2026 | Giống trước khi sửa |
 
-Chưa làm: trần 50% khối lượng công nhận (Điều 16.2b) và thời hạn 5 năm (Điều 16.6). Chưa kiểm qua giao diện. Số phiên bản phép tính giữ nguyên vì không có kết quả nào thay đổi. Mã sửa ở commit `1cb822c`, chưa áp vào hệ thống đang chạy.
+Chưa làm: trần 50% khối lượng công nhận (Điều 16.2b) và thời hạn 5 năm (Điều 16.6). Chưa kiểm qua giao diện. Số phiên bản phép tính giữ nguyên vì không có kết quả nào thay đổi. Mã sửa ở commit `1cb822c`, đã build và chạy từ 22:49.
+
+## 9. Sửa cách tính điểm `I`, `X` (Điều 13.5c)
+
+Quy tắc mới: `I` hoặc `X` mà Trường chưa ghi đạt thì là **chờ kết quả**, kể cả khi nguồn ghi `NotScore=0`.
+
+| Nơi tính | Sau sửa |
+|---|---|
+| Nợ học phần | Không tính nợ; học lại mang `I`, `X` không xóa nợ cũ |
+| Tiến độ, dự kiến tốt nghiệp | Hiển thị đang chờ điểm |
+| Tỷ lệ tín chỉ không đạt trong kỳ | Không cộng vào phần trượt; tỷ lệ để chờ đủ dữ liệu như môn chờ điểm |
+| Theo dõi học kỳ hè | Đếm là chờ kết quả, không đếm là trượt |
+| Bảng điểm trên giao diện | Hiển thị chờ kết quả |
+
+Trường đã ghi đạt thì vẫn tính đạt. `F` và `VT` không đổi. Đợt đánh giá tiến độ vẫn xem môn `I`, `X` của kỳ trước là chưa hoàn thành, vì đợt này chỉ ghi nhận môn đã đạt.
+
+| Kiểm | Kết quả |
+|---|---|
+| 5 test mới ở backend, 1 ở frontend | Các phép kiểm hành vi mới đã đỏ trước khi sửa, đạt sau khi sửa |
+| Toàn bộ test, kiểm kiểu | Backend 530 (529 đạt, 1 bỏ qua), frontend 80/80; kiểm kiểu đạt |
+| Dữ liệu đang có, đọc ở chế độ chỉ đọc | Không có dòng điểm `I`, `X`; 3.456 lượt sinh viên – học kỳ đếm theo quy tắc cũ và mới giống nhau; nợ học phần 625 sinh viên không đổi |
+
+Chưa kiểm qua giao diện. Chưa biết nguồn của Trường ghi `NotScore` thế nào cho hai loại điểm này. Thay đổi ở commit `39ad65d`.
+
+Đình chỉ học do kỷ luật vẫn chưa được xử lý: sinh viên tiếp tục bị theo dõi và cảnh báo (dữ liệu hiện không có quyết định đình chỉ).
