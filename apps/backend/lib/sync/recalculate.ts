@@ -47,6 +47,11 @@ export function evaluableScopes<T extends Pick<Scope, "cohortId" | "trainingProg
   return scopes.filter(scope => groups.some(group => group.cohortId === scope.cohortId && group.trainingProgramId === scope.trainingProgramId));
 }
 
+/** Groups that have students but no saved run among the given ones. */
+export function unevaluatedGroups<T extends Pick<Scope, "cohortId" | "trainingProgramId">>(groups: T[], evaluated: Array<Pick<Scope, "cohortId" | "trainingProgramId">>) {
+  return groups.filter(group => !evaluated.some(scope => scope.cohortId === group.cohortId && scope.trainingProgramId === group.trainingProgramId));
+}
+
 async function currentTermId() {
   return (await prisma.academicTerm.findFirst({ where: { isCurrent: true, deletedAt: null }, select: { id: true } }))?.id ?? null;
 }
@@ -67,7 +72,7 @@ export const latestPerScope = <T extends Scope>(rows: T[]) => [...new Map([...ro
 
 export const defaultSteps: RecalculationSteps = {
   departures: async (_, actorId) => { await syncStudentClassDepartures(undefined, true, actorId ?? undefined); },
-  // Progress and graduation are refreshed only where the current term already has a result.
+  // Progress is refreshed only where the current term already has a result.
   progress: async () => {
     const termId = await currentTermId();
     if (!termId) return;
@@ -95,7 +100,16 @@ export const defaultSteps: RecalculationSteps = {
     const evaluations = await prisma.graduationEvaluation.findMany({ where: { status: "completed", assessmentAcademicTermId: termId },
       orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }], select: { cohortId: true, trainingProgramId: true, specialization: true, targetType: true } });
     const groups = await GraduationEvaluationsService.listGroups(termId);
-    await each(evaluableScopes(latestPerScope(evaluations), groups), scope => GraduationEvaluationsService.createEvaluation({ ...scope, assessmentAcademicTermId: termId, evaluatedBy: actorId }));
+    const run = (scope: (typeof evaluations)[number] | Pick<Scope, "cohortId" | "trainingProgramId">) => GraduationEvaluationsService.createEvaluation({ ...scope, assessmentAcademicTermId: termId, evaluatedBy: actorId });
+    // A saved scope runs again. A group without one gets its first run as soon as its data allows;
+    // until then that is not a failure of the update.
+    await each([
+      ...evaluableScopes(latestPerScope(evaluations), groups).map(scope => ({ scope, first: false })),
+      ...unevaluatedGroups(groups, evaluations).map(({ cohortId, trainingProgramId }) => ({ scope: { cohortId, trainingProgramId }, first: true })),
+    ], async ({ scope, first }) => {
+      if (first && !(await GraduationEvaluationsService.preview({ ...scope, assessmentAcademicTermId: termId })).canRun) return;
+      await run(scope);
+    });
   },
 };
 

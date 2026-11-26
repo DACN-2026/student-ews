@@ -553,6 +553,7 @@ export class ReportsService {
           value: term.id,
           label: `${term.sTermCode} (${yearMap.get(term.academicYearId)?.sYearCode || ""})`,
           isSummer: term.sIsSummer,
+          isCurrent: term.isCurrent,
           gradesFinalizedAt: term.gradesFinalizedAt,
         })),
       },

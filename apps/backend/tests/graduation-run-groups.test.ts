@@ -4,7 +4,7 @@ import test, { type TestContext } from "node:test";
 import { hasInvalidUuidSegment, requiredPermission } from "../proxy";
 import { GraduationEvaluationsService } from "../lib/services/graduation-evaluations";
 import { TrainingProgressService } from "../lib/services/training-progress";
-import { evaluableScopes } from "../lib/sync/recalculate";
+import { defaultSteps, evaluableScopes } from "../lib/sync/recalculate";
 import { prisma } from "../lib/prisma";
 
 function mock(context: TestContext, target: object, key: string, replacement: (...args: never[]) => unknown) {
@@ -66,4 +66,54 @@ test("a group without students cannot be run", async context => {
 test("recalculation skips saved runs of groups that no longer have students", () => {
   const scopes = [{ cohortId: "k46", trainingProgramId: "pm" }, { cohortId: "k46", trainingProgramId: "k48pm" }];
   assert.deepEqual(evaluableScopes(scopes, [{ cohortId: "k46", trainingProgramId: "pm" }]), [scopes[0]]);
+});
+
+/** Runs the graduation step of an update against saved runs and a list of groups. */
+async function recalculateGraduation(context: TestContext, input: {
+  saved: Array<{ cohortId: string; trainingProgramId: string; specialization?: string; targetType?: string }>;
+  groups: Array<[cohortId: string, trainingProgramId: string]>;
+  blocked?: string[]; failing?: string[];
+}) {
+  const created: string[] = [];
+  const name = (scope: { cohortId: string; trainingProgramId: string; targetType?: string | null }) =>
+    [scope.cohortId, scope.trainingProgramId, scope.targetType].filter(Boolean).join("/");
+  mock(context, prisma.academicTerm, "findFirst", async () => ({ id: "now" }));
+  mock(context, prisma.graduationEvaluation, "findMany", async () => input.saved);
+  mock(context, GraduationEvaluationsService, "listGroups", async () => input.groups.map(([cohortId, trainingProgramId]) => ({ cohortId, trainingProgramId })));
+  mock(context, GraduationEvaluationsService, "preview", async (scope: { cohortId: string; trainingProgramId: string }) => ({ canRun: !input.blocked?.includes(name(scope)) }));
+  mock(context, GraduationEvaluationsService, "createEvaluation", async (scope: { cohortId: string; trainingProgramId: string; assessmentAcademicTermId: string; evaluatedBy: string }) => {
+    assert.equal(scope.assessmentAcademicTermId, "now");
+    assert.equal(scope.evaluatedBy, "actor");
+    if (input.failing?.includes(name(scope))) throw new Error(`lỗi ${name(scope)}`);
+    created.push(name(scope));
+  });
+  let failure = "";
+  try { await defaultSteps.graduation({ terms: [], any: true }, "actor"); } catch (error) { failure = (error as Error).message; }
+  return { created: created.sort(), failure };
+}
+
+test("an update also evaluates groups that have no saved run at the current term", async context => {
+  const result = await recalculateGraduation(context, {
+    saved: [{ cohortId: "k46", trainingProgramId: "pm", targetType: "all" }],
+    groups: [["k46", "pm"], ["k47", "pm"], ["k48", "chung"]],
+  });
+  assert.deepEqual(result, { created: ["k46/pm/all", "k47/pm", "k48/chung"], failure: "" });
+});
+
+test("a new group whose data cannot be evaluated yet is skipped without failing the update", async context => {
+  const result = await recalculateGraduation(context, { saved: [], groups: [["k47", "pm"], ["k48", "chung"]], blocked: ["k48/chung"] });
+  assert.deepEqual(result, { created: ["k47/pm"], failure: "" });
+});
+
+test("a group that already has a run still reports its failure, and the others run", async context => {
+  const result = await recalculateGraduation(context, {
+    saved: [{ cohortId: "k46", trainingProgramId: "pm" }], groups: [["k46", "pm"], ["k47", "pm"]], failing: ["k46/pm"],
+  });
+  assert.deepEqual(result.created, ["k47/pm"]);
+  assert.match(result.failure, /lỗi k46\/pm/);
+});
+
+test("saved runs of groups without students stay untouched", async context => {
+  const result = await recalculateGraduation(context, { saved: [{ cohortId: "k44", trainingProgramId: "pm" }], groups: [] });
+  assert.deepEqual(result, { created: [], failure: "" });
 });

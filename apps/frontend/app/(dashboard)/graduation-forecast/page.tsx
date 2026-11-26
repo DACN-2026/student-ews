@@ -5,10 +5,10 @@ import LoadingState, { LoadingIndicator, TableSkeletonRows } from "@/components/
 import TableAction from "@/components/ui/TableAction";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Play, RefreshCw, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
+import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
-import { type RunYear } from "@/lib/graduation-run-options";
-import RunEvaluationDialog from "@/components/graduation/RunEvaluationDialog";
+import Link from "next/link";
+import { EVALUATION_TAB_HREF } from "@/lib/settings-tabs";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import Modal from "@/components/ui/Modal";
 import dynamic from "next/dynamic";
@@ -117,7 +117,6 @@ export default function GraduationForecastPage() {
     : "Dự kiến tốt nghiệp";
 
   const [runs, setRuns] = useState<ApiData[]>([]);
-  const [years, setYears] = useState<RunYear[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -158,9 +157,6 @@ export default function GraduationForecastPage() {
   useEffect(() => () => studentRequestRef.current?.abort(), []);
   const closeStudent = () => { studentRequestRef.current?.abort(); setSelectedStudent(null); setStudentLoading(false); };
   const [studentModalTab, setStudentModalTab] = useState<"summary" | "transcript">("summary");
-
-  // New evaluation run modal
-  const [showRunModal, setShowRunModal] = useState(false);
 
   const changeStatusFilter = (value: string) => { setStatusFilter(value); setStudentPage(1); };
   const changeClassFilter = (value: string) => { setClassFilter(value); setStudentPage(1); };
@@ -211,18 +207,11 @@ export default function GraduationForecastPage() {
     setLoading(true);
     setLoadError("");
     try {
-      const [runResponse, yearResponse] = await Promise.all([
-        apiFetch("/api/v1/graduation-evaluations?pageSize=100&status=completed&latestPerScope=true"),
-        apiFetch("/api/v1/academic-years?pageSize=100"),
-      ]);
+      const runResponse = await apiFetch("/api/v1/graduation-evaluations?pageSize=100&status=completed&latestPerScope=true");
       if (!runResponse.ok) throw new Error("Không thể tải danh sách đợt xét tốt nghiệp.");
-      const [runData, yearData] = await Promise.all([
-        runResponse.json(),
-        yearResponse.ok ? yearResponse.json() : { items: [] },
-      ]);
+      const runData = await runResponse.json();
       const fetchedRuns: ApiData[] = Array.isArray(runData.items) ? runData.items : [];
       setRuns(fetchedRuns);
-      setYears(Array.isArray(yearData.items) ? yearData.items : Array.isArray(yearData) ? yearData : []);
 
       // Mặc định ưu tiên sinh viên năm cuối / đợt tốt nghiệp (K46)
       if (fetchedRuns.length > 0) {
@@ -379,27 +368,6 @@ export default function GraduationForecastPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => { invalidateApiCache(); void loadInitial(); }}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-lime-500 cursor-pointer"
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            <span>Làm mới dữ liệu</span>
-          </button>
-
-          {can("graduation.evaluate") && (
-            <button
-              type="button"
-              onClick={() => setShowRunModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-lime-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-lime-700 focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-2 cursor-pointer"
-            >
-              <Play size={14} fill="currentColor" />
-              <span>Chạy đánh giá đợt mới</span>
-            </button>
-          )}
-        </div>
       </header>
 
       {studentsError && <div role="alert" className="text-sm text-rose-700">{studentsError} <button type="button" onClick={() => setStudentsRetry((value) => value + 1)} className="font-semibold underline">Thử lại</button></div>}
@@ -515,7 +483,10 @@ export default function GraduationForecastPage() {
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
             <FileCheck2 size={36} className="mx-auto text-slate-400 mb-2" />
             <p className="font-bold text-slate-800">Chưa có đợt đánh giá nào trong nhóm này</p>
-            <p className="text-xs text-slate-500 mt-1">Hãy chuyển sang nhóm khác hoặc bấm &quot;Chạy đánh giá đợt mới&quot; để tạo dữ liệu.</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Hãy chuyển sang nhóm khác để xem kết quả.
+              {can("graduation.evaluate") && <> Hoặc <Link href={EVALUATION_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở tab Đánh giá</Link> để tạo đợt mới.</>}
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -1057,10 +1028,6 @@ export default function GraduationForecastPage() {
         })()}
       </Modal>
 
-      {/* 5. CẬP NHẬT DỰ KIẾN TỐT NGHIỆP */}
-      {showRunModal && (
-        <RunEvaluationDialog years={years} viewed={selectedRun} onClose={() => setShowRunModal(false)} onDone={loadInitial} />
-      )}
     </div>
   );
 }

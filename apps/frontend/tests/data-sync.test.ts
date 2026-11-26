@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { settingsTabs } from "../lib/settings-tabs";
 import fs from "node:fs";
 import test from "node:test";
 import { changedFields, countsSummary, emptiedMessage, freshnessLabel, shrinkMessage, syncStatusLabel, SYNC_TABLE_LABELS } from "../lib/data-sync";
@@ -39,8 +40,8 @@ test("a change shows only the values that differ, never the raw source record", 
 });
 
 test("the settings page and menu open for the data update permission", () => {
-  assert.match(fs.readFileSync("components/Sidebar.tsx", "utf8"), /"data\.sync"/);
-  assert.match(fs.readFileSync("app/(dashboard)/settings/page.tsx", "utf8"), /can\("data\.sync"\)/);
+  assert.deepEqual(settingsTabs(permission => permission === "data.sync").map(tab => tab.id), ["data"]);
+  assert.match(fs.readFileSync("components/Sidebar.tsx", "utf8"), /permissions: SETTINGS_PERMISSIONS/);
   assert.match(fs.readFileSync("app/(dashboard)/rbac/page.tsx", "utf8"), /"data\.sync"/);
   assert.match(fs.readFileSync("components/DashboardShell.tsx", "utf8"), /<DataFreshness/);
 });

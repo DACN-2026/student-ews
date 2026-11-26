@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, hasApiData, peekApiData, hasSessionTask, runSessionTask, invalidateApiCache } from "@/lib/api-client";
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { EVALUATION_TAB_HREF, WARNING_TAB_HREF } from "@/lib/settings-tabs";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
@@ -17,7 +19,6 @@ import DataTable, { Column } from "@/components/ui/DataTable";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import dynamic from "next/dynamic";
 const WarningCaseWorkspace = dynamic(() => import("@/components/warnings/WarningCaseWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải hồ sơ can thiệp…" /> });
-import Modal from "@/components/ui/Modal";
 const WarningAssessmentListModal = dynamic(() => import("@/components/warnings/WarningAssessmentListModal"), { loading: () => <LoadingState variant="detail" label="Đang tải danh sách sinh viên…" /> });
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
@@ -157,17 +158,6 @@ type WarningReport = {
   classBreakdown: Array<{ classCode: string; className: string; totalStudents: number; evaluated: number; normal: number; partialNoRisk: number; monitoring: number; highRisk: number; verifyRequired: number; insufficientData: number; high: number; medium: number; warningStudents: number; warningRate: number }>;
   reportContext?: { hasCompletedOfficialRun: boolean; persistedResultCount: number; persistedInsufficientDataCount: number; noPersistedResultCount: number; isSummer: boolean; classification: string; participantStudents: number; scopedStudents: number; coverage: number; note: string | null };
   filterOptions?: { terms: Array<{ value: string; label: string; isSummer: boolean; gradesFinalizedAt: string | null }> };
-};
-
-// ────────────────────────────────────────────────────────────────────────────
-// QD600 CONSTANTS
-// ────────────────────────────────────────────────────────────────────────────
-
-const QD600_ERROR_MESSAGES: Record<string, string> = {
-  GRADES_NOT_FINALIZED: "Học kỳ chưa được xác nhận chốt điểm.",
-  SUMMER_OFFICIAL_WARNING_NOT_ALLOWED: "Không thể chạy đợt cảnh báo chính thức cho kỳ hè.",
-  QD600_POLICY_NOT_FOUND: "Không thể khởi tạo đợt đánh giá QĐ600 với cấu hình hiện tại.",
-  FACULTY_SCOPE_UNAVAILABLE: "Tài khoản chưa được cấu hình phạm vi khoa.",
 };
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -424,14 +414,6 @@ export default function ReportsPage() {
   // Export state
   const [exporting, setExporting] = useState<"xlsx" | "pdf" | null>(null);
   const [exportError, setExportError] = useState("");
-
-  // Warning Run modal state
-  const [showRunModal, setShowRunModal] = useState(false);
-  const [runSubmitting, setRunSubmitting] = useState(false);
-  const [runError, setRunError] = useState("");
-  const [runSuccess, setRunSuccess] = useState("");
-  const [runTermId, setRunTermId] = useState("");
-  const [confirmGradesFinalized, setConfirmGradesFinalized] = useState(false);
 
   // ─── QUEUE STATE ─────────────────────────────────────────────────────────
   const [queueData, setQueueData] = useState<InterventionListResponse | null>(() => peekApiData("/api/v1/academic-warnings/interventions?page=1&pageSize=20"));
@@ -708,60 +690,7 @@ export default function ReportsPage() {
     }
   };
 
-  const runTerms = report?.filterOptions?.terms || [];
-  const runTerm = runTerms.find((term) => term.value === runTermId) || null;
-
-  const openRunModal = () => {
-    const finalizedTerms = runTerms.filter((term) => term.gradesFinalizedAt);
-    const initialTerm = runTerms.find((term) => term.value === selectedTermId)
-      || finalizedTerms[0]
-      || null;
-    setRunTermId(initialTerm?.value || "");
-    setConfirmGradesFinalized(false);
-    setShowRunModal(true);
-    setRunError("");
-    setRunSuccess("");
-  };
-
-  const handleSubmitRun = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!runTerm) {
-      setRunError("Vui lòng chọn học kỳ chính cần đánh giá.");
-      return;
-    }
-    if (!runTerm.gradesFinalizedAt && !confirmGradesFinalized) {
-      setRunError("Bạn phải xác nhận điểm của học kỳ đã được chốt chính thức trước khi đánh giá.");
-      return;
-    }
-    try {
-      setRunSubmitting(true);
-      setRunError("");
-      setRunSuccess("");
-      const res = await apiFetch(`/api/v1/academic-warnings/terms/${runTerm.value}/retry`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmGradesFinalized: !runTerm.gradesFinalizedAt }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const errorCode = data?.error?.code || "";
-        const mapped = QD600_ERROR_MESSAGES[errorCode];
-        throw new Error(mapped || data.error?.message || "Không thể khởi chạy đợt cảnh báo");
-      }
-      const evaluation = data.evaluation || data;
-      setSelectedTermId(runTerm.value);
-      setRunSuccess(
-        evaluation.failed > 0
-          ? `Đã xử lý ${evaluation.scopeCount} phạm vi; ${evaluation.failed} phạm vi chưa thành công.`
-          : `Đã xử lý ${evaluation.scopeCount} phạm vi nội bộ; hoàn tất ${evaluation.completed}, bỏ qua an toàn ${evaluation.skipped}.`,
-      );
-      setTimeout(() => { setShowRunModal(false); setRunSuccess(""); void loadOverview(runTerm.value); void loadSummary(); }, 1200);
-    } catch (err) {
-      setRunError(err instanceof Error ? err.message : "Lỗi khi chạy đợt cảnh báo");
-    } finally {
-      setRunSubmitting(false);
-    }
-  };
+  const reloadOverview = () => { invalidateApiCache(); void loadOverview(); void loadSummary(); };
 
   const handleExport = async (format: "xlsx" | "pdf") => {
     try {
@@ -941,15 +870,6 @@ export default function ReportsPage() {
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>{pageTitle}</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={overviewLoading || summaryLoading || reconcilingHistory} onClick={() => { invalidateApiCache(); void loadOverview(); void loadSummary(); if (activeTab === "queue") void loadQueue(queuePage, queueFilters); if (activeTab === "history") void loadHistory(historyPage, historyFilters); }} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50 disabled:cursor-wait">Làm mới dữ liệu</button>
-          {canCalculateWarning && (
-            <button type="button" onClick={openRunModal} className="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-              <span>{report?.reportContext?.hasCompletedOfficialRun ? "Chạy lại đánh giá" : "Khởi tạo đánh giá"}</span>
-            </button>
-          )}
-        </div>
       </header>
 
       {/* Tabs */}
@@ -972,12 +892,13 @@ export default function ReportsPage() {
           )}
 
           {overviewLoading && report && <LoadingIndicator label="Đang cập nhật báo cáo…" />}
-          {loadError && report && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{loadError}</p>}
+          {loadError && report && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{loadError}<button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
           {overviewLoading && !report ? (
             <LoadingState variant="page" label="Đang tải báo cáo cảnh báo học tập…" />
           ) : !report ? (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
               {loadError || "Chưa có dữ liệu báo cáo."}
+              <button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
             </div>
           ) : (
             <>
@@ -1000,7 +921,7 @@ export default function ReportsPage() {
                 {can("academic_warning.policy.manage") && (
                   <button
                     type="button"
-                    onClick={() => router.push("/settings")}
+                    onClick={() => router.push(WARNING_TAB_HREF)}
                     className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg font-semibold text-xs transition cursor-pointer shadow-2xs self-start md:self-center"
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1064,6 +985,7 @@ export default function ReportsPage() {
                       <p className="mt-1 text-xs leading-5 text-slate-600">
                         Hệ thống đang đánh giá cảnh báo cho các học kỳ chính đã kết thúc và đã có kết quả học tập. Kết quả được lưu theo học kỳ, năm học và hiển thị trong lịch sử của từng sinh viên.
                       </p>
+                      {canCalculateWarning && <p className="mt-2 text-xs"><Link href={EVALUATION_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở tab Đánh giá</Link></p>}
                     </div>
                   </div>
                 </div>
@@ -1286,6 +1208,7 @@ export default function ReportsPage() {
               {!summaryLoading && summaryError && (
                 <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
                   {summaryError}
+                  <button type="button" onClick={() => { invalidateApiCache(); void loadSummary(); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
                 </div>
               )}
               {summaryLoading && (!summary || summary.academicTermId !== report.latestPeriod?.academicTermId) && (
@@ -1444,7 +1367,7 @@ export default function ReportsPage() {
           {queueLoading || !reconciliationReady ? (
             <LoadingSkeleton rows={5} />
           ) : queueError ? (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{queueError}</div>
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{queueError}<button type="button" onClick={() => { invalidateApiCache(); void loadQueue(queuePage, queueFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
           ) : !queueData?.items.length ? (
             <EmptyState message={queueFilters.overdue === "true" ? "Không có trường hợp quá hạn theo dõi." : "Hiện không có sinh viên nào cần can thiệp trong phạm vi của bạn."} />
           ) : (
@@ -1610,7 +1533,7 @@ export default function ReportsPage() {
           {historyLoading || !reconciliationReady ? (
             <LoadingSkeleton rows={5} />
           ) : historyError ? (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{historyError}</div>
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{historyError}<button type="button" onClick={() => { invalidateApiCache(); void loadHistory(historyPage, historyFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
           ) : !historyData?.items.length ? (
             <EmptyState message="Chưa có hoạt động can thiệp nào được ghi nhận." />
           ) : (
@@ -1731,87 +1654,7 @@ export default function ReportsPage() {
       </SlideOverDrawer>
       <div ref={drawerOverlayRef} />
 
-      {/* ═══════════════════════════════════════════════════════════════════
-          WARNING RUN MODAL — QD600 OFFICIAL WORKFLOW
-      ═══════════════════════════════════════════════════════════════════ */}
-
       {assessmentListOpen && report?.latestPeriod && <WarningAssessmentListModal academicTermId={report.latestPeriod.academicTermId} periodLabel={report.latestPeriod.label} onClose={() => setAssessmentListOpen(false)} />}
-      <Modal
-        isOpen={showRunModal}
-        onClose={() => { if (!runSubmitting) setShowRunModal(false); }}
-        title={report?.reportContext?.hasCompletedOfficialRun ? "Chạy lại đánh giá cảnh báo" : "Khởi tạo đánh giá cảnh báo"}
-        description="Chọn học kỳ chính. Nếu kỳ chưa có tín hiệu chốt điểm, cần xác nhận rõ trước khi hệ thống đánh giá."
-        maxWidth="md"
-      >
-        <form onSubmit={handleSubmitRun} className="space-y-4">
-            {runError && <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl">{runError}</div>}
-            {runSuccess && <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-xl">{runSuccess}</div>}
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 space-y-2.5">
-              <div>
-                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Chính sách theo dõi sớm</span>
-                <span className="text-sm font-semibold text-slate-900">{report?.mode?.configuredPolicy?.name || "Chính sách theo dõi đang cấu hình"}{report?.mode?.configuredPolicy && ` · Phiên bản ${report.mode.configuredPolicy.version}`}</span>
-                <p className="mt-1 text-xs text-slate-500">QĐ600 là mốc đối chiếu học vụ. Các tín hiệu nội bộ phục vụ tư vấn và hỗ trợ sinh viên.</p>
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Kỳ đánh giá</span>
-                <select
-                  value={runTermId}
-                  onChange={(event) => {
-                    setRunTermId(event.target.value);
-                    setConfirmGradesFinalized(false);
-                    setRunError("");
-                  }}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                >
-                  <option value="">Chọn học kỳ chính</option>
-                  {runTerms.map((term) => (
-                    <option key={term.value} value={term.value}>
-                      {term.label}{term.gradesFinalizedAt ? " — Đã chốt điểm" : " — Chưa xác nhận chốt điểm"}
-                    </option>
-                  ))}
-                </select>
-                {runTerm?.gradesFinalizedAt && (
-                  <span className="block text-[11px] text-emerald-700 mt-1">Đã chốt điểm lúc {new Date(runTerm.gradesFinalizedAt).toLocaleString("vi-VN")}.</span>
-                )}
-              </div>
-              <div>
-                <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Phạm vi đánh giá</span>
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-500"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                  Đánh giá một phần
-                </span>
-              </div>
-            </div>
-
-            {runTerm && !runTerm.gradesFinalizedAt && (
-              <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={confirmGradesFinalized}
-                  onChange={(event) => setConfirmGradesFinalized(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-amber-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                <span><strong>Tôi xác nhận điểm của {runTerm.label} đã được chốt chính thức.</strong> Thao tác này sẽ lưu thời điểm chốt điểm và tự động đánh giá toàn bộ sinh viên thuộc phạm vi Khoa.</span>
-              </label>
-            )}
-
-            {/* Informational note about partial coverage */}
-            <div className="rounded-xl border border-blue-100 bg-blue-50/50 px-3.5 py-2.5 text-[11px] text-blue-800 space-y-1">
-              <p>Hệ thống chỉ ghép khóa với chương trình đào tạo đã được cấu hình cho chính khóa đó; bạn không cần chạy riêng từng nhóm.</p>
-              <p>Mục tiêu là phát hiện sớm nguy cơ theo khoản 1 Điều 18 để Khoa và Cố vấn học tập can thiệp kịp thời.</p>
-              <p className="text-blue-600">Đợt đã hoàn tất không bị ghi đè. Phạm vi từng thất bại có thể được thử lại.</p>
-            </div>
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
-              <button type="button" disabled={runSubmitting} onClick={() => setShowRunModal(false)} className="px-4 py-2 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 transition cursor-pointer disabled:opacity-50">Hủy bỏ</button>
-              <button type="submit" disabled={runSubmitting || !runTerm || (!runTerm.gradesFinalizedAt && !confirmGradesFinalized)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                {runSubmitting ? (
-                  <><svg className="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg><span>Đang đánh giá...</span></>
-                ) : <span>{runTerm?.gradesFinalizedAt ? "Xác nhận chạy lại" : "Xác nhận chốt điểm và đánh giá"}</span>}
-              </button>
-            </div>
-          </form>
-      </Modal>
     </div>
   );
 }

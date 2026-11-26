@@ -2,6 +2,7 @@
 
 import TextLabel from "@/components/ui/TextLabel";
 import Link from "next/link";
+import { SETTINGS_PERMISSIONS } from "@/lib/settings-tabs";
 import { usePathname } from "next/navigation";
 import { useAuthStore, type Role } from "@/stores/authStore";
 
@@ -153,7 +154,7 @@ const coreNavItems: NavItem[] = [
     href: "/settings",
     label: "Cấu hình",
     icon: Icons.settings,
-    permissions: ["academic_warning.policy.manage", "data.sync"],
+    permissions: SETTINGS_PERMISSIONS,
   },
 ];
 
