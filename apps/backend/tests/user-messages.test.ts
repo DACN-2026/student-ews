@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { NextRequest } from "next/server";
+import { proxy } from "../proxy";
 import { requireAuth } from "../lib/auth/authorize";
 import { apiErrorResponse, readJsonBody, ApiError } from "../lib/utils/api-error";
 import { errorResponse } from "../lib/utils/api-response";
@@ -29,6 +31,20 @@ test("shared request and sign-in failures read in Vietnamese", async () => {
   const denied = await requireAuth(new Request("http://localhost/api/v1/students"));
   assert.equal(denied.authorized, false);
   if (!denied.authorized) assert.match(await messageOf(denied.response), vietnamese);
+});
+
+test("requests turned away before reaching a route are explained in Vietnamese", async () => {
+  const turnedAway = [
+    { url: "/api/v1/students", init: {}, status: 401, code: "UNAUTHORIZED", message: /Phiên đăng nhập không hợp lệ/ },
+    { url: "/api/v1/auth/login", init: { method: "POST", headers: { origin: "http://nowhere.invalid" } }, status: 403, code: "INVALID_ORIGIN", message: /địa chỉ không được phép/ },
+    { url: "/api/v1/rbac/users/khong-phai-ma", init: {}, status: 400, code: "INVALID_ID", message: /Mã định danh không hợp lệ/ },
+  ];
+  for (const attempt of turnedAway) {
+    const response = await proxy(new NextRequest(`http://localhost${attempt.url}`, attempt.init));
+    const body = (await response.json()) as { error: { code: string; message: string } };
+    assert.deepEqual([response.status, body.error.code], [attempt.status, attempt.code]);
+    assert.match(body.error.message, attempt.message);
+  }
 });
 
 test("sign-in, support and permission screens receive no English message", () => {

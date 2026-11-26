@@ -75,10 +75,10 @@ export async function proxy(request: NextRequest) {
     : crypto.randomUUID();
 
   if (isApi && isUnsafeCrossOrigin(request)) {
-    return apiError("Cross-origin request rejected", "INVALID_ORIGIN", 403, requestId);
+    return apiError("Yêu cầu bị từ chối vì đến từ địa chỉ không được phép.", "INVALID_ORIGIN", 403, requestId);
   }
   if (isApi && PUBLIC_API_PATHS.has(pathname)) return nextResponse(request, requestId);
-  if (isApi && hasInvalidUuidSegment(pathname)) return apiError("Invalid identifier", "INVALID_ID", 400, requestId);
+  if (isApi && hasInvalidUuidSegment(pathname)) return apiError("Mã định danh không hợp lệ.", "INVALID_ID", 400, requestId);
 
   const bearer = request.headers.get("authorization");
   const token = bearer?.startsWith("Bearer ")
@@ -87,7 +87,7 @@ export async function proxy(request: NextRequest) {
   const payload = token ? await verifyAccessToken(token) : null;
 
   if (!payload) {
-    if (isApi) return apiError("Unauthorized", "UNAUTHORIZED", 401, requestId);
+    if (isApi) return apiError("Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", "UNAUTHORIZED", 401, requestId);
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return withRequestId(NextResponse.redirect(loginUrl), requestId);

@@ -2,7 +2,9 @@
 
 Phạm vi: các lỗi trong [báo cáo kiểm thử](KET_QUA_KIEM_THU_2026-11-26.md) (mã E) và [đánh giá giao diện theo vai](DANH_GIA_GIAO_DIEN_THEO_VAI_2026-11-26.md) (mã S) có thể sửa mà không cần Trường xác nhận quy tắc.
 
-Trạng thái: đã sửa và commit trên nhánh làm việc, **chưa đưa lên bản đang chạy**.
+Trạng thái: các mục dưới đây đã đưa lên bản đang chạy ngày 27/11 (`03cd37a`).
+
+Bổ sung sau đó: ba câu báo lỗi còn tiếng Anh ở `apps/backend/proxy.ts` (phiên không hợp lệ, địa chỉ gọi không được phép, mã định danh không hợp lệ) đã chuyển sang tiếng Việt. Phần này kiểm bằng test tự động (backend 565 đạt, 0 trượt, 1 bỏ qua), **chưa đưa lên bản đang chạy**.
 
 ## Đã sửa và đã kiểm trên bản sao CSDL
 
