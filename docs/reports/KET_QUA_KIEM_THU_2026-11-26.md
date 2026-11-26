@@ -149,13 +149,13 @@ Chỉ trong hai CSDL thử: tạo tài khoản `qa.admin` (A); đặt mật kh�
 |---|---|
 | Test | Backend 459 (458 đạt, 1 bỏ qua), frontend 71/71; typecheck đạt; lint 0 lỗi, số cảnh báo như trước (2 và 14) |
 | Build | Đạt trên bản sao mã trong môi trường thử (webpack, như đợt trước). Build ngay trong worktree không chạy được vì worktree không có `node_modules` |
-| E01 | Ô chọn hiện khóa, chương trình, năm học 2026–2027, HK01 ([ảnh](evidence-qa-20261126/dot0-grad-dialog.jpg)) |
+| E01 | Ô chọn hiện khóa, chương trình, năm học 2026–2027, HK01 |
 | E02 | HK02 2025–2026 và HK01 2023–2024 ghi "Chưa có đợt". Sửa thêm: chỉ chọn năm học vẫn hiện đợt của năm khác (2023–2024 hiện 76/104 của đợt 2026–2027) |
 | E03 | 2026–2027 ghi "Chưa đánh giá"; HK01 2023–2024 ghi kèm "351 chưa đánh giá" |
 | Kỳ hè | Không còn lỗi; ghi "Xét theo kỳ chính HK02 2025-2026", nút chuyển kỳ hoạt động ([ảnh](evidence-qa-20261126/dot0-dash-summer.jpg)) |
 | E06 | `CQ22CT-PM` 38 bắt buộc + 29 tự chọn, `CQ25CT` 24 + 16; không còn chữ tiếng Anh; dòng thiếu giờ hiện "—" ([ảnh](evidence-qa-20261126/dot0-program-CQ22CT-PM.jpg)) |
 | E29 cờ | Điền lại cờ: đặt 169, bỏ 0; chạy lại 0/0; 2 dòng chỉ cứu xét không đánh dấu |
-| E29 hồ sơ | 30/30 sinh viên nêu ở E29 hiện 2 lần theo quyết định ([ảnh](evidence-qa-20261126/dot0-profile-breached.jpg)) |
+| E29 hồ sơ | 30/30 sinh viên nêu ở E29 hiện 2 lần theo quyết định |
 | Đợt đánh giá mới | Chạy lại HK02 2025–2026 trên bản sao: 7/8 phạm vi, 622 sinh viên; kết quả Điều 18 không đổi (0 khác biệt); chuỗi trong đợt khớp hồ sơ ở cả 622 |
 | Giao diện | Không lỗi trang hay lỗi API; hồ sơ trên màn hình 390 px không tràn ngang |
 
