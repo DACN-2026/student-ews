@@ -180,7 +180,7 @@ async function scopedQueueRows(
   const classById = new Map(classes.map((item) => [item.id, item]));
 
   const roles = new Set(actor.grants.map((grant) => grant.role));
-  const global = roles.has("admin") || actorHasScope(actor, "system");
+  const global = roles.has("admin") || actorHasScope(actor, "system") || actorHasScope(actor, "all_students");
   const advisor = roles.has("class_advisor") && actorHasScope(actor, "assigned_classes");
   const facultyManager = roles.has("faculty_manager") && actorHasScope(actor, "faculty");
   const [advisorAssignments, facultyPrograms] = await Promise.all([
@@ -361,7 +361,7 @@ async function syncPersistedResult(
 
         if (!activeCase) {
           if (!shouldCreate) return "unchanged" as const;
-          // Recomputing an older semester after resolution is historical
+          // Recomputing the same or an older semester after resolution is historical
           // reconciliation, even if the run itself completed just now.
           const resolvedCases = await tx.warningAction.findMany({
             where: { studentId: result.studentId, caseType: EARLY_WARNING_CASE_TYPE, status: "RESOLVED" },
@@ -371,7 +371,10 @@ async function syncPersistedResult(
             where: { id: { in: resolvedCases.flatMap(item => item.latestWarningRunId ? [item.latestWarningRunId] : []) } },
             select: { assessmentAcademicTermId: true },
           }) : [];
-          if (resolvedRuns.some(previous => (comparePeriods(previous.assessmentAcademicTermId) ?? 0) < 0)) return "unchanged" as const;
+          if (resolvedRuns.some(previous => {
+            const comparison = comparePeriods(previous.assessmentAcademicTermId);
+            return comparison !== null && comparison <= 0;
+          })) return "unchanged" as const;
           const episodeKey = createInterventionEpisodeKey(result.studentId, run.id);
           const previouslyHandledEpisode = await tx.warningAction.findUnique({ where: { episodeKey } });
           if (previouslyHandledEpisode) return "unchanged" as const;
@@ -933,7 +936,7 @@ export class InterventionCasesService {
         where: { id: assignedUserId, isActive: true, deletedAt: null },
         select: { id: true },
       }),
-      prisma.role.findUnique({ where: { code: "class_advisor" }, select: { id: true } }),
+      prisma.role.findUnique({ where: { code: "class_advisor", isActive: true, deletedAt: null }, select: { id: true } }),
     ]);
     if (!target || !advisorRole) {
       throw new ApiError("Target user is not an active class advisor", "INVALID_ASSIGNEE", 400);

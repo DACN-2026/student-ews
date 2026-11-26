@@ -117,8 +117,10 @@ test("term-grade queries preserve the failed attempt even after a later passing 
 
 test("creating and editing Vietnamese name parts keeps fullName consistent", async context => {
   let row: Record<string, unknown> = {};
+  mockMethod(context, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback(prisma));
+  mockMethod(context, prisma, "$executeRaw", async () => 1);
   mockMethod(context, prisma.student, "create", async (args: { data: Record<string, unknown> }) => { row = { id, ...args.data }; return row; });
-  mockMethod(context, prisma.student, "findFirst", async () => row);
+  mockMethod(context, prisma.student, "findFirst", async () => row.id ? row : null);
   mockMethod(context, prisma.student, "update", async (args: { data: Record<string, unknown> }) => { row = { ...row, ...args.data }; return row; });
   assert.equal((await StudentsService.create({ studentId: "SV", firstName: "Nguyễn Văn", lastName: "An", birthDate: "2003-01-01" })).fullName, "Nguyễn Văn An");
   assert.equal((await StudentsService.update(id, { lastName: "Bình" })).fullName, "Nguyễn Văn Bình");
@@ -130,15 +132,31 @@ test("student imports preview without writes, preserve omitted fields and never 
   mockMethod(context, prisma.student, "findMany", async () => [row, { id: classId, sStudentId: "ARCHIVED", deletedAt: new Date() }]);
   let writes = 0;
   mockMethod(context, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback({ student: {
+    findMany: async () => [row],
     createMany: async () => { writes++; },
     update: async ({ data }: { data: Record<string, unknown> }) => { writes++; Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined))); return row; },
-  } }));
+  }, $executeRaw: async () => 1 }));
   const items = ["SV", "ARCHIVED"].map(studentId => ({ studentId, firstName: "Nguyễn Văn", lastName: "An", birthDate: "2003-01-01" }));
   const preview = await StudentsService.importBatch(items, {}, true);
   assert.equal(writes, 0); assert.equal(preview.updated, 1); assert.equal(preview.errors.length, 1);
   const imported = await StudentsService.importBatch(items);
   assert.equal(writes, 1); assert.equal(imported.imported, 1);
   assert.equal(row.sClassStudentId, "L1"); assert.equal(row.sStudyProgramId, "P1"); assert.equal(row.sPermanentResidence, "Địa chỉ cũ"); assert.equal(row.sIsInClass, false);
+});
+
+test("student creation and renaming reject duplicate codes without writing", async context => {
+  mockMethod(context, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback(prisma));
+  mockMethod(context, prisma, "$executeRaw", async () => 1);
+  mockMethod(context, prisma.student, "findFirst", async (args: { where: { sStudentId?: string } }) => args.where.sStudentId === "TAKEN"
+    ? { id: classId, sStudentId: "TAKEN" }
+    : { id, sStudentId: "ORIGINAL", sFirstName: "TEST", sLastName: "An" });
+  const create = mockMethod(context, prisma.student, "create", async () => { throw new Error("Duplicate must not be written"); });
+  const update = mockMethod(context, prisma.student, "update", async () => { throw new Error("Duplicate must not be written"); });
+  const duplicate = (error: unknown) => error instanceof Error && "code" in error && error.code === "DUPLICATE_STUDENT";
+  await assert.rejects(StudentsService.create({ studentId: "TAKEN", firstName: "TEST", lastName: "An", birthDate: "2003-01-01" }), duplicate);
+  await assert.rejects(StudentsService.update(id, { studentId: "TAKEN" }), duplicate);
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(update.mock.callCount(), 0);
 });
 
 test("fee policies use the real catalog name, accept zero and reject invalid types/rates without writes", async context => {

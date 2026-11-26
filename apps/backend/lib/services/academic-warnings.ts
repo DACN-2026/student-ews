@@ -25,6 +25,7 @@ import {
 } from "@/lib/services/academic-warning-rules";
 import {
   academicWarningPolicyDefinitionHash,
+  assertAcademicWarningPolicyEffectiveForYear,
   assertPolicyDefinitionMutable,
   assertPolicyExecutable,
   createAcademicWarningPolicySnapshot,
@@ -56,7 +57,7 @@ import { assessmentTermExamAbsences, loadEarlyWarningSources, verifiedRepeatedFa
 import { EMPTY_EARLY_WARNING_SOURCES } from "./early-warning-signals";
 import { findEarlyWarningPolicy } from "./early-warning-policy";
 import { loadAcademicStandingSources } from "./academic-standing";
-import { assessAcademicStanding } from "./academic-standing-rules";
+import { assessAcademicStanding, resolveFirstMainSemester } from "./academic-standing-rules";
 import {
   AcademicTermResolutionError,
   assertAcademicWarningAssessmentTermAllowed,
@@ -1190,7 +1191,7 @@ export class AcademicWarningsService {
     const requestedPolicy = data.policyId
       ? await prisma.academicWarningPolicy.findUnique({ where: { id: data.policyId } })
       : null;
-    validateAcademicWarningRunPolicyContract({
+    const requestedContract = validateAcademicWarningRunPolicyContract({
       executionProfile: data.executionProfile,
       runMode: data.runMode,
       policyId: data.policyId,
@@ -1198,6 +1199,14 @@ export class AcademicWarningsService {
       policy: requestedPolicy,
     });
     const resolvedTerm = await this.resolveRunAssessmentTerm(data);
+    if (requestedContract.definition?.evaluationProfile === 'QD600_ARTICLE_18') {
+      try {
+        assertAcademicWarningPolicyEffectiveForYear(requestedContract.definition, resolvedTerm.academicYearCode ?? "");
+      } catch (error) {
+        if (error instanceof PolicyDefinitionError) throw new ApiError(error.message, error.code, 422);
+        throw error;
+      }
+    }
     const assessmentTerm = resolvedTerm.assessmentTerm;
     const assessmentAcademicTermId = assessmentTerm.id;
     if (data.expectedAssessmentAcademicTermId && data.expectedAssessmentAcademicTermId !== assessmentAcademicTermId) {
@@ -1284,9 +1293,7 @@ export class AcademicWarningsService {
         cumulativeCredits: ctx.cumulativeCredits.get(student.id) ?? null,
         assessmentTermId: assessmentAcademicTermId,
         attempts: ctx.assessmentTermCourseAttempts.get(student.id) || [],
-        isFirstMainSemester: ctx.firstMainTermIds.get(student.id) === assessmentAcademicTermId
-          ? true
-          : ctx.firstMainTermIds.has(student.id) ? false : null,
+        isFirstMainSemester: resolveFirstMainSemester(standingSources.get(student.id), ctx.firstMainTermIds.get(student.id)),
       }),
     ]));
     const qd600Evaluations = new Map<string, {

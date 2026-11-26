@@ -149,23 +149,6 @@ export class DashboardService {
           .map(([studentId]) => studentId) } });
       }
     }
-    const studentWhere: Prisma.StudentWhereInput = {
-      AND: [
-        monitoredStudentWhere(),
-        studentScope,
-        ...(filters.trainingProgramId || filters.programCode
-          ? [{ sStudyProgramId: selectedProgram ? selectedProgram.sProgramCode : { in: [] } }]
-          : []),
-        ...(filteredClasses ? [{ sClassStudentId: { in: filteredClasses.map((item) => item.classId) } }] : []),
-        ...supportConditions,
-      ],
-    };
-    const scopedStudents = await prisma.student.findMany({
-      where: studentWhere,
-      select: { id: true, sClassStudentId: true, sStudyProgramId: true },
-    });
-    const scopedStudentIds = scopedStudents.map((student) => student.id);
-
     let selectedYear = filters.academicYear
       ? await prisma.academicYear.findFirst({ where: { sYearCode: filters.academicYear, deletedAt: null } })
       : null;
@@ -200,6 +183,23 @@ export class DashboardService {
     if (filters.gpaScope === "term" && (selectedTerm || filters.termCode)) {
       gpaScope = "term";
     }
+
+    const studentWhere: Prisma.StudentWhereInput = {
+      AND: [
+        monitoredStudentWhere(selectedTerm && selectedYear ? { yearCode: selectedYear.sYearCode, termOrder: selectedTerm.sTermOrder } : undefined),
+        studentScope,
+        ...(filters.trainingProgramId || filters.programCode
+          ? [{ sStudyProgramId: selectedProgram ? selectedProgram.sProgramCode : { in: [] } }]
+          : []),
+        ...(filteredClasses ? [{ sClassStudentId: { in: filteredClasses.map((item) => item.classId) } }] : []),
+        ...supportConditions,
+      ],
+    };
+    const scopedStudents = await prisma.student.findMany({
+      where: studentWhere,
+      select: { id: true, sClassStudentId: true, sStudyProgramId: true },
+    });
+    const scopedStudentIds = scopedStudents.map((student) => student.id);
 
     const hasExplicitTermFilter = Boolean(filters.academicTermId || filters.termCode);
     const liveWarningReport = includeAcademicWarnings

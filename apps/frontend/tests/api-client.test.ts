@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apiFetch, hasApiData, hasSessionTask, invalidateApiCache, peekApiData, runSessionTask, setApiCacheScope } from "../lib/api-client";
+import { apiFetch, hasApiData, hasSessionTask, invalidateApiCache, peekApiData, runSessionTask, setApiCacheScope, refreshSession } from "../lib/api-client";
 
 async function mockBrowser(run: (calls: string[]) => Promise<void>, respond: (url: string) => Response | Promise<Response>) {
   const originalFetch = globalThis.fetch;
@@ -64,4 +64,21 @@ test("changing warning source data invalidates synchronization; interventions pr
     await apiFetch("/api/v1/academic-warnings/interventions/x/status", { method: "POST" }); assert.equal(hasSessionTask("reconcile"), true);
     await apiFetch("/api/v1/students/x/grades/import", { method: "POST" }); assert.equal(hasSessionTask("reconcile"), false);
   }, () => Response.json({ ok: true }));
+});
+
+test("renew page mounts and API retries share one token rotation",async()=>{
+  await mockBrowser(async calls=>{
+    const outcomes=await Promise.all([refreshSession(),refreshSession()]);
+    assert.deepEqual(outcomes,[true,true]);
+    assert.deepEqual(calls,['/api/v1/auth/refresh']);
+  },async()=>{await new Promise(resolve=>setTimeout(resolve,5));return Response.json({success:true});});
+});
+
+test("a failed shared refresh can be retried instead of keeping a rejected session promise",async()=>{
+  let attempt=0;
+  await mockBrowser(async calls=>{
+    assert.deepEqual(await Promise.all([refreshSession(),refreshSession()]),[false,false]);
+    assert.equal(await refreshSession(),true);
+    assert.equal(calls.length,2);
+  },async()=>{await new Promise(resolve=>setTimeout(resolve,5));return Response.json({}, {status:++attempt===1?401:200});});
 });

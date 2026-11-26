@@ -129,6 +129,7 @@ test("a warm scope summary serves subsequent pages without evaluating students a
 
 test("graduation pagination aggregates full scoped counts while keeping class choices outside the active filter", async () => {
   const cleanup = [
+    replace(prisma.student, "findMany", async () => []),
     replace(GraduationEvaluationsService, "getStatusOverrides", async () => []),
     replace(prisma.graduationEvaluationDetail, "findMany", async () => { throw new Error("List must not read conduct"); }),
     replace(prisma.graduationEvaluationStudent, "count", async (query: { where: Record<string, unknown> }) => {
@@ -174,6 +175,7 @@ test("graduation pagination aggregates full scoped counts while keeping class ch
 
 test("graduation counts cannot expose a class outside the actor scope", async () => {
   const cleanup = [
+    replace(prisma.student, "findMany", async () => []),
     replace(GraduationEvaluationsService, "getStatusOverrides", async () => []),
     replace(prisma.graduationEvaluationStudent, "count", async ({ where }: { where: Record<string, unknown> }) => { assert.deepEqual(where.classId, { in: [] }); return 0; }),
     replace(prisma.graduationEvaluationStudent, "findMany", async () => []),

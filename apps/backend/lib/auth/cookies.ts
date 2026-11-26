@@ -42,3 +42,8 @@ export function clearAuthCookies(response: NextResponse) {
 export function readRefreshToken(request: NextRequest): string | null {
   return request.cookies.get(REFRESH_TOKEN_COOKIE)?.value ?? null;
 }
+
+export function readAccessToken(request: NextRequest): string | null {
+  const bearer = request.headers.get("authorization");
+  return bearer?.startsWith("Bearer ") ? bearer.slice(7).trim() : request.cookies.get(ACCESS_TOKEN_COOKIE)?.value ?? null;
+}

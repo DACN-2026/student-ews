@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { comparePassword } from "@/lib/auth/password";
-import { signAccessToken } from "@/lib/auth/jwt";
+import { signAccessToken, verifyAccessToken } from "@/lib/auth/jwt";
 import { randomToken, sha256Hex } from "@/lib/utils/crypto";
 import { getActorById } from "@/lib/auth/get-actor";
 import type { Actor, AuthTokens, UserProfile } from "@/lib/auth/types";
+import { isUUID } from "@/lib/utils/is-uuid";
 
 export class AuthService {
   static async login(
@@ -28,14 +29,12 @@ export class AuthService {
     const actor = await getActorById(user.id);
     if (!actor) return null;
 
-    const { token: accessToken, expiresAt } = await signAccessToken(user.id, user.username, actor, "15m");
-
     // Create refresh token
     const rawRefresh = randomToken(48);
     const tokenHash = sha256Hex(rawRefresh);
     const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
 
-    await prisma.$transaction(async (tx) => {
+    const sessionId = await prisma.$transaction(async (tx) => {
       const retentionCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       await tx.refreshToken.deleteMany({
         where: {
@@ -45,14 +44,17 @@ export class AuthService {
           ],
         },
       });
-      await tx.refreshToken.create({
+      const session = await tx.refreshToken.create({
         data: {
           userId: user.id,
           tokenHash,
           expiresAt: refreshExpiresAt,
         },
       });
+      return session.id;
     });
+
+    const { token: accessToken, expiresAt } = await signAccessToken(user.id, user.username, actor, "15m", sessionId);
 
     const context = await AuthService.resolveUserContext(user.id);
 
@@ -106,8 +108,9 @@ export class AuthService {
     const newTokenHash = sha256Hex(newRawRefresh);
     const newRefreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
+    let sessionId: string;
     try {
-      await prisma.$transaction(async (tx) => {
+      sessionId = await prisma.$transaction(async (tx) => {
         const newTokenRecord = await tx.refreshToken.create({
           data: {
             userId: tokenRecord.userId,
@@ -127,6 +130,7 @@ export class AuthService {
           },
         });
         if (revoked.count !== 1) throw new Error("REFRESH_TOKEN_ALREADY_ROTATED");
+        return newTokenRecord.id;
       });
     } catch (error) {
       if (error instanceof Error && error.message === "REFRESH_TOKEN_ALREADY_ROTATED") return null;
@@ -138,7 +142,8 @@ export class AuthService {
       user.id,
       user.username,
       actor,
-      "15m"
+      "15m",
+      sessionId,
     );
 
     return {
@@ -148,11 +153,28 @@ export class AuthService {
     };
   }
 
-  static async revoke(rawRefreshToken: string | null): Promise<void> {
-    if (!rawRefreshToken) return;
-    await prisma.refreshToken.updateMany({
-      where: { tokenHash: sha256Hex(rawRefreshToken), revokedAt: null },
-      data: { revokedAt: new Date() },
+  static async revoke(rawRefreshToken: string | null, accessToken?: string | null): Promise<void> {
+    const payload = accessToken ? await verifyAccessToken(accessToken) : null;
+    const sessionId = payload && isUUID(payload.jti) ? payload.jti : null;
+    if (!rawRefreshToken && !sessionId) return;
+    await prisma.$transaction(async (tx) => {
+      const refresh = rawRefreshToken ? await tx.refreshToken.findFirst({ where: { tokenHash: sha256Hex(rawRefreshToken) }, select: { id: true } }) : null;
+      const roots = new Set([refresh?.id, sessionId].filter((id): id is string => Boolean(id)));
+      const visited = new Set<string>();
+      for (const root of roots) {
+        let id: string | null = root;
+        while (id && !visited.has(id)) {
+          visited.add(id);
+          // UPDATE locks each link and returns its latest replacement pointer.
+          // A concurrent refresh either wins first and its child is also revoked,
+          // or loses the revokedAt compare-and-set and rolls back its new child.
+          const rows: Array<{ replacedBy: string | null }> = await tx.$queryRaw`
+            UPDATE refresh_tokens SET revoked_at = COALESCE(revoked_at, NOW())
+            WHERE id = ${id}::uuid RETURNING replaced_by AS "replacedBy"
+          `;
+          id = rows[0]?.replacedBy || null;
+        }
+      }
     });
   }
 

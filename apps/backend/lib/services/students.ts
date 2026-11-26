@@ -5,6 +5,17 @@ import { ReportsService } from "@/lib/services/reports";
 import { classMembershipWhere, studentIsInClass, suspensionInfo, suspensionWhere } from "../student-monitoring-scope";
 import { ApiError } from "@/lib/utils/api-error";
 
+async function lockStudentCodes(tx: Prisma.TransactionClient, codes: string[]) {
+  for (const code of [...new Set(codes)].sort()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`student-code:${code}`}))`;
+  }
+}
+
+async function assertStudentCodeAvailable(tx: Prisma.TransactionClient, code: string, exceptId?: string) {
+  const existing = await tx.student.findFirst({ where: { sStudentId: code, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+  if (existing) throw new ApiError("Mã sinh viên đã tồn tại; không thể tạo hoặc đổi sang mã trùng.", "DUPLICATE_STUDENT", 409);
+}
+
 export interface StudentFilter {
   search?: string;
   cohortId?: string;
@@ -336,7 +347,10 @@ export class StudentsService {
     const fullName = input.fullName?.trim() || `${input.firstName.trim()} ${input.lastName.trim()}`;
     const birthDate = new Date(input.birthDate);
 
-    const created = await prisma.student.create({
+    const created = await prisma.$transaction(async (tx) => {
+      await lockStudentCodes(tx, [input.studentId.trim()]);
+      await assertStudentCodeAvailable(tx, input.studentId.trim());
+      return tx.student.create({
       data: {
         sStudentId: input.studentId.trim(),
         sFirstName: input.firstName.trim(),
@@ -351,6 +365,7 @@ export class StudentsService {
         sClassStudentId: input.classStudentId || null,
         sStudyProgramId: input.studyProgramId || null,
       },
+      });
     });
 
     return mapStudent(created);
@@ -383,9 +398,15 @@ export class StudentsService {
       data.sFullName = `${input.firstName?.trim() ?? student.sFirstName} ${input.lastName?.trim() ?? student.sLastName}`.trim();
     }
 
-    const updated = await prisma.student.update({
+    const updated = await prisma.$transaction(async (tx) => {
+      if (input.studentId) {
+        await lockStudentCodes(tx, [input.studentId.trim()]);
+        await assertStudentCodeAvailable(tx, input.studentId.trim(), student.id);
+      }
+      return tx.student.update({
       where: { id: student.id },
       data,
+      });
     });
 
     return mapStudent(updated);
@@ -462,6 +483,11 @@ export class StudentsService {
       sStudyProgramId: updating && item.studyProgramId === undefined ? undefined : item.studyProgramId || null,
     });
     if (!preview) await prisma.$transaction(async (tx) => {
+      await lockStudentCodes(tx, importableItems.map(item => item.studentId));
+      const fresh = await tx.student.findMany({ where: { sStudentId: { in: importableItems.map(item => item.studentId) } }, select: { id: true, sStudentId: true } });
+      if (fresh.some(row => existingByCode.get(row.sStudentId) !== row.id)) {
+        throw new ApiError("Hồ sơ đã thay đổi trong khi nhập; tải lại và thử lại.", "STUDENT_IMPORT_CONFLICT", 409);
+      }
       const newRows = importableItems.filter((item) => !existingByCode.has(item.studentId)).map(item => dataFor(item));
       if (newRows.length) await tx.student.createMany({ data: newRows });
       for (const item of importableItems) {

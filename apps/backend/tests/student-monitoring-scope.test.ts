@@ -7,7 +7,7 @@ import { GraduationEvaluationsService } from "../lib/services/graduation-evaluat
 import { TrainingProgressService } from "../lib/services/training-progress";
 import { AcademicWarningsService } from "../lib/services/academic-warnings";
 
-type TestWhere = { OR?: unknown[]; AND?: TestWhere[]; sIsInClass?: boolean; id?: { in: string[] }; studentId?: { notIn: string[] } };
+type TestWhere = { OR?: unknown[]; AND?: TestWhere[]; sIsInClass?: boolean; id?: { in: string[] }; studentId?: { notIn: string[] }; evaluationId?: string; classId?: string | { in: string[] } };
 type TestQuery = { where: TestWhere };
 
 function replace(target: object, method: string, implementation: unknown) {
@@ -60,9 +60,10 @@ test("progress summary updates immediately when a student leaves or rejoins, whi
   } finally { cleanup.reverse().forEach(restore => restore()); }
 });
 
-test("saved operational results exclude departed students before pagination and graduation statistics", async () => {
+test("operational results exclude current departures while graduation history retains its assessed scope", async () => {
   const expectScope = ({ where }: TestQuery) => {
-    assert.deepEqual(where.studentId, { notIn: ["departed"] });
+    if (where.evaluationId === "evaluation") assert.equal(where.studentId, undefined, "historical graduation rows cannot be filtered by current departures");
+    else assert.deepEqual(where.studentId, { notIn: ["departed"] });
   };
   let aggregateQueries = 0;
   const cleanup = [
@@ -85,6 +86,28 @@ test("saved operational results exclude departed students before pagination and 
     assert.equal(graduation.total, 0);
     assert.equal(graduation.statusCounts.all, 0);
     assert.equal(aggregateQueries, 2);
+  } finally { cleanup.reverse().forEach(restore => restore()); }
+});
+
+test("graduation pagination and counters preserve a saved candidate after departure without expanding class access", async () => {
+  const row = { id: "saved", studentId: "departed-now", evaluationId: "past", classId: "C1", sStudentId: "TEST-P4", sStudentName: "Test", finalStatus: "EXPECTED_ELIGIBLE", reasons: [] };
+  const cleanup = [
+    replace(GraduationEvaluationsService, "getStatusOverrides", async () => []),
+    replace(prisma.student, "findMany", async () => { throw new Error("A current roster must not rewrite historical candidates"); }),
+    replace(prisma.graduationEvaluationStudent, "findMany", async ({ where }: TestQuery) => {
+      const scope = where.AND?.[0] || where;
+      assert.equal(scope.evaluationId, "past"); assert.deepEqual(scope.classId, { in: ["C1"] }); assert.equal(scope.studentId, undefined);
+      return [row];
+    }),
+    replace(prisma.graduationEvaluationStudent, "groupBy", async ({ where, by }: TestQuery & { by: string[] }) => {
+      assert.equal(where.evaluationId, "past"); assert.deepEqual(where.classId, { in: ["C1"] }); assert.equal(where.studentId, undefined);
+      return by.includes("finalStatus") ? [{ finalStatus: "EXPECTED_ELIGIBLE", _count: { _all: 1 } }] : [{ classId: "C1", sClassName: "Class1", _count: { _all: 1 } }];
+    }),
+  ];
+  try {
+    const result = await GraduationEvaluationsService.listStudents("past", {}, 1, 20, ["C1"]);
+    assert.equal(result.total, 1); assert.equal(result.items[0].studentId, "departed-now");
+    assert.equal(result.statusCounts.all, 1); assert.equal(result.statusCounts.EXPECTED_ELIGIBLE, 1);
   } finally { cleanup.reverse().forEach(restore => restore()); }
 });
 

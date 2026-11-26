@@ -145,22 +145,27 @@ function pdfBuffer(render: (document: PDFKit.PDFDocument) => void) {
     document.on("error", reject);
     document.on("end", () => resolve(Buffer.concat(chunks)));
     const fontPath = (fileName: string) => {
-      const relative = path.join("node_modules", "@fontsource", "noto-sans", "files", fileName);
-      const candidates = [path.resolve(process.cwd(), relative), path.resolve(process.cwd(), "../..", relative)];
+      const relative = path.join("assets", "fonts", fileName);
+      const candidates = [path.resolve(process.cwd(), relative), path.resolve(process.cwd(), "apps/backend", relative)];
       const found = candidates.find((candidate) => fs.existsSync(candidate));
       if (!found) throw new Error(`PDF font asset not found: ${fileName}`);
       return found;
     };
-    const regularFont = fontPath("noto-sans-vietnamese-400-normal.woff");
-    const boldFont = fontPath("noto-sans-vietnamese-700-normal.woff");
+    // CSS unicode-range subsets omit ordinary Latin letters and digits. PDFKit
+    // needs one font containing every glyph used by the document.
+    const regularFont = fontPath("NotoSans-400.ttf");
+    const boldFont = fontPath("NotoSans-700.ttf");
     document.registerFont("Noto", regularFont);
     document.registerFont("NotoBold", boldFont);
     render(document);
     const range = document.bufferedPageRange();
     for (let index = range.start; index < range.start + range.count; index += 1) {
       document.switchToPage(index);
+      const bottomMargin = document.page.margins.bottom;
+      document.page.margins.bottom = 0;
       document.font("Noto").fontSize(8).fillColor("#64748b")
-        .text(`SEWS · Trang ${index + 1}/${range.count}`, 42, 806, { width: 511, align: "right" });
+        .text(`SEWS · Trang ${index + 1}/${range.count}`, 42, 806, { width: 511, align: "right", lineBreak: false });
+      document.page.margins.bottom = bottomMargin;
     }
     document.end();
   });
@@ -188,18 +193,23 @@ function renderPdfTable(document: PDFKit.PDFDocument, table: ExportTable) {
     document.moveDown(0.75);
   }
   for (const [index, row] of table.rows.entries()) {
-    ensurePdfSpace(document, 54);
-    document.roundedRect(42, document.y, 511, 44, 4).fill(index % 2 ? "#f8fafc" : "#f0fdf4");
-    const y = document.y + 7;
     const primary = [row.studentCode, row.studentName].filter(Boolean).join(" · ") || `Dòng ${index + 1}`;
     const secondary = table.columns
       .filter((column) => !["studentCode", "studentName"].includes(column.key))
-      .slice(0, 6)
       .map((column) => `${column.header}: ${row[column.key] ?? "—"}`)
-      .join("  |  ");
+      .join("\n");
+    const primaryHeight = document.font("NotoBold").fontSize(9).heightOfString(primary, { width: 495 });
+    const secondaryHeight = document.font("Noto").fontSize(8).heightOfString(secondary, { width: 495 });
+    const rowHeight = primaryHeight + secondaryHeight + 12;
+    // Keep ordinary rows together. Truly long rows can flow over pages rather
+    // than being clipped or forcing an endless series of page breaks.
+    ensurePdfSpace(document, rowHeight <= 743 ? rowHeight : 65);
+    const y = document.y;
     document.font("NotoBold").fontSize(9).fillColor("#0f172a").text(primary, 50, y, { width: 495 });
-    document.font("Noto").fontSize(7.5).fillColor("#475569").text(secondary, 50, y + 16, { width: 495, height: 19, ellipsis: true });
-    document.y = y + 42;
+    // Flow every field over as many lines/pages as needed. A fixed-height card
+    // silently truncated reasons and omitted the final columns entirely.
+    document.font("Noto").fontSize(8).fillColor("#475569").text(secondary, 50, document.y + 4, { width: 495 });
+    document.moveDown(0.65);
   }
 }
 

@@ -32,8 +32,13 @@ export type StandingAssessment = {
 };
 
 const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim().replace(/\s+/g, " ");
-export function isRevokedStandingDecision(decision: Pick<StandingDecision, "fullText">) {
-  return /^\[?(?:xoa|huy|thu hoi)\s+quyet dinh\b/.test(normalized(decision.fullText || ""));
+export function isRevokedStandingDecision(decision: Pick<StandingDecision, "fullText"> & Partial<Pick<StandingDecision, "name" | "typeName">>) {
+  const text = normalized(decision.fullText || "");
+  // A separate cancellation instrument is not itself a withdrawn instrument.
+  // Its effect still requires an explicit verified review; do not infer RETURNED.
+  const cancellation = [decision.name, decision.typeName].some(name => normalized(name || "") === "thu hoi quyet dinh");
+  if (cancellation && /^thu hoi quyet dinh\b/.test(text)) return false;
+  return /^\[?(?:xoa|huy|thu hoi)\s+quyet dinh\b/.test(text);
 }
 /** Accept a canonical label or the source's anchored decision title, never incidental mentions. */
 export function standingDecisionEffect(decision: StandingDecision): StandingEffect | null {
@@ -65,6 +70,11 @@ export function standingDecisionPeriod(decision: StandingDecision, terms: Standi
   if (decision.review) return { from, to, explicit: true, appliesToTermIds: null, basis: "VERIFIED" as const, reprieveTermIds: [] as string[] };
   if (mentions.length && mentions.some(item => !item.term)) return { from: undefined, to: null, explicit: true, appliesToTermIds: null, basis: "UNRESOLVED" as const, reprieveTermIds: [] as string[] };
   const known = mentions.map(item => item.term!);
+  const incoming = [decision.name, decision.typeName].map(normalized).includes("tiep nhan chuyen truong")
+    || /^tiep nhan chuyen truong\b/.test(normalized(decision.fullText || ""));
+  if (known.length && (incoming || effect === "REPRIEVE")) {
+    return { from: known[0], to: null, explicit: true, appliesToTermIds: null, basis: "EXPLICIT" as const, reprieveTermIds: [] as string[] };
+  }
   if (["LEFT_PROGRAM", "RETURNED"].includes(effect || "") && known.length) {
     return { from: known[0], to: null, explicit: true, appliesToTermIds: null, basis: "EXPLICIT" as const, reprieveTermIds: [] as string[] };
   }
@@ -91,6 +101,24 @@ export function standingDecisionPeriod(decision: StandingDecision, terms: Standi
     }
   }
   return { from, to, explicit: false, appliesToTermIds: null, basis: "RECORDED_TERM_ONLY" as const, reprieveTermIds: [] as string[] };
+}
+
+/** An individual signed admission can establish the first main semester even
+ * when the administrative cohort predates that student's arrival. */
+export function resolveFirstMainSemester(source: StandingSources | undefined, firstRecordedTermId?: string): boolean | null {
+  if (!source) return null;
+  if (firstRecordedTermId) return firstRecordedTermId === source.assessmentTermId;
+  if (!source.summaryPresent || source.registeredOfferings <= 0 && !(source.summaryRegisteredCredits! > 0)) return null;
+  const assessment = source.terms.find(term => term.id === source.assessmentTermId);
+  if (!assessment || assessment.isSummer) return null;
+  const admissions = source.decisions.flatMap(decision => {
+    const title = normalized(`${decision.typeName} ${decision.name} ${decision.fullText || ""}`);
+    if (!/tiep nhan chuyen truong|chuyen truong den/.test(title) || isRevokedStandingDecision(decision)
+      || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt)) || Date.parse(decision.signedAt) > Date.now()) return [];
+    const from = standingDecisionPeriod(decision, source.terms).from;
+    return from && !from.isSummer && compareAcademicTerms(from, assessment) <= 0 ? [from] : [];
+  }).sort(compareAcademicTerms);
+  return admissions.length ? admissions[0].id === assessment.id : null;
 }
 
 /** Approved leave stays paused until a signed return decision takes effect.

@@ -5,12 +5,20 @@ const shim = path.join(__dirname, "node-test-shim.cjs");
 const existingOptions = process.env.NODE_OPTIONS || "";
 const env = {
   ...process.env,
+  // Unit tests mock persistence. A missing mock must fail, never use the
+  // developer's inherited operational database or signing secret.
+  DATABASE_URL: "postgresql://unit_test:unit_test@127.0.0.1:1/sews_unit_test?connect_timeout=1",
+  JWT_SECRET: "unit-tests-only-signing-secret-never-used-by-apps",
   NODE_OPTIONS: `${existingOptions} --require=${JSON.stringify(shim)}`.trim(),
 };
 const cli = require.resolve("tsx/cli");
 const requestedTests = process.argv.slice(2);
 const testFiles = requestedTests.length ? requestedTests : [
   "tests/backend.test.ts",
+  "tests/dashboard-historical-scope.test.ts",
+  "tests/auth-session-revocation.test.ts",
+  "tests/pdf-export-regression.test.ts",
+  "tests/warning-run-export.test.ts",
   "tests/system-integrity.test.ts",
   "tests/student-display-integrity.test.ts",
   "tests/student-display-seven-fixes.test.ts",
@@ -20,6 +28,8 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/performance-loading.test.ts",
   "tests/student-list-order.test.ts",
   "tests/student-monitoring-scope.test.ts",
+  "tests/revoked-assignment-scope.test.ts",
+  "tests/decision-recording-period.test.ts",
   "tests/student-class-departure.test.ts",
   "tests/student-study-suspension.test.ts",
   "tests/credit-milestone.test.ts",
@@ -36,6 +46,7 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/academic-warning-evidence.test.ts",
   "tests/graduation-spec.test.ts",
   "tests/graduation-without-conduct.test.ts",
+  "tests/graduation-output-evidence.test.ts",
   "tests/intervention-api.test.ts",
   "tests/intervention-cases.test.ts",
   "tests/warning-history-display.test.ts",

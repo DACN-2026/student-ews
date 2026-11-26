@@ -368,6 +368,23 @@ export function academicWarningPolicyDefinitionHash(definition: AcademicWarningP
   return sha256Hex(JSON.stringify(definition));
 }
 
+/** Compare the declared effective year with the assessment year, never wall-clock time. */
+export function assertAcademicWarningPolicyEffectiveForYear(
+  definition: Qd600PolicyDefinition,
+  assessmentAcademicYear: string,
+) {
+  function startYear(value: string) {
+    const match = /^(\d{4})-(\d{4})$/.exec(value);
+    if (!match || Number(match[2]) !== Number(match[1]) + 1) {
+      throw new PolicyDefinitionError('Policy effective year or assessment year is unresolved', 'REGULATORY_POLICY_EFFECTIVE_YEAR_UNRESOLVED');
+    }
+    return Number(match[1]);
+  }
+  if (startYear(assessmentAcademicYear) < startYear(definition.regulatory.effectiveFromAcademicYear)) {
+    throw new PolicyDefinitionError('Selected policy is not yet effective for the assessment academic year', 'REGULATORY_POLICY_NOT_YET_EFFECTIVE');
+  }
+}
+
 export function createAcademicWarningPolicySnapshot(input: {
   id: string;
   name: string;

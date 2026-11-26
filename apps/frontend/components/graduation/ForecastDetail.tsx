@@ -282,7 +282,7 @@ export default function ForecastDetail({
 
   // Layer 2 rules mapping
   const EXCLUDED_RULE_CODES = useMemo(
-    () => new Set(["FOREIGN_LANGUAGE", "DISCIPLINE", "LEGAL", "WHOLE_COURSE_TRAINING", "WHOLE_COURSE_TRAINING_CONFIG"]),
+    () => new Set(["WHOLE_COURSE_TRAINING", "WHOLE_COURSE_TRAINING_CONFIG"]),
     []
   );
 

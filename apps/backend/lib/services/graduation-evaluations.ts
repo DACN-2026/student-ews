@@ -59,6 +59,7 @@ const REQUIRED_RULE_CODES = [
 type GraduationRuleRow = GraduationRule;
 
 type AssessmentCutoff = {
+  asOf: Date;
   termIds: string[];
   termById: Map<string, { sTermCode: string; sTermOrder: number; academicYearId: string; sIsSummer: boolean; isCurrent: boolean }>;
   yearById: Map<string, { sYearCode: string }>;
@@ -74,6 +75,14 @@ function requirementResult(value: string, failedValue: string): DetailResult {
   if (value === "PASSED" || value === "CLEAR" || value === "AVAILABLE") return "PASS";
   if (value === failedValue || value === "NOT_PASSED") return "FAIL";
   if (value === "PENDING" || value === "PENDING_CONFIRMATION") return "PENDING";
+  return "NOT_AVAILABLE";
+}
+
+export function evaluateGraduationOutput(rule: Pick<GraduationRule, "operator" | "requiredValue">, value: string | undefined): DetailResult {
+  if (!value || !["=", "=="].includes(rule.operator) || !["PASSED", "CLEAR", "AVAILABLE"].includes(rule.requiredValue)) return "NOT_AVAILABLE";
+  if (value === rule.requiredValue) return "PASS";
+  if (["NOT_PASSED", "FAILED"].includes(value)) return "FAIL";
+  if (["PENDING", "PENDING_CONFIRMATION"].includes(value)) return "PENDING";
   return "NOT_AVAILABLE";
 }
 
@@ -162,6 +171,7 @@ async function loadAssessmentCutoff(assessmentAcademicTermId: string): Promise<A
       (yearStart === selectedYearStart && term.sTermOrder <= selectedTerm.sTermOrder);
   });
   return {
+    asOf: selectedTerm.endDate && selectedTerm.endDate < new Date() ? selectedTerm.endDate : new Date(),
     termIds: includedTerms.map((term) => term.id),
     termById: new Map(includedTerms.map((term) => [term.id, term])),
     yearById,
@@ -224,7 +234,14 @@ export function isExcludedFromGraduationCredits(courseCode: string | null | unde
   return isConditionalCourse(courseCode, courseName);
 }
 
-export async function fetchDerivedRequirements(studentIds: string[], allowedTermIds: string[], recognition?: Map<string, SourceCreditRecognition>) {
+export function requirementAvailableAt(requirement: Pick<StudentGraduationRequirement, "verifiedAt" | "sourcePayload"> | undefined, asOf: Date) {
+  if (!requirement?.verifiedAt || !Number.isFinite(requirement.verifiedAt.getTime()) || requirement.verifiedAt > asOf) return false;
+  const payload = requirement.sourcePayload;
+  const effective = payload && typeof payload === "object" && !Array.isArray(payload) ? payload.effectiveAt : undefined;
+  return effective === undefined || typeof effective === "string" && Number.isFinite(Date.parse(effective)) && new Date(effective) <= asOf;
+}
+
+export async function fetchDerivedRequirements(studentIds: string[], allowedTermIds: string[], recognition?: Map<string, SourceCreditRecognition>, asOf = new Date()) {
   if (studentIds.length === 0) return new Map<string, {
     requirement: StudentGraduationRequirement | undefined;
     physicalStatus: string;
@@ -260,7 +277,8 @@ export async function fetchDerivedRequirements(studentIds: string[], allowedTerm
   }>();
 
   for (const sId of studentIds) {
-    const req = requirementByStudent.get(sId);
+    const candidate = requirementByStudent.get(sId);
+    const req = requirementAvailableAt(candidate, asOf) ? candidate : undefined;
     const certificateAttempts = offerings.filter((item) => item.studentId === sId).map((item) => ({
       courseCode: item.sCurriculumId, courseName: item.sCourseName, credits: item.sCredits,
       isPass: gradeByOffering.get(item.id)?.sourcePayload === undefined ? gradeByOffering.get(item.id)?.isPass : sourcePassOutcome(gradeByOffering.get(item.id)?.sourcePayload), scoreStatus: gradeByOffering.get(item.id)?.scoreStatus, notScore: gradeByOffering.get(item.id)?.notScore,
@@ -270,15 +288,15 @@ export async function fetchDerivedRequirements(studentIds: string[], allowedTerm
     const certificates = assessCertificateRequirements([...certificateAttempts, ...(recognition?.get(sId)?.attempts ?? [])]);
     // Retain independently verified recognition. Otherwise derive the existing
     // certificate fields from results at this evaluation's cutoff.
-    const physicalStatus = req?.physicalEducationStatus === "PASSED" ? "PASSED" : certificates.physical.status === "NOT_AVAILABLE" ? "PENDING_CONFIRMATION" : certificates.physical.status;
-    const defenseStatus = req?.nationalDefenseStatus === "PASSED" ? "PASSED" : certificates.defense.status === "NOT_AVAILABLE" ? "PENDING_CONFIRMATION" : certificates.defense.status;
+    const physicalStatus = req?.physicalEducationStatus === "PASSED" ? "PASSED" : certificates.physical.status;
+    const defenseStatus = req?.nationalDefenseStatus === "PASSED" ? "PASSED" : certificates.defense.status;
     const languageStatus = req?.foreignLanguageStatus || "NOT_AVAILABLE";
     const disciplineStatus = req?.disciplineStatus || "NOT_AVAILABLE";
     const legalStatus = req?.legalStatus || "NOT_AVAILABLE";
 
     const isVerified =
-      physicalStatus !== "PENDING_CONFIRMATION" &&
-      defenseStatus !== "PENDING_CONFIRMATION";
+      ["PASSED", "NOT_PASSED"].includes(physicalStatus) &&
+      ["PASSED", "NOT_PASSED"].includes(defenseStatus);
 
     result.set(sId, {
       requirement: req,
@@ -422,7 +440,7 @@ export class GraduationEvaluationsService {
     }, { includeUndatedConditional: assessment.isCurrent });
     const [derivedReqs, termSummaries] = studentIds.length
       ? await Promise.all([
-          fetchDerivedRequirements(studentIds, cutoff.termIds, recognition),
+          fetchDerivedRequirements(studentIds, cutoff.termIds, recognition, cutoff.asOf),
           prisma.studentTermSummary.findMany({
             where: {
               studentId: { in: studentIds },
@@ -530,7 +548,8 @@ export class GraduationEvaluationsService {
         choiceGroupCode: course.choiceGroupCode, isProgramFinal: plan.isProgramFinal }];
     });
     const snapshot = {
-      calculationVersion: "curriculum-gap-v7",
+      calculationVersion: "curriculum-gap-v8",
+      assessmentCutoff: cutoff.asOf.toISOString(),
       scope: preview.scope,
       readiness: preview.dataReadiness,
       completionRunId: completionRun.id,
@@ -573,7 +592,8 @@ export class GraduationEvaluationsService {
         where: { runId: completionRun.id },
         orderBy: { sStudentId: "asc" },
       });
-      const monitoringScope = await monitoredStudentResultWhere();
+      const assessmentTerm = cutoff.termById.get(scope.assessmentAcademicTermId)!;
+      const monitoringScope = await monitoredStudentResultWhere({ yearCode: cutoff.yearById.get(assessmentTerm.academicYearId)!.sYearCode, termOrder: assessmentTerm.sTermOrder });
       const departed = new Set(monitoringScope.studentId?.notIn ?? []);
       const completionStudents = allCompletionStudents.filter(item => !departed.has(item.studentId));
       const studentIds = completionStudents.map((item) => item.studentId);
@@ -583,7 +603,7 @@ export class GraduationEvaluationsService {
         academicYear: cutoff.yearById.get(assessment.academicYearId)!.sYearCode, termCode: assessment.sTermCode, termOrder: assessment.sTermOrder,
       }, { includeUndatedConditional: assessment.isCurrent });
       const [derivedReqs, gradeSnapshots] = await Promise.all([
-        fetchDerivedRequirements(studentIds, cutoff.termIds, recognition),
+        fetchDerivedRequirements(studentIds, cutoff.termIds, recognition, cutoff.asOf),
         fetchGradeSnapshots(studentIds, cutoff, recognition),
       ]);
 
@@ -774,6 +794,23 @@ export class GraduationEvaluationsService {
           });
         }
 
+        // Every enabled exit condition must produce a detail. Unsupported rules
+        // stay unresolved instead of silently allowing an eligible forecast.
+        const outputValues: Record<string, string> = { FOREIGN_LANGUAGE: languageStatus, DISCIPLINE: disciplineStatus, LEGAL: legalStatus };
+        for (const rule of rules.filter(rule => !details.some(detail => detail.ruleCode === rule.ruleCode))) {
+          const value = outputValues[rule.ruleCode];
+          const supported = value !== undefined && ["=", "=="].includes(rule.operator)
+            && ["PASSED", "CLEAR", "AVAILABLE"].includes(rule.requiredValue);
+          const result = evaluateGraduationOutput(rule, value);
+          details.push({ ruleCode: rule.ruleCode, ruleName: rule.ruleName, category: "OUTPUT",
+            requiredValue: rule.requiredValue, actualValue: value ?? null, result,
+            reason: supported ? resultReason(rule.ruleCode, result, value) : "Quy tắc đầu ra đang bật chưa có bộ đánh giá được xác minh cho cấu hình này.",
+            evidence: { ruleId: rule.id, ruleVersion: rule.version, sourceDocument: rule.sourceDocument,
+              requirementId: requirement?.id ?? null, sourceSystem: requirement?.sourceSystem ?? null,
+              sourcePayload: requirement?.sourcePayload ?? {}, verifiedAt: requirement?.verifiedAt?.toISOString() ?? null,
+              assessmentCutoff: cutoff.asOf.toISOString() } });
+        }
+
         for (const code of ruleResolution.missing.filter((item) => !details.some((detail) => detail.ruleCode === item))) {
           details.push({ ruleCode: code, ruleName: code, category: "DATA", requiredValue: null, actualValue: null,
             result: "NOT_AVAILABLE", reason: `MISSING_RULE: Chưa có quy tắc ${code} áp dụng cho CTĐT ${student.sProgramCode}.`, evidence: { trainingProgramId: scope.trainingProgramId } });
@@ -823,20 +860,19 @@ export class GraduationEvaluationsService {
           const isOverdue = !isFinalCohort ? (Boolean(courseSem) && courseSem < expectedSemesterNo) : true;
 
           if (isOverdue) {
-            overdueMandatoryCount++;
+            const pending = course.state === "no_score";
+            if (!pending) overdueMandatoryCount++;
             reasons.push({
-              code: isFinalCohort ? "MISSING_REQUIRED_COURSE" : "OVERDUE_MANDATORY_COURSE",
-              result: "FAIL",
-              message: isFinalCohort
-                ? (course.state === "no_score"
-                  ? `Học phần bắt buộc ${course.courseCode} - ${course.courseName} chưa có điểm đạt.`
-                  : `Chưa hoàn thành ${course.courseCode} - ${course.courseName}.`)
+              code: pending ? "PENDING_REQUIRED_COURSE" : isFinalCohort ? "MISSING_REQUIRED_COURSE" : "OVERDUE_MANDATORY_COURSE",
+              result: pending ? "PENDING" : "FAIL",
+              message: pending ? `Đang chờ kết quả học phần bắt buộc ${course.courseCode} - ${course.courseName}.` : isFinalCohort
+                ? `Chưa hoàn thành ${course.courseCode} - ${course.courseName}.`
                 : `Học phần bắt buộc ${course.courseCode} - ${course.courseName} (Học kỳ ${courseSem || "?"}) chưa hoàn thành.`,
               courseCode: course.courseCode,
               courseName: course.courseName,
               credits: course.credits,
               semesterNo: courseSem,
-              isBacklog: true,
+              isBacklog: !pending,
               isMandatory: true,
             });
           }
@@ -845,10 +881,12 @@ export class GraduationEvaluationsService {
         // 3. Missing elective credits by group
         for (const group of forecast.electiveGroups) {
           if (group.remainingCredits !== null && group.remainingCredits > 0) {
+            const pending = (group.pendingCredits ?? 0) >= group.remainingCredits;
             reasons.push({
-              code: "MISSING_ELECTIVE_CREDITS",
-              result: "FAIL",
-              message: `Nhóm tự chọn ${group.code} còn thiếu ${group.remainingCredits} tín chỉ.`,
+              code: pending ? "PENDING_ELECTIVE_CREDITS" : "MISSING_ELECTIVE_CREDITS",
+              result: pending ? "PENDING" : "FAIL",
+              message: pending ? `Nhóm tự chọn ${group.code} đang chờ kết quả ${group.remainingCredits} tín chỉ.`
+                : `Nhóm tự chọn ${group.code} còn thiếu ${group.remainingCredits} tín chỉ.`,
             });
           }
         }
@@ -859,10 +897,12 @@ export class GraduationEvaluationsService {
           forecast.requirements.electives.remainingCredits > 0 &&
           !forecast.electiveGroups.some((g) => g.remainingCredits !== null && g.remainingCredits > 0)
         ) {
+          const pending = pendingElectiveCredits >= forecast.requirements.electives.remainingCredits;
           reasons.push({
-            code: "MISSING_ELECTIVE_CREDITS",
-            result: "FAIL",
-            message: `Còn thiếu ${forecast.requirements.electives.remainingCredits} tín chỉ tự chọn theo CTĐT.`,
+            code: pending ? "PENDING_ELECTIVE_CREDITS" : "MISSING_ELECTIVE_CREDITS",
+            result: pending ? "PENDING" : "FAIL",
+            message: pending ? `Đang chờ kết quả ${forecast.requirements.electives.remainingCredits} tín chỉ tự chọn theo CTĐT.`
+              : `Còn thiếu ${forecast.requirements.electives.remainingCredits} tín chỉ tự chọn theo CTĐT.`,
           });
         }
 
@@ -992,7 +1032,9 @@ export class GraduationEvaluationsService {
         take: pageSize,
       }),
     ]);
-    const monitoringScope = await monitoredStudentResultWhere();
+    // Stored candidates describe the assessment period. Current departures or
+    // suspensions must not remove them from historical totals and pages.
+    const monitoringScope: { studentId?: { notIn: string[] } } = {};
     const classScopes = actor ? await runClassScopes(actor, evaluations.map(item => ({
       id: item.id, academicTermId: item.assessmentAcademicTermId,
       cohortId: item.cohortId, trainingProgramId: item.trainingProgramId,
@@ -1077,7 +1119,7 @@ export class GraduationEvaluationsService {
     pageSize: number,
     allowedClassIds?: string[] | null,
   ) {
-    const monitoringScope = await monitoredStudentResultWhere();
+    const monitoringScope: { studentId?: { notIn: string[] } } = {};
     const classScope = filters.classId
       ? allowedClassIds && !allowedClassIds.includes(filters.classId) ? { in: [] as string[] } : filters.classId
       : allowedClassIds !== undefined && allowedClassIds !== null ? { in: allowedClassIds } : undefined;
@@ -1222,7 +1264,7 @@ export class GraduationEvaluationsService {
       ? student.gradeSnapshot as Array<Record<string, unknown>>
       : [];
     const sourceSnapshot = evaluation.sourceSnapshot as Record<string, unknown> | null;
-    const hasFullSnapshot = sourceSnapshot !== null && ["curriculum-gap-v2", "curriculum-gap-v3", "curriculum-gap-v4", "curriculum-gap-v5", "curriculum-gap-v6", "curriculum-gap-v7"].includes(String(sourceSnapshot?.calculationVersion)) &&
+    const hasFullSnapshot = sourceSnapshot !== null && ["curriculum-gap-v2", "curriculum-gap-v3", "curriculum-gap-v4", "curriculum-gap-v5", "curriculum-gap-v6", "curriculum-gap-v7", "curriculum-gap-v8"].includes(String(sourceSnapshot?.calculationVersion)) &&
       Array.isArray(sourceSnapshot.curriculum) && Array.isArray(sourceSnapshot.schedule);
     const studentProgram = student.sProgramCode
       ? await prisma.trainingProgram.findFirst({ where: { sProgramCode: student.sProgramCode, deletedAt: null } })
@@ -1285,7 +1327,7 @@ export class GraduationEvaluationsService {
     };
     const electiveMinimum = parseThreshold(electiveDetail?.requiredValue);
     const forecast = buildGraduationForecast({
-      programCode: ["curriculum-gap-v3", "curriculum-gap-v4", "curriculum-gap-v5", "curriculum-gap-v6", "curriculum-gap-v7"].includes(String(sourceSnapshot?.calculationVersion)) ? student.sProgramCode : undefined,
+      programCode: ["curriculum-gap-v3", "curriculum-gap-v4", "curriculum-gap-v5", "curriculum-gap-v6", "curriculum-gap-v7", "curriculum-gap-v8"].includes(String(sourceSnapshot?.calculationVersion)) ? student.sProgramCode : undefined,
       courses: hasFullSnapshot ? sourceSnapshot.curriculum as ForecastCourse[] : studentProgram ? programCourses.flatMap((item) => {
         const course = catalogById.get(item.courseId);
         if (!course || isExcludedFromGraduationCredits(course.sCourseCode, course.sCourseName)) return [];
@@ -1313,7 +1355,7 @@ export class GraduationEvaluationsService {
         }];
       }),
     });
-    if (["curriculum-gap-v3", "curriculum-gap-v4", "curriculum-gap-v5", "curriculum-gap-v6", "curriculum-gap-v7"].includes(String(sourceSnapshot?.calculationVersion)) &&
+    if (["curriculum-gap-v3", "curriculum-gap-v4", "curriculum-gap-v5", "curriculum-gap-v6", "curriculum-gap-v7", "curriculum-gap-v8"].includes(String(sourceSnapshot?.calculationVersion)) &&
         !grades.some((grade) => !isConditionalCourse(grade.courseCode, grade.courseName))) {
       forecast.curriculumComplete = null;
       forecast.summary.completedCredits = null;

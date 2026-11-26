@@ -58,8 +58,8 @@ test("graduation does not read conduct records or derive a whole-course conduct 
   assert.equal("conductScore" in result, false);
   assert.equal("trainingStatus" in result, false);
   assert.equal("conductCount" in result, false);
-  assert.equal(result.defenseStatus, "PENDING_CONFIRMATION");
-  assert.equal(result.physicalStatus, "PENDING_CONFIRMATION");
+  assert.equal(result.defenseStatus, "NOT_AVAILABLE", "no evidence is distinct from an explicitly pending result");
+  assert.equal(result.physicalStatus, "NOT_AVAILABLE");
   assert.equal(result.isVerified, false);
 });
 

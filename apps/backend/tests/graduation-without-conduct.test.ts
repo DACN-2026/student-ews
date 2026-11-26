@@ -40,6 +40,7 @@ test("legacy API views remove conduct while preserving GPA, evidence and stored 
 });
 
 test("historical status filtering and counts honor class scope after removing conduct", async context => {
+  replace(context, prisma.student, "findMany", async () => []);
   replace(context, GraduationEvaluationsService, "getStatusOverrides", async () => [
     { id: "a", evaluationId: "e", studentId: "s", classId: "C1", storedStatus: "MANUAL_REVIEW", finalStatus: "PENDING_GRADE", needsManualReview: false },
     { id: "b", evaluationId: "e", studentId: "outside", classId: "C2", storedStatus: "MANUAL_REVIEW", finalStatus: "PENDING_GRADE", needsManualReview: false },

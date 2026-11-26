@@ -15,6 +15,24 @@ function mapDecisionType(type: DecisionTypeRecord) {
   };
 }
 
+/** Recording period and the decision's effective period are separate facts. */
+async function recordingTerm(data: { yearStudy?: unknown; termId?: unknown }) {
+  const yearCode = typeof data.yearStudy === "string" ? data.yearStudy.trim() : "";
+  let termCode = typeof data.termId === "string" ? data.termId.trim().toUpperCase() : "";
+  termCode = ({ HK1: "HK01", HK2: "HK02", HK3: "HK03", HE: "HK03" } as Record<string, string>)[termCode] || termCode;
+  if (yearCode || termCode) {
+    if (!yearCode || !termCode) throw new ApiError("Cần nhập đồng thời năm học và học kỳ ghi nhận.", "INVALID_REQUEST", 422);
+    const year = await prisma.academicYear.findFirst({ where: { sYearCode: yearCode, deletedAt: null } });
+    const term = year && await prisma.academicTerm.findFirst({ where: { academicYearId: year.id, sTermCode: termCode, deletedAt: null } });
+    if (!year || !term) throw new ApiError("Không tìm thấy kỳ ghi nhận quyết định.", "INVALID_REFERENCE", 422);
+    return { term, year };
+  }
+  const term = await prisma.academicTerm.findFirst({ where: { deletedAt: null }, orderBy: [{ isCurrent: "desc" }, { updatedAt: "desc" }] });
+  if (!term) throw new ApiError("Không tìm thấy học kỳ.", "INVALID_REFERENCE", 422);
+  const year = await prisma.academicYear.findUniqueOrThrow({ where: { id: term.academicYearId } });
+  return { term, year };
+}
+
 export class DecisionsService {
   static async listTypes() {
     const types = await prisma.decisionType.findMany({
@@ -194,12 +212,7 @@ export class DecisionsService {
 
     if (!student) throw new Error("Student not found");
 
-    const term = await prisma.academicTerm.findFirst({
-      where: { deletedAt: null },
-      orderBy: [{ isCurrent: "desc" }, { updatedAt: "desc" }],
-    });
-    if (!term) throw new Error("No academic term found");
-    const year = await prisma.academicYear.findUnique({ where: { id: term.academicYearId } });
+    const { term, year } = await recordingTerm(data);
 
     const created = await prisma.studentDecision.create({
       data: {
@@ -208,14 +221,15 @@ export class DecisionsService {
         academicTermId: term.id,
         decisionTypeId: Number(data.decisionTypeId) || 1,
         sStudentId: student.sStudentId,
-        sYearStudy: data.yearStudy || year?.sYearCode || "",
-        sTermId: data.termId || term.sTermCode,
+        sYearStudy: year.sYearCode,
+        sTermId: term.sTermCode,
         sDecisionNumber: data.decisionNumber || data.decisionNo || "",
         sDecisionName: data.decisionName || "",
         sSignDate: data.signDate ? new Date(data.signDate) : null,
         sReason: data.reason || "",
         sFullText: data.fullText || data.notes || "",
         isAcademicWarning: data.isAcademicWarning ?? false,
+        sourcePayload: data,
       },
     });
 
@@ -227,6 +241,10 @@ export class DecisionsService {
     const existing = await this.getById(decisionId, studentIdentifier);
     if (!existing) throw new ApiError("Decision not found for student", "NOT_FOUND", 404);
     const updateData: any = {};
+    if (data.yearStudy !== undefined || data.termId !== undefined) {
+      const { term, year } = await recordingTerm({ yearStudy: data.yearStudy ?? existing.yearStudy, termId: data.termId ?? existing.termId });
+      Object.assign(updateData, { academicYearId: year.id, academicTermId: term.id, sYearStudy: year.sYearCode, sTermId: term.sTermCode });
+    }
     if (data.decisionTypeId) updateData.decisionTypeId = Number(data.decisionTypeId);
     if (data.decisionNumber) updateData.sDecisionNumber = data.decisionNumber;
     if (data.decisionName) updateData.sDecisionName = data.decisionName;

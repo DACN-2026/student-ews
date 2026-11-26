@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessAcademicStanding, standingDecisionEffect, standingDecisionPeriod, type StandingSources, type StandingDecision } from "../lib/services/academic-standing-rules";
+import { assessAcademicStanding, standingDecisionEffect, standingDecisionPeriod, resolveFirstMainSemester, type StandingSources, type StandingDecision } from "../lib/services/academic-standing-rules";
 import { readStandingReview, isBeforeCohortAdmission, verifyAcademicStandingDecision } from "../lib/services/academic-standing";
 import { evaluateQd600Article18 } from "../lib/services/academic-warning-qd600-rules";
 import { createQd600PolicyDefinition } from "../lib/services/academic-warning-policy";
@@ -21,6 +21,39 @@ function decision(effect: string, overrides: Partial<StandingDecision> = {}): St
   return { id: "decision", termId: "2024-2025:2", number: "100/QĐ-ĐHDL", signedAt: "2025-08-06", name: effect, typeName: effect, ...overrides };
 }
 const codes = (s: StandingSources) => assessAcademicStanding(s).rules.filter(rule => rule.isThresholdBreached).map(rule => rule.ruleCode);
+
+test("a separate signed cancellation accepts verified return without erasing prior departure", () => {
+  const left=decision("Thôi học", {id:"left",termId:"2024-2025:1",signedAt:"2024-09-01"});
+  const cancellation=decision("Thu hồi quyết định", {id:"cancel",fullText:"Thu hồi quyết định 100/QĐ từ HK II, NH 2024-2025"});
+  assert.equal(standingDecisionEffect(cancellation),null,"unverified cancellation must not guess a return effect");
+  const verified={...cancellation,review:{effect:"RETURNED" as const,fromTermId:"2024-2025:2",toTermId:null,reason:"TEST explicit effective term",verifiedAt:"2025-08-06",verifiedBy:"TEST-reviewer"}};
+  assert.equal(standingDecisionEffect(verified),"RETURNED");
+  assert.equal(assessAcademicStanding(source({assessmentTermId:"2024-2025:1",decisions:[left,verified]})).excluded,true);
+  assert.equal(assessAcademicStanding(source({decisions:[left,verified]})).excluded,false);
+  assert.equal(standingDecisionEffect({...verified,fullText:"[Xóa quyết định 101/QĐ]"}),null,"a withdrawn cancellation remains unusable");
+  assert.equal(standingDecisionEffect({...left,fullText:"Thu hồi quyết định 100/QĐ"}),null,"source withdrawal marker remains unusable");
+});
+
+test("explicit incoming and reprieve periods override a later recording bucket", () => {
+  const incoming = decision("Tiếp nhận chuyển trường", { termId: "2025-2026:1", fullText: "Tiếp nhận chuyển trường HK II, NH 2024-2025" });
+  assert.equal(standingDecisionPeriod(incoming, terms).from?.id, "2024-2025:2");
+  assert.equal(assessAcademicStanding(source({ decisions: [incoming], registeredOfferings: 1 })).excluded, false);
+  assert.equal(assessAcademicStanding(source({ assessmentTermId: "2024-2025:1", decisions: [incoming] })).excluded, true);
+  const reprieve = decision("Cứu xét học vụ", { termId: "2025-2026:1", fullText: "Cứu xét học vụ HK I, NH 2024-2025" });
+  assert.equal(standingDecisionPeriod(reprieve, terms).from?.id, "2024-2025:1");
+});
+
+test("individual signed transfer establishes first semester without guessing from old cohort", () => {
+  const incoming = decision("Tiếp nhận chuyển trường", { termId: "2025-2026:1", fullText: "Tiếp nhận chuyển trường HK II, NH 2024-2025" });
+  const s = source({ decisions: [incoming], summaryPresent: true, registeredOfferings: 1, cohortCode: "K44" });
+  assert.equal(resolveFirstMainSemester(s), true);
+  assert.equal(resolveFirstMainSemester({ ...s, assessmentTermId: "2025-2026:1" }), false);
+  assert.equal(resolveFirstMainSemester(s, "2024-2025:1"), false, "prior study evidence is retained");
+  for (const d of [{ ...incoming, signedAt: null }, { ...incoming, signedAt: "2099-01-01" }, { ...incoming, fullText: "Thu hồi quyết định 100/QĐ" }]) {
+    assert.equal(resolveFirstMainSemester({ ...s, decisions: [d] }), null);
+  }
+  assert.equal(resolveFirstMainSemester({ ...s, decisions: [] }), null, "absence of prior data alone does not prove first term");
+});
 
 test("missing summaries become persisted high-priority risk without fabricating GPA or an academic sanction", () => {
   const standing = source();

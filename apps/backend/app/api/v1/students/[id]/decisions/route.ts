@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { DecisionsService } from "@/lib/services/decisions";
 import { jsonResponse, errorResponse, parsePagination } from "@/lib/utils/api-response";
 import { requireStudentPermission } from "@/lib/auth/data-scope";
+import { apiErrorResponse } from "@/lib/utils/api-error";
 
 export async function GET(
   req: NextRequest,
@@ -49,7 +50,6 @@ export async function POST(
     const created = await DecisionsService.create(id, body);
     return jsonResponse(created, 201);
   } catch (err) {
-    console.error("Create decision error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
+    return apiErrorResponse(err, "Failed to create decision");
   }
 }

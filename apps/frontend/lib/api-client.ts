@@ -21,7 +21,7 @@ function canRefresh(pathname: string): boolean {
     pathname !== "/api/v1/auth/refresh";
 }
 
-async function refreshSession(): Promise<boolean> {
+export async function refreshSession(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = fetch("/api/v1/auth/refresh", {
       method: "POST",

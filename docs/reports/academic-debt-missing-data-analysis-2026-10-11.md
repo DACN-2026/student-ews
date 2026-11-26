@@ -1,4 +1,4 @@
-# Giải thích các trường hợp chưa đánh giá được tín chỉ nợ
+Phạm Văn Kiên# Giải thích các trường hợp chưa đánh giá được tín chỉ nợ
 
 Rà soát dữ liệu đang lưu cho HKII 2025–2026: 622 kết quả, 9 sinh viên chưa đánh giá được tiêu chí nợ tích lũy; 613 kết quả còn lại đánh giá được. Không sửa dữ liệu hay mã chức năng trong lần rà soát này. Ảnh không có tên sinh viên nên không gán ảnh cho một người cụ thể.
 

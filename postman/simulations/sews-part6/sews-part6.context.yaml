@@ -1,0 +1,9 @@
+purpose: Verify SEWS readApiJson and response-cache error/ordering behavior over real local HTTP.
+scope: Synthetic loopback dependency only; no school API, accounts, tokens or database.
+expectations:
+  - HTTP 401/403/500 must reject; invalid HTML must reject.
+  - Disconnect and timeout must reject rather than produce empty lists.
+  - Distinct keys and aborted old request must preserve the new selection.
+limits:
+  - This checks the actual client library with simulated HTTP, not browser rendering or upstream availability.
+  - Auth refresh and navigation UI require the browser, currently blocked.

@@ -25,6 +25,7 @@
   "GET /academic-warnings/policies/early-warning",
   "GET /academic-warnings/runs",
   "GET /academic-warnings/runs/{param}",
+  "GET /academic-warnings/runs/{param}/export",
   "GET /academic-warnings/runs/{param}/groups",
   "GET /academic-warnings/runs/{param}/students",
   "GET /academic-warnings/runs/{param}/students/{param}",

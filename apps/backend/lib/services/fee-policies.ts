@@ -189,6 +189,12 @@ export class FeePoliciesService {
     });
     if (!term) throw new Error("Academic term not found");
     const year = await prisma.academicYear.findUnique({ where: { id: term.academicYearId } });
+    const [availableTerms, availableYears] = await Promise.all([
+      prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+      prisma.academicYear.findMany({ where: { deletedAt: null } }),
+    ]);
+    const yearCodes = new Map(availableYears.map(item => [item.id, item.sYearCode]));
+    const periodByCode = new Map(availableTerms.map(item => [`${yearCodes.get(item.academicYearId)}|${item.sTermCode}`, item]));
     const identifiers = [...new Set(items.map((item) => String(item?.studentId || "").trim()).filter(Boolean))];
     const uuidIds = identifiers.filter(isUUID);
     const students = await prisma.student.findMany({
@@ -202,11 +208,11 @@ export class FeePoliciesService {
       select: { feeObjectDicId: true, feeObjectDicName: true },
     })).map((type) => [type.feeObjectDicId, type]));
     const existing = await prisma.studentFeePolicy.findMany({
-      where: { studentId: { in: students.map((student) => student.id) }, academicTermId: term.id, deletedAt: null },
-      select: { studentId: true, feeObjectDicId: true, sDecisionNumber: true },
+      where: { studentId: { in: students.map((student) => student.id) }, deletedAt: null },
+      select: { studentId: true, academicTermId: true, feeObjectDicId: true, sDecisionNumber: true },
     });
-    const naturalKey = (studentId: string, typeId: string, number: string) => `${studentId}|${typeId}|${number.trim()}`;
-    const seen = new Set(existing.map((item) => naturalKey(item.studentId, item.feeObjectDicId, item.sDecisionNumber)));
+    const naturalKey = (studentId: string, termId: string, typeId: string, number: string) => `${studentId}|${termId}|${typeId}|${number.trim()}`;
+    const seen = new Set(existing.map((item) => naturalKey(item.studentId, item.academicTermId, item.feeObjectDicId, item.sDecisionNumber)));
     const rows: Prisma.StudentFeePolicyCreateManyInput[] = [];
 
     items.forEach((item, index) => {
@@ -216,37 +222,44 @@ export class FeePoliciesService {
       const type = validTypes.get(typeId);
       const decisionNumber = String(item?.decisionNumber || "").trim();
       const percent = item?.reductionPercent === undefined ? 50 : Number(item.reductionPercent);
+      const requestedYear = String(item?.yearStudy || year?.sYearCode || "").trim();
+      const requestedTerm = String(item?.termId || term.sTermCode).trim().toUpperCase();
+      const rowTerm = periodByCode.get(`${requestedYear}|${requestedTerm}`);
       if (!student) return errors.push(`Row ${index + 1}: student not found (${identifier || "missing studentId"})`);
       if (!type) return errors.push(`Row ${index + 1}: invalid feeObjectDicId`);
       if (!Number.isFinite(percent) || percent < 0 || percent > 100) return errors.push(`Row ${index + 1}: reductionPercent must be between 0 and 100`);
-      const key = naturalKey(student.id, typeId, decisionNumber);
+      if (!rowTerm) return errors.push(`Row ${index + 1}: academic year/term not found`);
+      const key = naturalKey(student.id, rowTerm.id, typeId, decisionNumber);
       if (seen.has(key)) return errors.push(`Row ${index + 1}: duplicate fee policy skipped`);
       seen.add(key);
       rows.push({
         studentId: student.id,
-        academicYearId: term.academicYearId,
-        academicTermId: term.id,
+        academicYearId: rowTerm.academicYearId,
+        academicTermId: rowTerm.id,
         feeObjectDicId: typeId,
         sStudentId: student.sStudentId,
         sFeeObjectId: uniqueSourceId(),
-        sYearStudy: String(item.yearStudy || year?.sYearCode || ""),
-        sTermId: String(item.termId || term.sTermCode),
+        sYearStudy: requestedYear,
+        sTermId: requestedTerm,
         sFeeObjectDicName: String(item.policyName || item.feeObjectDicName || type.feeObjectDicName),
         sCoefficient: "1.0",
         coefficientPercent: percent,
         sDecisionNumber: decisionNumber,
+        sourcePayload: item,
       });
     });
     let imported = 0;
     if (rows.length) {
       await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`fee-policy-import:${term.id}`}))`;
+        for (const termId of [...new Set(rows.map(row => row.academicTermId))].sort()) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`fee-policy-import:${termId}`}))`;
+        }
         const concurrentExisting = await tx.studentFeePolicy.findMany({
-          where: { studentId: { in: students.map((student) => student.id) }, academicTermId: term.id, deletedAt: null },
-          select: { studentId: true, feeObjectDicId: true, sDecisionNumber: true },
+          where: { studentId: { in: students.map((student) => student.id) }, deletedAt: null },
+          select: { studentId: true, academicTermId: true, feeObjectDicId: true, sDecisionNumber: true },
         });
-        const concurrentKeys = new Set(concurrentExisting.map((item) => naturalKey(item.studentId, item.feeObjectDicId, item.sDecisionNumber)));
-        const freshRows = rows.filter((row) => !concurrentKeys.has(naturalKey(row.studentId, row.feeObjectDicId, row.sDecisionNumber)));
+        const concurrentKeys = new Set(concurrentExisting.map((item) => naturalKey(item.studentId, item.academicTermId, item.feeObjectDicId, item.sDecisionNumber)));
+        const freshRows = rows.filter((row) => !concurrentKeys.has(naturalKey(row.studentId, row.academicTermId, row.feeObjectDicId, row.sDecisionNumber)));
         if (freshRows.length) await tx.studentFeePolicy.createMany({ data: freshRows });
         imported = freshRows.length;
       });

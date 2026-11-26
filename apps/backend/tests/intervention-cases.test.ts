@@ -41,7 +41,7 @@ function createMemoryState() {
     ] as any[],
     programs: [] as any[],
     lecturers: [] as any[],
-    roles: [{ id: "advisor-role", code: "class_advisor" }] as any[],
+    roles: [{ id: "advisor-role", code: "class_advisor", isActive: true, deletedAt: null }] as any[],
     userRoles: [] as any[],
     reasons: [] as any[],
     terms: [
@@ -185,7 +185,7 @@ function installMemoryDatabase(state: MemoryState) {
     state.users.filter((row) => !where.id?.in || where.id.in.includes(row.id)),
   ));
   cleanups.push(mockMethod(prisma.academicTerm, "findMany", async () => state.terms));
-  cleanups.push(mockMethod(prisma.academicYear, "findMany", async () => [{ id: "year", sYearCode: "2025-2026" }]));
+  cleanups.push(mockMethod(prisma.academicYear, "findMany", async () => [{ id: "year", sYearCode: "2025-2026" }, { id: "next-year", sYearCode: "2026-2027" }]));
   cleanups.push(mockMethod(prisma.user, "findFirst", async ({ where }: any) =>
     state.users.find((row) => row.id === where.id && row.isActive === where.isActive && row.deletedAt === where.deletedAt) ?? null,
   ));
@@ -200,7 +200,8 @@ function installMemoryDatabase(state: MemoryState) {
     state.reasons.filter((row) => row.studentResultId === where.studentResultId),
   ));
   cleanups.push(mockMethod(prisma.role, "findUnique", async ({ where }: any) =>
-    state.roles.find((row) => row.code === where.code) ?? null,
+    state.roles.find((row) => row.code === where.code && (where.isActive === undefined || row.isActive === where.isActive)
+      && (where.deletedAt === undefined || row.deletedAt === where.deletedAt)) ?? null,
   ));
   cleanups.push(mockMethod(prisma.userRole, "findUnique", async ({ where }: any) =>
     state.userRoles.find((row) => row.userId === where.userId_roleId.userId && row.roleId === where.userId_roleId.roleId) ?? null,
@@ -272,6 +273,21 @@ const adminActor: Actor = {
   fullName: "Admin",
   grants: [{ role: "admin", scope: "system", permission: "academic_warning.action.update" }],
 };
+
+test("a read-only all_students grant sees support detail without granting mutation", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const viewer: Actor = { userId: "viewer", username: "viewer", fullName: "Viewer", grants: [{ role: "viewer", scope: "all_students", permission: "academic_warning.read" }] };
+  try {
+    addRun(state, "viewer-risk", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("viewer-risk");
+    assert.equal((await InterventionCasesService.list({ page: 1, pageSize: 20 }, viewer)).total, 1);
+    assert.equal((await InterventionCasesService.getDetail(state.cases[0].id, viewer)).case.student.id, IDS.studentA);
+    await assert.rejects(InterventionCasesService.recordIntervention(state.cases[0].id, { interventionType: "CONTACT", occurredAt: new Date(), content: "Rejected" }, viewer),
+      (e: unknown) => e instanceof ApiError && e.code === "NOT_FOUND");
+    assert.equal(state.events.filter(e => e.eventType === "INTERVENTION_RECORDED").length, 0);
+  } finally { cleanup(); }
+});
 
 test("departed students leave the operational queue but their intervention detail and history remain readable", async () => {
   const state = createMemoryState();
@@ -403,6 +419,8 @@ test("a future risk after resolution creates a new stable episode", async () => 
     state.cases[0].status = "RESOLVED";
     state.cases[0].resolvedAt = new Date("2026-09-01T09:00:00.000Z");
     addRun(state, "run-new", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    state.terms.push({ id: "next-term", sTermCode: "HK01", academicYearId: "next-year", sTermOrder: 1, sIsSummer: false });
+    state.runs.get("run-new").assessmentAcademicTermId = "next-term";
     await InterventionCasesService.syncInterventionCasesForRun("run-new");
     assert.equal(state.cases.length, 2);
     assert.notEqual(state.cases[0].episodeKey, state.cases[1].episodeKey);
@@ -410,6 +428,23 @@ test("a future risk after resolution creates a new stable episode", async () => 
   } finally {
     cleanup();
   }
+});
+
+test("recomputing the same semester after resolution retains its episode and counselor history", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  try {
+    addRun(state, "same-period-original", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("same-period-original");
+    state.cases[0].status = "RESOLVED";
+    state.cases[0].resolvedAt = new Date("2026-09-01T09:00:00Z");
+    state.cases[0].assignedUserId = IDS.advisor;
+    const before = structuredClone({ cases: state.cases, events: state.events });
+    addRun(state, "same-period-recomputed", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    const result = await InterventionCasesService.syncInterventionCasesForRun("same-period-recomputed");
+    assert.equal(result.createdCases, 0);
+    assert.deepEqual({ cases: state.cases, events: state.events }, before);
+  } finally { cleanup(); }
 });
 
 test("historical reconciliation preserves resolution after an episode consumed multiple runs", async () => {
@@ -1017,6 +1052,15 @@ test("faculty assignment validates permission, advisor role, exact class-term, a
     await InterventionCasesService.assign(caseId, IDS.advisor, facultyActor);
     assert.equal(state.cases[0].assignedUserId, IDS.advisor);
     assert.equal(state.events.at(-1)?.eventType, "ASSIGNED");
+
+    const assigned = structuredClone({ cases: state.cases, events: state.events });
+    for (const inactive of [{ isActive: false, deletedAt: null }, { isActive: true, deletedAt: new Date() }]) {
+      Object.assign(state.roles[0], inactive);
+      await assert.rejects(InterventionCasesService.assign(caseId, IDS.advisor, facultyActor),
+        (error: unknown) => error instanceof ApiError && error.code === "INVALID_ASSIGNEE");
+      assert.deepEqual({ cases: state.cases, events: state.events }, assigned);
+    }
+    Object.assign(state.roles[0], { isActive: true, deletedAt: null });
 
     await assert.rejects(
       InterventionCasesService.assign(caseId, nonAdvisor, facultyActor),

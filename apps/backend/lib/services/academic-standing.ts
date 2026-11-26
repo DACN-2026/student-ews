@@ -83,7 +83,7 @@ export async function verifyAcademicStandingDecision(studentId: string, data: Re
     prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
   ]);
   if (!decision) throw new ApiError("Không tìm thấy quyết định của sinh viên.", "NOT_FOUND", 404);
-  if (isRevokedStandingDecision({ fullText: decision.sFullText })) throw new ApiError("Nguồn đã ghi nhận xóa/hủy quyết định; không thể dùng làm căn cứ miễn hoặc xử lý học vụ.", "REVOKED_DECISION", 422);
+  if (isRevokedStandingDecision({ fullText: decision.sFullText, name: decision.sDecisionName })) throw new ApiError("Nguồn đã ghi nhận xóa/hủy quyết định; không thể dùng làm căn cứ miễn hoặc xử lý học vụ.", "REVOKED_DECISION", 422);
   if (!decision.sDecisionNumber.trim() || !decision.sSignDate || decision.sSignDate.getTime() > Date.now()) throw new ApiError("Chỉ xác minh quyết định đã có số và ngày ký hợp lệ.", "UNSIGNED_DECISION", 422);
   const from = terms.find(term => term.id === data.fromTermId), to = data.toTermId ? terms.find(term => term.id === data.toTermId) : null;
   if (!from || from.sIsSummer || data.toTermId && (!to || to.sIsSummer)) throw new ApiError("Kỳ áp dụng phải là học kỳ chính hợp lệ.", "INVALID_REQUEST", 422);

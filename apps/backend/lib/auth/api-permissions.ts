@@ -79,6 +79,7 @@ export function requiredPermission(pathname: string, method: string): string | s
     return "graduation.read";
   }
   if (pathname.startsWith("/api/v1/academic-warnings")) {
+    if (/\/runs\/[^/]+\/export$/.test(pathname)) return "report.export";
     if (pathname.includes("/students/") && pathname.endsWith("/standing") && method === "POST") return "academic_warning.action.update";
     if (pathname === "/api/v1/academic-warnings/policies/early-warning") return "academic_warning.policy.manage";
     if (pathname.includes("/policies") && method !== "GET") return "academic_warning.policy.manage";

@@ -14,7 +14,7 @@ import { assessAcademicStanding, type StandingSources } from "./academic-standin
 import type { CurriculumReviewCourse } from "./academic-debt";
 
 export const QD600_EXECUTION_PROFILE = "QD600_PARTIAL_REGULATORY" as const;
-export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v24" as const;
+export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v26" as const;
 
 export type Qd600RuleCode =
   | "EARLY_EXAM_ABSENCE"

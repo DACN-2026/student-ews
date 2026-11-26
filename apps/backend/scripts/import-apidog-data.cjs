@@ -941,11 +941,11 @@ async function replaceBusinessData(prisma, source) {
     await createManyInChunks(tx.studentConductRecord, [...conductMap.values()], 400);
     await tx.$executeRawUnsafe(`
       UPDATE student_term_summaries AS summary
-      SET conduct_score = COALESCE(conduct.last_score, conduct.student_score), updated_at = now()
+      SET conduct_score = conduct.last_score, updated_at = now()
       FROM student_conduct_records AS conduct
       WHERE summary.student_id = conduct.student_id
         AND summary.academic_term_id = conduct.academic_term_id
-        AND COALESCE(conduct.last_score, conduct.student_score) IS NOT NULL
+        AND conduct.status_id = '1' AND conduct.last_score IS NOT NULL
     `);
 
     const latestSummary = new Map();
@@ -1170,11 +1170,11 @@ async function supplementMonitoringData(prisma, source) {
     }
     await tx.$executeRawUnsafe(`
       UPDATE student_term_summaries AS summary
-      SET conduct_score = COALESCE(conduct.last_score, conduct.student_score), updated_at = now()
+      SET conduct_score = conduct.last_score, updated_at = now()
       FROM student_conduct_records AS conduct
       WHERE summary.student_id = conduct.student_id
         AND summary.academic_term_id = conduct.academic_term_id
-        AND COALESCE(conduct.last_score, conduct.student_score) IS NOT NULL
+        AND conduct.status_id = '1' AND conduct.last_score IS NOT NULL
     `);
   }, { maxWait: 30_000, timeout: 180_000 });
 }
@@ -1259,6 +1259,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  supplementMonitoringData,
   fetchSourceData,
   createSourceClient, mapLimit, clean, normalizeTerm, validYear, parseNumber, parseInteger, marker, scoreParts, parseDate,
   deduplicateCurricula,

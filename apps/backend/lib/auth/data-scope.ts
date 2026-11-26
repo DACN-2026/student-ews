@@ -28,7 +28,7 @@ async function facultyProgramIds(actor: Actor) {
 async function assignedCohortTerms(actor: Actor) {
   if (!actor.grants.some((grant) => grant.scope === "assigned_classes")) return [];
   const assignments = await prisma.classAdvisorAssignment.findMany({
-    where: { userId: actor.userId, status: "active" },
+    where: { userId: actor.userId, status: "active", revokedAt: null },
     select: { classId: true, academicTermId: true },
   });
   const classes = await prisma.class.findMany({
@@ -49,7 +49,7 @@ export async function studentScopeWhere(actor: Actor): Promise<Prisma.StudentWhe
   const alternatives: Prisma.StudentWhereInput[] = [];
   if (scopes.has("assigned_classes")) {
     const assignments = await prisma.classAdvisorAssignment.findMany({
-      where: { userId: actor.userId, status: "active" },
+      where: { userId: actor.userId, status: "active", revokedAt: null },
       select: { classId: true },
     });
     const classes = await prisma.class.findMany({
@@ -120,7 +120,7 @@ export async function inaccessibleStudentTargetIndexes(
   const [assignments, programs] = await Promise.all([
     scopes.has("assigned_classes")
       ? prisma.classAdvisorAssignment.findMany({
-          where: { userId: actor.userId, status: "active" },
+          where: { userId: actor.userId, status: "active", revokedAt: null },
           select: { classId: true },
         })
       : [],
@@ -203,7 +203,7 @@ export async function scopedClassIds(
   if (programIds.includes(trainingProgramId)) return null;
   if (!actor.grants.some((grant) => grant.scope === "assigned_classes")) return [];
   const assignments = await prisma.classAdvisorAssignment.findMany({
-    where: { userId: actor.userId, academicTermId, status: "active" },
+    where: { userId: actor.userId, academicTermId, status: "active", revokedAt: null },
     select: { classId: true },
   });
   const classes = await prisma.class.findMany({
@@ -230,7 +230,7 @@ export async function runClassScopes(
     facultyProgramIds(actor),
     actor.grants.some((grant) => grant.scope === "assigned_classes")
       ? prisma.classAdvisorAssignment.findMany({
-          where: { userId: actor.userId, status: "active" },
+          where: { userId: actor.userId, status: "active", revokedAt: null },
           select: { classId: true, academicTermId: true },
         })
       : [],

@@ -516,6 +516,11 @@ test("reports honor persisted QD600 business status instead of recomputing class
 
 test("AcademicWarningRun persists QD600 profile, student rules, coverage, and reason evidence", async () => {
   const cleanups: Array<() => void> = [];
+  cleanups.push(mockDelegateMethod(prisma.student, "findMany", async () => []));
+  cleanups.push(mockDelegateMethod(prisma.auditLog, "findFirst", async () => null));
+  cleanups.push(mockDelegateMethod(prisma.trainingProgram, "findMany", async () => [{ id: IDS.student, sProgramCode: "CNTT" }]));
+  // This fixture has no live progress/departure records. Keep all persistence mocked.
+  cleanups.push(mockDelegateMethod(prisma.student, "findFirst", async () => null));
   const policyDefinition = createQd600PolicyDefinition({ applicableCohortIds: [IDS.courseB] });
   const queryResults: unknown[][] = [
     [{ id: IDS.plan }],
@@ -2680,6 +2685,8 @@ test("Warning run API filters sourceSnapshot to assigned classes", async () => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "test-only-secret-for-warning-snapshot";
   const cleanups: Array<() => void> = [];
+  // This fixture has no live progress/departure records. Keep all persistence mocked.
+  cleanups.push(mockDelegateMethod(prisma.student, "findMany", async () => []));
   const actor: Actor = {
     userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     username: "advisor.snapshot",
@@ -2761,6 +2768,8 @@ test("admin warning run API keeps the complete source snapshot", async () => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "test-only-secret-for-warning-admin";
   const cleanups: Array<() => void> = [];
+  // This fixture has no live progress/departure records. Keep all persistence mocked.
+  cleanups.push(mockDelegateMethod(prisma.student, "findMany", async () => []));
   const actor: Actor = {
     userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     username: "admin.warning",

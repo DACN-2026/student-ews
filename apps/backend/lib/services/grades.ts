@@ -121,7 +121,7 @@ export function parseCredits(s: string | undefined | null): number {
 function isMarker(s: string | undefined | null): boolean {
   if (!s) return false;
   const t = s.trim().toLowerCase();
-  return t === "x" || t === "1" || t === "true";
+  return t === "x" || t === "1" || t === "true" || t === "yes";
 }
 
 function normalizeTerm(s: string): string { return s.trim().toUpperCase(); }
@@ -601,6 +601,7 @@ export class GradesService {
           },
         });
       });
+      if (e instanceof GradeRowImportError && e.cause instanceof ApiError) throw e.cause;
       throw e;
     }
   }
