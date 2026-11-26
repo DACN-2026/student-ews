@@ -40,6 +40,7 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/early-warning.test.ts",
   "tests/academic-standing.test.ts",
   "tests/decision-classifier.test.ts",
+  "tests/warning-sequence.test.ts",
   "tests/source-quality.test.ts",
   "tests/academic-warning-automation.test.ts",
   "tests/academic-warning-qd600-run-contract.test.ts",
