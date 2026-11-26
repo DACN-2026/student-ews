@@ -7,6 +7,7 @@ import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Play, RefreshCw, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
+import { cohortOptionLabel, defaultTermId, graduationRunDefaults, programOptionLabel, termOptionLabel, type RunCohort, type RunProgram, type RunTerm, type RunYear } from "@/lib/graduation-run-options";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import Modal from "@/components/ui/Modal";
 import dynamic from "next/dynamic";
@@ -116,9 +117,9 @@ export default function GraduationForecastPage() {
     : "Dự kiến tốt nghiệp";
 
   const [runs, setRuns] = useState<ApiData[]>([]);
-  const [cohorts, setCohorts] = useState<ApiData[]>([]);
-  const [programs, setPrograms] = useState<ApiData[]>([]);
-  const [years, setYears] = useState<ApiData[]>([]);
+  const [cohorts, setCohorts] = useState<RunCohort[]>([]);
+  const [programs, setPrograms] = useState<RunProgram[]>([]);
+  const [years, setYears] = useState<RunYear[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -297,11 +298,11 @@ export default function GraduationForecastPage() {
   );
 
   const openRunModal = () => {
-    const firstYear = years[0];
-    setSelectedCohort(cohorts[0]?.id || "");
-    setSelectedProgram(programs[0]?.id || "");
-    setSelectedYear(firstYear?.id || "");
-    setSelectedTerm(firstYear?.terms?.[0]?.id || "");
+    const defaults = graduationRunDefaults(cohorts, programs, years);
+    setSelectedCohort(defaults.cohortId);
+    setSelectedProgram(defaults.programId);
+    setSelectedYear(defaults.yearId);
+    setSelectedTerm(defaults.termId);
     setTargetType("all_students");
     setPreview(null);
     setShowRunModal(true);
@@ -1170,7 +1171,7 @@ export default function GraduationForecastPage() {
             >
               {cohorts.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.sCohortCode} - {c.sCohortName}
+                  {cohortOptionLabel(c)}
                 </option>
               ))}
             </select>
@@ -1188,7 +1189,7 @@ export default function GraduationForecastPage() {
             >
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.sProgramCode} - {p.sProgramName}
+                  {programOptionLabel(p)}
                 </option>
               ))}
             </select>
@@ -1202,15 +1203,14 @@ export default function GraduationForecastPage() {
                 onChange={(e) => {
                   const y = e.target.value;
                   setSelectedYear(y);
-                  const matched = years.find((year) => year.id === y);
-                  setSelectedTerm(matched?.terms?.[0]?.id || "");
+                  setSelectedTerm(defaultTermId(years.find((year) => year.id === y)));
                   setPreview(null);
                 }}
                 className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
               >
                 {years.map((y) => (
                   <option key={y.id} value={y.id}>
-                    {y.sYearCode}
+                    {y.yearCode}
                   </option>
                 ))}
               </select>
@@ -1225,9 +1225,9 @@ export default function GraduationForecastPage() {
                 }}
                 className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 font-medium outline-none focus:border-lime-500"
               >
-                {termsForSelectedYear.map((t: ApiData) => (
-                  <option key={String(t.id)} value={String(t.id)}>
-                    {String(t.sTermCode)} - {String(t.sTermName)}
+                {termsForSelectedYear.map((t: RunTerm) => (
+                  <option key={t.id} value={t.id}>
+                    {termOptionLabel(t)}
                   </option>
                 ))}
               </select>
