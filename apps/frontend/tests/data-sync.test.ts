@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { changedFields, countsSummary, freshnessLabel, shrinkMessage, syncStatusLabel, SYNC_TABLE_LABELS } from "../lib/data-sync";
+import { changedFields, countsSummary, emptiedMessage, freshnessLabel, shrinkMessage, syncStatusLabel, SYNC_TABLE_LABELS } from "../lib/data-sync";
 
 test("sync states and freshness read in Vietnamese", () => {
   assert.deepEqual((["running", "completed", "failed", "needs_confirmation", "recalculation_failed"] as const).map(status => syncStatusLabel(status)),
@@ -11,6 +11,17 @@ test("sync states and freshness read in Vietnamese", () => {
   assert.equal(freshnessLabel("2026-11-26T03:05:00.000Z"), "Dữ liệu cập nhật lúc 10:05 26/11/2026");
   assert.equal(freshnessLabel("2026-11-26T03:05:00.000Z", true), "Dữ liệu cập nhật lúc 10:05 26/11/2026 · Kết quả cảnh báo, tiến độ chưa tính lại xong");
   assert.equal(shrinkMessage([{ table: "trainingProgramCourses", before: 569, after: 355 }]), "Học phần CTĐT: 569 → 355");
+});
+
+test("rows lost by single owners are named", () => {
+  assert.equal(emptiedMessage([{ table: "studentCourseOfferings", owners: 2 }, { table: "studentConductRecords", owners: 1 }, { table: "studentDecisions", owners: 3 }]),
+    "Đăng ký học phần: 2 lượt sinh viên – học kỳ; Điểm rèn luyện: 1 lượt lớp – học kỳ; Quyết định: 3 sinh viên");
+});
+
+test("confirming names the run that was reviewed", () => {
+  const panel = fs.readFileSync("components/settings/DataSyncPanel.tsx", "utf8");
+  assert.match(panel, /confirmRunId/);
+  assert.doesNotMatch(panel, /confirmShrink/);
 });
 
 test("every synced table has a name and counts leave out what did not happen", () => {

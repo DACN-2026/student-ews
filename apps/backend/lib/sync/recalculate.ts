@@ -55,8 +55,10 @@ async function each<T>(items: T[], work: (item: T) => Promise<unknown>) {
   if (failures.length) throw new Error(`${failures.length}/${items.length} phạm vi lỗi: ${[...new Set(failures)].slice(0, 3).join("; ")}`);
 }
 
-const scopeKey = (item: { cohortId: string; trainingProgramId: string }) => `${item.cohortId}:${item.trainingProgramId}`;
-const latestPerScope = <T extends { cohortId: string; trainingProgramId: string }>(rows: T[]) => [...new Map([...rows].reverse().map(row => [scopeKey(row), row])).values()];
+type Scope = { cohortId: string; trainingProgramId: string; specialization?: string | null; targetType?: string | null };
+const scopeKey = (item: Scope) => JSON.stringify([item.cohortId, item.trainingProgramId, item.specialization ?? null, item.targetType ?? null]);
+/** The first row of each scope; rows come newest first. A graduation scope includes its specialization and target group. */
+export const latestPerScope = <T extends Scope>(rows: T[]) => [...new Map([...rows].reverse().map(row => [scopeKey(row), row])).values()];
 
 export const defaultSteps: RecalculationSteps = {
   departures: async (_, actorId) => { await syncStudentClassDepartures(undefined, true, actorId ?? undefined); },

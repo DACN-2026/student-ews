@@ -1,5 +1,5 @@
 import { TABLE_ORDER, type SourceDataset, type SyncTable } from "./dataset";
-import { diffTable, emptiedClasses, shrinkingTables, type Change } from "./diff";
+import { diffTable, emptiedClasses, emptiedOwners, shrinkingTables, type Change } from "./diff";
 import type { ExistingData } from "./load-existing";
 
 export type SyncCounts = Record<SyncTable, Record<Change["action"], number>>;
@@ -7,6 +7,7 @@ export type SyncPlan = {
   changes: Change[];
   shrinking: ReturnType<typeof shrinkingTables>;
   emptiedClasses: string[];
+  emptied: ReturnType<typeof emptiedOwners>;
   counts: SyncCounts;
   /** Ids of the stored row behind each natural key, preferring the live one. */
   ids: Record<SyncTable, Map<string, string>>;
@@ -36,6 +37,7 @@ export function planSync(existing: ExistingData, dataset: SourceDataset): SyncPl
     changes, counts, ids,
     shrinking: shrinkingTables(active, incoming),
     emptiedClasses: emptiedClasses(existing.students, dataset.students),
+    emptied: emptiedOwners(existing, dataset),
     usedFeeObjectIds: new Set(existing.studentFeePolicies.map(row => String(row.data.sFeeObjectId))),
   };
 }

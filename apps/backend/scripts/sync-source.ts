@@ -29,14 +29,17 @@ async function main() {
   const target = new URL(process.env.DATABASE_URL!);
   console.log(`Cơ sở dữ liệu đích: ${target.host}${target.pathname}`);
   // Loaded only now: the database client reads the environment when it is created.
-  const { startSync, getRun } = await import("../lib/sync/sync-service");
+  const { startSync, getRun, pendingConfirmationId } = await import("../lib/sync/sync-service");
   const { prisma } = await import("../lib/prisma");
   try {
     console.log(input.mode === "apply" ? "Đang cập nhật dữ liệu…" : "Đang xem trước, không ghi dữ liệu học vụ…");
-    const { runId, done } = await startSync({ ...input, actorId: null });
+    const confirmRunId = input.confirmShrink ? await pendingConfirmationId() : null;
+    if (input.confirmShrink && !confirmRunId) throw new Error("Không có lượt nào đang chờ xác nhận. Chạy --apply trước, xem danh sách thay đổi, rồi mới --confirm-shrink.");
+    const { runId, done } = await startSync({ mode: input.mode, actorId: null, ...(confirmRunId ? { confirmRunId } : {}) });
     await done;
     const run = await getRun(runId);
-    const summary = run.summary as { changes?: number; counts?: Record<string, Record<string, number>>; shrinking?: unknown[]; emptiedClasses?: string[]; recalculation?: unknown[] };
+    const summary = run.summary as { changes?: number; counts?: Record<string, Record<string, number>>; shrinking?: unknown[]; emptiedClasses?: string[];
+      emptied?: unknown[]; unconfirmedRemovals?: number; recalculation?: unknown[] };
     console.log(`Lượt ${runId}: ${run.status}${run.error ? ` — ${run.error}` : ""}`);
     if (summary.changes !== undefined) console.log(`Tổng số thay đổi: ${summary.changes}`);
     for (const [table, counts] of Object.entries(summary.counts || {})) {
@@ -44,6 +47,8 @@ async function main() {
     }
     if (summary.shrinking?.length) console.log(`Bảng co lại: ${JSON.stringify(summary.shrinking)}`);
     if (summary.emptiedClasses?.length) console.log(`Lớp nguồn không còn trả sinh viên: ${summary.emptiedClasses.join(", ")}`);
+    if (summary.emptied?.length) console.log(`Mất toàn bộ dòng của một sinh viên hoặc lớp: ${JSON.stringify(summary.emptied)}`);
+    if (summary.unconfirmedRemovals) console.log(`Nguồn đã đổi so với lượt chờ xác nhận: thêm ${summary.unconfirmedRemovals} dòng sẽ bị gỡ.`);
     if (summary.recalculation) console.log(`Tính lại: ${JSON.stringify(summary.recalculation)}`);
     if (run.status === "needs_confirmation") console.log("Chưa ghi gì. Kiểm tra danh sách thay đổi rồi chạy lại với --apply --confirm-shrink.");
     else if (input.mode === "preview" && run.status === "completed") console.log("Chưa ghi gì. Chạy lại với --apply để cập nhật.");

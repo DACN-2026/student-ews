@@ -4,10 +4,11 @@ export type SyncMode = "preview" | "apply";
 export type SyncAction = "insert" | "update" | "revive" | "remove";
 export type SyncCounts = Record<SyncAction, number>;
 export type ShrinkRow = { table: string; before: number; after: number };
+export type EmptiedRow = { table: string; owners: number };
 export type SyncRecalculation = { step: string; ok: boolean; message?: string };
 export type SyncRun = {
   id: string; mode: SyncMode; status: SyncStatus; actorName: string | null; startedAt: string; completedAt: string | null; error: string | null;
-  summary: { progress?: string; changes?: number; counts?: Record<string, SyncCounts>; shrinking?: ShrinkRow[]; emptiedClasses?: string[]; applied?: boolean; recalculation?: SyncRecalculation[] };
+  summary: { progress?: string; changes?: number; counts?: Record<string, SyncCounts>; shrinking?: ShrinkRow[]; emptiedClasses?: string[]; emptied?: EmptiedRow[]; unconfirmedRemovals?: number; applied?: boolean; recalculation?: SyncRecalculation[] };
 };
 export type SyncChange = { id: string; tableName: string; naturalKey: string; action: SyncAction; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 export type SyncStatusSummary = { lastCompletedAt: string | null; running: boolean; recalculationPending: boolean };
@@ -52,6 +53,10 @@ export function freshnessLabel(lastCompletedAt: string | null, recalculationPend
 
 export const tableLabel = (table: string) => SYNC_TABLE_LABELS[table] || table;
 export const shrinkMessage = (rows: ShrinkRow[]) => rows.map(row => `${tableLabel(row.table)}: ${row.before} → ${row.after}`).join("; ");
+
+const OWNER_LABELS: Record<string, string> = { studentCourseOfferings: "lượt sinh viên – học kỳ", studentConductRecords: "lượt lớp – học kỳ" };
+/** Students or classes that held rows and now get none from the source. */
+export const emptiedMessage = (rows: EmptiedRow[]) => rows.map(row => `${tableLabel(row.table)}: ${row.owners} ${OWNER_LABELS[row.table] || "sinh viên"}`).join("; ");
 
 export function countsSummary(counts: SyncCounts) {
   return (Object.keys(SYNC_ACTION_LABELS) as SyncAction[]).filter(action => counts[action])

@@ -17,6 +17,8 @@ export type SyncRunStore = {
   create(data: Pick<SyncRunRow, "mode" | "status" | "actorId" | "summary">): Promise<SyncRunRow>;
   update(id: string, data: Partial<SyncRunRow>): Promise<void>;
   running(): Promise<SyncRunRow[]>;
+  /** Writes only while the run still has the expected status; false when someone else got there first. */
+  claim(id: string, from: SyncStatus, data: Partial<SyncRunRow>): Promise<boolean>;
   get(id: string): Promise<SyncRunRow | null>;
   changesOf(id: string): Promise<Array<Pick<Change, "table" | "key" | "action" | "before" | "after">>>;
 };
@@ -47,6 +49,7 @@ export function defaultDeps(): SyncDeps {
       create: data => prisma.syncRun.create({ data: { ...data, summary: data.summary as Prisma.InputJsonObject } }) as unknown as Promise<SyncRunRow>,
       update: async (id, data) => { await prisma.syncRun.update({ where: { id }, data: data as Prisma.SyncRunUpdateInput }); },
       running: () => prisma.syncRun.findMany({ where: { status: "running" } }) as unknown as Promise<SyncRunRow[]>,
+      claim: async (id, from, data) => (await prisma.syncRun.updateMany({ where: { id, status: from }, data: data as Prisma.SyncRunUpdateManyMutationInput })).count === 1,
       get: id => prisma.syncRun.findUnique({ where: { id } }) as unknown as Promise<SyncRunRow | null>,
       changesOf: async id => (await prisma.syncChange.findMany({ where: { runId: id }, select: { tableName: true, naturalKey: true, action: true, before: true, after: true } }))
         .map(row => ({ table: row.tableName as Change["table"], key: row.naturalKey, action: row.action as Change["action"],
@@ -111,9 +114,12 @@ async function recalculateInto(summary: Record<string, unknown>, scope: Recalcul
 }
 
 /** Starts an update in the background. `done` settles when the run has been recorded. */
-export async function startSync(input: { actorId: string | null; mode: "preview" | "apply"; confirmShrink?: boolean }, deps: SyncDeps = defaultDeps()) {
+export async function startSync(input: { actorId: string | null; mode: "preview" | "apply"; confirmRunId?: string }, deps: SyncDeps = defaultDeps()) {
   await markStaleRuns(deps);
-  const summary: Record<string, unknown> = { heartbeatAt: new Date().toISOString() };
+  if (input.confirmRunId && (await deps.runs.get(input.confirmRunId))?.status !== "needs_confirmation") {
+    throw new ApiError("Lượt cần xác nhận không còn hiệu lực. Hãy cập nhật lại để xem danh sách mới.", "SYNC_NOTHING_TO_CONFIRM", 409);
+  }
+  const summary: Record<string, unknown> = { heartbeatAt: new Date().toISOString(), ...(input.confirmRunId ? { confirmedRunId: input.confirmRunId } : {}) };
   let run: SyncRunRow;
   try {
     run = await deps.runs.create({ mode: input.mode, status: "running", actorId: input.actorId, summary: { ...summary } });
@@ -125,9 +131,16 @@ export async function startSync(input: { actorId: string | null; mode: "preview"
     const data = await deps.fetch(message => { summary.progress = message; report(); });
     const plan = await deps.plan(data);
     delete summary.progress;
-    Object.assign(summary, { changes: plan.changes.length, counts: plan.counts, shrinking: plan.shrinking, emptiedClasses: plan.emptiedClasses });
-    const needsConfirmation = plan.shrinking.length > 0 || plan.emptiedClasses.length > 0;
-    if (input.mode === "preview" || (needsConfirmation && !input.confirmShrink)) {
+    Object.assign(summary, { changes: plan.changes.length, counts: plan.counts, shrinking: plan.shrinking, emptiedClasses: plan.emptiedClasses, emptied: plan.emptied });
+    let needsConfirmation = plan.shrinking.length > 0 || plan.emptiedClasses.length > 0 || plan.emptied.length > 0;
+    if (needsConfirmation && input.confirmRunId) {
+      // A confirmation covers what was shown: the source is read again, and a removal nobody saw asks again.
+      const shown = new Set((await deps.runs.changesOf(input.confirmRunId)).filter(item => item.action === "remove").map(item => `${item.table}|${item.key}`));
+      const unseen = plan.changes.filter(item => item.action === "remove" && !shown.has(`${item.table}|${item.key}`)).length;
+      if (unseen) summary.unconfirmedRemovals = unseen;
+      needsConfirmation = unseen > 0;
+    }
+    if (input.mode === "preview" || needsConfirmation) {
       await deps.recordChanges(plan, run.id);
       return input.mode === "preview" ? "completed" : "needs_confirmation";
     }
@@ -143,14 +156,17 @@ export async function startSync(input: { actorId: string | null; mode: "preview"
 export async function retryRecalculation(runId: string, actorId: string | null, deps: SyncDeps = defaultDeps()) {
   await markStaleRuns(deps);
   const run = await deps.runs.get(runId);
-  if (!run || run.status !== "recalculation_failed") throw new ApiError("Lượt này không còn phần tính lại đang chờ.", "SYNC_NOTHING_TO_RECALCULATE", 409);
+  const nothing = () => new ApiError("Lượt này không còn phần tính lại đang chờ.", "SYNC_NOTHING_TO_RECALCULATE", 409);
+  if (!run || run.status !== "recalculation_failed") throw nothing();
   const summary: Record<string, unknown> = { ...run.summary, applied: true, heartbeatAt: new Date().toISOString() };
+  let claimed: boolean;
   try {
-    await deps.runs.update(runId, { status: "running", completedAt: null, error: null, summary: { ...summary } });
+    claimed = await deps.runs.claim(runId, "recalculation_failed", { status: "running", completedAt: null, error: null, summary: { ...summary } });
   } catch (error) {
     if (isConflict(error)) throw alreadyRunning();
     throw error;
   }
+  if (!claimed) throw nothing();
   const done = tracked(runId, summary, deps, async () => recalculateInto(summary, recalculationScope(await deps.runs.changesOf(runId)), actorId, deps));
   return { runId, done };
 }
@@ -193,6 +209,12 @@ export async function listChanges(runId: string, filter: { table?: string | null
     prisma.syncChange.count({ where }),
   ]);
   return { data, total, page: filter.page, pageSize: filter.pageSize, totalPages: Math.ceil(total / filter.pageSize) };
+}
+
+/** The run a command-line confirmation refers to: the latest update, when it is still waiting. */
+export async function pendingConfirmationId() {
+  const latest = await prisma.syncRun.findFirst({ where: { mode: "apply" }, orderBy: { startedAt: "desc" }, select: { id: true, status: true } });
+  return latest?.status === "needs_confirmation" ? latest.id : null;
 }
 
 export const listClasses = () => prisma.syncClass.findMany({ orderBy: { classCode: "asc" }, select: { classCode: true, isActive: true } });

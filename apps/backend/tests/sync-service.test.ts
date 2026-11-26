@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { recalculate, recalculationScope, termsToRecalculate, type RecalculationSteps } from "../lib/sync/recalculate";
+import { latestPerScope, recalculate, recalculationScope, termsToRecalculate, type RecalculationSteps } from "../lib/sync/recalculate";
 import { markStaleRuns, parseSyncClasses, retryRecalculation, startSync, type SyncDeps, type SyncRunRow } from "../lib/sync/sync-service";
 import { historyRows } from "../lib/sync/apply";
 import type { Change } from "../lib/sync/diff";
@@ -8,11 +8,12 @@ import type { SyncPlan } from "../lib/sync/plan-sync";
 import type { SourceData } from "../lib/sync/source-fetch";
 
 const change = (table: Change["table"], key: string, after: Record<string, unknown> = {}): Change => ({ table, key, action: "update", id: "x", before: {}, after });
-const plan = (changes: Change[], over: Partial<SyncPlan> = {}) => ({ changes, counts: {}, shrinking: [], emptiedClasses: [], ...over }) as unknown as SyncPlan;
+const plan = (changes: Change[], over: Partial<SyncPlan> = {}) => ({ changes, counts: {}, shrinking: [], emptiedClasses: [], emptied: [], ...over }) as unknown as SyncPlan;
 
 function harness(options: { plan?: SyncPlan; fetchError?: Error; stepsOk?: boolean; hold?: Promise<void> } = {}) {
   const runs: SyncRunRow[] = [];
   const calls = { apply: 0, record: 0, recalculate: 0 };
+  const recorded = new Map<string, Change[]>();
   const deps: SyncDeps = {
     runs: {
       create: async data => {
@@ -23,13 +24,21 @@ function harness(options: { plan?: SyncPlan; fetchError?: Error; stepsOk?: boole
       },
       update: async (id, data) => { Object.assign(runs.find(run => run.id === id)!, data); },
       running: async () => runs.filter(run => run.status === "running"),
-      get: async id => runs.find(run => run.id === id) ?? null,
-      changesOf: async () => [change("studentTermSummaries", "k", { academicTermId: "2025-2026|HK02" })],
+      claim: async (id, from, data) => {
+        const row = runs.find(run => run.id === id && run.status === from);
+        if (!row) return false;
+        if (runs.some(run => run !== row && run.status === "running")) throw Object.assign(new Error("unique"), { code: "P2002" });
+        Object.assign(row, data);
+        return true;
+      },
+      // A copy, as a database read is: a later write must not change what was already read.
+      get: async id => { const row = runs.find(run => run.id === id); return row ? { ...row } : null; },
+      changesOf: async id => recorded.get(id) ?? [change("studentTermSummaries", "k", { academicTermId: "2025-2026|HK02" })],
     },
     fetch: async () => { await options.hold; if (options.fetchError) throw options.fetchError; return {} as SourceData; },
     plan: async () => options.plan ?? plan([change("students", "A")]),
     apply: async () => { calls.apply++; },
-    recordChanges: async () => { calls.record++; },
+    recordChanges: async (stored, id) => { calls.record++; recorded.set(id, stored.changes); },
     recalculate: async () => { calls.recalculate++; return [{ step: "warnings", ok: options.stepsOk !== false }]; },
   };
   return { deps, runs, calls };
@@ -56,13 +65,32 @@ test("the progress of a running update can be read at once", async () => {
   await started.done;
 });
 
-test("a shrinking table or an emptied class waits for confirmation", async () => {
-  for (const waiting of [{ shrinking: [{ table: "students", before: 10, after: 5 }] }, { emptiedClasses: ["ITK49A"] }] as Partial<SyncPlan>[]) {
-    const { deps, runs, calls } = harness({ plan: plan([change("students", "A")], waiting) });
-    await run(deps, { actorId: null, mode: "apply" });
+test("a shrinking table, an emptied class or an emptied owner waits for confirmation", async () => {
+  for (const waiting of [{ shrinking: [{ table: "students", before: 10, after: 5 }] }, { emptiedClasses: ["ITK49A"] },
+    { emptied: [{ table: "studentCourseOfferings", owners: 1 }] }] as Partial<SyncPlan>[]) {
+    const { deps, runs, calls } = harness({ plan: plan([{ ...change("students", "A"), action: "remove" }], waiting) });
+    const first = await run(deps, { actorId: null, mode: "apply" });
     assert.deepEqual([runs[0].status, calls.apply, calls.record], ["needs_confirmation", 0, 1]);
-    await run(deps, { actorId: null, mode: "apply", confirmShrink: true });
+    await run(deps, { actorId: null, mode: "apply", confirmRunId: first });
     assert.deepEqual([runs[1].status, calls.apply], ["completed", 1]);
+  }
+});
+
+test("a confirmation covers only the removals that were shown", async () => {
+  const gone = (key: string): Change => ({ ...change("students", key), action: "remove" });
+  const waiting = { emptiedClasses: ["ITK49A"] } as Partial<SyncPlan>;
+  const { deps, runs, calls } = harness({ plan: plan([gone("A"), gone("B")], waiting) });
+  const first = await run(deps, { actorId: null, mode: "apply" });
+  // The source changed between the two reads: one more row would be removed.
+  deps.plan = async () => plan([gone("A"), gone("B"), gone("C")], waiting);
+  const second = await run(deps, { actorId: null, mode: "apply", confirmRunId: first });
+  assert.deepEqual([runs[1].status, calls.apply, (runs[1].summary as { unconfirmedRemovals: number }).unconfirmedRemovals], ["needs_confirmation", 0, 1]);
+  // Fewer removals than shown are covered.
+  deps.plan = async () => plan([gone("C")], waiting);
+  await run(deps, { actorId: null, mode: "apply", confirmRunId: second });
+  assert.deepEqual([runs[2].status, calls.apply], ["completed", 1]);
+  for (const confirmRunId of ["unknown", runs[2].id]) {
+    await assert.rejects(startSync({ actorId: null, mode: "apply", confirmRunId }, deps), (error: { code?: string }) => error.code === "SYNC_NOTHING_TO_CONFIRM");
   }
 });
 
@@ -157,4 +185,19 @@ test("a decision also reaches the term before the one it is recorded in; roster 
   assert.deepEqual(roster.terms, []);
   assert.deepEqual(termsToRecalculate(roster.terms, earlier), ["2025-2026|HK02"]);
   assert.deepEqual(recalculationScope([]), { terms: [], any: false });
+});
+
+test("two retries at the same moment recalculate once", async () => {
+  const failing = harness({ stepsOk: false });
+  const id = await run(failing.deps, { actorId: null, mode: "apply" });
+  const results = await Promise.allSettled([retryRecalculation(id, null, failing.deps), retryRecalculation(id, null, failing.deps)]);
+  assert.deepEqual(results.map(item => item.status).sort(), ["fulfilled", "rejected"]);
+  for (const item of results) if (item.status === "fulfilled") await item.value.done;
+  assert.equal(failing.calls.recalculate, 2, "once for the update and once for the single retry");
+});
+
+test("each graduation scope keeps its own latest evaluation", () => {
+  const row = (id: string, targetType: string, specialization: string | null) => ({ id, cohortId: "K47", trainingProgramId: "P", targetType, specialization });
+  const rows = [row("new-final", "final_year", null), row("overdue", "overdue", null), row("branch", "final_year", "PM"), row("old-final", "final_year", null)];
+  assert.deepEqual(latestPerScope(rows).map(item => item.id).sort(), ["branch", "new-final", "overdue"]);
 });

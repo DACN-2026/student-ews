@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
 import {
-  changedFields, countsSummary, DATA_UPDATED_EVENT, formatSyncTime, RECALCULATION_STEP_LABELS, shrinkMessage, syncStatusLabel,
+  changedFields, countsSummary, DATA_UPDATED_EVENT, emptiedMessage, formatSyncTime, RECALCULATION_STEP_LABELS, shrinkMessage, syncStatusLabel,
   SYNC_ACTION_LABELS, tableLabel, type SyncChange, type SyncClass, type SyncMode, type SyncRun, type SyncStatus,
 } from "@/lib/data-sync";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -167,7 +167,7 @@ export default function DataSyncPanel() {
     } catch (failure) { setError(message(failure)); }
     finally { setStarting(false); setConfirming(null); refresh(); }
   }
-  const start = (mode: SyncMode, confirmShrink = false) => send("/api/v1/sync/runs", json({ mode, confirmShrink }));
+  const start = (mode: SyncMode, confirmRunId?: string) => send("/api/v1/sync/runs", json({ mode, confirmRunId }));
 
   const running = runs?.find(run => run.status === "running");
   const latest = runs?.[0];
@@ -190,9 +190,11 @@ export default function DataSyncPanel() {
       <p className="text-xs leading-5 text-slate-500">“Kiểm tra thay đổi” chỉ liệt kê khác biệt, không ghi dữ liệu. Một lượt thường mất vài phút; có thể rời trang trong lúc chạy.</p>
       {running && <p role="status" className="rounded-lg bg-sky-50 px-3 py-3 text-sm text-sky-900">{running.mode === "preview" ? "Đang kiểm tra thay đổi" : "Đang cập nhật dữ liệu"}… {running.summary.applied ? "Đã ghi dữ liệu, đang tính lại kết quả." : running.summary.progress || ""}</p>}
       {latest?.status === "needs_confirmation" && <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-        <p className="font-semibold">Chưa ghi gì: nguồn trả ít dữ liệu hơn đáng kể.</p>
+        <p className="font-semibold">Chưa ghi gì: nguồn trả thiếu dữ liệu so với hệ thống.</p>
+        {Boolean(latest.summary.unconfirmedRemovals) && <p>Nguồn đã đổi so với lần bạn xem: thêm {latest.summary.unconfirmedRemovals} dòng sẽ bị gỡ. Hãy xem lại trước khi xác nhận.</p>}
         {Boolean(latest.summary.shrinking?.length) && <p>{shrinkMessage(latest.summary.shrinking!)}</p>}
         {Boolean(latest.summary.emptiedClasses?.length) && <p>Lớp nguồn không còn trả sinh viên: {latest.summary.emptiedClasses!.join(", ")}</p>}
+        {Boolean(latest.summary.emptied?.length) && <p>Mất toàn bộ dữ liệu của một số đối tượng — {emptiedMessage(latest.summary.emptied!)}</p>}
         <p>Xem các dòng sẽ bị gỡ ở phần thay đổi bên dưới trước khi xác nhận.</p>
         <button type="button" className={primaryButton} disabled={busy} onClick={() => setConfirming(latest)}>Xác nhận cập nhật</button>
       </div>}
@@ -225,10 +227,11 @@ export default function DataSyncPanel() {
 
     <ClassList disabled={Boolean(running)} />
 
-    <ConfirmDialog isOpen={Boolean(confirming)} onClose={() => setConfirming(null)} onConfirm={() => start("apply", true)} loading={starting} isDangerous
+    <ConfirmDialog isOpen={Boolean(confirming)} onClose={() => setConfirming(null)} onConfirm={() => confirming && start("apply", confirming.id)} loading={starting} isDangerous
       title="Xác nhận cập nhật dữ liệu" confirmText="Cập nhật"
-      message={<><p>Hệ thống sẽ lấy lại dữ liệu từ nguồn và gỡ các dòng không còn ở nguồn.</p>
+      message={<><p>Hệ thống sẽ lấy lại dữ liệu từ nguồn và gỡ các dòng không còn ở nguồn. Nếu lúc đó có thêm dòng bị gỡ ngoài danh sách bạn đã xem, hệ thống dừng và hỏi lại.</p>
         {confirming?.summary.shrinking?.length ? <p className="mt-2">{shrinkMessage(confirming.summary.shrinking)}</p> : null}
-        {confirming?.summary.emptiedClasses?.length ? <p className="mt-2">Lớp không còn sinh viên: {confirming.summary.emptiedClasses.join(", ")}</p> : null}</>} />
+        {confirming?.summary.emptiedClasses?.length ? <p className="mt-2">Lớp không còn sinh viên: {confirming.summary.emptiedClasses.join(", ")}</p> : null}
+        {confirming?.summary.emptied?.length ? <p className="mt-2">{emptiedMessage(confirming.summary.emptied)}</p> : null}</>} />
   </div>;
 }

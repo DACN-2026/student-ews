@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Prisma } from "@prisma/client";
-import { diffTable, emptiedClasses, shrinkingTables } from "../lib/sync/diff";
-import type { SyncTable } from "../lib/sync/dataset";
+import { diffTable, emptiedClasses, emptiedOwners, shrinkingTables } from "../lib/sync/diff";
+import { TABLE_ORDER, type SyncTable } from "../lib/sync/dataset";
 
 const row = (key: string, data: object, refs: Record<string, [SyncTable, string]> = {}) => ({ key, data: { ...data } as Record<string, unknown>, refs });
 const old = (key: string, data: object, deletedAt: Date | null = null) => ({ id: `id-${key}`, key, data: { ...data } as Record<string, unknown>, deletedAt });
@@ -57,4 +57,26 @@ test("a table shrinking below 95% needs confirmation", () => {
 test("a class that comes back empty needs confirmation even when the table barely shrinks", () => {
   assert.deepEqual(emptiedClasses([old("A", { sClassStudentId: "L1" }), old("B", { sClassStudentId: "L2" }), old("C", { sClassStudentId: "L3" }, new Date())],
     [row("A", { sClassStudentId: "L1" })]), ["L2"]);
+});
+
+const empty = <T>() => Object.fromEntries(TABLE_ORDER.map(table => [table, [] as T[]])) as unknown as Record<SyncTable, T[]>;
+
+test("one student's or one class's rows coming back empty needs confirmation though no table barely moves", () => {
+  const existing = empty<ReturnType<typeof old>>(), incoming = empty<ReturnType<typeof row>>();
+  incoming.students = [row("A", { sClassStudentId: "L1" }), row("B", { sClassStudentId: "L1" })];
+  existing.studentCourseOfferings = [old("A|2025-2026|HK01|C1|U|", {}), old("A|2025-2026|HK02|C1|U|", {}), old("B|2025-2026|HK01|C1|U|", {}), old("GONE|2025-2026|HK01|C1|U|", {})];
+  existing.studentDecisions = [old("A|1", {}), old("B|2", {}), old("B|3", {}, new Date())];
+  existing.studentFeePolicies = [old("A|7", {})];
+  existing.studentConductRecords = [old("A|2025-2026|HK01", { sClassStudentId: "L1", academicTermId: "2025-2026|HK01" })];
+  // A lost one term of study, B lost every decision, the class lost a term of conduct scores.
+  incoming.studentCourseOfferings = [row("A|2025-2026|HK01|C1|U|", {}), row("B|2025-2026|HK01|C2|U|", {})];
+  incoming.studentDecisions = [row("A|1", {})];
+  incoming.studentFeePolicies = [row("A|8", {})];
+  assert.deepEqual(emptiedOwners(existing, incoming), [
+    { table: "studentCourseOfferings", owners: 1 }, { table: "studentConductRecords", owners: 1 }, { table: "studentDecisions", owners: 1 },
+  ]);
+  incoming.studentCourseOfferings.push(row("A|2025-2026|HK02|C9|U|", {}));
+  incoming.studentDecisions.push(row("B|9", {}));
+  incoming.studentConductRecords = [row("B|2025-2026|HK01", { sClassStudentId: "L1" }, { academicTermId: ["academicTerms", "2025-2026|HK01"] })];
+  assert.deepEqual(emptiedOwners(existing, incoming), []);
 });

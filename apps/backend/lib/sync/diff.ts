@@ -1,4 +1,4 @@
-import type { SourceRow, SyncTable } from "./dataset";
+import type { SourceDataset, SourceRow, SyncTable } from "./dataset";
 import { TABLE_RULES } from "./table-rules";
 
 export type ExistingRow = { id: string; key: string; data: Record<string, unknown>; deletedAt: Date | null };
@@ -95,4 +95,31 @@ export function emptiedClasses(existing: ExistingRow[], incoming: SourceRow[]) {
   const answered = new Set(incoming.map(row => row.data.sClassStudentId));
   return [...new Set(existing.filter(row => !row.deletedAt).map(row => row.data.sClassStudentId))]
     .filter((code): code is string => typeof code === "string" && !answered.has(code)).sort();
+}
+
+const byStudent = (key: string) => key.split("|")[0];
+/** Rows the source answers for one owner at a time: a student, a student's term of study, a class's term of conduct. */
+const OWNED: Array<{ table: SyncTable; owner(key: string, data: Record<string, unknown>): string; asked: "students" | "classes" }> = [
+  { table: "studentCourseOfferings", owner: key => key.split("|").slice(0, 3).join("|"), asked: "students" },
+  { table: "studentConductRecords", owner: (key, data) => `${data.sClassStudentId}|${data.academicTermId}`, asked: "classes" },
+  { table: "studentDecisions", owner: byStudent, asked: "students" },
+  { table: "studentFeePolicies", owner: byStudent, asked: "students" },
+];
+
+/**
+ * Owners that held rows and now get none, although the source still lists them. One empty answer
+ * hardly moves a table, so neither the 95% rule nor the emptied classes would notice it.
+ */
+export function emptiedOwners(existing: Record<SyncTable, ExistingRow[]>, incoming: SourceDataset) {
+  const asked = {
+    students: new Set(incoming.students.map(row => row.key)),
+    classes: new Set(incoming.students.map(row => String(row.data.sClassStudentId))),
+  };
+  return OWNED.flatMap(({ table, owner, asked: by }) => {
+    const ownerOfIncoming = (row: SourceRow) => owner(row.key, { ...row.data, ...Object.fromEntries(Object.entries(row.refs).map(([field, [, key]]) => [field, key])) });
+    const answered = new Set(incoming[table].map(ownerOfIncoming));
+    const gone = new Set(existing[table].filter(row => !row.deletedAt).map(row => owner(row.key, row.data))
+      .filter(name => !answered.has(name) && asked[by].has(name.split("|")[0])));
+    return gone.size ? [{ table, owners: gone.size }] : [];
+  });
 }
