@@ -13,7 +13,7 @@ export default function SettingsPage() {
   if (!can("academic_warning.policy.manage")) return <DataSyncPanel />;
   return <>
     <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-      <Tabs tabs={[{ id: "data", label: "Cập nhật dữ liệu" }, { id: "warning", label: "Cấu hình cảnh báo" }]} activeTab={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: "data", label: "Dữ liệu từ nguồn" }, { id: "warning", label: "Cấu hình cảnh báo" }]} activeTab={tab} onChange={setTab} />
     </div>
     {/* Both stay mounted so unsaved thresholds survive a look at the other tab. */}
     <div hidden={tab !== "data"}><DataSyncPanel /></div>
