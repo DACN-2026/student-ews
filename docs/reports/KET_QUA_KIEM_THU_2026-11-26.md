@@ -1,0 +1,142 @@
+# Kết quả kiểm thử SEWS — 26/11/2026
+
+Theo [kế hoạch đã duyệt](../KE_HOACH_KIEM_THU_UI_UX_DU_LIEU_2026-11-26.md), phương án B. Chỉ kiểm thử, **không sửa mã**.
+
+## 1. Kết luận
+
+| Câu hỏi | Trả lời |
+|---|---|
+| Xử lý đúng chưa? | Bộ tính cảnh báo (phần đã đối chiếu) và phân quyền đúng. Một số **màn hình trình bày sai** kết quả của bộ tính. |
+| Dữ liệu đúng chưa? | CSDL không phát hiện mất, trùng hay sai khoảng giá trị. Lỗi nằm ở **cách Tổng quan, CTĐT và Can thiệp lấy và hiển thị** dữ liệu. |
+| Có lỗi UI/UX không? | Có. **7 lỗi P1, 12 lỗi P2, 10 nhóm P3.** Không phát hiện lỗi P0. |
+
+Hệ thống **chưa nên nghiệm thu** khi các lỗi P1 còn mở.
+
+## 2. Phạm vi và môi trường
+
+- Mã: bản sao thư mục chính (HEAD `b62d37c` và thay đổi chưa commit). Đối chiếu 451 tệp sau kiểm thử: thư mục chính không đổi.
+- **CSDL A:** bản sao `cntt-portal`, là **dữ liệu giả lập theo dữ liệu Trường**, dùng kiểm dữ liệu và API. CSDL gốc chỉ được đọc; kiểm lại: 625 sinh viên, không có tài khoản thử.
+- **CSDL B:** bộ `TEST-*` (373 sinh viên), dùng kiểm quyền và giao diện.
+- Giao diện: Chromium (khung trình duyệt của ứng dụng và Playwright), 1440 / 768 / 375 px.
+- Ghi chú nguồn bằng chứng: **A** = CSDL A, **B** = giao diện/API trên CSDL B, **M** = đọc mã.
+
+## 3. Những gì đạt
+
+| Tầng | Kết quả |
+|---|---|
+| Tự động | Backend 436 test (435 đạt, 1 bỏ qua), frontend 60/60. Typecheck đạt. Lint 0 lỗi (16 cảnh báo). Build production hai ứng dụng đạt. Smoke test có đăng nhập và xuất tệp đạt. |
+| Dữ liệu (A) | Khớp mốc 18/10: 625 hồ sơ, 31.141 lượt học và bản ghi điểm, 912 quyết định, 41 miễn giảm, 9.375 rèn luyện. Không có bản ghi mồ côi/trùng định danh, điểm/GPA ngoài thang, lỗi mã hoá tên. Cờ đạt khớp dữ liệu nguồn. Điểm D không đạt chỉ gặp ở GDTC/GDQP. |
+| Cảnh báo (A) | Tính lại độc lập cho 623 kết quả đã lưu, kỳ HK02 2025–2026: GPA kỳ, GPA tích lũy, ngưỡng theo trình độ, tỷ lệ tín chỉ không đạt và mức phân loại **đều khớp**. |
+| Tốt nghiệp (A) | GPA khớp nguồn 624/624; tổng tín chỉ bằng bắt buộc cộng tự chọn; không có hồ sơ "chưa đủ" mà mọi chỉ tiêu đều đạt. |
+| Tiến độ, kế hoạch (A) | 300 đáp ứng / 322 chậm; chênh lệch tín chỉ tính đúng. 12 kế hoạch 2026–2027 khớp bảng đã trích từ PDF ở rà soát 06/10. |
+| Phân quyền (B) | Gọi 89 endpoint đọc: không thấy lộ dữ liệu ngoài lớp, kể cả số tổng (một số trả 404 với mọi vai trò do bộ thử thiếu bản ghi). Thử 87 thao tác ghi với vai trò trái quyền: không lệnh nào ghi được, bảng nghiệp vụ không đổi. Hai API "xem trước" cho phép vai trò chỉ xem vì không ghi dữ liệu. |
+| Phiên (B) | Đăng xuất, khoá tài khoản, làm mới phiên, chặn khác nguồn, giới hạn sau 5 lần sai, quay lại đúng trang sau đăng nhập: đạt. |
+| Giao diện (B) | Trang không tràn ngang cả trang ở 3 kích thước; bảng và thẻ rộng cuộn được; vòng focus có ở các điểm đã duyệt bàn phím; ghi nhận can thiệp lưu đúng và đổi trạng thái; cấu hình chặn giá trị sai và cảnh báo khi rời trang. |
+| Tốc độ (A, máy cục bộ) | API trung vị 5–340 ms; Tổng quan lượt đầu khoảng 1,2 giây. Chưa có ngưỡng nghiệm thu. |
+
+## 4. Lỗi P1 — cần sửa trước
+
+### E01. Không chọn được đợt khi "Chạy đánh giá đợt mới" (Dự kiến tốt nghiệp) — B, M
+
+- **Tái hiện:** Dự kiến tốt nghiệp → "Chạy đánh giá đợt mới".
+- **Thực tế:** Khóa và CTĐT hiện toàn `-`, năm học để trống, học kỳ hiện `undefined - undefined`.
+- **Nguyên nhân:** `graduation-forecast/page.tsx:1173,1191,1213,1230` đọc `sCohortCode`, `sProgramCode`, `sYearCode`, `sTermCode`; API trả `cohortCode`, `programCode`, `yearCode`, `termCode` (đã đối chiếu cả A).
+- ![Hộp thoại](evidence-qa-20261126/x-grad-run.jpg)
+
+### E02. Thẻ "Dự kiến tốt nghiệp" lấy số tiến độ thay thế — A, M
+
+- **Tái hiện:** Tổng quan → chọn 2025–2026 / HK02.
+- **Thực tế:** mặc định hiện 76/104 (khóa tốt nghiệp); chọn đúng kỳ đó bằng bộ lọc hiện **294/622**, chính là số tiến độ. HK01 2023–2024 hiện 202/272; HK02 2026–2027 hiện 0/622.
+- **Nguyên nhân:** `lib/services/dashboard.ts` — kỳ không có đợt xét tốt nghiệp thì nhánh dự phòng gán `scheduleAll` (tiến độ). Nhánh này đã có ở bản commit.
+- **Mong đợi:** báo "chưa có đợt xét cho kỳ này".
+
+### E03. Kỳ chưa đánh giá hiện "0 cảnh báo" — A, B
+
+- **Tái hiện:** Tổng quan → chọn 2026–2027.
+- **Thực tế:** "CẢNH BÁO HỌC TẬP **0** · 0 Đỏ · 0 Vàng" trong khi 622 sinh viên **chưa được đánh giá** (API trả `evaluatedStudents=0`).
+- **Mong đợi:** "Chưa đánh giá", không phải 0.
+- ![Kỳ hiện tại](evidence-qa-20261126/e-dash-current.jpg)
+
+### E04. Có chức năng thêm, sửa, xoá, nhập sinh viên trái thiết kế — B, M
+
+- Bạn xác nhận ngày 26/11: hệ thống chỉ cập nhật theo dữ liệu Trường, **không có chức năng thêm sinh viên**.
+- **Thực tế:** trang Sinh viên có "Thêm sinh viên", "Import JSON", nút sửa và xoá; API `POST/PATCH/DELETE /students` và `/students/import` vẫn nhận. Lượt thử trước khi có xác nhận này đã tạo và xoá mềm được một hồ sơ trong CSDL B.
+- **Hướng sửa:** bỏ nút và chặn các API ghi tương ứng; giữ đường đồng bộ.
+- **Cần bạn xác nhận phạm vi:** trang Đào tạo cũng cho thêm/xoá năm học, học kỳ, học phần, khóa, lớp, học phần CTĐT; hồ sơ sinh viên có "Gán chính sách mới"; API còn nhập điểm, quyết định, học phí.
+
+### E05. Hồ sơ can thiệp còn mở bị biến mất — A, B, M
+
+- **Thực tế:** CSDL A có **85 hồ sơ trạng thái mở** nhưng mức mới nhất là Bình thường. Danh sách "Cần can thiệp" chỉ lấy mức cảnh báo, "Lịch sử" chỉ lấy hồ sơ đã hoàn tất, hồ sơ sinh viên ghi "Chưa có hồ sơ can thiệp để cập nhật". Cố vấn không có đường mở để đóng.
+- **Tái hiện trên B:** đổi mức của một hồ sơ mở thành Bình thường → mất khỏi cả ba nơi.
+- **Vị trí:** `lib/services/intervention-cases.ts:512-526`.
+- **Cần quy tắc nghiệp vụ:** tự đóng kèm lý do, hoặc hiện ở một nhóm riêng.
+- ![Hồ sơ sinh viên](evidence-qa-20261126/x-normalcase.jpg)
+
+### E06. Chi tiết CTĐT hiển thị sai loại môn và tự điền giờ học — A, B, M
+
+- **Thực tế:** 4 dòng ở `CQ22CT-PM` và `CQ25CT` lưu `mandatory`/`elective`: giao diện in nguyên chữ tiếng Anh, **đếm môn bắt buộc này thành tự chọn** và bộ lọc "Bắt buộc" bỏ sót. 125/593 dòng không có giờ lý thuyết nhưng hiện **"45h"**.
+- **Vị trí:** `academics/training-programs/[id]/page.tsx:290-297` và ô `theoryHours ?? 45`.
+- Bộ tính tiến độ nhận đúng cả hai cách viết; lỗi ở hiển thị. Trên B tái hiện bằng cách đổi 2 dòng thử.
+- ![Chi tiết CTĐT](evidence-qa-20261126/x-program-raw.jpg)
+
+### E29. Quyết định cảnh báo không được đánh dấu, chuỗi liên tiếp hiện 0 — A, M (bổ sung sau đợt đối chiếu quy chế)
+
+- Dữ liệu có 171 quyết định "Cảnh báo học vụ" (110 sinh viên) ở `FullText`, nhưng lệnh nạp chỉ tìm trong `DecisionName` và `Reason` nên cờ luôn `false`.
+- 30 sinh viên đang theo dõi có quyết định ở hai kỳ liên tiếp gần nhất đã ban hành, hệ thống hiện chuỗi 0.
+- Chi tiết ở mục 3.1a của [bản đối chiếu quy chế](../PHAN_TICH_QUY_CHE_VA_DE_XUAT_SUA_2026-11-26.md).
+## 5. Lỗi P2
+
+| Mã | Vấn đề | Chi tiết | Nguồn |
+|---|---|---|---|
+| E07 | Lỗi tải bị hiện thành số 0 hoặc rỗng | Phân quyền báo **0 tài khoản, "Tất cả tài khoản sẵn sàng"**, không báo lỗi ([ảnh](evidence-qa-20261126/f-500-rbac.jpg)). Tiến độ hiện 0 và "không có sinh viên", kẹt "Đang tải thống kê", không có nút thử lại. Tổng quan hiện 0 sinh viên, 0 cảnh báo dưới banner lỗi. Quản trị thấy bộ lọc khoá "Lớp phụ trách" khi tải lớp lỗi. | B |
+| E08 | Cùng một kỳ, hai bộ số | Mặc định và chọn đúng HK02 2025–2026: 366/206/28,1% so với 365/207/30,3% ([1](evidence-qa-20261126/e-dash-default.jpg), [2](evidence-qa-20261126/e-dash-explicit.jpg)). | B, A |
+| E09 | Mẫu số kỳ cũ gồm cả người chưa nhập học | HK02 2023–2024: cảnh báo 135/**623** trong khi chỉ 272 được đánh giá; rèn luyện cũng tính người chưa vào là "chờ". | A |
+| E10 | Tổng quan và Tiến độ khác số, khác tên | 294 (đến hết HK02 2025–2026) so với 300 (trước HK01 2026–2027). Khác mốc là có chủ đích, nhưng dùng ba tên "Đúng hạn / Đúng tiến độ / Đáp ứng yêu cầu đến mốc". | A, B |
+| E11 | Nhóm đợt tốt nghiệp mâu thuẫn | Nhóm mặc định báo "Chưa có đợt đánh giá" nhưng ngay dưới hiện chi tiết đợt của nhóm khác. | B |
+| E12 | "Kiểm tra trước" báo hợp lệ khi 0 sinh viên | "Dữ liệu hợp lệ, có thể chạy", 0 sinh viên, 0 kế hoạch, kèm mã quy tắc tiếng Anh (quan sát với lựa chọn mặc định của E01). | B |
+| E13 | Cố vấn chưa được phân công không được giải thích | Màn hình rỗng, tiêu đề cụt "• Lớp"; Tốt nghiệp bảo bấm nút mà tài khoản không có. | B |
+| E14 | Breadcrumb dẫn tới 404 | Chi tiết CTĐT → "Chương trình đào tạo" → `/academics/training-programs` không tồn tại. | B |
+| E15 | Mất bộ lọc và trang | Vào hồ sơ rồi quay lại, hoặc tải lại: bộ lọc về mặc định. | B |
+| E16 | Tệp xuất chứa mã nội bộ | Cột "Nguyên nhân" trong Excel/PDF là `TRAINING_PROGRESS_DEFICIT_RED`…; Excel tốt nghiệp có `NOT_PASSED`. Số dòng và số tổng khớp. | A, B |
+| E17 | Còn tiếng Anh và thuật ngữ kỹ thuật | `Invalid credentials or inactive account`, `Too many failed login attempts`, `Failed to fetch`, `Internal server error`, trang 404 mặc định, "điểm **lastScore**". | B |
+| E18 | Khó đọc, thiếu nhãn | Chữ xanh chủ đạo trên trắng và chữ trắng trên nút xanh chỉ đạt khoảng **1,9–2,0:1** (chuẩn 4,5:1). Ô lọc ở Tổng quan, Sinh viên, Tiến độ, Tốt nghiệp không gắn nhãn; nhiều chữ dưới 12 px. | B |
+
+## 6. Lỗi P3
+
+| Mã | Vấn đề |
+|---|---|
+| E19 | Ngày sinh hiện dạng `2003-01-01`. |
+| E20 | Bộ lọc lớp ở Cảnh báo bị trùng (CSDL A: `ITK46A` hai lần). |
+| E21 | Cố vấn thấy thoáng nhãn "Quản trị viên / Quản trị hệ thống" khi trang đang tải. |
+| E22 | Vai trò thử chỉ xem bị gọi là "Giáo vụ Khoa", thấy "Dashboard Quản trị Hệ thống". |
+| E23 | Breadcrumb "Báo cáo" khác menu "Cảnh báo học tập"; 1 sinh viên hiện "0%"; xuất danh sách sinh viên chỉ có JSON. |
+| E24 | Thông báo lỗi chưa đúng: lỗi 500 lại bảo "kiểm tra quyền"; thẻ Rèn luyện lỗi tải vẫn ghi "chưa có dữ liệu"; xác nhận đóng biểu mẫu ghi "Rời trang". |
+| E25 | Trang 403 Phân quyền vẫn gọi 4 API bị từ chối và hiện "Mã lỗi: 403 Forbidden". |
+| E26 | Trợ năng: menu di động không đóng bằng Escape, liên kết ẩn vẫn nhận focus; thẻ không có vai trò `tab`; tiêu đề cột thiếu `scope`; mọi trang cùng tiêu đề tab trình duyệt, hai `h1`. |
+| E27 | Nhãn lớp dài chồng nhau ở biểu đồ tiến độ (tên lớp thử); ở 375 px ô chọn lớp của Tổng quan lấn khỏi khung. |
+| E28 | Phiên: bật lại tài khoản thì token cũ dùng lại được đến khi hết hạn; dùng lại refresh token cũ bị từ chối nhưng phiên mới không bị thu hồi; vài API kiểm dữ liệu trước khi kiểm quyền. |
+
+## 7. Điểm cần bạn biết (chưa tính là lỗi)
+
+- CSDL A: 410/411 hồ sơ can thiệp mở chưa được phân công; 1 hồ sơ mở thuộc sinh viên đã rời lớp.
+- Hồ sơ khoá API công khai (AT01 của báo cáo 03/11) chưa được kiểm lại, coi như còn mở.
+
+## 8. Chưa kiểm hoặc kiểm một phần
+
+- Nợ tích lũy chỉ kiểm tính nhất quán của ngưỡng, **chưa tính lại độc lập**; tiến độ và tốt nghiệp chưa tính lại từng môn. Không chọn tay 20 hồ sơ như kế hoạch vì đã đối chiếu cảnh báo toàn bộ.
+- Đợt hiện không có sinh viên "đủ điều kiện" nên nhánh này chưa được kiểm trên CSDL A.
+- Không chạy lại runner BI/NV của đợt 03/11 (chỉ unit test); không đọc lại PDF CTĐT.
+- Chưa bấm chạy đợt đánh giá từ giao diện; chưa lưu thay đổi ở CTĐT, kế hoạch, vai trò, cấu hình.
+- Giao diện xem trên CSDL B; lỗi chỉ thấy ở A được kiểm qua API/CSDL.
+- Chưa kiểm Firefox/Safari, trình đọc màn hình, tải đồng thời; chưa mở tệp bằng Excel.
+- Chưa xác định lỗi nào do thay đổi chưa commit, trừ E02 (có từ bản commit).
+
+## 9. Thay đổi trong môi trường thử và thứ tự sửa đề xuất
+
+Chỉ trong hai CSDL thử: tạo tài khoản `qa.admin` (A); đặt mật khẩu thử, tạo và xoá mềm `TEST-QA-1126`, thêm một hoạt động can thiệp, sửa 2 dòng CTĐT và 1 hồ sơ can thiệp để tái hiện, thêm các bản ghi xuất tệp/nhật ký (B). Máy chủ và hai CSDL thử đã dừng. Dữ liệu và kịch bản nằm ở `.codex-qa/qa-20261126` trong worktree (khoảng 2,5 GB, không đưa vào Git).
+
+1. **E01, E02, E03:** phạm vi nhỏ, sai rõ.
+2. **E04:** sau khi bạn chốt phạm vi chức năng ghi.
+3. **E05:** sau khi chốt quy tắc đóng hồ sơ.
+4. **E06, E07–E10:** số liệu và trạng thái lỗi.
+5. Các lỗi còn lại.
