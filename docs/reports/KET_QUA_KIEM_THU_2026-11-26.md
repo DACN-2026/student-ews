@@ -202,3 +202,37 @@ Sau ba sửa này đã chạy lại phép so đợt đánh giá trên bản sao 
 
 Việc người vận hành cần làm trên CSDL thật: trong thư mục gốc chạy `npm run db:deploy`, rồi build lại và khởi động lại backend và frontend.
 
+
+## 12. Kiểm lại sau đợt 1b (26/11/2026)
+
+Đã thay lệnh nạp xoá trắng bằng cập nhật theo khác biệt, có nút trên trang Cấu hình và lịch sử. Kiểm trên bản sao mới của CSDL A với nguồn giả lập tại máy; chưa gọi nguồn thật và chưa chạm CSDL thật.
+
+| Mục | Kết quả |
+|---|---|
+| Migration | Hai migration (1a, 1b) chạy sạch trên bản sao mới |
+| Xem trước | 477 thay đổi; chỉ bảng lượt cập nhật và lịch sử được ghi; giải thích từng nhóm trong [báo cáo lần đầu](dong-bo-lan-dau-2026-11-26.md) |
+| Áp dụng lần 1 | Hoàn tất trong 79 giây, bốn bước tính lại đều đạt. Không dòng nào bị đổi ở: tài khoản, phân quyền, phân công cố vấn, chính sách, quy tắc tốt nghiệp, kế hoạch đào tạo, đợt đánh giá cũ, cột tiến độ khoá, ngày và chốt điểm học kỳ |
+| Phát sinh do tính lại | 49 đợt cảnh báo (7 học kỳ), 13 đợt tiến độ, 7 đợt tốt nghiệp, 324 sự kiện phát hiện. 409 hồ sơ hỗ trợ chỉ đổi liên kết tới đợt mới và thời điểm; trạng thái, ghi chú, người phụ trách không đổi |
+| Áp dụng lần 2 | 0 thay đổi; ngoài dòng lượt cập nhật, 57 bảng còn lại không đổi |
+| Hai lượt cùng lúc | Một lượt 202, một lượt 409 `SYNC_ALREADY_RUNNING` |
+| Mất nguồn giữa chừng | Lượt "Thất bại" ở sinh viên 150/625; không dữ liệu nào đổi |
+| Khởi động lại máy chủ khi đang chạy | Trong 2 phút đầu lượt dở vẫn giữ chỗ (409), sau đó thành "Thất bại" và chạy lại được |
+| API | Chưa đăng nhập 401; mã lượt sai 400; không có 404; chế độ hoặc danh sách lớp sai 422; cố vấn gọi 403 |
+| Giao diện | [Panel](evidence-qa-20261126/dot1b-panel.jpg), [đang chạy](evidence-qa-20261126/dot1b-running.jpg), [chờ xác nhận](evidence-qa-20261126/dot1b-needs-confirmation.jpg), [thay đổi](evidence-qa-20261126/dot1b-history-changes.jpg), [điện thoại](evidence-qa-20261126/dot1b-mobile.jpg), [quyền](evidence-qa-20261126/dot1b-rbac.jpg). Tắt một lớp thì hệ thống hỏi trước khi gỡ. Cố vấn chỉ thấy dòng "Dữ liệu cập nhật lúc …", không có nút và không có mục Cấu hình |
+| Test | Backend 503 (502 đạt, 1 bỏ qua), frontend 77/77, typecheck đạt |
+
+**Cần quyết định trước khi cập nhật CSDL thật:** theo đúng nguồn thì 521 sinh viên K47–K49 mất hai học phần tốt nghiệp (18 TC) khỏi chương trình khi xét tốt nghiệp, dù tài liệu của Trường có khối này (mục 3 của báo cáo lần đầu).
+
+**Ghi nhận thêm**
+
+- Một lần máy chủ giao diện bị ngắt kết nối với máy chủ nền khi hỏi lịch sử (lỗi 500 qua bước chuyển tiếp); trang tự hỏi lại và chạy tiếp.
+- Mỗi lượt chờ xác nhận hoặc xem trước đều lưu danh sách thay đổi (tắt một lớp: 9.856 dòng); lịch sử sẽ lớn dần.
+- Các lệnh bổ sung tay (`add-graduation-courses-to-programs.cjs`, `fix-training-program-semesters.cjs`, `update-elective-credits.cjs`) ghi dữ liệu nguồn không có; lần cập nhật sau sẽ hoàn lại. Không nên chạy nữa.
+
+**Việc người vận hành cần làm trên CSDL thật, theo thứ tự**
+
+1. Sao lưu CSDL.
+2. Dừng backend. Chạy `npm install` nếu cần, `npm run db:deploy`, `npm run db:generate`, build lại và khởi động backend, frontend.
+3. Đặt `APIDOG_SOURCE_API_KEY` trong `apps/backend/.env.local`. Khoá cũ đã nằm công khai trên trang tài liệu nên đổi khoá mới.
+4. Bấm **Kiểm tra thay đổi** (hoặc `npm run db:sync`), đối chiếu với báo cáo lần đầu.
+5. Chỉ khi đã quyết mục "Cần quyết định": bấm **Cập nhật dữ liệu** rồi xác nhận. Lần này tự đặt lại cờ cảnh báo của đợt 0.
