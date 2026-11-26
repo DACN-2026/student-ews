@@ -52,7 +52,7 @@ export function humanRuleName(code?: unknown) {
     EARLY_EXAM_ABSENCE: "Vắng thi trong kỳ (VT)",
     EARLY_MISSING_TERM_DATA: "Thiếu dữ liệu kỳ xét cần ưu tiên xác minh", EARLY_NO_REGISTRATION: "Chưa ghi nhận đăng ký học phần",
     EARLY_NO_REGISTRATION_CONSECUTIVE: "Chưa ghi nhận đăng ký hai kỳ chính liên tiếp",
-    ACADEMIC_WARNING_SEQUENCE_REVIEW: "Lịch sử quyết định cảnh báo liên tiếp", ACADEMIC_REPRIEVE_FOLLOWUP: "Theo dõi sau cứu xét",
+    ACADEMIC_WARNING_SEQUENCE_REVIEW: "Chuỗi cảnh báo học tập liên tiếp", ACADEMIC_REPRIEVE_FOLLOWUP: "Theo dõi sau cứu xét",
     ACADEMIC_APPEAL_ELIGIBILITY_REVIEW: "Điều kiện đề nghị cứu xét",
     EARLY_LOW_TERM_GPA: "GPA học kỳ thấp", EARLY_LOW_CUMULATIVE_GPA: "GPA tích lũy thấp",
     EARLY_TERM_GPA_DROP: "GPA học kỳ suy giảm", EARLY_CUMULATIVE_GPA_DROP: "GPA tích lũy suy giảm",

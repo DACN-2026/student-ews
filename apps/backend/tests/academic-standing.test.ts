@@ -7,6 +7,7 @@ import { createQd600PolicyDefinition } from "../lib/services/academic-warning-po
 import { createAcademicWarningCapabilitySnapshot, createQd600StudentCapabilityData } from "../lib/services/academic-warning-capabilities";
 import { regulatoryAssessment } from "../lib/services/warning-regulatory-assessment";
 import { prisma } from "../lib/prisma";
+import { comparableStandingSources } from "../lib/services/academic-warning-evidence";
 
 const terms = ["2023-2024", "2024-2025", "2025-2026"].flatMap(year => [1, 2].map(order => ({
   id: `${year}:${order}`, academicYearId: year, academicYearCode: year, termOrder: order, isSummer: false, label: `${year}:${order}`,
@@ -206,3 +207,40 @@ test("verification requires a signed existing decision, an inclusive valid leave
     assert.equal(updates, 1); assert.equal(audits, 1);
   } finally { cleanups.reverse().forEach(cleanup => cleanup()); }
 });
+
+const streakSource = () => source({ assessmentTermId: "2025-2026:2", previousTermId: "2025-2026:1", registeredOfferings: 1, summaryPresent: true,
+  issuedWarningTermIds: ["2024-2025:2", "2025-2026:1"],
+  decisions: [decision("Cảnh báo học tập", { id: "a", termId: "2024-2025:2" }), decision("Cảnh báo học tập", { id: "b", termId: "2025-2026:1" })] });
+const streakRule = (current?: { outcome: "BREACHED" | "NOT_BREACHED" | "UNRESOLVED" }) =>
+  assessAcademicStanding(streakSource(), current).rules.find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")!;
+
+test("a run on an unissued term adds one provisional warning to the official streak", () => {
+  assert.deepEqual([streakRule({ outcome: "BREACHED" }).observedValue, streakRule({ outcome: "BREACHED" }).thresholdValue], [3, 3]);
+  assert.match(streakRule({ outcome: "BREACHED" }).explanation, /2 lần theo quyết định \+ 1 dự kiến/);
+  assert.equal(streakRule({ outcome: "NOT_BREACHED" }).isThresholdBreached, false);
+  assert.equal(assessAcademicStanding(streakSource(), { outcome: "NOT_BREACHED" }).consecutiveOfficialWarnings, 2);
+  assert.equal(streakRule().observedValue, 2, "without a finalized result the decided streak stays visible");
+});
+
+test("missing evidence leaves the streak value empty instead of zero", () => {
+  const rule = assessAcademicStanding(source({ registeredOfferings: 1, summaryPresent: true })).rules
+    .find(item => item.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")!;
+  assert.equal(rule.observedValue, null);
+  assert.equal(rule.isThresholdBreached, false);
+  assert.equal(rule.reasonCode, null, "an unknown streak alone is not a warning reason");
+});
+
+test("the article 18 evaluation feeds its own result into the streak", () => {
+  const result = evaluateQd600Article18({ policyDefinition: createQd600PolicyDefinition(),
+    capabilities: createAcademicWarningCapabilitySnapshot({ debtVerified: true }),
+    capabilityData: createQd600StudentCapabilityData({ assessmentTermId: "2025-2026:2", attempts: [], cumulativeCredits: null, isFirstMainSemester: false }),
+    termGpa4: 0.5, cumulativeGpa4: null, termKind: "MAIN", academicStandingSources: streakSource() });
+  assert.equal(result.rules.find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")?.observedValue, 3);
+});
+
+test("a saved run is not reported as changed only because issued terms were added later", () => {
+  const live = { assessmentTermId: "t", issuedWarningTermIds: ["a"] };
+  assert.deepEqual(comparableStandingSources({ assessmentTermId: "t" }, live), { assessmentTermId: "t" });
+  assert.deepEqual(comparableStandingSources({ assessmentTermId: "t", issuedWarningTermIds: [] }, live), live);
+});
+

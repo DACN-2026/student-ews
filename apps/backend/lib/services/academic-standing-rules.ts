@@ -1,5 +1,6 @@
 import type { AcademicTermLinkInput } from "../academic-terms";
 import { compareAcademicTerms } from "../academic-terms";
+import { buildWarningSequence, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
 import { classifyDecision, isRevokedDecision, normalizeDecisionText as normalized } from "../academic-decision-classifier.cjs";
 import type { Qd600RuleEvaluation } from "./academic-warning-qd600-rules";
 import type { StudentSourceQuality } from "./academic-source-quality";
@@ -23,12 +24,15 @@ export type StandingSources = {
   termResultsExpected?: boolean;
   terms: StandingTerm[]; decisions: StandingDecision[];
   sourceQuality?: StudentSourceQuality | null;
+  /** Main terms for which the School has issued warnings to anyone. */
+  issuedWarningTermIds?: string[];
 };
 export type StandingAssessment = {
   excluded: boolean; exemption: { decisionId: string; number: string; effect: StandingEffect; reason: string } | null;
   notice1270Applicable: boolean; consecutiveOfficialWarnings: number; officialWarningCount: number;
   absenceEvidence: "REGISTERED" | "CONFIRMED_ZERO" | "UNVERIFIED";
   appealStatus: "NOT_ASSESSED" | "NEEDS_REVIEW" | "NO_REGISTRATION" | "REPEATED_REPRIEVE";
+  warningSequence: WarningSequence | null;
   rules: Qd600RuleEvaluation[];
 };
 
@@ -131,7 +135,33 @@ export function resolveStudySuspensions(decisions: StandingDecision[], terms: St
   return intervals;
 }
 
-export function assessAcademicStanding(source: StandingSources): StandingAssessment {
+/** Main terms a set of decisions marks as warned, appealed or on approved leave. */
+export function studentWarningTermSets(decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
+  const official = new Set<string>(), appealed = new Set<string>(), leave = new Set<string>();
+  const mainIds = new Set(terms.filter(term => !term.isSummer).map(term => term.id));
+  const add = (target: Set<string>, id: string) => { if (mainIds.has(id)) target.add(id); };
+  for (const decision of decisions) {
+    const effect = standingDecisionEffect(decision);
+    if (!effect || Date.parse(decision.signedAt!) > now.getTime()) continue;
+    const period = standingDecisionPeriod(decision, terms, effect);
+    if (effect === "ACADEMIC_WARNING" && period.from) add(official, period.from.id);
+    if (effect === "REPRIEVE" && period.from) add(appealed, period.from.id);
+    for (const id of period.reprieveTermIds) add(appealed, id);
+    if (effect === "APPROVED_LEAVE") for (const id of period.appliesToTermIds || []) add(leave, id);
+  }
+  for (const interval of resolveStudySuspensions(decisions, terms, now)) {
+    for (const term of terms) {
+      const started = term.academicYearCode > interval.fromYear || term.academicYearCode === interval.fromYear && term.termOrder >= interval.fromTerm;
+      const returned = interval.returnYear !== null && (term.academicYearCode > interval.returnYear
+        || term.academicYearCode === interval.returnYear && term.termOrder >= interval.returnTerm!);
+      if (started && !returned) add(leave, term.id);
+    }
+  }
+  return { official, appealed, leave };
+}
+
+/** `current` is the finalized Article 18 result of the assessment term, when one exists. */
+export function assessAcademicStanding(source: StandingSources, current?: { outcome: RegulatoryOutcome }): StandingAssessment {
   const termById = new Map(source.terms.map(term => [term.id, term]));
   const assessment = termById.get(source.assessmentTermId);
   const applicable = Boolean(assessment && assessment.academicYearCode === "2024-2025" && assessment.termOrder === 2 && !assessment.isSummer
@@ -139,7 +169,7 @@ export function assessAcademicStanding(source: StandingSources): StandingAssessm
   const result: StandingAssessment = { excluded: false, exemption: null, notice1270Applicable: applicable,
     consecutiveOfficialWarnings: 0, officialWarningCount: 0, absenceEvidence: source.registeredOfferings > 0 || (source.summaryRegisteredCredits ?? 0) > 0
       ? "REGISTERED" : source.summaryPresent && source.summaryRegisteredCredits === 0 ? "CONFIRMED_ZERO" : "UNVERIFIED",
-    appealStatus: "NOT_ASSESSED", rules: [] };
+    appealStatus: "NOT_ASSESSED", warningSequence: null, rules: [] };
   if (!assessment || assessment.isSummer) return result;
   if (source.beforeAdmission || assessment.beforeAdmission) { result.excluded = true; return result; }
   // Incoming transfer is an individual admission boundary, not an exemption
@@ -214,12 +244,24 @@ export function assessAcademicStanding(source: StandingSources): StandingAssessm
   const mainTerms = source.terms.filter(term => !term.isSummer && compareAcademicTerms(term, assessment) <= 0).sort(compareAcademicTerms);
   const warnedTerms = new Set(decisions.filter(item => item.effect === "ACADEMIC_WARNING" && !item.from.isSummer).map(item => item.from.id));
   result.officialWarningCount = warnedTerms.size;
-  for (let index = mainTerms.length - 1; index >= 0 && warnedTerms.has(mainTerms[index].id); index--) result.consecutiveOfficialWarnings++;
   const sequenceLimit = applicable ? 2 : 3;
-  add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Ghi nhận ${result.consecutiveOfficialWarnings} kỳ chính liên tiếp có quyết định cảnh báo học tập. ${applicable ? "TB1270 của đợt HKII 2024–2025 nêu từ 2 kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.`, result.consecutiveOfficialWarnings, sequenceLimit, result.consecutiveOfficialWarnings >= 2, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : "QD600-DHDL-2021");
   const reprieved = new Set(decisions.flatMap(item => item.effect === "REPRIEVE" && !item.from.isSummer ? [item.from.id] : item.period.reprieveTermIds)
     .filter(id => { const term = termById.get(id); return term && !term.isSummer && compareAcademicTerms(term, assessment) <= 0; }));
-  const afterReprieve = reprieved.has(source.previousTermId || "") && result.consecutiveOfficialWarnings >= sequenceLimit;
+  const termSets = studentWarningTermSets(source.decisions, source.terms);
+  const issuedTermIds = new Set([...(source.issuedWarningTermIds || []), ...termSets.official]);
+  // Without a finalized result an undecided term cannot extend the streak; report it as of the latest decisions.
+  const lastIssued = mainTerms.filter(term => issuedTermIds.has(term.id)).at(-1);
+  const sequence = buildWarningSequence({ terms: source.terms,
+    endTermId: current || issuedTermIds.has(assessment.id) ? assessment.id : lastIssued?.id || assessment.id,
+    officialTermIds: termSets.official, issuedTermIds, leaveTermIds: termSets.leave, appealedTermIds: reprieved,
+    endTermOutcome: current?.outcome, threshold: sequenceLimit });
+  result.warningSequence = sequence;
+  result.consecutiveOfficialWarnings = sequence.official;
+  const unknown = sequence.level === 0 && sequence.insufficientTermIds.length > 0;
+  const counted = unknown && !sequence.official ? "chưa đủ căn cứ"
+    : `${sequence.official} lần theo quyết định${sequence.provisional ? " + 1 dự kiến (hệ thống tính, chưa phải quyết định)" : ""}`;
+  add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Chuỗi cảnh báo: ${counted}. ${applicable ? "TB1270 của đợt HKII 2024–2025 nêu từ 2 kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.`, unknown ? null : sequence.level, sequenceLimit, sequence.level >= 2, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : "QD600-DHDL-2021");
+  const afterReprieve = reprieved.has(source.previousTermId || "") && sequence.level >= sequenceLimit;
   if (afterReprieve) add("ACADEMIC_REPRIEVE_FOLLOWUP", "Đã có quyết định cứu xét ở kỳ chính liền trước và tiếp tục đạt mốc cần rà soát diện buộc thôi học. Cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.", 1, 1, true, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
   if (applicable) {
     result.appealStatus = result.absenceEvidence === "CONFIRMED_ZERO" && !result.exemption ? "NO_REGISTRATION"

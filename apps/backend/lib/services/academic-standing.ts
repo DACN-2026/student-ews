@@ -3,7 +3,7 @@ import { buildAcademicTermLinks } from "../academic-terms";
 import { ApiError } from "../utils/api-error";
 import { loadSourceQuality } from "./academic-source-quality";
 import { syncStudentClassDepartures } from "./student-class-departure";
-import { STANDING_EFFECTS, assessAcademicStanding, isRevokedStandingDecision, standingDecisionPeriod, type StandingDecision, type StandingSources, type StandingEffect } from "./academic-standing-rules";
+import { STANDING_EFFECTS, assessAcademicStanding, isRevokedStandingDecision, standingDecisionPeriod, studentWarningTermSets, type StandingDecision, type StandingSources, type StandingEffect } from "./academic-standing-rules";
 
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export function readStandingReview(value: unknown): StandingDecision["review"] {
@@ -40,16 +40,24 @@ export async function loadAcademicStandingSources(studentIds: string[], programC
   if (!assessment) throw new ApiError("Không tìm thấy kỳ xét học vụ.", "NOT_FOUND", 404);
   const previousTermId = buildAcademicTermLinks(timeline).get(assessmentTermId)?.previousMainTermId || null;
   const periodIds = [assessmentTermId, ...(previousTermId ? [previousTermId] : [])];
-  const [summaries, offerings, decisions] = await Promise.all([
+  const [summaries, offerings, decisions, warningDecisions] = await Promise.all([
     prisma.studentTermSummary.findMany({ where: { studentId: { in: studentIds }, sProgramCode: programCode, academicTermId: { in: periodIds } },
       select: { studentId: true, academicTermId: true, registeredCredits: true } }),
     prisma.studentCourseOffering.findMany({ where: { studentId: { in: studentIds }, sProgramCode: programCode, academicTermId: { in: periodIds } },
       // Zero-credit SHCD activity records do not establish course registration.
       select: { studentId: true, academicTermId: true, sCredits: true } }),
     prisma.studentDecision.findMany({ where: { studentId: { in: studentIds }, deletedAt: null } }),
+    // School-wide: a term counts as issued once anyone has a warning decision for it.
+    prisma.studentDecision.findMany({ where: { deletedAt: null, OR: [
+      { sFullText: { contains: "cảnh báo", mode: "insensitive" } }, { sDecisionName: { contains: "cảnh báo", mode: "insensitive" } }] } }),
   ]);
-  const types = decisions.length ? await prisma.decisionType.findMany({ where: { decisionTypeId: { in: [...new Set(decisions.map(decision => decision.decisionTypeId))] }, deletedAt: null } }) : [];
+  const typeIds = [...new Set([...decisions, ...warningDecisions].map(decision => decision.decisionTypeId))];
+  const types = typeIds.length ? await prisma.decisionType.findMany({ where: { decisionTypeId: { in: typeIds }, deletedAt: null } }) : [];
   const typeById = new Map(types.map(type => [type.decisionTypeId, type.decisionName]));
+  const standingDecision = (decision: (typeof decisions)[number]): StandingDecision => ({ id: decision.id, termId: decision.academicTermId,
+    number: decision.sDecisionNumber, signedAt: decision.sSignDate?.toISOString() || null, name: decision.sDecisionName,
+    typeName: typeById.get(decision.decisionTypeId) || "", fullText: decision.sFullText, review: readStandingReview(decision.sourcePayload) });
+  const issuedWarningTermIds = [...studentWarningTermSets(warningDecisions.map(standingDecision), timeline).official].sort();
   const qualityByStudent = await loadSourceQuality(studentIds, programCode, assessmentTermId);
   const sumByPeriod = new Map(summaries.map(summary => [`${summary.studentId}:${summary.academicTermId}`, summary]));
   const offeringCounts = new Map<string, number>();
@@ -64,9 +72,8 @@ export async function loadAcademicStandingSources(studentIds: string[], programC
       assessmentDate: assessment.endDate?.toISOString() || null, terms: timeline,
       beforeAdmission: isBeforeCohortAdmission(yearsById.get(assessment.academicYearId) || "", cohort?.sCohortName || ""),
       sourceQuality: qualityByStudent.get(studentId) || null,
-      decisions: decisions.filter(decision => decision.studentId === studentId).map(decision => ({ id: decision.id, termId: decision.academicTermId,
-        number: decision.sDecisionNumber, signedAt: decision.sSignDate?.toISOString() || null, name: decision.sDecisionName,
-        typeName: typeById.get(decision.decisionTypeId) || "", fullText: decision.sFullText, review: readStandingReview(decision.sourcePayload) })),
+      decisions: decisions.filter(decision => decision.studentId === studentId).map(standingDecision),
+      issuedWarningTermIds,
     });
   }
   return result;

@@ -11,10 +11,11 @@ import {
 import { parseEarlyWarningSettings } from "./early-warning-settings";
 import { evaluateEarlyWarningSignals, type EarlyWarningSources } from "./early-warning-signals";
 import { assessAcademicStanding, type StandingSources } from "./academic-standing-rules";
+import { regulatoryAssessment } from "./warning-regulatory-assessment";
 import type { CurriculumReviewCourse } from "./academic-debt";
 
 export const QD600_EXECUTION_PROFILE = "QD600_PARTIAL_REGULATORY" as const;
-export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v26" as const;
+export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v27" as const;
 
 export type Qd600RuleCode =
   | "EARLY_EXAM_ABSENCE"
@@ -683,7 +684,9 @@ export function evaluateQd600Article18(input: Qd600EvaluationInput): Qd600Evalua
       rule.explanation = "Theo dõi trong kỳ dùng kết quả hiện có; chưa đối chiếu học vụ QĐ600 khi điểm chưa chốt.";
     }
   }
-  if (input.termKind === "MAIN" && input.academicStandingSources) rules.push(...assessAcademicStanding(input.academicStandingSources).rules);
+  // The warning streak adds this term's own Article 18 result while the term has no decisions yet.
+  if (input.termKind === "MAIN" && input.academicStandingSources) rules.push(...assessAcademicStanding(input.academicStandingSources,
+    input.provisional ? undefined : { outcome: regulatoryAssessment(rules) }).rules);
   const coverage = regulatoryCoverage(rules);
   const legacySignalContext = [...new Set(input.legacySignalCodes || [])].map((reasonCode) => ({
     reasonCode,
