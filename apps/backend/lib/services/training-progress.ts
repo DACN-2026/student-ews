@@ -1,6 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
 import { monitoredStudentResultWhere, studentMonitoringSql } from "../student-monitoring-scope";
-import { loadProgramCurriculum } from "./program-curriculum";
+import { loadGraduationBlockRows, loadProgramCurriculum } from "./program-curriculum";
 import { loadEquivalentCourseIds } from "./course-equivalence";
 import { loadSourceCreditRecognitions } from "./source-credit-recognition";
 import { canonicalPlanCourseSnapshots } from "./plan-course-snapshot";
@@ -721,15 +721,20 @@ async function validateCompletionCoverage(programId: string, plans: CompletionPl
   return { valid: issues.length === 0, issues: [...new Set(issues)].sort() };
 }
 
+/** A program's stored curriculum rows, with the graduation courses its program requires. */
+async function loadProgramRows(trainingProgramId: string) {
+  const stored = await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId } });
+  return [...stored, ...await loadGraduationBlockRows(trainingProgramId, stored.map((item) => item.courseId))];
+}
+
 async function validatePlanForLock(planId: string) {
   const plan = await prisma.trainingProgressPlan.findUnique({ where: { id: planId } });
   if (!plan) return { valid: false, issues: ["Không tìm thấy kế hoạch đào tạo."] };
-  const [planCourses, requirements] = await Promise.all([
+  const [planCourses, programRows] = await Promise.all([
     prisma.trainingProgressPlanCourse.findMany({ where: { planId } }),
-    prisma.trainingProgramCourse.findMany({
-      where: { trainingProgramId: plan.trainingProgramId, sSemesterNo: plan.curriculumSemesterNo },
-    }),
+    loadProgramRows(plan.trainingProgramId),
   ]);
+  const requirements = programRows.filter((item) => item.sSemesterNo === plan.curriculumSemesterNo);
   const catalog = await prisma.course.findMany({
     where: { id: { in: requirements.map((item) => item.courseId) }, deletedAt: null },
   });
@@ -1075,7 +1080,7 @@ export class TrainingProgressService {
 
     const [sourceCourses, targetProgramCourses, catalog, terms, years] = await Promise.all([
       prisma.trainingProgressPlanCourse.findMany({ where: { planId: { in: sourcePlans.map((plan) => plan.id) } } }),
-      prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: data.targetTrainingProgramId } }),
+      loadProgramRows(data.targetTrainingProgramId),
       prisma.course.findMany({ where: { deletedAt: null } }),
       prisma.academicTerm.findMany({ where: { id: { in: sourcePlans.map((plan) => plan.academicTermId) } } }),
       prisma.academicYear.findMany({ where: { id: { in: sourcePlans.map((plan) => plan.academicYearId) } } }),
@@ -1128,9 +1133,7 @@ export class TrainingProgressService {
     const sourceCourses = await prisma.trainingProgressPlanCourse.findMany({
       where: { planId: { in: sourcePlans.map((plan) => plan.id) } },
     });
-    const targetProgramCourses = await prisma.trainingProgramCourse.findMany({
-      where: { trainingProgramId: data.targetTrainingProgramId },
-    });
+    const targetProgramCourses = await loadProgramRows(data.targetTrainingProgramId);
     const catalog = await prisma.course.findMany({
       where: { id: { in: targetProgramCourses.map((item) => item.courseId) }, deletedAt: null },
     });

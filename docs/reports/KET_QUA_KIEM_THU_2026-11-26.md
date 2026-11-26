@@ -242,7 +242,7 @@ Còn lại (mức nhỏ, chưa sửa):
 - Lịch sử thay đổi chứa dữ liệu cá nhân và chưa có hạn lưu.
 - Tên loại quyết định lấy theo dòng đầu tiên của nguồn nên có thể đổi khi danh sách lớp đổi.
 
-**Cần quyết định trước khi cập nhật CSDL thật:** theo đúng nguồn thì 521 sinh viên K47–K49 mất hai học phần tốt nghiệp (18 TC) khỏi chương trình khi xét tốt nghiệp, dù tài liệu của Trường có khối này (mục 3 của báo cáo lần đầu).
+**Khối tốt nghiệp (đã quyết và đã sửa):** theo đúng nguồn thì 521 sinh viên K47–K49 mất hai học phần tốt nghiệp (18 TC). Đã thêm quy tắc đọc theo tài liệu của Trường, không ghi vào CSDL. Trên bản sao, tiến độ của 625 sinh viên không khác trước khi cập nhật và đợt tốt nghiệp mới có đủ hai học phần. Hai quy tắc nhỏ còn thiếu ở mục 3 của báo cáo lần đầu. Test backend sau thay đổi: 512 (511 đạt, 1 bỏ qua).
 
 **Ghi nhận thêm**
 
@@ -256,4 +256,4 @@ Còn lại (mức nhỏ, chưa sửa):
 2. Dừng backend. Chạy `npm install` nếu cần, `npm run db:deploy`, `npm run db:generate`, build lại và khởi động backend, frontend.
 3. Đặt `APIDOG_SOURCE_API_KEY` trong `apps/backend/.env.local`. Khoá cũ đã nằm công khai trên trang tài liệu nên đổi khoá mới.
 4. Bấm **Kiểm tra thay đổi** (hoặc `npm run db:sync`), đối chiếu với báo cáo lần đầu.
-5. Chỉ khi đã quyết mục "Cần quyết định": bấm **Cập nhật dữ liệu** rồi xác nhận. Lần này tự đặt lại cờ cảnh báo của đợt 0.
+5. Danh sách thay đổi đúng như mong đợi thì bấm **Cập nhật dữ liệu** rồi xác nhận. Lần này tự đặt lại cờ cảnh báo của đợt 0.

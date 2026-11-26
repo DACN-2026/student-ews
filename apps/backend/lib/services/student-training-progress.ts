@@ -11,6 +11,7 @@ import { inferStudentProgressCohort, studentProgressCohort } from "../student-pr
 import { isBeforeCohortAdmission } from "./academic-standing";
 import { matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
 import { loadSourceCreditRecognitions, type RecognitionPeriod, type RecognizedCreditAttempt } from "./source-credit-recognition";
+import { loadGraduationBlockRows } from "./program-curriculum";
 import { loadStudentProgressBatch, progressPassPayload, type ProgressOffering, type StudentProgressBatch } from "./student-progress-loader";
 import { InFlightRequests } from "../utils/in-flight";
 
@@ -1186,6 +1187,13 @@ export class StudentTrainingProgressService {
                 }
               }
             }
+          }
+        }
+
+        if (program) {
+          for (const item of await loadGraduationBlockRows(program.id, rawCurriculumCourses.map((c) => c.course_id))) {
+            rawCurriculumCourses.push({ course_id: item.courseId, s_course_code: item.course.sCourseCode, s_course_name: item.course.sCourseName,
+              s_credits: item.sCredits, s_requirement_type: item.sRequirementType, s_semester_no: item.sSemesterNo });
           }
         }
 

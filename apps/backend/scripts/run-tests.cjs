@@ -25,6 +25,7 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/sync-apply.test.ts",
   "tests/sync-service.test.ts",
   "tests/sync-cli.test.ts",
+  "tests/graduation-block.test.ts",
   "tests/auth-session-revocation.test.ts",
   "tests/pdf-export-regression.test.ts",
   "tests/warning-run-export.test.ts",

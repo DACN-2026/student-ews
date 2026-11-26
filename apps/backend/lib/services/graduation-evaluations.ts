@@ -1,6 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
 import { monitoredStudentResultWhere, monitoredStudentWhere } from "../student-monitoring-scope";
-import { loadProgramCurriculum } from "./program-curriculum";
+import { loadGraduationBlockRows, loadProgramCurriculum } from "./program-curriculum";
 import { k44ElectiveAlternatives } from "../k44-elective-blocks";
 import { assessCertificateRequirements, isConditionalCourse, isK44StandardProgram, sourcePassOutcome } from "../academic-course-rules";
 import { loadSourceCreditRecognitions, type SourceCreditRecognition } from "./source-credit-recognition";
@@ -1276,7 +1276,8 @@ export class GraduationEvaluationsService {
         orderBy: [{ category: "asc" }, { ruleCode: "asc" }],
       }),
       !hasFullSnapshot && storedGrades.length === 0 ? GradesService.list(student.studentId) : Promise.resolve([]),
-      hasFullSnapshot ? Promise.resolve([]) : prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: programId } }),
+      hasFullSnapshot ? Promise.resolve([]) : prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: programId } })
+        .then(async (rows) => [...rows, ...await loadGraduationBlockRows(programId, rows.map((row) => row.courseId))]),
       hasFullSnapshot ? Promise.resolve([]) : prisma.trainingProgressPlan.findMany({
         where: { cohortId: evaluation.cohortId, trainingProgramId: programId, status: "locked", isCurrent: true },
         orderBy: [{ curriculumSemesterNo: "asc" }, { version: "desc" }],

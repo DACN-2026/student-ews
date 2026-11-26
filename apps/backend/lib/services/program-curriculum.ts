@@ -1,8 +1,31 @@
 import { prisma } from "@/lib/prisma";
-import { normalizeProgramCourseCode } from "../academic-course-rules";
+import { isK44StandardProgram, normalizeProgramCourseCode } from "../academic-course-rules";
 import type { ForecastCourse } from "./graduation-forecast";
 
 export type CurriculumCatalogCourse = ForecastCourse & { catalogProgramCode: string };
+
+/** Internship and thesis, semester 9 (Chương trình đào tạo K44; Kế hoạch giảng dạy 2026–2027). */
+const GRADUATION_BLOCK = [{ code: "20CT4201", credits: 8 }, { code: "20CT4202", credits: 10 }];
+
+/**
+ * Graduation courses an information technology program requires but its stored rows do not list.
+ * The source gives them to some programs only and the database mirrors the source, so they are added
+ * when a curriculum is read for a calculation, never stored. A curriculum with no courses at all
+ * stays empty, and a course the source no longer knows cannot be added.
+ */
+export async function loadGraduationBlockRows(programId: string, presentCourseIds: Iterable<string>) {
+  const present = new Set(presentCourseIds);
+  if (!present.size) return [];
+  const program = await prisma.trainingProgram.findUnique({ where: { id: programId } });
+  if (!isK44StandardProgram(program?.sProgramCode)) return [];
+  const courses = await prisma.course.findMany({ where: { deletedAt: null, sCourseCode: { in: GRADUATION_BLOCK.flatMap(item => [`${item.code}D`, item.code]) } } });
+  return GRADUATION_BLOCK.flatMap(item => {
+    // The source writes the code with a D, the curriculum document without it.
+    const variants = [`${item.code}D`, item.code].flatMap(code => courses.filter(course => course.sCourseCode === code));
+    if (!variants.length || variants.some(course => present.has(course.id))) return [];
+    return [{ trainingProgramId: programId, courseId: variants[0].id, course: variants[0], sSemesterNo: 9, sCredits: item.credits, sRequirementType: "Bắt Buộc" }];
+  });
+}
 
 /** Recognition evidence only. A course in the base catalog is not automatically
  * a requirement of a specialization, especially from semester 6 onward. */
@@ -15,7 +38,9 @@ export async function loadProgramCurriculumCatalog(programId: string): Promise<C
   const catalog = await prisma.course.findMany({ where: { id: { in: rows.map(item => item.courseId) }, deletedAt: null } });
   const byId = new Map(catalog.map(course => [course.id, course]));
   const byProgram = new Map(programs.map(item => [item.id, item.sProgramCode]));
-  return rows.flatMap(row => {
+  const block = await loadGraduationBlockRows(programId, rows.map(item => item.courseId));
+  for (const item of block) byId.set(item.courseId, item.course);
+  return [...rows, ...block].flatMap(row => {
     const course = byId.get(row.courseId);
     return course ? [{ courseId: course.id, courseCode: course.sCourseCode, courseName: course.sCourseName,
       credits: row.sCredits, requirementType: row.sRequirementType, semesterNo: row.sSemesterNo,
@@ -46,6 +71,10 @@ export async function loadProgramCurriculum(programId: string): Promise<Forecast
     const previous = courses.get(code);
     if (previous && (row.trainingProgramId !== programId || (previous.semesterNo ?? 0) >= semester)) continue;
     courses.set(code, { courseId: course.id, courseCode: course.sCourseCode, courseName: course.sCourseName, credits: row.sCredits, requirementType: row.sRequirementType, semesterNo: semester });
+  }
+  for (const item of await loadGraduationBlockRows(programId, [...courses.values()].map(course => course.courseId!))) {
+    courses.set(normalizeProgramCourseCode(item.course.sCourseCode, program.sProgramCode), { courseId: item.courseId, courseCode: item.course.sCourseCode,
+      courseName: item.course.sCourseName, credits: item.sCredits, requirementType: item.sRequirementType, semesterNo: item.sSemesterNo });
   }
   return [...courses.values()];
 }

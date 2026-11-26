@@ -20,19 +20,31 @@ Ba bảng giảm quá 5% nên hệ thống dừng chờ xác nhận: chương tr
 
 | Chương trình | Sinh viên | Gỡ | Sinh viên được đánh giá còn thấy học phần không |
 |---|---:|---:|---|
-| CQ23CT-MMT | 47 | 37 | 35 học phần chung được bù khi đọc từ chương trình gốc (học kỳ 1–5); **2 học phần tốt nghiệp mất** |
+| CQ23CT-MMT | 47 | 37 | 35 học phần chung được bù khi đọc từ chương trình gốc (học kỳ 1–5); 2 học phần tốt nghiệp được bù (mục 3) |
 | CQ23CT-PM | 116 | 37 | Như trên |
-| CQ23CT, CQ24CT, CQ25CT | 358 | 2 mỗi mã | **Mất 2 học phần tốt nghiệp** |
+| CQ23CT, CQ24CT, CQ25CT | 358 | 2 mỗi mã | 2 học phần tốt nghiệp được bù (mục 3) |
 | CQ22CT | 0 | 2 | Không ảnh hưởng sinh viên |
 | CQ24CT-KHDL/MMT/PM | 0 | 52 mỗi mã | Không ảnh hưởng sinh viên |
 
 57 dòng sửa: 53 học kỳ trong CTĐT của `CQ22CT-MMT` và `CQ22CT-PM` trở về giá trị nguồn (phần lớn là 1); 4 dòng được bù học kỳ, loại bắt buộc ghi theo chữ của nguồn; 3 dòng được bù số tiết.
 
-## 3. Quy tắc đọc còn thiếu, cần quyết định
+## 3. Quy tắc đọc
 
-1. **Khối tốt nghiệp** `20CT4201D` Thực tập nghề nghiệp (8 TC) và `20CT4202D` Đồ án tốt nghiệp (10 TC). Nguồn chỉ có ở `CQ22CT-MMT` và `CQ22CT-PM`; Chương trình đào tạo và Kế hoạch giảng dạy trong `docs/` đều có khối này. Sau cập nhật, 521 sinh viên K47–K49 không còn thấy 18 tín chỉ này trong chương trình khi xét tốt nghiệp. K46 không bị ảnh hưởng.
-2. **Học kỳ của hai học phần `CQ22CT-MMT`** không có trong chương trình gốc nên không bù được: `20CT3203` Mẫu thiết kế (7 → 1), `TC1002C` Giáo dục thể chất 2 (2 → 1).
-3. **Trang Đào tạo và sao chép kế hoạch** đọc thẳng học phần của từng chương trình, không bù học phần chung: chương trình chuyên ngành chỉ hiện phần nguồn trả về.
+**Đã thêm ngày 26/11, theo quyết định của người dùng: khối tốt nghiệp.** `20CT4201D` Thực tập nghề nghiệp (8 TC) và `20CT4202D` Đồ án tốt nghiệp (10 TC), học kỳ 9, bắt buộc, được bổ sung khi đọc chương trình để tính cho chương trình CNTT `CQ22CT`–`CQ25CT` (kể cả chuyên ngành). Căn cứ: Chương trình đào tạo K44 và Kế hoạch giảng dạy 2026–2027. Không ghi vào CSDL. Nếu nguồn đã có học phần thì theo nguồn; chương trình chưa có học phần nào thì không bổ sung.
+
+Không có quy tắc này, 521 sinh viên K47–K49 mất 18 tín chỉ khỏi chương trình khi xét tốt nghiệp. Kiểm lại trên bản sao sau khi thêm:
+
+| So giữa bản sao chưa cập nhật và đã cập nhật | Kết quả |
+|---|---|
+| Chương trình dùng để tính, 7 chương trình có sinh viên | 6 chương trình giống hệt; `CQ22CT-MMT` chỉ khác học kỳ của `20CT3203` |
+| Tiến độ hiển thị của 625 sinh viên (chương trình, tín chỉ, trạng thái) | 0 khác biệt |
+| Đợt tốt nghiệp chạy mới, 7 phạm vi | Số học phần bằng đợt trước khi cập nhật (33, 54, 55, 28), đều có 2 học phần tốt nghiệp |
+
+**Còn thiếu, chưa làm**
+
+1. **Học kỳ của hai học phần `CQ22CT-MMT`** không có trong chương trình gốc nên không bù được: `20CT3203` Mẫu thiết kế (7 → 1), `TC1002C` Giáo dục thể chất 2 (2 → 1).
+2. **Trang Đào tạo** hiện đúng dữ liệu nguồn: không có khối tốt nghiệp bổ sung và không có học phần chung ở chương trình chuyên ngành.
+3. **Khoá và sao chép kế hoạch của chương trình chuyên ngành** chỉ đối chiếu học phần riêng của chuyên ngành (nay thêm khối tốt nghiệp). Kế hoạch mới có học phần chung sẽ không khoá được. Bốn kế hoạch chuyên ngành đang khoá trên bản sao không có học phần nào như vậy.
 
 ## 4. Ảnh hưởng lên kết quả
 
@@ -42,4 +54,4 @@ Ba bảng giảm quá 5% nên hệ thống dừng chờ xác nhận: chương tr
 | Dự kiến tốt nghiệp | 625 | 0 kết luận. 1 sinh viên `CQ23CT-PM` đổi tiêu chí GDQP từ "chờ" sang "chưa có dữ liệu" do đợt trước tính bằng phiên bản quy tắc cũ (v7, nay v8), minh chứng không đổi |
 | Cảnh báo học tập | 2.768 lượt sinh viên – học kỳ | 0 |
 
-Chương trình lưu trong đợt tốt nghiệp mới của K47–K49 ít hơn đợt cũ đúng 2 học phần tốt nghiệp (ví dụ `CQ23CT-PM` 54 → 52).
+Các số ở bảng trên đo trước khi thêm quy tắc khối tốt nghiệp; lúc đó chương trình trong đợt tốt nghiệp mới của K47–K49 thiếu đúng 2 học phần này (ví dụ `CQ23CT-PM` 54 → 52). Xem mục 3.

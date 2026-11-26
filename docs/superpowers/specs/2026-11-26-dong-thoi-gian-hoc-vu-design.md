@@ -102,6 +102,7 @@ Bấm Cập nhật
 - **Khoá API:** chỉ đọc từ biến môi trường. Bỏ việc tự dò khoá trên trang tài liệu công khai. Khoá đã công khai cần chủ dịch vụ đổi (AT01).
 - **Danh sách lớp:** chuyển khỏi mã nguồn thành cấu hình của quản trị, để thêm khóa mới.
 - **Đúng theo nguồn (đã chốt 26/11):** dữ liệu học vụ trong CSDL đúng như nguồn Apidog (tài liệu `docs/Portal Online DLU Proxy.md`), không lưu thêm dữ liệu nào khác — kể cả học phần CTĐT từng bổ sung bằng tay hoặc suy ra từ chương trình gốc. Quy định về CTĐT trong `docs/` được áp dụng bằng quy tắc khi đọc, không ghi thành dữ liệu.
+- **Khối tốt nghiệp (đã chốt 26/11):** `20CT4201D` (8 TC) và `20CT4202D` (10 TC), học kỳ 9, bổ sung khi đọc chương trình CNTT `CQ22CT`–`CQ25CT` mà nguồn không liệt kê (`program-curriculum.ts`, `loadGraduationBlockRows`).
 - **Giao diện:** nút ở trang Cấu hình, trang lịch sử cập nhật, dòng "Dữ liệu cập nhật lúc …" trên mọi trang.
 
 ## 6. Chỉ đọc dữ liệu của Trường
