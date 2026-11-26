@@ -1,5 +1,6 @@
 import type { AcademicTermLinkInput } from "../academic-terms";
 import { compareAcademicTerms } from "../academic-terms";
+import { classifyDecision, isRevokedDecision, normalizeDecisionText as normalized } from "../academic-decision-classifier.cjs";
 import type { Qd600RuleEvaluation } from "./academic-warning-qd600-rules";
 import type { StudentSourceQuality } from "./academic-source-quality";
 
@@ -31,31 +32,15 @@ export type StandingAssessment = {
   rules: Qd600RuleEvaluation[];
 };
 
-const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim().replace(/\s+/g, " ");
 export function isRevokedStandingDecision(decision: Pick<StandingDecision, "fullText"> & Partial<Pick<StandingDecision, "name" | "typeName">>) {
-  const text = normalized(decision.fullText || "");
-  // A separate cancellation instrument is not itself a withdrawn instrument.
-  // Its effect still requires an explicit verified review; do not infer RETURNED.
-  const cancellation = [decision.name, decision.typeName].some(name => normalized(name || "") === "thu hoi quyet dinh");
-  if (cancellation && /^thu hoi quyet dinh\b/.test(text)) return false;
-  return /^\[?(?:xoa|huy|thu hoi)\s+quyet dinh\b/.test(text);
+  return isRevokedDecision(decision);
 }
 /** Accept a canonical label or the source's anchored decision title, never incidental mentions. */
 export function standingDecisionEffect(decision: StandingDecision): StandingEffect | null {
   if (isRevokedStandingDecision(decision) || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt))) return null;
   if (decision.review) return decision.review.effect;
-  const names = [decision.typeName, decision.name].map(normalized);
-  if (names.includes("tiep nhan chuyen truong") || /^tiep nhan chuyen truong\b/.test(normalized(decision.fullText || ""))) return null;
-  if (names.some(name => ["tiep nhan nghi hoc tam thoi", "tiep nhan sinh vien tro lai hoc", "tro lai hoc", "tiep tuc hoc"].includes(name))) return "RETURNED";
-  if (names.some(name => ["thoi hoc", "buoc thoi hoc", "chuyen truong", "chuyen truong di", "chuyen di", "xoa ten"].includes(name))) return "LEFT_PROGRAM";
-  if (names.some(name => ["nghi hoc tam thoi", "tam hoan chuong trinh", "bao luu ket qua hoc tap"].includes(name))) return "APPROVED_LEAVE";
-  if (names.some(name => ["canh bao hoc tap", "canh bao ket qua hoc tap", "canh bao hoc vu"].includes(name))) return "ACADEMIC_WARNING";
-  if (names.some(name => ["cuu xet hoc vu", "chap thuan cuu xet hoc vu"].includes(name))) return "REPRIEVE";
-  const title = normalized(decision.fullText || "").split("(")[0].trim();
-  if (["thoi hoc", "buoc thoi hoc", "chuyen truong", "chuyen truong di", "chuyen di", "xoa ten"].includes(title)) return "LEFT_PROGRAM";
-  if (["canh bao hoc vu", "canh bao hoc tap", "canh bao ket qua hoc tap"].includes(title)) return "ACADEMIC_WARNING";
-  if (["cuu xet hoc vu", "chap thuan cuu xet hoc vu"].includes(title)) return "REPRIEVE";
-  return null;
+  const category: string = classifyDecision(decision);
+  return (STANDING_EFFECTS as readonly string[]).includes(category) ? category as StandingEffect : null;
 }
 
 /** Source TermID is the recording bucket; explicit periods in the decision take precedence. */

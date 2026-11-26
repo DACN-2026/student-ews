@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const { PrismaClient } = require("@prisma/client");
 const { sourceGradeStatus } = require("../lib/source-grade-status.cjs");
 const { sourceAcademicPeriod } = require("../lib/source-academic-period.cjs");
+const { isOfficialWarningDecision } = require("../lib/academic-decision-classifier.cjs");
 
 const DOC_URL =
   "https://kg8vuz7mh4.apidog.io/l%E1%BA%A5y-danh-s%C3%A1ch-sinh-vi%C3%AAn-theo-m%C3%A3-l%E1%BB%9Bp-42667620e0";
@@ -1011,7 +1012,6 @@ async function replaceBusinessData(prisma, source) {
       const key = `${studentId}|${decisionTypeId}|${number}`;
       if (!studentId || !academicTermId || !decisionTypes.has(decisionTypeId) || decisionKeys.has(key)) continue;
       decisionKeys.add(key);
-      const searchable = `${clean(item.DecisionName)} ${clean(item.Reason)}`;
       decisionRows.push({
         id: crypto.randomUUID(),
         studentId,
@@ -1031,7 +1031,8 @@ async function replaceBusinessData(prisma, source) {
         sUpdateStaff: nullable(item.UpdateStaff),
         sUpdateDate: parseDate(item.UpdateDate),
         sourcePayload: item,
-        isAcademicWarning: /cảnh báo|buộc thôi học|đình chỉ học/i.test(searchable),
+        isAcademicWarning: isOfficialWarningDecision({ number, signedAt: parseDate(item.SignDate)?.toISOString() ?? null,
+          name: clean(item.DecisionName), typeName: decisionTypes.get(decisionTypeId)?.decisionName, fullText: clean(item.FullText) }),
       });
     }
     await createManyInChunks(tx.studentDecision, decisionRows, 400);
