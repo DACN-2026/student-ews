@@ -140,3 +140,38 @@ Chỉ trong hai CSDL thử: tạo tài khoản `qa.admin` (A); đặt mật kh�
 3. **E05:** sau khi chốt quy tắc đóng hồ sơ.
 4. **E06, E07–E10:** số liệu và trạng thái lỗi.
 5. Các lỗi còn lại.
+
+## 10. Kiểm lại sau đợt 0 (26/11/2026)
+
+Đã sửa E01, E02, E03, E06, E29 và lỗi chọn kỳ hè trên nhánh `claude/system-testing-plan-2c403d`. Kiểm trên bản sao CSDL A, không ghi vào `cntt-portal`.
+
+| Mục | Kết quả |
+|---|---|
+| Test | Backend 457 (456 đạt, 1 bỏ qua), frontend 69/69; typecheck đạt; lint 0 lỗi, số cảnh báo như trước (2 và 14) |
+| Build | Đạt trên bản sao mã trong môi trường thử (webpack, như đợt trước). Build ngay trong worktree không chạy được vì worktree không có `node_modules` |
+| E01 | Ô chọn hiện khóa, chương trình, năm học 2026–2027, HK01 ([ảnh](evidence-qa-20261126/dot0-grad-dialog.jpg)) |
+| E02 | HK02 2025–2026 và HK01 2023–2024 ghi "Chưa có đợt". Sửa thêm: chỉ chọn năm học vẫn hiện đợt của năm khác (2023–2024 hiện 76/104 của đợt 2026–2027) |
+| E03 | 2026–2027 ghi "Chưa đánh giá"; HK01 2023–2024 ghi kèm "351 chưa đánh giá" |
+| Kỳ hè | Không còn lỗi; ghi "Xét theo kỳ chính HK02 2025-2026", nút chuyển kỳ hoạt động ([ảnh](evidence-qa-20261126/dot0-dash-summer.jpg)) |
+| E06 | `CQ22CT-PM` 38 bắt buộc + 29 tự chọn, `CQ25CT` 24 + 16; không còn chữ tiếng Anh; dòng thiếu giờ hiện "—" ([ảnh](evidence-qa-20261126/dot0-program-CQ22CT-PM.jpg)) |
+| E29 cờ | Điền lại cờ: đặt 169, bỏ 0; chạy lại 0/0; 2 dòng chỉ cứu xét không đánh dấu |
+| E29 hồ sơ | 30/30 sinh viên nêu ở E29 hiện 2 lần theo quyết định ([ảnh](evidence-qa-20261126/dot0-profile-breached.jpg)) |
+| Đợt đánh giá mới | Chạy lại HK02 2025–2026 trên bản sao: 7/8 phạm vi, 622 sinh viên; kết quả Điều 18 không đổi (0 khác biệt); chuỗi trong đợt khớp hồ sơ ở cả 622 |
+| Giao diện | Không lỗi trang hay lỗi API; hồ sơ trên màn hình 390 px không tràn ngang |
+
+**30 sinh viên ở E29 trong HK02 2025–2026:** 18 hệ thống tính chạm tiêu chí (đúng con số đã báo), hiện "+ 1 dự kiến"; 2 không chạm, chuỗi hiện tại 0; 10 chưa đủ căn cứ vì đợt không có tín chỉ đăng ký hoặc GPA kỳ.
+
+**625 sinh viên đang theo dõi:** 18 ở mức nguy cơ buộc thôi học (2 quyết định + 1 dự kiến), 28 cần chú ý (18 gồm 1 quyết định + 1 dự kiến, 10 có 2 quyết định và kỳ sau chưa đủ căn cứ).
+
+### Việc người vận hành cần làm trên CSDL thật
+
+1. Xem thử: `npm run db:backfill-warning-flags` (trong `apps/backend`); kiểm dòng "Cơ sở dữ liệu" đúng đích.
+2. Ghi: `npm run db:backfill-warning-flags -- --apply`.
+3. Đợt đã lưu giữ nguyên kết quả cũ (bộ tính v26). Muốn chuỗi mới trong danh sách cảnh báo thì chạy đánh giá lại.
+
+### Còn lại, chưa sửa trong đợt này
+
+- Tổng quan khi không lọc kỳ: tiêu đề ghi HK02 2025–2026 nhưng thẻ tốt nghiệp lấy đợt HK01 2026–2027 (có từ trước; thuộc bộ chọn kỳ dùng chung ở đợt 2).
+- Sinh viên không đăng ký học phần ở kỳ chưa ban hành quyết định đang là "chưa đủ căn cứ"; xử lý ở tín hiệu trong kỳ (đợt 3).
+- Một phạm vi đã lưu của HK02 2025–2026 không chạy lại được: "Khóa sinh viên không thuộc chương trình đào tạo đã chọn" (kiểm tra có từ trước đợt này).
+- E04, E05, E07–E28.

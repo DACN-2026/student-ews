@@ -1,6 +1,6 @@
 # Thiết kế: Dòng thời gian học vụ dùng chung cho SEWS
 
-**Ngày:** 26/11/2026. **Trạng thái:** chờ duyệt. Chưa sửa mã.
+**Ngày:** 26/11/2026. **Trạng thái:** đã duyệt; đợt 0 đã triển khai và kiểm lại (báo cáo kiểm thử mục 10).
 Căn cứ: [phân tích quy chế](../../PHAN_TICH_QUY_CHE_VA_DE_XUAT_SUA_2026-11-26.md), [báo cáo kiểm thử](../../reports/KET_QUA_KIEM_THU_2026-11-26.md) (mã lỗi E01–E29).
 Dấu **(đề xuất)** là chỗ người thiết kế tự quyết, bạn sửa được.
 
@@ -65,7 +65,8 @@ Mở rộng `standingDecisionEffect` (đang đọc đúng `FullText`) và dùng 
 - Thiếu căn cứ: "chưa đủ căn cứ", không phải 0.
 - Kết quả: `{ official, provisional, level, terms[] }`. Mức: 2 → cần chú ý; từ 3 (tính cả dự kiến) → **nguy cơ buộc thôi học**. Đợt HK2 2024–2025 dùng mốc 2 theo TB1270, như mã hiện có.
 - Hiển thị: "2 lần theo quyết định + 1 dự kiến".
-- Chưa quyết (mục 10, câu 2 và 3): kỳ nghỉ được duyệt, và ảnh hưởng của cứu xét lên chuỗi.
+- Kỳ nghỉ được duyệt: chuỗi bỏ qua kỳ nghỉ và nối tiếp. Cứu xét: giữ số lần, gắn nhãn "đã cứu xét" (mục 10, câu 2 và 3).
+- Kỳ chưa ban hành mà hệ thống tính không chạm tiêu chí: chuỗi hiện tại 0, vẫn hiện số lần theo quyết định. Còn kỳ chưa ban hành xen giữa thì không nối, ghi "chưa đủ căn cứ".
 
 ## 5. Cập nhật dữ liệu
 
@@ -161,7 +162,7 @@ Vắng thi hiện "Vắng thi — Trường ghi không đạt". Đầu hồ sơ 
 
 ## 10. Cần bạn quyết
 
-Cần trước đợt 0:
+Đã chốt ở đợt 0 (câu 2 và 3 theo đề xuất):
 1. **Commit các thay đổi đang dở ở thư mục chính** (mục 3).
 2. Kỳ nghỉ được duyệt nằm giữa hai kỳ cảnh báo: chuỗi **bỏ qua kỳ nghỉ và nối tiếp** (đề xuất) hay bắt đầu lại?
 3. Có cứu xét: chuỗi **giữ nguyên, gắn nhãn "đã cứu xét"** (đề xuất) hay đặt lại?
