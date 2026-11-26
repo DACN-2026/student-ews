@@ -14,12 +14,11 @@ import {
 } from "recharts";
 import WarningBadge from "@/components/WarningBadge";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
-import Modal from "@/components/ui/Modal";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { apiFetch } from "@/lib/api-client";
-import { fetchAllApiItems, readApiJson, type ListResponse } from "@/lib/api-data";
-import type { FeePolicyItem, FeePolicyType } from "@/lib/fee-policy-types";
+import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
+import type { FeePolicyItem } from "@/lib/fee-policy-types";
 import dynamic from "next/dynamic";
 const StudentProgressDetail = dynamic(() => import("@/components/training-progress/StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
 const StudentWarningWorkspace = dynamic(() => import("@/components/warnings/StudentWarningWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết cảnh báo…" /> });
@@ -125,32 +124,12 @@ export default function StudentDetailPage() {
 
   // Decision & Fee Policy interactive states
   const [selectedDecisionDetail, setSelectedDecisionDetail] = useState<ApiData | null>(null);
-  const [showAddFeeModal, setShowAddFeeModal] = useState(false);
-  const [feeForm, setFeeForm] = useState({
-    feeObjectDicId: "",
-    coefficient: 0.5,
-    decisionNumber: "",
-  });
-  const [feeSubmitting, setFeeSubmitting] = useState(false);
-  const [feeTypes, setFeeTypes] = useState<FeePolicyType[]>([]);
-  const [feeError, setFeeError] = useState("");
-  const [feeTypesLoading, setFeeTypesLoading] = useState(false);
   const [profileRetry, setProfileRetry] = useState(0);
   const canReadGrades = can("grade.read");
   const canReadDecisions = can("decision.read");
   const canReadFees = can("fee_policy.read");
   const canReadProgress = can("progress.read");
   const tabPermission: Record<ActiveTab, string> = { overview: "student.read", conduct: "student.read", grades: "grade.read", decisions: "decision.read", fee_policies: "fee_policy.read", registrations: "progress.read", warnings: "academic_warning.read" };
-
-  useEffect(() => {
-    if (!showAddFeeModal || !can("fee_policy.create")) return;
-    const controller = new AbortController();
-    setFeeTypesLoading(true); setFeeError("");
-    void apiFetch("/api/v1/fee-policy-types", { signal: controller.signal }).then(readApiJson<ListResponse<{ feeObjectDicId: string; feeObjectDicName: string; isActive: boolean }>>).then(data => {
-      if (!controller.signal.aborted) setFeeTypes(data.items.filter(type => type.isActive));
-    }).catch(error => { if (!controller.signal.aborted) setFeeError(error instanceof Error ? error.message : "Không thể tải đối tượng chính sách."); }).finally(() => { if (!controller.signal.aborted) setFeeTypesLoading(false); });
-    return () => controller.abort();
-  }, [showAddFeeModal, can]);
 
   const canReadWarnings = can("academic_warning.read");
 
@@ -406,6 +385,7 @@ export default function StudentDetailPage() {
               <span>•</span>
               <span>Khoa: <strong className="text-slate-800">{student?.program?.facultyCode || "Chưa cập nhật"}</strong></span>
             </div>
+            <p className="mt-1 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
             {student?.isSuspended && <p className="mt-2 text-xs leading-5 text-slate-600">Hồ sơ được đóng băng từ HK{student.suspension?.fromTerm} ({student.suspension?.fromYear}), theo quyết định {student.suspension?.decisionNumber}. Kết quả học tập, rèn luyện và cảnh báo trước kỳ nghỉ được giữ để tra cứu. Chờ quyết định tiếp nhận học lại có hiệu lực.</p>}
           </div>
         </div>
@@ -905,13 +885,6 @@ export default function StudentDetailPage() {
               <p className="text-xs text-slate-500">Đối tượng chính sách, tỷ lệ miễn giảm và quyết định phê duyệt</p>
             </div>
             <div className="flex items-center gap-2">
-              {can("fee_policy.create") && <button
-                type="button"
-                onClick={() => { setFeeError(""); setFeeForm({ feeObjectDicId: "", coefficient: 0.5, decisionNumber: "" }); setShowAddFeeModal(true); }}
-                className="px-3.5 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary)]/90 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer shadow-xs"
-              >
-                + Gán chính sách mới
-              </button>}
               {can("fee_policy.export") && <a
                 href={`/api/v1/students/${studentId}/fee-policies/export`}
                 download
@@ -1085,106 +1058,6 @@ export default function StudentDetailPage() {
           </div>
         )}
       </SlideOverDrawer>
-
-      {/* Modal: Gán Chính sách Miễn giảm Học phí */}
-      <Modal
-        isOpen={showAddFeeModal}
-        busy={feeSubmitting}
-        onClose={() => setShowAddFeeModal(false)}
-        title="Gán Chính sách Miễn giảm Học phí"
-        maxWidth="md"
-      >
-        {feeError && <p role="alert" className="mb-3 text-xs text-red-700">{feeError}</p>}
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (feeSubmitting || !can("fee_policy.create")) return;
-            try {
-              setFeeError(""); setFeeSubmitting(true);
-              const res = await apiFetch(`/api/v1/students/${studentId}/fee-policies`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(feeForm),
-              });
-              await readApiJson(res);
-              if (res.ok) {
-                setShowAddFeeModal(false);
-                alert("Đã gán chính sách thành công!");
-                // Reload fee policies
-                setFeePoliciesData(await fetchAllApiItems<ApiData>(`/api/v1/students/${studentId}/fee-policies`));
-              } else {
-                alert("Lỗi khi lưu chính sách học phí");
-              }
-            } catch (err) {
-              setFeeError(err instanceof Error ? err.message : "Không thể lưu chính sách. Vui lòng thử lại.");
-            } finally {
-              setFeeSubmitting(false);
-            }
-          }}
-          className="space-y-3"
-        >
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Đối tượng chính sách</label>
-            <select
-              value={feeForm.feeObjectDicId}
-              required
-              disabled={feeTypesLoading}
-              onChange={e => setFeeForm({ ...feeForm, feeObjectDicId: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
-            >
-              <option value="">{feeTypesLoading ? "Đang tải danh mục…" : "Chọn đối tượng chính sách"}</option>
-              {feeTypes.map(type => <option key={type.feeObjectDicId} value={type.feeObjectDicId}>{type.feeObjectDicName}</option>)}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Hệ số miễn giảm</label>
-              <input
-                type="number"
-                step="0.05"
-                min="0"
-                max="1"
-                value={feeForm.coefficient}
-                onChange={(e) => setFeeForm({ ...feeForm, coefficient: parseFloat(e.target.value) || 0 })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Số quyết định</label>
-              <input
-                type="text"
-                required
-                value={feeForm.decisionNumber}
-                onChange={(e) => setFeeForm({ ...feeForm, decisionNumber: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800"
-                placeholder="VD: 104/QĐ-ĐHĐL"
-              />
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
-            Chính sách sẽ được gắn với học kỳ hiện tại đã cấu hình trong hệ thống.
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowAddFeeModal(false)}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={feeSubmitting || feeTypesLoading || !feeForm.feeObjectDicId}
-              className="px-5 py-2 bg-[var(--color-primary)] hover:opacity-90 text-white text-xs font-semibold rounded-xl disabled:opacity-50"
-            >
-              {feeSubmitting ? "Đang lưu..." : "Lưu chính sách"}
-            </button>
-          </div>
-        </form>
-      </Modal>
 
     </div>
   );

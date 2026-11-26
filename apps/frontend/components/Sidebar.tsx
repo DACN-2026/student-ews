@@ -112,7 +112,6 @@ const coreNavItems: NavItem[] = [
     icon: Icons.academics,
     permissions: [
       "academic_term.manage",
-      "class.manage",
       "progress.read",
       "progress.plan.manage",
     ],

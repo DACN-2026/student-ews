@@ -2,8 +2,6 @@
 
 import LoadingState from "@/components/ui/LoadingState";
 
-import TableAction from "@/components/ui/TableAction";
-import { Pencil, Trash2 } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useMemo, useCallback, use } from "react";
 import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
@@ -11,8 +9,6 @@ import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { formatCourseHours, requirementKind, requirementLabel } from "@/lib/course-requirement";
 import { useRouter } from "next/navigation";
 import FilterBar from "@/components/ui/FilterBar";
-import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -68,48 +64,16 @@ export default function TrainingProgramDetailPage({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
 
-  // Drawer Add / Edit
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [editingCourse, setEditingCourse] = useState<ProgramCourse | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  // Form State
-  const [formData, setFormData] = useState({
-    courseId: "",
-    courseCode: "",
-    courseName: "",
-    semesterNo: 1,
-    credits: 3,
-    theoryHours: null as number | null,
-    practiceHours: null as number | null,
-    requirementType: "Bắt Buộc",
-    departmentCode: "CNTT",
-    facultyCode: "Khoa CNTT",
-    note: "",
-    academicYearId: "",
-    academicTermId: "",
-  });
-
-  // Catalog courses for quick pick
-  const [catalogCourses, setCatalogCourses] = useState<ApiData[]>([]);
-  const [academicYears, setAcademicYears] = useState<ApiData[]>([]);
-
-  // Delete Confirm
-  const [deleteTarget, setDeleteTarget] = useState<ProgramCourse | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-
   // Load Program Data
   const loadProgramData = useCallback(async () => {
     try {
       setLoading(true);
       setLoadError("");
-      const [programData, planItems, courseItems, yearItems] = await Promise.all([
+      const [programData, planItems] = await Promise.all([
         apiFetch(`/api/v1/training-programs/${programId}`).then(readApiJson<TrainingProgramDetail>),
         fetchAllApiItems<ApiData>(`/api/v1/training-progress/plans?trainingProgramId=${programId}&includeArchived=true`),
-        fetchAllApiItems<ApiData>("/api/v1/courses"),
-        fetchAllApiItems<ApiData>("/api/v1/academic-years"),
       ]);
-      setProgram(programData); setPlans(planItems); setCatalogCourses(courseItems); setAcademicYears(yearItems);
+      setProgram(programData); setPlans(planItems);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Không thể tải chương trình đào tạo. Vui lòng thử lại.");
     } finally {
@@ -121,130 +85,6 @@ export default function TrainingProgramDetailPage({
     const timeout = window.setTimeout(() => void loadProgramData(), 0);
     return () => window.clearTimeout(timeout);
   }, [loadProgramData]);
-
-  // Open Drawer for Create
-  const handleOpenCreate = () => {
-    setEditingCourse(null);
-    setFormData({
-      courseId: "",
-      courseCode: "",
-      courseName: "",
-      semesterNo: 1,
-      credits: 3,
-      theoryHours: null,
-      practiceHours: null,
-      requirementType: "Bắt Buộc",
-      departmentCode: "CNTT",
-      facultyCode: "Khoa CNTT",
-      note: "",
-      academicYearId: academicYears[0]?.id || "",
-      academicTermId: academicYears[0]?.terms?.[0]?.id || "",
-    });
-    setIsDrawerOpen(true);
-  };
-
-  // Open Drawer for Edit
-  const handleOpenEdit = (course: ProgramCourse) => {
-    setEditingCourse(course);
-    const yId = course.academicYearId || academicYears[0]?.id || "";
-
-    setFormData({
-      courseId: course.courseId || "",
-      courseCode: course.courseCode || "",
-      courseName: course.courseName || "",
-      semesterNo: course.semesterNo || 1,
-      credits: course.credits || 3,
-      theoryHours: course.theoryHours ?? null,
-      practiceHours: course.practiceHours ?? null,
-      requirementType: requirementKind(course.requirementType) === "mandatory" ? "Bắt Buộc"
-        : requirementKind(course.requirementType) === "elective" ? "Tự Chọn" : course.requirementType,
-      departmentCode: course.departmentCode || "",
-      facultyCode: course.facultyCode || "",
-      note: course.note || "",
-      academicYearId: yId,
-      academicTermId: course.academicTermId || "",
-    });
-    setIsDrawerOpen(true);
-  };
-
-  // Pick course from catalog
-  const handlePickCatalogCourse = (courseCode: string) => {
-    const item = catalogCourses.find((c) => c.courseCode === courseCode);
-    if (item) {
-      setFormData((prev) => ({
-        ...prev,
-        courseId: item.id,
-        courseCode: item.courseCode,
-        courseName: item.courseName,
-      }));
-    }
-  };
-
-  // Submit Course Form
-  const handleSubmitCourse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.courseCode.trim() || !formData.courseName.trim()) {
-      alert("Vui lòng nhập mã và tên học phần!");
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      if (editingCourse) {
-        // Update
-        const res = await apiFetch(`/api/v1/training-programs/${programId}/courses/${editingCourse.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        });
-        if (res.ok) {
-          setIsDrawerOpen(false);
-          await loadProgramData();
-        } else {
-          const err = await res.json();
-          alert(err.error?.message || "Lỗi khi cập nhật học phần");
-        }
-      } else {
-        // Create
-        const res = await apiFetch(`/api/v1/training-programs/${programId}/courses`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        });
-        if (res.ok) {
-          setIsDrawerOpen(false);
-          await loadProgramData();
-        } else {
-          const err = await res.json();
-          alert(err.error?.message || "Lỗi khi thêm học phần");
-        }
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Lỗi kết nối máy chủ");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Delete Course
-  const handleDeleteCourse = async () => {
-    if (!deleteTarget) return;
-    try {
-      setDeleteLoading(true);
-      const res = await apiFetch(`/api/v1/training-programs/${programId}/courses/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setDeleteTarget(null);
-        await loadProgramData();
-      } else {
-        alert("Lỗi khi xóa học phần");
-      }
-    } finally {
-      setDeleteLoading(false);
-    }
-  };
 
   // Filtered courses
   const allCourses = useMemo(() => program?.courses || [], [program?.courses]);
@@ -349,6 +189,7 @@ export default function TrainingProgramDetailPage({
           <p className="text-xs text-slate-500">
             Khung chương trình chi tiết & phân bổ học phần theo lộ trình đào tạo
           </p>
+          <p className="mt-0.5 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -361,19 +202,6 @@ export default function TrainingProgramDetailPage({
             </svg>
             <span>Làm mới</span>
           </button>
-
-          {activeTab === "curriculum" && can("academic_term.manage") && (
-            <button
-              onClick={handleOpenCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary)]/90 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Thêm học phần vào CTĐT</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -546,7 +374,6 @@ export default function TrainingProgramDetailPage({
                                   <th className="py-2.5 px-4 w-28 text-center table-cell-center">Loại</th>
                                   <th className="py-2.5 px-4 w-28 text-center table-cell-center">LT / TH</th>
                                   <th className="py-2.5 px-4 w-36 text-center table-cell-center">Bộ môn</th>
-                                  <th className="py-2.5 px-4 w-32 text-center table-cell-center">Thao tác</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100">
@@ -582,24 +409,6 @@ export default function TrainingProgramDetailPage({
                                     </td>
                                     <td className="py-3 px-4 text-slate-600 text-center table-cell-center">
                                       {course.departmentCode || "—"}
-                                    </td>
-                                    <td className="py-3 px-4 text-center space-x-1 table-cell-center">
-                                      {can("academic_term.manage") && (
-                                        <>
-                                          <TableAction
-                                            icon={Pencil}
-                                            label="Sửa học phần"
-                                            tone="emerald"
-                                            onClick={() => handleOpenEdit(course)}
-                                          />
-                                          <TableAction
-                                            icon={Trash2}
-                                            label="Xóa học phần khỏi CTĐT"
-                                            tone="red"
-                                            onClick={() => setDeleteTarget(course)}
-                                          />
-                                        </>
-                                      )}
                                     </td>
                                   </tr>
                                 ))}
@@ -684,214 +493,6 @@ export default function TrainingProgramDetailPage({
         </div>
       )}
 
-      {/* SlideOver Drawer: Add / Edit Course in Program */}
-      <SlideOverDrawer
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        title={editingCourse ? `Sửa học phần ${editingCourse.courseCode}` : "Thêm học phần vào CTĐT"}
-        width="lg"
-      >
-        <form onSubmit={handleSubmitCourse} className="space-y-4">
-          {/* Quick pick from catalog */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Chọn nhanh từ Danh mục Học phần (Catalog)
-            </label>
-            <select
-              value={formData.courseCode}
-              onChange={(e) => handlePickCatalogCourse(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-            >
-              <option value="">-- Chọn học phần mẫu hoặc nhập thủ công bên dưới --</option>
-              {catalogCourses.map((c) => (
-                <option key={c.id} value={c.courseCode}>
-                  {c.courseCode} - {c.courseName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mã học phần <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.courseCode}
-                onChange={(e) => setFormData({ ...formData, courseCode: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                placeholder="VD: 748020101"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Học kỳ thứ (1 - 8) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={12}
-                required
-                value={formData.semesterNo}
-                onChange={(e) => setFormData({ ...formData, semesterNo: parseInt(e.target.value) || 1 })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Tên học phần <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.courseName}
-              onChange={(e) => setFormData({ ...formData, courseName: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              placeholder="VD: Nhập môn Lập trình"
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Số tín chỉ <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={15}
-                required
-                value={formData.credits}
-                onChange={(e) => setFormData({ ...formData, credits: parseInt(e.target.value) || 1 })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-600 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Giờ lý thuyết</label>
-              <input
-                type="number"
-                min={0}
-                value={formData.theoryHours ?? ""}
-                onChange={(e) => setFormData({ ...formData, theoryHours: e.target.value === "" ? null : parseInt(e.target.value, 10) || 0 })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Giờ thực hành</label>
-              <input
-                type="number"
-                min={0}
-                value={formData.practiceHours ?? ""}
-                onChange={(e) => setFormData({ ...formData, practiceHours: e.target.value === "" ? null : parseInt(e.target.value, 10) || 0 })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Phân loại học phần <span className="text-red-500">*</span>
-            </label>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="radio"
-                  name="reqType"
-                  value="Bắt Buộc"
-                  checked={formData.requirementType === "Bắt Buộc"}
-                  onChange={() => setFormData({ ...formData, requirementType: "Bắt Buộc" })}
-                  className="text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-                />
-                <span>Học phần Bắt buộc</span>
-              </label>
-
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                <input
-                  type="radio"
-                  name="reqType"
-                  value="Tự Chọn"
-                  checked={formData.requirementType === "Tự Chọn"}
-                  onChange={() => setFormData({ ...formData, requirementType: "Tự Chọn" })}
-                  className="text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-                />
-                <span>Học phần Tự chọn</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Bộ môn phụ trách</label>
-              <input
-                type="text"
-                value={formData.departmentCode}
-                onChange={(e) => setFormData({ ...formData, departmentCode: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                placeholder="VD: Kỹ thuật phần mềm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Khoa phụ trách</label>
-              <input
-                type="text"
-                value={formData.facultyCode}
-                onChange={(e) => setFormData({ ...formData, facultyCode: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                placeholder="VD: Khoa CNTT"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú môn học</label>
-            <textarea
-              rows={2}
-              value={formData.note}
-              onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              placeholder="VD: Học phần tiên quyết môn Toán rời rạc..."
-            />
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setIsDrawerOpen(false)}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-5 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary)]/90 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {submitting ? "Đang lưu..." : editingCourse ? "Lưu thay đổi" : "Thêm vào CTĐT"}
-            </button>
-          </div>
-        </form>
-      </SlideOverDrawer>
-
-      {/* Delete Confirm Dialog */}
-      <ConfirmDialog
-        isOpen={Boolean(deleteTarget)}
-        title="Xóa học phần khỏi CTĐT"
-        message={`Bạn có chắc chắn muốn xóa học phần ${deleteTarget?.courseCode} - ${deleteTarget?.courseName} khỏi chương trình đào tạo này không?`}
-        confirmText={deleteLoading ? "Đang xóa..." : "Xóa học phần"}
-        cancelText="Hủy"
-        isDangerous
-        loading={deleteLoading}
-        onConfirm={handleDeleteCourse}
-        onClose={() => setDeleteTarget(null)}
-      />
     </div>
   );
 }

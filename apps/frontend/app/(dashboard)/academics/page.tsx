@@ -3,16 +3,15 @@
 import LoadingState from "@/components/ui/LoadingState";
 
 import TableAction from "@/components/ui/TableAction";
-import { Trash2, CheckCheck, BookOpen, Eye, LockKeyhole, CircleCheck, Archive } from "lucide-react";
+import { CheckCheck, BookOpen, Eye, LockKeyhole, CircleCheck, Archive } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { apiFetch } from "@/lib/api-client";
-import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
+import { fetchAllApiItems } from "@/lib/api-data";
 import { useRouter } from "next/navigation";
 import Tabs, { TabItem } from "@/components/ui/Tabs";
 import FilterBar from "@/components/ui/FilterBar";
 import Modal from "@/components/ui/Modal";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -28,11 +27,8 @@ export default function AcademicsPage() {
     : isFacultyBoard
     ? `Ban chủ nhiệm Khoa • ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}`
     : null;
-  const configuredSummerTermCode = process.env.NEXT_PUBLIC_SUMMER_TERM_CODE?.trim() || "";
-  const configuredSummerTermOrder = Number(process.env.NEXT_PUBLIC_SUMMER_TERM_ORDER || "");
   const [activeTab, setActiveTab] = useState<AcademicsTab>("years");
   const [loading, setLoading] = useState(true);
-  const [catalogSaving, setCatalogSaving] = useState(false);
 
   // Data collections
   const [years, setYears] = useState<ApiData[]>([]);
@@ -48,26 +44,6 @@ export default function AcademicsPage() {
 
   // Search in tabs
   const [searchQuery, setSearchQuery] = useState("");
-
-  // Modals state
-  const [showYearModal, setShowYearModal] = useState(false);
-  const [yearForm, setYearForm] = useState({ yearCode: "", startDate: "", endDate: "", status: "open", isCurrent: false });
-
-  const [showTermModal, setShowTermModal] = useState(false);
-  const [termForm, setTermForm] = useState({ termCode: "HK01", termName: "Học kỳ 1", termOrder: 1, isSummer: false, status: "open", isCurrent: false });
-
-  const [showCourseModal, setShowCourseModal] = useState(false);
-  const [courseForm, setCourseForm] = useState({ courseCode: "", courseName: "" });
-
-  const [showCohortModal, setShowCohortModal] = useState(false);
-  const [cohortForm, setCohortForm] = useState({ cohortCode: "", cohortName: "" });
-
-  const [showClassModal, setShowClassModal] = useState(false);
-  const [classForm, setClassForm] = useState({ classId: "", className: "", cohortId: "" });
-
-  // Delete dialog state
-  const [deleteTarget, setDeleteTarget] = useState<{ type: string; id: string; name: string } | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Router and Plan Detail & Editor State
   const router = useRouter();
@@ -99,7 +75,7 @@ export default function AcademicsPage() {
   useEffect(() => {
     const controller = new AbortController();
     const needed: string[] = [activeTab === "terms" ? "years" : activeTab];
-    if (activeTab === "classes" || showClassModal) needed.push("cohorts");
+    if (activeTab === "classes") needed.push("cohorts");
     if (activeTab === "plans") needed.push("years", "programs", "cohorts");
     if (showPlanEditorModal) needed.push("years", "programs", "cohorts");
     const missing = [...new Set(needed)].filter((key) => !loadedCatalogs.current.has(key));
@@ -123,7 +99,7 @@ export default function AcademicsPage() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [activeTab, showClassModal, showPlanEditorModal, catalogRetry]);
+  }, [activeTab, showPlanEditorModal, catalogRetry]);
 
   // Load terms only while their tab or the plan editor needs them.
   useEffect(() => {
@@ -157,58 +133,6 @@ export default function AcademicsPage() {
     { id: "plans", label: "Kế hoạch đào tạo", badge: plans.length || undefined },
   ];
 
-  // Create Year
-  const handleCreateYear = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (catalogSaving) return;
-    if (!yearForm.yearCode) return;
-    setCatalogSaving(true);
-    try {
-      const res = await apiFetch("/api/v1/academic-years", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(yearForm),
-      });
-      await readApiJson(res);
-      if (res.ok) {
-        setShowYearModal(false);
-        setYearForm({ yearCode: "", startDate: "", endDate: "", status: "open", isCurrent: false });
-        // Reload years
-        setYears(await fetchAllApiItems<ApiData>("/api/v1/academic-years"));
-        alert("Đã thêm năm học thành công!");
-      }
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Lỗi khi thêm năm học");
-    } finally { setCatalogSaving(false); }
-  };
-
-  // Create Term
-  const handleCreateTerm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (catalogSaving) return;
-    if (!selectedYearId) return;
-    setCatalogSaving(true);
-    try {
-      const res = await apiFetch(`/api/v1/academic-years/${selectedYearId}/terms`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(termForm),
-      });
-      await readApiJson(res);
-      if (res.ok) {
-        setShowTermModal(false);
-        const tRes = await apiFetch(`/api/v1/academic-years/${selectedYearId}/terms`);
-        if (tRes.ok) {
-          const json = await tRes.json();
-          setTerms(json.items || json || []);
-        }
-        alert("Đã thêm học kỳ thành công!");
-      }
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Lỗi khi thêm học kỳ");
-    } finally { setCatalogSaving(false); }
-  };
-
   const handleFinalizeTermGrades = async (term: ApiData) => {
     if (!selectedYearId || !term.id || term.isSummer || term.bIsSummer) return;
     const label = `${term.sTermCode || term.termCode} - ${term.sTermName || term.termName}`;
@@ -233,94 +157,6 @@ export default function AcademicsPage() {
       alert(error instanceof Error ? error.message : "Không thể xác nhận chốt điểm học kỳ");
     } finally {
       setFinalizingTermId(null);
-    }
-  };
-
-  // Create Course
-  const handleCreateCourse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (catalogSaving) return;
-    if (!courseForm.courseCode || !courseForm.courseName) return;
-    setCatalogSaving(true);
-    try {
-      const res = await apiFetch("/api/v1/courses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(courseForm),
-      });
-      await readApiJson(res);
-      if (res.ok) {
-        setShowCourseModal(false);
-        setCourses(await fetchAllApiItems<ApiData>("/api/v1/courses"));
-        alert("Đã thêm học phần thành công!");
-      }
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Lỗi khi thêm học phần");
-    } finally { setCatalogSaving(false); }
-  };
-
-  // Create Cohort
-  const handleCreateCohort = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (catalogSaving) return;
-    if (!cohortForm.cohortCode) return;
-    setCatalogSaving(true);
-    try {
-      const res = await apiFetch("/api/v1/cohorts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cohortForm),
-      });
-      await readApiJson(res);
-      if (res.ok) {
-        setShowCohortModal(false);
-        setCohorts(await fetchAllApiItems<ApiData>("/api/v1/cohorts"));
-        alert("Đã thêm khóa mới thành công!");
-      }
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Lỗi khi thêm khóa");
-    } finally { setCatalogSaving(false); }
-  };
-
-  // Create Class
-  const handleCreateClass = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (catalogSaving) return;
-    if (!classForm.classId || !classForm.className) return;
-    setCatalogSaving(true);
-    try {
-      const res = await apiFetch("/api/v1/classes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(classForm),
-      });
-      await readApiJson(res);
-      if (res.ok) {
-        setShowClassModal(false);
-        setClasses(await fetchAllApiItems<ApiData>("/api/v1/classes"));
-        alert("Đã thêm lớp thành công!");
-      }
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Lỗi khi thêm lớp");
-    } finally { setCatalogSaving(false); }
-  };
-
-  // Delete Action
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    try {
-      setDeleteLoading(true);
-      const res = await apiFetch(`/api/v1/${deleteTarget.type}/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setDeleteTarget(null);
-        window.location.reload();
-      } else {
-        alert("Lỗi khi xóa dữ liệu");
-      }
-    } finally {
-      setDeleteLoading(false);
     }
   };
 
@@ -525,7 +361,7 @@ export default function AcademicsPage() {
     }
   };
 
-  if (status !== "loading" && status !== "idle" && !can(["academic_term.manage", "class.manage", "progress.read", "progress.plan.manage"])) {
+  if (status !== "loading" && status !== "idle" && !can(["academic_term.manage", "progress.read", "progress.plan.manage"])) {
     return <ForbiddenState requiredPermission="progress.read" />;
   }
 
@@ -548,83 +384,11 @@ export default function AcademicsPage() {
             )}
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Quản lý cơ cấu năm học, học kỳ, khung CTĐT, học phần, khóa và lớp sinh viên
+            Cơ cấu năm học, học kỳ, khung CTĐT, học phần, khóa và lớp sinh viên
           </p>
+          <p className="mt-0.5 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem. Kế hoạch đào tạo và chốt điểm do hệ thống quản lý.</p>
         </div>
 
-        {/* Action button corresponding to active tab */}
-        <div>
-          {activeTab === "years" && can("academic_term.manage") && (
-            <button
-              type="button"
-              onClick={() => setShowYearModal(true)}
-              className="px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Thêm năm học</span>
-            </button>
-          )}
-
-          {activeTab === "terms" && can("academic_term.manage") && (
-            <button
-              type="button"
-              onClick={() => setShowTermModal(true)}
-              disabled={!selectedYearId}
-              className="px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:opacity-90 disabled:opacity-40 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Thêm học kỳ</span>
-            </button>
-          )}
-
-          {activeTab === "courses" && can("academic_term.manage") && (
-            <button
-              type="button"
-              onClick={() => setShowCourseModal(true)}
-              className="px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Thêm học phần</span>
-            </button>
-          )}
-
-          {activeTab === "cohorts" && can("class.manage") && (
-            <button
-              type="button"
-              onClick={() => setShowCohortModal(true)}
-              className="px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Thêm khóa học</span>
-            </button>
-          )}
-
-          {activeTab === "classes" && can("class.manage") && (
-            <button
-              type="button"
-              onClick={() => setShowClassModal(true)}
-              className="px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Thêm lớp học</span>
-            </button>
-          )}
-        </div>
       </div>
 
       {catalogError && <div role="alert" className="text-sm text-rose-700">{catalogError} <button type="button" onClick={() => setCatalogRetry((value) => value + 1)} className="font-semibold underline">Thử lại</button></div>}
@@ -653,7 +417,6 @@ export default function AcademicsPage() {
                       <th className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
                       <th className="py-3 px-4 text-center table-cell-center">Năm hiện tại</th>
                       <th className="py-3 px-4 text-center table-cell-center">Thời gian</th>
-                      <th className="py-3 px-4 text-center table-cell-center">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -678,16 +441,6 @@ export default function AcademicsPage() {
                         <td className="py-3.5 px-4 text-slate-500 text-center table-cell-center">
                           {y.startDate ? new Date(y.startDate).toLocaleDateString("vi-VN") : "—"} đến{" "}
                           {y.endDate ? new Date(y.endDate).toLocaleDateString("vi-VN") : "—"}
-                        </td>
-                        <td className="py-3.5 px-4 text-center table-cell-center">
-                          {can("academic_term.manage") && (
-                            <TableAction
-                              icon={Trash2}
-                              label="Xóa năm học"
-                              tone="red"
-                              onClick={() => setDeleteTarget({ type: "academic-years", id: y.id, name: y.sYearCode || y.yearCode })}
-                            />
-                          )}
                         </td>
                       </tr>
                     ))}
@@ -977,7 +730,6 @@ export default function AcademicsPage() {
                       <th className="py-3 px-4 text-center table-cell-center">Mã lớp</th>
                       <th className="py-3 px-4 text-center table-cell-center">Tên lớp</th>
                       <th className="py-3 px-4 text-center table-cell-center">Khóa trực thuộc</th>
-                      <th className="py-3 px-4 text-center table-cell-center">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -989,16 +741,6 @@ export default function AcademicsPage() {
                           <TextLabel className="font-mono font-semibold text-slate-700">
                             {cohorts.find((co) => co.id === c.cohortId)?.cohortCode || "Chưa gán"}
                           </TextLabel>
-                        </td>
-                        <td className="py-3.5 px-4 text-center table-cell-center">
-                          {can("class.manage") && (
-                            <TableAction
-                              icon={Trash2}
-                              label="Xóa lớp học"
-                              tone="red"
-                              onClick={() => setDeleteTarget({ type: "classes", id: c.id, name: c.classId })}
-                            />
-                          )}
                         </td>
                       </tr>
                     ))}
@@ -1150,323 +892,6 @@ export default function AcademicsPage() {
           )}
         </>
       )}
-
-      {/* Modal: Thêm Năm học */}
-      <Modal busy={catalogSaving} isOpen={showYearModal} onClose={() => setShowYearModal(false)} title="Thêm Năm học Mới" maxWidth="md">
-        <form onSubmit={handleCreateYear} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mã năm học (YYYY-YYYY)</label>
-            <input
-              type="text"
-              required
-              placeholder="2025-2026"
-              value={yearForm.yearCode}
-              onChange={(e) => setYearForm({ ...yearForm, yearCode: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Từ ngày</label>
-              <input
-                type="date"
-                value={yearForm.startDate}
-                onChange={(e) => setYearForm({ ...yearForm, startDate: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Đến ngày</label>
-              <input
-                type="date"
-                value={yearForm.endDate}
-                onChange={(e) => setYearForm({ ...yearForm, endDate: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 pt-2">
-            <input
-              type="checkbox"
-              id="yearCurrentCheck"
-              checked={yearForm.isCurrent}
-              onChange={(e) => setYearForm({ ...yearForm, isCurrent: e.target.checked })}
-              className="rounded border-slate-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-            />
-            <label htmlFor="yearCurrentCheck" className="text-xs font-medium text-slate-700 cursor-pointer">
-              Đặt làm Năm học hiện tại
-            </label>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowYearModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={catalogSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--color-primary)] hover:opacity-90 rounded-xl"
-            >
-              Lưu năm học
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Thêm Học kỳ */}
-      <Modal busy={catalogSaving} isOpen={showTermModal} onClose={() => setShowTermModal(false)} title="Thêm Học kỳ" maxWidth="md">
-        <form onSubmit={handleCreateTerm} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mã học kỳ</label>
-            <input
-              list="academic-term-code-suggestions"
-              value={termForm.termCode}
-              onChange={(e) => setTermForm({ ...termForm, termCode: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 font-mono"
-            />
-            <datalist id="academic-term-code-suggestions">
-              <option value="HK01" />
-              <option value="HK02" />
-              {configuredSummerTermCode && <option value={configuredSummerTermCode} />}
-            </datalist>
-            <p className="mt-1 text-[10px] text-slate-500">Mã kỳ không quyết định kỳ hè; dùng cờ Kỳ hè bên dưới.</p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tên học kỳ</label>
-            <input
-              type="text"
-              required
-              value={termForm.termName}
-              onChange={(e) => setTermForm({ ...termForm, termName: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Thứ tự kỳ</label>
-              <input
-                type="number"
-                min={1}
-                value={termForm.termOrder}
-                onChange={(e) => setTermForm({ ...termForm, termOrder: Number(e.target.value) })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-              />
-            </div>
-            <div className="flex items-center gap-2 pt-6">
-              <input
-                type="checkbox"
-                id="isSummerCheck"
-                checked={termForm.isSummer}
-                onChange={(e) => {
-                  const isSummer = e.target.checked;
-                  setTermForm({
-                    ...termForm,
-                    isSummer,
-                    ...(isSummer && configuredSummerTermCode ? { termCode: configuredSummerTermCode } : {}),
-                    ...(isSummer && Number.isInteger(configuredSummerTermOrder) && configuredSummerTermOrder > 0
-                      ? { termOrder: configuredSummerTermOrder }
-                      : {}),
-                  });
-                }}
-                className="rounded border-slate-300 text-[var(--color-primary)]"
-              />
-              <label htmlFor="isSummerCheck" className="text-xs font-medium text-slate-700 cursor-pointer">
-                Học kỳ hè
-              </label>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-            <input
-              type="checkbox"
-              id="termCurrentCheck"
-              checked={termForm.isCurrent}
-              onChange={(e) => setTermForm({ ...termForm, isCurrent: e.target.checked })}
-              className="mt-0.5 rounded border-slate-300 text-[var(--color-primary)]"
-            />
-            <label htmlFor="termCurrentCheck" className="text-xs font-medium text-slate-700 cursor-pointer">
-              Đặt làm kỳ vận hành hiện tại
-              <span className="mt-0.5 block text-[10px] font-normal text-slate-500">Kỳ hè có thể là kỳ hiện tại nhưng không tự trở thành kỳ báo cáo hoặc xếp hạng mặc định.</span>
-            </label>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowTermModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={catalogSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--color-primary)] hover:opacity-90 rounded-xl"
-            >
-              Lưu học kỳ
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Thêm Học phần */}
-      <Modal busy={catalogSaving} isOpen={showCourseModal} onClose={() => setShowCourseModal(false)} title="Thêm Học phần Mới" maxWidth="md">
-        <form onSubmit={handleCreateCourse} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mã học phần</label>
-            <input
-              type="text"
-              required
-              placeholder="IT4102"
-              value={courseForm.courseCode}
-              onChange={(e) => setCourseForm({ ...courseForm, courseCode: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 uppercase"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tên môn học</label>
-            <input
-              type="text"
-              required
-              placeholder="Nhập môn Trí tuệ Nhân tạo"
-              value={courseForm.courseName}
-              onChange={(e) => setCourseForm({ ...courseForm, courseName: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-            />
-          </div>
-
-          <p className="text-xs leading-5 text-slate-500">Tín chỉ và giờ lý thuyết/thực hành được nhập khi gắn học phần vào từng chương trình đào tạo.</p>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowCourseModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={catalogSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--color-primary)] hover:opacity-90 rounded-xl"
-            >
-              Lưu môn học
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Thêm Khóa */}
-      <Modal busy={catalogSaving} isOpen={showCohortModal} onClose={() => setShowCohortModal(false)} title="Thêm Khóa Sinh viên" maxWidth="md">
-        <form onSubmit={handleCreateCohort} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mã khóa (VD: K49)</label>
-            <input
-              type="text"
-              required
-              placeholder="K49"
-              value={cohortForm.cohortCode}
-              onChange={(e) => setCohortForm({ ...cohortForm, cohortCode: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tên khóa</label>
-            <input
-              type="text"
-              required
-              placeholder="Khóa 49"
-              value={cohortForm.cohortName}
-              onChange={(e) => setCohortForm({ ...cohortForm, cohortName: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowCohortModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={catalogSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--color-primary)] hover:opacity-90 rounded-xl"
-            >
-              Lưu khóa
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Thêm Lớp */}
-      <Modal busy={catalogSaving} isOpen={showClassModal} onClose={() => setShowClassModal(false)} title="Thêm Lớp học Mới" maxWidth="md">
-        <form onSubmit={handleCreateClass} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mã lớp</label>
-            <input
-              type="text"
-              required
-              placeholder="CTK49A"
-              value={classForm.classId}
-              onChange={(e) => setClassForm({ ...classForm, classId: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tên lớp</label>
-            <input
-              type="text"
-              required
-              placeholder="Công nghệ Thông tin K49 A"
-              value={classForm.className}
-              onChange={(e) => setClassForm({ ...classForm, className: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Khóa trực thuộc</label>
-            <select
-              value={classForm.cohortId}
-              onChange={(e) => setClassForm({ ...classForm, cohortId: e.target.value })}
-              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-            >
-              <option value="">Chưa gán khóa</option>
-              {cohorts.map((co) => (
-                <option key={co.id} value={co.id}>
-                  {co.cohortCode} - {co.cohortName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowClassModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={catalogSaving}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[var(--color-primary)] hover:opacity-90 rounded-xl"
-            >
-              Lưu lớp học
-            </button>
-          </div>
-        </form>
-      </Modal>
 
       {/* Modal: Xem Chi tiết Học phần trong Kế hoạch (PlanCoursesModal) */}
       <Modal
@@ -1803,17 +1228,6 @@ export default function AcademicsPage() {
         </form>
       </Modal>
 
-      {/* Confirm Delete Dialog */}
-      <ConfirmDialog
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
-        loading={deleteLoading}
-        isDangerous
-        title="Xác nhận xóa"
-        message={`Bạn có chắc chắn muốn xóa mục "${deleteTarget?.name}" không? Thao tác này sẽ cập nhật trạng thái lưu trữ.`}
-        confirmText="Xác nhận xóa"
-      />
     </div>
   );
 }
