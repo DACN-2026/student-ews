@@ -258,8 +258,12 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
   result.warningSequence = sequence;
   result.consecutiveOfficialWarnings = sequence.official;
   const unknown = sequence.level === 0 && sequence.insufficientTermIds.length > 0;
-  const counted = unknown && !sequence.official ? "chưa đủ căn cứ"
-    : `${sequence.official} lần theo quyết định${sequence.provisional ? " + 1 dự kiến (hệ thống tính, chưa phải quyết định)" : ""}`;
+  // Across a term without evidence the provisional result is shown beside the decided count, not added to it.
+  const unlinked = sequence.official > 0 && sequence.level < sequence.official + sequence.provisional;
+  const provisionalText = !sequence.provisional ? "" : unlinked
+    ? "; 1 dự kiến (hệ thống tính, chưa phải quyết định) chưa cộng dồn vì còn kỳ chưa đủ căn cứ ở giữa"
+    : " + 1 dự kiến (hệ thống tính, chưa phải quyết định)";
+  const counted = unknown && !sequence.official ? "chưa đủ căn cứ" : `${sequence.official} lần theo quyết định${provisionalText}`;
   add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Chuỗi cảnh báo: ${counted}. ${applicable ? "TB1270 của đợt HKII 2024–2025 nêu từ 2 kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.`, unknown ? null : sequence.level, sequenceLimit, sequence.level >= 2, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : "QD600-DHDL-2021");
   const afterReprieve = reprieved.has(source.previousTermId || "") && sequence.level >= sequenceLimit;
   if (afterReprieve) add("ACADEMIC_REPRIEVE_FOLLOWUP", "Đã có quyết định cứu xét ở kỳ chính liền trước và tiếp tục đạt mốc cần rà soát diện buộc thôi học. Cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.", 1, 1, true, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : null);

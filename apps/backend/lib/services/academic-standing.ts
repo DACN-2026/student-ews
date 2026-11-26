@@ -1,6 +1,6 @@
 import type { StudentDecision } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buildAcademicTermLinks } from "../academic-terms";
+import { buildAcademicTermLinks, compareAcademicTerms } from "../academic-terms";
 import { ApiError } from "../utils/api-error";
 import { loadSourceQuality } from "./academic-source-quality";
 import { syncStudentClassDepartures } from "./student-class-departure";
@@ -66,7 +66,10 @@ export async function loadAcademicStandingSources(studentIds: string[], programC
     prisma.studentDecision.findMany({ where: WARNING_DECISION_WHERE }),
   ]);
   const standingDecision = await standingDecisionRecords([...decisions, ...warningDecisions]);
-  const issuedWarningTermIds = [...studentWarningTermSets(warningDecisions.map(standingDecision), timeline).official].sort();
+  // Later terms never affect this assessment; leaving them out keeps a saved run comparable after later decisions.
+  const assessmentPeriod = timeline.find(term => term.id === assessmentTermId)!;
+  const warned = studentWarningTermSets(warningDecisions.map(standingDecision), timeline).official;
+  const issuedWarningTermIds = timeline.filter(term => warned.has(term.id) && compareAcademicTerms(term, assessmentPeriod) <= 0).map(term => term.id).sort();
   const qualityByStudent = await loadSourceQuality(studentIds, programCode, assessmentTermId);
   const sumByPeriod = new Map(summaries.map(summary => [`${summary.studentId}:${summary.academicTermId}`, summary]));
   const offeringCounts = new Map<string, number>();

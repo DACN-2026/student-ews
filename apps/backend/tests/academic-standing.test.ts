@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assessAcademicStanding, standingDecisionEffect, standingDecisionPeriod, resolveFirstMainSemester, type StandingSources, type StandingDecision } from "../lib/services/academic-standing-rules";
-import { readStandingReview, isBeforeCohortAdmission, verifyAcademicStandingDecision } from "../lib/services/academic-standing";
+import { readStandingReview, isBeforeCohortAdmission, verifyAcademicStandingDecision, loadAcademicStandingSources } from "../lib/services/academic-standing";
 import { evaluateQd600Article18 } from "../lib/services/academic-warning-qd600-rules";
 import { createQd600PolicyDefinition } from "../lib/services/academic-warning-policy";
 import { createAcademicWarningCapabilitySnapshot, createQd600StudentCapabilityData } from "../lib/services/academic-warning-capabilities";
@@ -244,3 +244,34 @@ test("a saved run is not reported as changed only because issued terms were adde
   assert.deepEqual(comparableStandingSources({ assessmentTermId: "t", issuedWarningTermIds: [] }, live), live);
 });
 
+test("a run records only terms issued up to its assessment term", async context => {
+  const cleanup: Array<() => void> = [];
+  const mock = (target: object, key: string, value: unknown) => { const record = target as Record<string, unknown>, old = record[key]; record[key] = value; cleanup.push(() => { record[key] = old; }); };
+  context.after(() => cleanup.reverse().forEach(restore => restore()));
+  const stored = terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, sTermOrder: term.termOrder, sIsSummer: false, sTermCode: `HK0${term.termOrder}`, startDate: null, endDate: null }));
+  // Another student's decisions: one for an earlier term, one for a term after the assessment.
+  const issued = (id: string, termId: string) => ({ id, studentId: "other", academicTermId: termId, decisionTypeId: 1, sDecisionNumber: id,
+    sSignDate: new Date("2025-08-06"), sDecisionName: "Cảnh báo học vụ", sFullText: "", sourcePayload: {} });
+  mock(prisma.academicTerm, "findMany", async () => stored);
+  mock(prisma.academicYear, "findMany", async () => [...new Set(terms.map(term => term.academicYearId))].map(id => ({ id, sYearCode: id })));
+  mock(prisma.cohort, "findUnique", async () => ({ sCohortCode: "K48", sCohortName: "" }));
+  mock(prisma.trainingProgram, "findFirst", async () => ({ sStudyType: "Chính quy" }));
+  mock(prisma.studentTermSummary, "findMany", async () => []);
+  mock(prisma.studentCourseOffering, "findMany", async () => []);
+  mock(prisma.studentDecision, "findMany", async (query: { where: { studentId?: unknown } }) =>
+    query.where.studentId ? [] : [issued("past", "2024-2025:1"), issued("later", "2025-2026:2")]);
+  mock(prisma.decisionType, "findMany", async () => [{ decisionTypeId: 1, decisionName: "Cảnh báo học vụ" }]);
+  mock(prisma.auditLog, "findFirst", async () => null);
+  const loaded = await loadAcademicStandingSources(["s"], "P", "2024-2025:2", "c");
+  assert.deepEqual(loaded.get("s")?.issuedWarningTermIds, ["2024-2025:1"]);
+});
+
+test("a provisional term after a gap is not worded as part of the streak", () => {
+  const gap = source({ assessmentTermId: "2025-2026:2", previousTermId: "2025-2026:1", registeredOfferings: 1, summaryPresent: true,
+    issuedWarningTermIds: ["2024-2025:1", "2024-2025:2"],
+    decisions: [decision("Cảnh báo học tập", { id: "a", termId: "2024-2025:1" }), decision("Cảnh báo học tập", { id: "b", termId: "2024-2025:2" })] });
+  const rule = assessAcademicStanding(gap, { outcome: "BREACHED" }).rules.find(item => item.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")!;
+  assert.equal(rule.observedValue, 1);
+  assert.doesNotMatch(rule.explanation, /\+ 1 dự kiến/);
+  assert.match(rule.explanation, /2 lần theo quyết định; 1 dự kiến \(hệ thống tính, chưa phải quyết định\) chưa cộng dồn vì còn kỳ chưa đủ căn cứ ở giữa/);
+});

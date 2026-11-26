@@ -7,6 +7,7 @@ import { FileText } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
 import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
+import { decisionKindLabel } from "@/lib/decision-label";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Scatter,
@@ -1061,7 +1062,7 @@ export default function StudentDetailPage() {
               <div>
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">Phân loại</span>
                 <span className={selectedDecisionDetail.isAcademicWarning ? "text-red-700 font-bold" : "text-slate-700 font-bold"}>
-                  {selectedDecisionDetail.isAcademicWarning ? "⚠️ Cảnh báo học vụ" : "Khen thưởng / Khác"}
+                  {decisionKindLabel(selectedDecisionDetail.isAcademicWarning)}
                 </span>
               </div>
             </div>
