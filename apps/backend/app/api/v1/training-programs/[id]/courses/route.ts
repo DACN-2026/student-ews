@@ -20,23 +20,3 @@ export async function GET(
     return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
   }
 }
-
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const access = await requireApiPermission(req);
-    if (!access.authorized) return access.response;
-    const { id } = await params;
-    const body = await req.json();
-    if (!body.semesterNo || !body.credits || !body.requirementType) {
-      return errorResponse("Missing required fields: semesterNo, credits, requirementType", "INVALID_REQUEST", 400);
-    }
-    const item = await TrainingProgramsService.addProgramCourse(id, body);
-    return jsonResponse(item, 201);
-  } catch (err: any) {
-    console.error("Add program course error:", err);
-    return errorResponse(err.message || "Internal server error", "INTERNAL_ERROR", 500);
-  }
-}

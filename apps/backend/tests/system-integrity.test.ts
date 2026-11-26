@@ -5,7 +5,9 @@ import { prisma } from "../lib/prisma";
 import { signAccessToken } from "../lib/auth/jwt";
 import type { Actor } from "../lib/auth/types";
 import { proxy, hasInvalidUuidSegment } from "../proxy";
-import { GET as coursesGet, POST as coursesPost } from "../app/api/v1/courses/route";
+import { GET as coursesGet } from "../app/api/v1/courses/route";
+import { POST as finalizeGradesPost } from "../app/api/v1/academic-years/[id]/terms/[termId]/finalize-grades/route";
+import { AcademicWarningAutomationService } from "../lib/services/academic-warning-automation";
 import { GET as profileGet } from "../app/api/v1/students/[id]/route";
 import { GET as evaluationsGet } from "../app/api/v1/graduation-evaluations/route";
 import { StudentsService } from "../lib/services/students";
@@ -36,19 +38,20 @@ test("catalog handlers reject absent/locked identities and use changed grants im
   let currentRows = actorRows(actor);
   mockMethod(context, prisma, "$queryRaw", async () => currentRows);
   const list = mockMethod(context, TrainingProgramsService, "listCourses", async () => ({ items: [], total: 0 }));
-  const create = mockMethod(context, TrainingProgramsService, "createCourse", async () => ({ id: "new", courseCode: "C", courseName: "Course" }));
+  const finalize = mockMethod(context, AcademicWarningAutomationService, "finalizeGradesAndRun", async () => ({ termId }));
+  const finalizePath = `academic-years/${id}/terms/${termId}/finalize-grades`;
+  const finalizeParams = { params: Promise.resolve({ id, termId }) };
   const oldAdmin = { ...actor, grants: [{ role: "admin", scope: "system", permission: "*" }] };
-  const staleRequest = await request("courses", oldAdmin, "POST", { courseCode: "C", courseName: "Course" });
-  assert.equal((await coursesPost(staleRequest)).status, 403);
-  assert.equal(create.mock.callCount(), 0);
+  assert.equal((await finalizeGradesPost(await request(finalizePath, oldAdmin, "POST"), finalizeParams)).status, 403);
+  assert.equal(finalize.mock.callCount(), 0);
   currentRows = [];
   assert.equal((await coursesGet(await request("courses", oldAdmin))).status, 401);
   assert.equal(list.mock.callCount(), 0);
   currentRows = actorRows({ ...actor, grants: [{ role: "staff", scope: "faculty", permission: "academic_term.manage" }] });
-  const newlyAllowed = await request("courses", actor, "POST", { courseCode: "C", courseName: "Course" });
+  const newlyAllowed = await request(finalizePath, actor, "POST");
   assert.equal((await proxy(newlyAllowed)).headers.get("x-middleware-next"), "1", "stale JWT cannot veto newly granted permission");
-  assert.equal((await coursesPost(newlyAllowed)).status, 201);
-  assert.equal(create.mock.callCount(), 1);
+  assert.equal((await finalizeGradesPost(newlyAllowed, { params: Promise.resolve({ id, termId }) })).status, 200);
+  assert.equal(finalize.mock.callCount(), 1);
 });
 
 test("student.read cannot retrieve GPA through the profile endpoint", async context => {

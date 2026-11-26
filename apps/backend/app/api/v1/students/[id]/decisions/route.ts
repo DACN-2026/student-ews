@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { DecisionsService } from "@/lib/services/decisions";
 import { jsonResponse, errorResponse, parsePagination } from "@/lib/utils/api-response";
 import { requireStudentPermission } from "@/lib/auth/data-scope";
-import { apiErrorResponse } from "@/lib/utils/api-error";
 
 export async function GET(
   req: NextRequest,
@@ -32,24 +31,5 @@ export async function GET(
   } catch (err) {
     console.error("List decisions error:", err);
     return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
-  }
-}
-
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const auth = await requireStudentPermission(req, id, "decision.create");
-    if (!auth.authorized) return auth.response;
-    const body = await req.json();
-    if (!body.decisionTypeId) {
-      return errorResponse("decisionTypeId is required", "INVALID_REQUEST", 400);
-    }
-    const created = await DecisionsService.create(id, body);
-    return jsonResponse(created, 201);
-  } catch (err) {
-    return apiErrorResponse(err, "Failed to create decision");
   }
 }
