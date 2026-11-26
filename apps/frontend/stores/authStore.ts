@@ -46,6 +46,7 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "user.manage",
     "role.manage",
     "advisor_assignment.manage",
+    "data.sync",
     "decision.read",
     "decision.export",
     "fee_policy.read",

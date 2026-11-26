@@ -8,6 +8,7 @@ import ToastContainer from "@/components/ui/Toast";
 import { useAuthStore, type SessionPayload } from "@/stores/authStore";
 import LoadingState from "@/components/ui/LoadingState";
 import NetworkActivity from "@/components/ui/NetworkActivity";
+import DataFreshness from "@/components/DataFreshness";
 
 export default function DashboardShell({
   children,
@@ -61,8 +62,9 @@ export default function DashboardShell({
         <Header onMenuToggle={() => setMobileOpen((v) => !v)} />
 
         {/* Breadcrumb Bar */}
-        <div className="bg-[var(--color-surface)]/80 backdrop-blur-xs border-b border-[var(--color-border)] px-4 sm:px-6 py-2">
+        <div className="bg-[var(--color-surface)]/80 backdrop-blur-xs border-b border-[var(--color-border)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Breadcrumb />
+          <DataFreshness />
         </div>
 
         {/* Content Body */}

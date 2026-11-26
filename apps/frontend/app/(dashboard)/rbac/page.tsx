@@ -265,13 +265,14 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
   {
     id: "system",
     name: "Quản trị hệ thống",
-    hintCode: "user, role, advisor_assignment",
-    description: "Quản trị tài khoản người dùng, vai trò phân quyền và phân công Cố vấn học tập",
+    hintCode: "user, role, advisor_assignment, data",
+    description: "Quản trị tài khoản người dùng, vai trò phân quyền, phân công Cố vấn học tập và cập nhật dữ liệu",
     icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z",
     permissionCodes: [
       "user.manage",
       "role.manage",
       "advisor_assignment.manage",
+      "data.sync",
     ],
   },
 ];
@@ -460,6 +461,13 @@ const PERMISSION_LABEL_MAP: Record<string, {
     moduleId: "system",
     action: "MANAGE",
     actionLabel: "Quản lý",
+    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
+  },
+  "data.sync": {
+    name: "Cập nhật dữ liệu từ nguồn của Trường",
+    moduleId: "system",
+    action: "SYNC",
+    actionLabel: "Cập nhật",
     badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
   },
 };

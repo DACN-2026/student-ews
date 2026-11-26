@@ -153,7 +153,7 @@ const coreNavItems: NavItem[] = [
     href: "/settings",
     label: "Cấu hình",
     icon: Icons.settings,
-    permission: "academic_warning.policy.manage",
+    permissions: ["academic_warning.policy.manage", "data.sync"],
   },
 ];
 
