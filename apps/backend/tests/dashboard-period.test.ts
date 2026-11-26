@@ -46,3 +46,22 @@ test("selecting a summer term never asks the warning report for that term", asyn
   mock(ReportsService, "academicWarningStudents", async () => { throw new Error("REPORT_CALLED"); });
   await assert.rejects(DashboardService.getSummary({ academicTermId: "hk3" }), error => error === stop);
 });
+
+test("E02: filtering by year alone only reads graduation evaluations of that year", async context => {
+  const cleanup: Array<() => void> = [];
+  const mock = (target: object, key: string, value: unknown) => { const record = target as Record<string, unknown>, old = record[key]; record[key] = value; cleanup.push(() => { record[key] = old; }); };
+  context.after(() => cleanup.reverse().forEach(restore => restore()));
+  mock(prisma.academicYear, "findFirst", async () => years[0]);
+  mock(prisma.academicYear, "findMany", async () => years);
+  mock(prisma.academicTerm, "findFirst", async () => ({ ...terms[1] }));
+  mock(prisma.academicTerm, "findMany", async () => terms);
+  mock(prisma.student, "findMany", async () => []);
+  mock(ReportsService, "academicWarningStudents", async () => ({ counts: {}, latestPeriod: null }));
+  for (const delegate of [prisma.trainingProgram, prisma.class, prisma.cohort, prisma.academicWarningRun,
+    prisma.trainingProgressCompletionRun, prisma.trainingProgressCalculationRun]) mock(delegate, "findMany", async () => []);
+  const stop = new Error("STOP_AT_GRADUATION_QUERY");
+  let where: { assessmentAcademicTermId?: unknown } | undefined;
+  mock(prisma.graduationEvaluation, "findMany", async (query: { where: { assessmentAcademicTermId?: unknown } }) => { where = query.where; throw stop; });
+  await assert.rejects(DashboardService.getSummary({ academicYear: "2024-2025" }), error => error === stop);
+  assert.deepEqual(where?.assessmentAcademicTermId, { in: ["hk1", "hk2", "hk3"] });
+});

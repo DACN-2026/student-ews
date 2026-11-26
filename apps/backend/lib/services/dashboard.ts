@@ -432,6 +432,13 @@ export class DashboardService {
         : {}),
       ...(hasExplicitTermFilter && selectedTerm ? { assessmentAcademicTermId: selectedTerm.id } : {}),
     };
+    // A year filter without a term still names a period: never show another year's evaluation.
+    if (filters.academicYear && !hasExplicitTermFilter) {
+      const yearTerms = selectedYear
+        ? await prisma.academicTerm.findMany({ where: { academicYearId: selectedYear.id, deletedAt: null }, select: { id: true } })
+        : [];
+      gradEvalFilter.assessmentAcademicTermId = { in: yearTerms.map((term) => term.id) };
+    }
 
     const [
       years,
