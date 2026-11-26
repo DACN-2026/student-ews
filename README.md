@@ -89,7 +89,7 @@ npm run db:seed
 > ```bash
 > npm run db:sync                                  # xem trước, không ghi dữ liệu học vụ
 > npm run db:sync -- --apply                       # cập nhật
-> npm run db:sync -- --apply --confirm-shrink      # đã kiểm tra, chấp nhận nguồn trả ít dòng hơn đáng kể
+> npm run db:sync -- --apply --confirm-shrink      # xác nhận lượt --apply đang chờ, sau khi đã xem danh sách thay đổi
 > ```
 > Cập nhật chỉ thêm, sửa, gỡ dữ liệu học vụ theo nguồn; tài khoản, phân quyền, hồ sơ hỗ trợ, đợt đánh giá và kế hoạch đào tạo được giữ nguyên.
 > Tính tiến độ và xét tốt nghiệp lần đầu:
