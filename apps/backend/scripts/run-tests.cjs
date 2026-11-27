@@ -38,6 +38,7 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/student-display-integrity.test.ts",
   "tests/student-display-seven-fixes.test.ts",
   "tests/plan-course-snapshot.test.ts",
+  "tests/plan-program-courses.test.ts",
   "tests/academic-warning-special-cases.test.ts",
   "tests/lazy-loading.test.ts",
   "tests/performance-loading.test.ts",

@@ -735,6 +735,20 @@ async function validateCompletionCoverage(programId: string, plans: CompletionPl
   return { valid: issues.length === 0, issues: [...new Set(issues)].sort() };
 }
 
+/** A plan only gains courses its program's curriculum lists; the ones it already holds may stay. */
+async function assertCoursesInProgram(
+  db: Prisma.TransactionClient,
+  programId: string,
+  courses: { courseId: string; courseCode?: string }[],
+  heldCourseIds: string[],
+) {
+  const allowed = new Set([...heldCourseIds, ...(await loadProgramRows(programId, db)).map((row) => row.courseId)]);
+  const outside = courses.filter((course) => !allowed.has(course.courseId)).map((course) => course.courseCode);
+  if (outside.length) {
+    throw new ApiError(`Học phần không thuộc chương trình đào tạo đã chọn: ${outside.join(", ")}.`, "PLAN_INVALID", 422);
+  }
+}
+
 async function validatePlanForLock(planId: string) {
   const plan = await prisma.trainingProgressPlan.findUnique({ where: { id: planId } });
   if (!plan) return { valid: false, issues: ["Không tìm thấy kế hoạch đào tạo."] };
@@ -1005,7 +1019,7 @@ export class TrainingProgressService {
     requiredElectiveCredits?: number;
     isProgramFinal?: boolean;
     courseIds?: { courseId: string; courseCode?: string; courseName?: string; requirementType?: string; credits?: number; choiceGroupCode?: string; isRegistrationRequired?: boolean }[];
-  }) {
+  }, heldCourseIds: string[] = []) {
     const plan = await prisma.$transaction(async (tx) => {
       const term = await tx.academicTerm.findUnique({ where: { id: data.academicTermId } });
       if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
@@ -1041,6 +1055,7 @@ export class TrainingProgressService {
       if (data.courseIds?.length) {
         const catalog = await tx.course.findMany({ where: { id: { in: data.courseIds.map(course => course.courseId) }, deletedAt: null }, select: { id: true, sCourseCode: true, sCourseName: true } });
         const snapshots = canonicalPlanCourseSnapshots(data.courseIds, catalog);
+        await assertCoursesInProgram(tx, program.id, snapshots, heldCourseIds);
         await tx.trainingProgressPlanCourse.createMany({
           data: snapshots.map((course) => ({
             planId: created.id,
@@ -1224,7 +1239,7 @@ export class TrainingProgressService {
         choiceGroupCode: course.choiceGroupCode || undefined,
         isRegistrationRequired: course.isRegistrationRequired,
       })),
-    });
+    }, courses.map((course) => course.courseId));
   }
 
   static async updatePlan(
@@ -1254,6 +1269,8 @@ export class TrainingProgressService {
       if (data.courseIds) {
         const catalog = data.courseIds.length ? await tx.course.findMany({ where: { id: { in: data.courseIds.map(course => course.courseId) }, deletedAt: null }, select: { id: true, sCourseCode: true, sCourseName: true } }) : [];
         const snapshots = canonicalPlanCourseSnapshots(data.courseIds, catalog);
+        const held = await tx.trainingProgressPlanCourse.findMany({ where: { planId: id } });
+        await assertCoursesInProgram(tx, plan.trainingProgramId, snapshots, held.map((course) => course.courseId));
         await tx.trainingProgressPlanCourse.deleteMany({ where: { planId: id } });
         if (data.courseIds.length > 0) await tx.trainingProgressPlanCourse.createMany({
           data: snapshots.map((c) => ({

@@ -2,7 +2,7 @@
 
 Phạm vi: ba trang chưa kiểm ở [đợt sửa lỗi tải](KET_QUA_SUA_LOI_TAI_2026-11-27.md).
 
-Trạng thái: **đã sửa cả 10 lỗi** trên nhánh `claude/system-testing-plan-2c403d`, **chưa đưa lên bản đang chạy**.
+Trạng thái: **đã sửa cả 10 lỗi**, đưa lên bản đang chạy ngày 27/11 (`9e352bf`). Sau khi đưa lên mới kiểm không đăng nhập (máy chủ phản hồi, chặn truy cập chưa đăng nhập, mã giao diện mới được phục vụ).
 
 Cách kiểm: dùng trình duyệt trên bản sao CSDL (mã `5884000`, tài khoản quản trị), chặn từng yêu cầu cho trả lỗi 500 hoặc cắt kết nối, xem màn hình, bỏ chặn rồi thử lại. Bản sao đã xoá sau khi kiểm; không ghi gì vào CSDL gốc.
 
@@ -48,10 +48,22 @@ Kiểm lại cùng cách trên một bản sao mới (mã đã sửa), bản sao
 
 Kiểm tự động: frontend 138/138 (thêm 11 test); typecheck đạt; lint 0 lỗi; build đạt. Mã backend không đổi.
 
+## Sửa thêm ở máy chủ: học phần ngoài chương trình
+
+Trạng thái: sửa sau, trên cùng nhánh, **chưa đưa lên bản đang chạy**.
+
+Trước đó máy chủ chỉ kiểm học phần có trong danh mục chung khi lưu kế hoạch. Nay:
+
+- Tạo kế hoạch mới: mọi học phần phải nằm trong chương trình đã chọn (tính cả học phần chương trình đào tạo và kế hoạch giảng dạy bổ sung, giống bước khoá kế hoạch). Sai thì từ chối, nêu mã học phần, không ghi gì.
+- Sửa bản nháp (chỉ qua API): không thêm được học phần ngoài chương trình; học phần bản nháp đang có thì giữ được.
+- Tạo phiên bản mới: sao chép được cả học phần mà chương trình không còn ghi.
+
+Kiểm trên bản sao CSDL (đã xoá sau khi kiểm): 57 kế hoạch đang lưu đều nằm trong chương trình của mình; tạo và sửa sai bị từ chối (422), không ghi gì; tạo kế hoạch đúng, sửa đúng và tạo phiên bản mới cho 2 kế hoạch đã khoá của chuyên ngành K48 đều được. Kiểm tự động: backend 573 đạt, 1 bỏ qua (thêm 5 test); typecheck đạt; lint 0 lỗi; build đạt.
+
 ## Còn lại
 
-- Máy chủ vẫn không kiểm tra học phần có thuộc chương trình khi lưu bản nháp (đọc mã, chưa thử); đợt này chỉ sửa giao diện.
 - Hồ sơ can thiệp tải lỗi vẫn ghi câu chung, không nêu lý do máy chủ trả về.
+- Hộp tạo kế hoạch chỉ liệt kê học phần nguồn ghi cho chương trình, không có học phần bổ sung theo quy định. Ba chuyên ngành K48 (CQ24CT-KHDL, -MMT, -PM) nguồn không ghi học phần nào nên hộp ghi "CTĐT chưa có học phần nào". Theo đọc mã, chưa thử: kế hoạch học kỳ 9 lập từ hộp này có thể không khoá được vì thiếu học phần tốt nghiệp bổ sung.
 
 ## Chưa kiểm
 
