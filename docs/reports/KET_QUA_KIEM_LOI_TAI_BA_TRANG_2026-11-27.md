@@ -1,0 +1,60 @@
+# Kiểm báo lỗi khi tải dữ liệu thất bại: Đào tạo, Cảnh báo học tập, Cấu hình (27/11/2026)
+
+Phạm vi: ba trang chưa kiểm ở [đợt sửa lỗi tải](KET_QUA_SUA_LOI_TAI_2026-11-27.md).
+
+Trạng thái: **đã sửa cả 10 lỗi** trên nhánh `claude/system-testing-plan-2c403d`, **chưa đưa lên bản đang chạy**.
+
+Cách kiểm: dùng trình duyệt trên bản sao CSDL (mã `5884000`, tài khoản quản trị), chặn từng yêu cầu cho trả lỗi 500 hoặc cắt kết nối, xem màn hình, bỏ chặn rồi thử lại. Bản sao đã xoá sau khi kiểm; không ghi gì vào CSDL gốc.
+
+## Lỗi tìm thấy (trước khi sửa)
+
+| Mức | Trang | Khi tải lỗi | Đáng lẽ |
+|---|---|---|---|
+| Cao | Đào tạo, hộp tạo kế hoạch | Đổi chương trình đào tạo mà học phần tải lỗi: vẫn giữ danh sách của chương trình cũ, không báo gì. Bấm lưu vẫn "Đã tạo kế hoạch đào tạo thành công"; bản nháp trên bản sao có 1/9 học phần không thuộc chương trình đã chọn | Báo lỗi, bỏ danh sách cũ, không cho lưu |
+| Cao | Đào tạo, xem kế hoạch | Hộp chi tiết hiện nội dung của kế hoạch xem trước đó. Lỗi máy chủ có hộp thoại báo; mất mạng thì không báo gì | Không hiện kế hoạch khác; báo lỗi và cho thử lại |
+| Cao | Đào tạo, tab Học kỳ | Đổi năm học: bảng vẫn là học kỳ của năm trước, dưới tên năm mới | Bỏ bảng cũ |
+| Vừa | Đào tạo, hộp tạo kế hoạch | Mở hộp khi tải lỗi: ghi "CTĐT chưa có học phần nào" | Ghi chưa tải được |
+| Vừa | Đào tạo, tab Học kỳ | Thử lại tải được rồi mà thông báo lỗi vẫn còn, sang tab khác cũng còn | Tắt thông báo |
+| Vừa | Đào tạo, các tab danh mục | Bảng trống ghi "(0)", "Tổng cộng: 0 học phần" bên dưới thông báo lỗi | Không đếm là 0 |
+| Vừa | Cấu hình, thay đổi của một lượt cập nhật | Không có nút thử lại. Mạng có lại, hoặc bấm lại đúng lượt đó, vẫn lỗi | Có "Thử lại" |
+| Nhẹ | Cảnh báo, mở hồ sơ can thiệp | Chỉ có nút "Đóng", không có thử lại | Có "Thử lại" |
+| Nhẹ | Cảnh báo, đổi kỳ thống kê | Số liệu kỳ trước vẫn hiện (nhãn "Kỳ đánh giá" ghi đúng kỳ cũ) trong khi ô chọn ghi kỳ mới; có thông báo và "Thử lại" | Bỏ số cũ, như ở Tổng quan |
+| Nhẹ | Cảnh báo, lần tải đầu | Câu lỗi chung, không nêu lý do máy chủ trả về | Nêu lý do |
+
+Theo đọc mã, chưa thử: bản nháp sai học phần sẽ bị chặn ở bước khoá kế hoạch; máy chủ không kiểm tra điều này lúc lưu. Nút chốt điểm trên bảng học kỳ cũ sẽ bị máy chủ từ chối vì học kỳ không thuộc năm đang chọn (câu trả lời bằng tiếng Anh).
+
+## Đạt
+
+- Cảnh báo: danh sách "Cần can thiệp" và "Lịch sử can thiệp", phần tổng hợp công việc can thiệp, quyết định học vụ và kết quả cảnh báo chính thức trong hồ sơ đều có thông báo và nút "Thử lại". Đã bấm thử lại ở tổng quan, tổng hợp và lịch sử: tải lại được.
+- Cấu hình: lịch sử cập nhật và ngưỡng cảnh báo có thông báo và "Thử tải lại" chạy được; hai nút cập nhật bị khoá khi chưa tải được lịch sử.
+- Trang chi tiết chương trình đào tạo: thông báo và "Thử lại" chạy được.
+
+## Đã sửa
+
+Kiểm lại cùng cách trên một bản sao mới (mã đã sửa), bản sao đã xoá sau khi kiểm.
+
+| Lỗi (theo thứ tự bảng trên) | Sau khi sửa | Kết quả kiểm |
+|---|---|---|
+| Đổi chương trình, học phần tải lỗi | Bỏ danh sách cũ, báo lỗi kèm "Thử lại", khoá nút lưu | Đạt: gửi thử biểu mẫu không tạo yêu cầu lưu; thử lại tải được danh sách mới; câu trả lời đến muộn của lựa chọn trước không ghi đè |
+| Xem kế hoạch tải lỗi | Không hiện kế hoạch khác; nêu lý do và cho thử lại | Đạt với lỗi 500 và mất mạng |
+| Đổi năm học, học kỳ tải lỗi | Bỏ bảng của năm trước, ghi chưa tải được | Đạt: thử lại hiện đúng năm đã chọn |
+| Mở hộp tạo kế hoạch khi tải lỗi | Ghi chưa tải được, cho thử lại | Đạt: thử lại vẫn tích sẵn học phần học kỳ 1 |
+| Thông báo lỗi học kỳ không tắt | Tắt khi tải được; thông báo chỉ theo tab đang xem | Đạt. Ô học kỳ trong hộp tạo kế hoạch cũng có "Thử lại" |
+| Tab danh mục ghi "(0)" | Thay bảng bằng câu chưa tải được; khoá "Tạo Kế hoạch mới" khi thiếu danh mục cần dùng; cột khóa của lớp ghi "Chưa tải được" | Đạt ở cả 7 tab; "Thử lại" tải lại được |
+| Thay đổi của lượt cập nhật | Có "Thử lại" | Đạt |
+| Hồ sơ can thiệp | Có "Thử lại" | Đạt |
+| Đổi kỳ thống kê | Ẩn số liệu kỳ trước, ghi "Chưa tải được kỳ đã chọn" | Đạt: thử lại hiện đúng kỳ đã chọn |
+| Lần tải đầu | Nêu lý do máy chủ trả về | Đạt |
+
+Kiểm tự động: frontend 138/138 (thêm 11 test); typecheck đạt; lint 0 lỗi; build đạt. Mã backend không đổi.
+
+## Còn lại
+
+- Máy chủ vẫn không kiểm tra học phần có thuộc chương trình khi lưu bản nháp (đọc mã, chưa thử); đợt này chỉ sửa giao diện.
+- Hồ sơ can thiệp tải lỗi vẫn ghi câu chung, không nêu lý do máy chủ trả về.
+
+## Chưa kiểm
+
+- Vai trò khác ngoài quản trị.
+- Lỗi khi thực hiện thao tác (lưu, khoá, lưu trữ kế hoạch, chốt điểm, xuất tệp).
+- Hộp danh sách sinh viên theo mức cảnh báo, lịch sử chuỗi cảnh báo và phần đối chiếu dữ liệu trong hồ sơ.

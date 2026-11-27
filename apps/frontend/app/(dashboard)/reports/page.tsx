@@ -6,6 +6,7 @@ import TextLabel from "@/components/ui/TextLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, hasApiData, peekApiData, hasSessionTask, runSessionTask, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
+import { readApiJson } from "@/lib/api-data";
 import { classFilterOptions } from "@/lib/class-filter-options";
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
 import { useRouter } from "next/navigation";
@@ -395,6 +396,8 @@ export default function ReportsPage() {
   const [report, setReport] = useState<WarningReport | null>(() => peekApiData("/api/v1/reports/academic-warnings?pageSize=20", true));
   const [loadError, setLoadError] = useState("");
   const [selectedTermId, setSelectedTermId] = useState("");
+  // The term choice the report on screen was loaded for.
+  const [reportSelection, setReportSelection] = useState("");
   const summaryTermRef = useRef(report?.latestPeriod?.academicTermId || "");
   const summaryRequestRef = useRef(0);
   const overviewRequestRef = useRef(0);
@@ -500,10 +503,10 @@ export default function ReportsPage() {
       const response = await apiFetch(`/api/v1/reports/academic-warnings?${params.toString()}`, { signal: controller.signal });
       if (controller.signal.aborted || requestId !== overviewRequestRef.current) return;
       if (response.status === 403) { setReport(null); setSummary(null); throw new Error("403: Forbidden"); }
-      if (!response.ok) throw new Error("Không thể tải dữ liệu cảnh báo học vụ");
-      const nextReport: WarningReport = await response.json();
+      const nextReport = await readApiJson<WarningReport>(response);
       if (controller.signal.aborted || requestId !== overviewRequestRef.current) return;
       setReport(nextReport);
+      setReportSelection(termId);
       summaryTermRef.current = nextReport.latestPeriod?.academicTermId || "";
       if (summaryTermRef.current) void loadSummary(summaryTermRef.current);
       else { setSummary(null); setSummaryLoading(false); }
@@ -804,6 +807,7 @@ export default function ReportsPage() {
     .filter(([key, value]) => key !== "search" && Boolean(value)).length + (historyFilters.search ? 1 : 0);
 
   const drawerCase = drawerDetail?.case;
+  const otherTermShown = Boolean(loadError && report && reportSelection !== selectedTermId);
   const totalStudents = report?.counts.students ?? 0;
   const evaluatedStudents = report?.counts.evaluated ?? 0;
   const highRiskCount = report?.counts.high ?? 0;
@@ -853,7 +857,7 @@ export default function ReportsPage() {
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)]" />
             <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
-              {report?.latestPeriod ? `Kỳ đánh giá: ${report.latestPeriod.label}` : "Hệ thống cảnh báo sớm"}
+              {report?.latestPeriod && !otherTermShown ? `Kỳ đánh giá: ${report.latestPeriod.label}` : "Hệ thống cảnh báo sớm"}
             </span>
             {scopeBadgeText && (
               <>
@@ -888,11 +892,11 @@ export default function ReportsPage() {
           )}
 
           {overviewLoading && report && <LoadingIndicator label="Đang cập nhật báo cáo…" />}
-          {loadError && report && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{loadError}<button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
+          {loadError && report && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{otherTermShown ? "Chưa tải được kỳ đã chọn. " : ""}{loadError}<button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
           {overviewLoading && !report ? (
             <LoadingState variant="page" label="Đang tải báo cáo cảnh báo học tập…" />
           ) : !report ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+            <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
               {loadError || "Chưa có dữ liệu báo cáo."}
               <button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
             </div>
@@ -970,300 +974,304 @@ export default function ReportsPage() {
                 </div>
               )}
 
-              {!report.hasCompletedOfficialRun && (
-                <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-xs">
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600" aria-hidden="true">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v4" /><path d="M12 16h.01" /></svg>
-                    </span>
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">Chưa có đợt đánh giá cảnh báo học tập nào được hoàn tất.</h2>
-                      <p className="mt-1 text-xs leading-5 text-slate-600">
-                        Hệ thống đang đánh giá cảnh báo cho các học kỳ chính đã kết thúc và đã có kết quả học tập. Kết quả được lưu theo học kỳ, năm học và hiển thị trong lịch sử của từng sinh viên.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* B. EVALUATION SUMMARY */}
-              {report.hasCompletedOfficialRun && (
-                <section aria-label="Tổng hợp kết quả đánh giá" className="space-y-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <div className="text-xs text-slate-500 font-medium">
-                      <span className="font-bold text-slate-900 font-mono text-sm">{evaluatedStudents}</span> / <span className="font-mono">{totalStudents}</span> sinh viên có kết quả phân loại · {report.latestPeriod?.label}
-                      {totalStudents > 0 && (
-                        <span className="text-slate-400 ml-1.5 font-mono">
-                          ({Math.round((evaluatedStudents / totalStudents) * 100)}%)
+              {!otherTermShown && (
+                <>
+                  {!report.hasCompletedOfficialRun && (
+                    <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-xs">
+                      <div className="flex items-start gap-3">
+                        <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600" aria-hidden="true">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v4" /><path d="M12 16h.01" /></svg>
                         </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ONLY 3 primary KPI cards */}
-                  <p className="text-xs text-slate-600"><strong className="font-mono text-slate-900">{monitoringCount + highRiskCount}</strong> sinh viên có nguy cơ = {monitoringCount} cần chú ý + {highRiskCount} nguy cơ cao. Đánh giá theo các tiêu chí có đủ dữ liệu của học kỳ này.</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    {/* 🟢 Bình thường */}
-                    <div className="p-4 bg-emerald-50/40 border border-emerald-200/80 rounded-2xl shadow-xs transition">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                        <span className="text-xs font-semibold text-emerald-800 tracking-wide">Chưa ghi nhận nguy cơ</span>
-                      </div>
-                      <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-700 tracking-tight">
-                        {normalCount}
-                      </div>
-                      <div className="mt-1 text-[11px] text-emerald-600/90 font-medium">
-                        {evaluatedStudents > 0 ? `${Math.round((normalCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
-                      </div>
-                    </div>
-
-                    {/* 🟡 Cần chú ý */}
-                    <button
-                      type="button"
-                      onClick={() => openOverviewQueue({ businessStatus: "MONITORING" })}
-                      className="text-left p-4 bg-amber-50/40 border border-amber-200/80 rounded-2xl shadow-xs transition hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 group"
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                          <span className="text-xs font-semibold text-amber-800 tracking-wide">Cần chú ý</span>
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-900">Chưa có đợt đánh giá cảnh báo học tập nào được hoàn tất.</h2>
+                          <p className="mt-1 text-xs leading-5 text-slate-600">
+                            Hệ thống đang đánh giá cảnh báo cho các học kỳ chính đã kết thúc và đã có kết quả học tập. Kết quả được lưu theo học kỳ, năm học và hiển thị trong lịch sử của từng sinh viên.
+                          </p>
                         </div>
-                        <span className="text-[10px] text-amber-600 font-semibold group-hover:underline flex items-center gap-0.5">
-                          Xem DS →
-                        </span>
                       </div>
-                      <div className="text-2xl sm:text-3xl font-bold font-mono text-amber-700 tracking-tight">
-                        {monitoringCount}
-                      </div>
-                      <div className="mt-1 text-[11px] text-amber-600/90 font-medium">
-                        {evaluatedStudents > 0 ? `${Math.round((monitoringCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
-                      </div>
-                    </button>
-
-                    {/* 🔴 Nguy cơ cao */}
-                    <button
-                      type="button"
-                      onClick={() => openOverviewQueue({ businessStatus: report.counts.businessStatus.VERIFY_REQUIRED ? "HIGH_RISK_OR_VERIFY" : "HIGH_RISK" })}
-                      className="text-left p-4 bg-red-50/40 border border-red-200/80 rounded-2xl shadow-xs transition hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 group"
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
-                          <span className="text-xs font-semibold text-red-800 tracking-wide">Nguy cơ cao</span>
-                        </div>
-                        <span className="text-[10px] text-red-600 font-semibold group-hover:underline flex items-center gap-0.5">
-                          Xem DS →
-                        </span>
-                      </div>
-                      <div className="text-2xl sm:text-3xl font-bold font-mono text-red-700 tracking-tight">
-                        {highRiskCount}
-                      </div>
-                      <div className="mt-1 text-[11px] text-red-600/90 font-medium">
-                        {evaluatedStudents > 0 ? `${Math.round((highRiskCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
-                      </div>
-                    </button>
-                  </div>
-
-                  {/* Small neutral notice for insufficient data */}
-                  {insufficientCount > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-                      <div>
-                        <p><strong className="font-mono text-slate-900">{insufficientCount}</strong> sinh viên không phân mức trong học kỳ này.</p>
-                        <p className="mt-1 text-[11px] leading-5">{(report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.excludedStandingCount} nghỉ được chấp thuận hoặc ngoài phạm vi kỳ đánh giá. `}{report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0)} chưa có kết quả đánh giá. `}{report.evaluationState.persistedInsufficientDataCount > 0 && `${report.evaluationState.persistedInsufficientDataCount} có kết quả nhưng thiếu dữ liệu. `}Nhóm này chưa được tính vào ba mức nguy cơ phía trên.</p>
-                      </div>
-                      <button type="button" aria-haspopup="dialog" onClick={() => setAssessmentListOpen(true)} className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] cursor-pointer">Xem {insufficientCount} sinh viên →</button>
                     </div>
                   )}
-                </section>
-              )}
 
-              {/* C. CHARTS */}
-              {report.hasCompletedOfficialRun && (
-                <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                          Phân bố mức cảnh báo
-                        </h2>
-                        <p className="text-xs text-slate-400">Theo {report.latestPeriod?.label || "kỳ gần nhất"}</p>
+                  {/* B. EVALUATION SUMMARY */}
+                  {report.hasCompletedOfficialRun && (
+                    <section aria-label="Tổng hợp kết quả đánh giá" className="space-y-3">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <div className="text-xs text-slate-500 font-medium">
+                          <span className="font-bold text-slate-900 font-mono text-sm">{evaluatedStudents}</span> / <span className="font-mono">{totalStudents}</span> sinh viên có kết quả phân loại · {report.latestPeriod?.label}
+                          {totalStudents > 0 && (
+                            <span className="text-slate-400 ml-1.5 font-mono">
+                              ({Math.round((evaluatedStudents / totalStudents) * 100)}%)
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="h-[230px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={distributionChartData}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={55}
-                            outerRadius={85}
-                            paddingAngle={3}
-                            dataKey="value"
-                          >
-                            {distributionChartData.map((entry, i) => (
-                              <Cell key={`cell-${i}`} fill={entry.color} />
-                            ))}
-                          </Pie>
-                          <Tooltip content={<WarningPieTooltip totalStudents={report.counts.students} />} />
-                          <Legend wrapperStyle={{ fontSize: 12 }} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-                  <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                          Xu hướng cảnh báo theo học kỳ
-                        </h2>
-                        <p className="text-xs text-slate-400">Tập trung theo dõi các mức cần chú ý và nguy cơ cao</p>
+
+                      {/* ONLY 3 primary KPI cards */}
+                      <p className="text-xs text-slate-600"><strong className="font-mono text-slate-900">{monitoringCount + highRiskCount}</strong> sinh viên có nguy cơ = {monitoringCount} cần chú ý + {highRiskCount} nguy cơ cao. Đánh giá theo các tiêu chí có đủ dữ liệu của học kỳ này.</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        {/* 🟢 Bình thường */}
+                        <div className="p-4 bg-emerald-50/40 border border-emerald-200/80 rounded-2xl shadow-xs transition">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                            <span className="text-xs font-semibold text-emerald-800 tracking-wide">Chưa ghi nhận nguy cơ</span>
+                          </div>
+                          <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-700 tracking-tight">
+                            {normalCount}
+                          </div>
+                          <div className="mt-1 text-[11px] text-emerald-600/90 font-medium">
+                            {evaluatedStudents > 0 ? `${Math.round((normalCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
+                          </div>
+                        </div>
+
+                        {/* 🟡 Cần chú ý */}
+                        <button
+                          type="button"
+                          onClick={() => openOverviewQueue({ businessStatus: "MONITORING" })}
+                          className="text-left p-4 bg-amber-50/40 border border-amber-200/80 rounded-2xl shadow-xs transition hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 group"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+                              <span className="text-xs font-semibold text-amber-800 tracking-wide">Cần chú ý</span>
+                            </div>
+                            <span className="text-[10px] text-amber-600 font-semibold group-hover:underline flex items-center gap-0.5">
+                              Xem DS →
+                            </span>
+                          </div>
+                          <div className="text-2xl sm:text-3xl font-bold font-mono text-amber-700 tracking-tight">
+                            {monitoringCount}
+                          </div>
+                          <div className="mt-1 text-[11px] text-amber-600/90 font-medium">
+                            {evaluatedStudents > 0 ? `${Math.round((monitoringCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
+                          </div>
+                        </button>
+
+                        {/* 🔴 Nguy cơ cao */}
+                        <button
+                          type="button"
+                          onClick={() => openOverviewQueue({ businessStatus: report.counts.businessStatus.VERIFY_REQUIRED ? "HIGH_RISK_OR_VERIFY" : "HIGH_RISK" })}
+                          className="text-left p-4 bg-red-50/40 border border-red-200/80 rounded-2xl shadow-xs transition hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 group"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
+                              <span className="text-xs font-semibold text-red-800 tracking-wide">Nguy cơ cao</span>
+                            </div>
+                            <span className="text-[10px] text-red-600 font-semibold group-hover:underline flex items-center gap-0.5">
+                              Xem DS →
+                            </span>
+                          </div>
+                          <div className="text-2xl sm:text-3xl font-bold font-mono text-red-700 tracking-tight">
+                            {highRiskCount}
+                          </div>
+                          <div className="mt-1 text-[11px] text-red-600/90 font-medium">
+                            {evaluatedStudents > 0 ? `${Math.round((highRiskCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
+                          </div>
+                        </button>
                       </div>
-                    </div>
-                    <div className="h-[230px] w-full">
-                      {report.trend.length ? (
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={report.trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                            <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} tickLine={false} axisLine={false} />
-                            <YAxis tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
-                            <Tooltip content={<WarningTrendTooltip />} />
-                            <Legend wrapperStyle={{ fontSize: 11 }} />
-                            <Bar dataKey="high" name="Nguy cơ cao" fill="#DC2626" radius={[3, 3, 0, 0]} />
-                            <Bar dataKey="medium" name="Cần chú ý" fill="#F59E0B" radius={[3, 3, 0, 0]} />
-                          </BarChart>
-                        </ResponsiveContainer>
-                      ) : (
-                        <div className="h-full grid place-items-center text-xs text-slate-400">Chưa có dữ liệu GPA theo kỳ.</div>
+
+                      {/* Small neutral notice for insufficient data */}
+                      {insufficientCount > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                          <div>
+                            <p><strong className="font-mono text-slate-900">{insufficientCount}</strong> sinh viên không phân mức trong học kỳ này.</p>
+                            <p className="mt-1 text-[11px] leading-5">{(report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.excludedStandingCount} nghỉ được chấp thuận hoặc ngoài phạm vi kỳ đánh giá. `}{report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0)} chưa có kết quả đánh giá. `}{report.evaluationState.persistedInsufficientDataCount > 0 && `${report.evaluationState.persistedInsufficientDataCount} có kết quả nhưng thiếu dữ liệu. `}Nhóm này chưa được tính vào ba mức nguy cơ phía trên.</p>
+                          </div>
+                          <button type="button" aria-haspopup="dialog" onClick={() => setAssessmentListOpen(true)} className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] cursor-pointer">Xem {insufficientCount} sinh viên →</button>
+                        </div>
                       )}
-                    </div>
-                  </div>
-                </section>
-              )}
+                    </section>
+                  )}
 
-              {/* E. INTERVENTION SUMMARY ("Tình hình can thiệp") */}
-              {summary && summary.academicTermId === report.latestPeriod?.academicTermId && (
-                <section aria-label="Tình hình can thiệp" className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                        Tình hình can thiệp
-                      </h2>
-                      <p className="text-[11px] text-slate-500">Theo {report.latestPeriod?.label} · {summary.studentCount} sinh viên có nguy cơ · {summary.total} hồ sơ hiện hành. Mỗi sinh viên được tính một hồ sơ.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openOverviewQueue()}
-                      className="text-xs font-semibold text-[var(--color-primary)] hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Đến danh sách can thiệp</span>
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                    <SummaryCard
-                      label="Hồ sơ hiện hành"
-                      value={summary.total}
-                      color="slate"
-                      onClick={() => openOverviewQueue()}
-                    />
-                    <SummaryCard
-                      label="Chưa xử lý"
-                      value={summary.open}
-                      color="blue"
-                      onClick={() => openOverviewQueue({ status: "OPEN" })}
-                    />
-                    <SummaryCard
-                      label="Đang xử lý"
-                      value={summary.inProgress + summary.reopened + summary.escalated}
-                      color="amber"
-                      onClick={() => openOverviewQueue({ status: "ACTIVE_PROCESSING" })}
-                    />
-                    <SummaryCard
-                      label="Hoàn tất"
-                      value={summary.resolved}
-                      color="green"
-                      onClick={() => { setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: report.latestPeriod?.academicTermId || "", search: "" }); setActiveTab("history"); }}
-                    />
-                    <SummaryCard
-                      label="Quá hạn"
-                      value={summary.overdue}
-                      color="red"
-                      onClick={() => openOverviewQueue({ overdue: "true" })}
-                    />
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p>Lịch sử can thiệp: <strong>{summary.history?.resolved ?? 0} đợt hỗ trợ đã hoàn tất</strong>, được lưu riêng để tra cứu.</p>
-                      <button type="button" onClick={() => { if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current); setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: "", search: "" }); setActiveTab("history"); }} className="font-semibold text-[var(--color-primary)] hover:underline cursor-pointer">Xem lịch sử can thiệp →</button>
-                    </div>
-                    {summary.allPeriods.otherPeriodStudents > 0 && <p className="mt-1 text-[11px]">Có {summary.allPeriods.otherPeriodStudents} sinh viên có hồ sơ hiện hành ở học kỳ khác. <button type="button" onClick={() => openOverviewQueue({}, true)} className="font-semibold text-[var(--color-primary)] hover:underline">Xem các học kỳ khác →</button></p>}
-                  </div>
-                </section>
-              )}
-              {!summaryLoading && summaryError && (
-                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                  {summaryError}
-                  <button type="button" onClick={() => { invalidateApiCache(); void loadSummary(); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
-                </div>
-              )}
-              {summaryLoading && (!summary || summary.academicTermId !== report.latestPeriod?.academicTermId) && (
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-20 rounded-2xl bg-slate-100 animate-pulse" />
-                  ))}
-                </div>
-              )}
+                  {/* C. CHARTS */}
+                  {report.hasCompletedOfficialRun && (
+                    <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                      <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+                              Phân bố mức cảnh báo
+                            </h2>
+                            <p className="text-xs text-slate-400">Theo {report.latestPeriod?.label || "kỳ gần nhất"}</p>
+                          </div>
+                        </div>
+                        <div className="h-[230px] w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={distributionChartData}
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={55}
+                                outerRadius={85}
+                                paddingAngle={3}
+                                dataKey="value"
+                              >
+                                {distributionChartData.map((entry, i) => (
+                                  <Cell key={`cell-${i}`} fill={entry.color} />
+                                ))}
+                              </Pie>
+                              <Tooltip content={<WarningPieTooltip totalStudents={report.counts.students} />} />
+                              <Legend wrapperStyle={{ fontSize: 12 }} />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                      <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+                              Xu hướng cảnh báo theo học kỳ
+                            </h2>
+                            <p className="text-xs text-slate-400">Tập trung theo dõi các mức cần chú ý và nguy cơ cao</p>
+                          </div>
+                        </div>
+                        <div className="h-[230px] w-full">
+                          {report.trend.length ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={report.trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
+                                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                                <YAxis tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                                <Tooltip content={<WarningTrendTooltip />} />
+                                <Legend wrapperStyle={{ fontSize: 11 }} />
+                                <Bar dataKey="high" name="Nguy cơ cao" fill="#DC2626" radius={[3, 3, 0, 0]} />
+                                <Bar dataKey="medium" name="Cần chú ý" fill="#F59E0B" radius={[3, 3, 0, 0]} />
+                              </BarChart>
+                            </ResponsiveContainer>
+                          ) : (
+                            <div className="h-full grid place-items-center text-xs text-slate-400">Chưa có dữ liệu GPA theo kỳ.</div>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  )}
 
-              {/* Faculty Manager: Can thiệp theo lớp */}
-              {isFacultyManager && summary?.academicTermId === report.latestPeriod?.academicTermId && summary?.byClass && summary.byClass.length > 0 && (
-                <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                  <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
-                    <div>
-                      <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                        Can thiệp theo lớp
-                      </h2>
+                  {/* E. INTERVENTION SUMMARY ("Tình hình can thiệp") */}
+                  {summary && summary.academicTermId === report.latestPeriod?.academicTermId && (
+                    <section aria-label="Tình hình can thiệp" className="space-y-3 pt-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+                            Tình hình can thiệp
+                          </h2>
+                          <p className="text-[11px] text-slate-500">Theo {report.latestPeriod?.label} · {summary.studentCount} sinh viên có nguy cơ · {summary.total} hồ sơ hiện hành. Mỗi sinh viên được tính một hồ sơ.</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openOverviewQueue()}
+                          className="text-xs font-semibold text-[var(--color-primary)] hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>Đến danh sách can thiệp</span>
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                        <SummaryCard
+                          label="Hồ sơ hiện hành"
+                          value={summary.total}
+                          color="slate"
+                          onClick={() => openOverviewQueue()}
+                        />
+                        <SummaryCard
+                          label="Chưa xử lý"
+                          value={summary.open}
+                          color="blue"
+                          onClick={() => openOverviewQueue({ status: "OPEN" })}
+                        />
+                        <SummaryCard
+                          label="Đang xử lý"
+                          value={summary.inProgress + summary.reopened + summary.escalated}
+                          color="amber"
+                          onClick={() => openOverviewQueue({ status: "ACTIVE_PROCESSING" })}
+                        />
+                        <SummaryCard
+                          label="Hoàn tất"
+                          value={summary.resolved}
+                          color="green"
+                          onClick={() => { setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: report.latestPeriod?.academicTermId || "", search: "" }); setActiveTab("history"); }}
+                        />
+                        <SummaryCard
+                          label="Quá hạn"
+                          value={summary.overdue}
+                          color="red"
+                          onClick={() => openOverviewQueue({ overdue: "true" })}
+                        />
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p>Lịch sử can thiệp: <strong>{summary.history?.resolved ?? 0} đợt hỗ trợ đã hoàn tất</strong>, được lưu riêng để tra cứu.</p>
+                          <button type="button" onClick={() => { if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current); setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: "", search: "" }); setActiveTab("history"); }} className="font-semibold text-[var(--color-primary)] hover:underline cursor-pointer">Xem lịch sử can thiệp →</button>
+                        </div>
+                        {summary.allPeriods.otherPeriodStudents > 0 && <p className="mt-1 text-[11px]">Có {summary.allPeriods.otherPeriodStudents} sinh viên có hồ sơ hiện hành ở học kỳ khác. <button type="button" onClick={() => openOverviewQueue({}, true)} className="font-semibold text-[var(--color-primary)] hover:underline">Xem các học kỳ khác →</button></p>}
+                      </div>
+                    </section>
+                  )}
+                  {!summaryLoading && summaryError && (
+                    <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                      {summaryError}
+                      <button type="button" onClick={() => { invalidateApiCache(); void loadSummary(); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
                     </div>
-                    <TextLabel className="text-xs font-semibold text-slate-600">
-                      {summary.byClass.length} lớp
-                    </TextLabel>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-500 font-semibold uppercase text-[11px]">
-                          <th className="px-4 py-3 text-center table-cell-center">Lớp</th>
-                          <th className="px-4 py-3 text-center table-cell-center">Chưa xử lý</th>
-                          <th className="px-4 py-3 text-center table-cell-center">Đang xử lý</th>
-                          <th className="px-4 py-3 text-center table-cell-center">Quá hạn</th>
-                          <th className="px-4 py-3 text-center table-cell-center">Nguy cơ cao</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {summary.byClass.map((c) => (
-                          <tr key={c.classId} className="hover:bg-slate-50/80 transition-colors">
-                            <td className="px-4 py-3 font-semibold text-slate-800 text-center table-cell-center">{c.classCode || c.classId}</td>
-                            <td className="px-4 py-3 text-center table-cell-center">
-                              <TextLabel className={`inline-block min-w-6    font-mono font-bold ${c.open > 0 ? "bg-blue-50 text-blue-700  " : "text-slate-400"}`}>
-                                {c.open}
-                              </TextLabel>
-                            </td>
-                            <td className="px-4 py-3 text-center font-mono text-slate-700 table-cell-center">{c.inProgress}</td>
-                            <td className="px-4 py-3 text-center table-cell-center">
-                              <span className={`font-mono font-bold ${c.overdue > 0 ? "text-red-600" : "text-slate-400"}`}>
-                                {c.overdue}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-center table-cell-center">
-                              <TextLabel className={`inline-block min-w-6    font-mono font-bold ${c.highRisk > 0 ? "bg-red-50 text-red-700  " : "text-slate-400"}`}>
-                                {c.highRisk}
-                              </TextLabel>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
+                  )}
+                  {summaryLoading && (!summary || summary.academicTermId !== report.latestPeriod?.academicTermId) && (
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <div key={i} className="h-20 rounded-2xl bg-slate-100 animate-pulse" />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Faculty Manager: Can thiệp theo lớp */}
+                  {isFacultyManager && summary?.academicTermId === report.latestPeriod?.academicTermId && summary?.byClass && summary.byClass.length > 0 && (
+                    <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                      <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+                        <div>
+                          <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+                            Can thiệp theo lớp
+                          </h2>
+                        </div>
+                        <TextLabel className="text-xs font-semibold text-slate-600">
+                          {summary.byClass.length} lớp
+                        </TextLabel>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-500 font-semibold uppercase text-[11px]">
+                              <th className="px-4 py-3 text-center table-cell-center">Lớp</th>
+                              <th className="px-4 py-3 text-center table-cell-center">Chưa xử lý</th>
+                              <th className="px-4 py-3 text-center table-cell-center">Đang xử lý</th>
+                              <th className="px-4 py-3 text-center table-cell-center">Quá hạn</th>
+                              <th className="px-4 py-3 text-center table-cell-center">Nguy cơ cao</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {summary.byClass.map((c) => (
+                              <tr key={c.classId} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="px-4 py-3 font-semibold text-slate-800 text-center table-cell-center">{c.classCode || c.classId}</td>
+                                <td className="px-4 py-3 text-center table-cell-center">
+                                  <TextLabel className={`inline-block min-w-6    font-mono font-bold ${c.open > 0 ? "bg-blue-50 text-blue-700  " : "text-slate-400"}`}>
+                                    {c.open}
+                                  </TextLabel>
+                                </td>
+                                <td className="px-4 py-3 text-center font-mono text-slate-700 table-cell-center">{c.inProgress}</td>
+                                <td className="px-4 py-3 text-center table-cell-center">
+                                  <span className={`font-mono font-bold ${c.overdue > 0 ? "text-red-600" : "text-slate-400"}`}>
+                                    {c.overdue}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-center table-cell-center">
+                                  <TextLabel className={`inline-block min-w-6    font-mono font-bold ${c.highRisk > 0 ? "bg-red-50 text-red-700  " : "text-slate-400"}`}>
+                                    {c.highRisk}
+                                  </TextLabel>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+                </>
               )}
             </>
           )}
@@ -1639,6 +1647,9 @@ export default function ReportsPage() {
           >
             <div className="font-semibold">{drawerErrorKind === "not-found" ? "Không thể mở hồ sơ" : drawerErrorKind === "forbidden" ? "Không có quyền truy cập" : "Không thể tải dữ liệu"}</div>
             <p className="mt-1 text-xs leading-relaxed">{drawerError}</p>
+            {drawerErrorKind === "api" && drawerCaseId && (
+              <button type="button" onClick={() => { invalidateApiCache(); void loadDrawerDetail(drawerCaseId); }} className="mt-2 cursor-pointer text-xs font-semibold underline">Thử lại</button>
+            )}
           </div>
         ) : drawerDetail && drawerCase ? (
           <WarningCaseWorkspace key={drawerCase.caseId}

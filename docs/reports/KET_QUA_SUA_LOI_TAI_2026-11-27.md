@@ -2,7 +2,7 @@
 
 Phạm vi: mục E07 còn lại và phần thẻ Rèn luyện của E24 trong [báo cáo kiểm thử](KET_QUA_KIEM_THU_2026-11-26.md), cùng các chỗ tương tự thấy khi rà.
 
-Trạng thái: mã đã sửa trên nhánh `claude/system-testing-plan-2c403d`, **chưa đưa lên bản đang chạy**.
+Trạng thái: đã đưa lên bản đang chạy ngày 27/11 (`5884000`). Sau khi đưa lên mới kiểm không đăng nhập (máy chủ phản hồi, chặn truy cập chưa đăng nhập, mã giao diện mới được phục vụ).
 
 Nguyên tắc: tải lỗi thì nói là chưa tải được và cho thử lại; không hiện thành số 0, "không có" hay "đang tải".
 
@@ -28,7 +28,7 @@ Frontend 127/127 (thêm 8 test); typecheck đạt; lint 0 lỗi; build đạt. M
 
 ## Chưa sửa hoặc chưa kiểm
 
-- Trang Đào tạo, Cảnh báo học tập và Cấu hình không nằm trong đợt này; chưa giả lập lỗi tải ở ba trang đó. Phân quyền đã sửa ở đợt trước.
+- Trang Đào tạo, Cảnh báo học tập và Cấu hình không nằm trong đợt sửa này; đã [kiểm và sửa sau đó](KET_QUA_KIEM_LOI_TAI_BA_TRANG_2026-11-27.md). Phân quyền đã sửa ở đợt trước.
 - Thông báo lỗi ở Tiến độ vẫn là câu chung, không nêu lý do máy chủ trả về.
 - E24: câu xác nhận đóng biểu mẫu chưa xem lại.
 - Ba mục đã ghi ở [đợt trước](KET_QUA_SUA_NHOM_LOI_NHO_2026-11-27.md) vẫn còn: trang bị chặn quyền ghi mã quyền; cố vấn chưa có lớp vẫn thấy câu "Chưa có đợt đánh giá…"; tệp xuất của đợt cảnh báo đã lưu (chỉ qua API) vẫn ghi mã.

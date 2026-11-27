@@ -31,18 +31,20 @@ function RunChanges({ run }: { run: SyncRun }) {
   const [table, setTable] = useState(tables[0]?.[0] || "");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ key: string; data: SyncChange[]; total: number; totalPages: number } | null>(null);
-  const [error, setError] = useState("");
+  const [loadFailure, setFailure] = useState<{ key: string; text: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const selected = table || tables[0]?.[0] || "";
   const key = `${run.id}|${selected}|${page}`;
+  const error = loadFailure?.key === key ? loadFailure.text : "";
 
   useEffect(() => {
     if (!selected || run.status === "running") return;
     const controller = new AbortController();
     void read<{ data: SyncChange[]; total: number; totalPages: number }>(`/api/v1/sync/runs/${run.id}/changes?table=${selected}&page=${page}&pageSize=20`, controller.signal)
-      .then(data => { setResult({ key, ...data }); setError(""); })
-      .catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
+      .then(data => { setResult({ key, ...data }); setFailure(null); })
+      .catch(failure => { if (!controller.signal.aborted) setFailure({ key, text: message(failure) }); });
     return () => controller.abort();
-  }, [run.id, run.status, selected, page, key]);
+  }, [run.id, run.status, selected, page, key, attempt]);
 
   if (!tables.length) return <p className="text-sm text-slate-600">{run.summary.changes === 0 ? "Dữ liệu trong hệ thống đã đúng với nguồn, không có thay đổi." : "Chưa có danh sách thay đổi."}</p>;
   const current = result?.key === key ? result : null;
@@ -52,7 +54,8 @@ function RunChanges({ run }: { run: SyncRun }) {
         {tables.map(([name, counts]) => <option key={name} value={name}>{tableLabel(name)} — {countsSummary(counts)}</option>)}
       </select>
     </label>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {error && <p role="alert" className="text-sm text-red-700">{error}
+      <button type="button" onClick={() => { setFailure(null); setAttempt(value => value + 1); }} className="ml-2 min-h-9 font-semibold underline underline-offset-4">Thử lại</button></p>}
     {!current && !error ? <LoadingIndicator label="Đang tải thay đổi…" /> : current && <>
       <div className="overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full min-w-[36rem] text-left text-xs">
