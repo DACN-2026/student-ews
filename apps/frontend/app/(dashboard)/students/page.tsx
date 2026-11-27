@@ -4,10 +4,12 @@ import TableAction from "@/components/ui/TableAction";
 import { UserRound } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
 import { formatDate, localDateStamp } from "@/lib/dates";
-import { fetchAllApiItems, readApiJson } from "@/lib/api-data";
+import { readApiJson } from "@/lib/api-data";
+import { loadCatalogs } from "@/lib/catalog-load";
+import { lockedClassName } from "@/lib/class-filter-options";
 import { useRouter } from "next/navigation";
 import FilterBar from "@/components/ui/FilterBar";
 import DataTable, { Column } from "@/components/ui/DataTable";
@@ -103,17 +105,17 @@ export default function StudentsPage() {
   // Options
   const [classList, setClassList] = useState<ApiData[]>([]);
 
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const lockedClass = lockedClassName(isClassAdvisor, classList, user?.className);
+
   // Load options
   useEffect(() => {
-    async function loadOptions() {
-      try {
-        setClassList(await fetchAllApiItems<ApiData>("/api/v1/classes"));
-      } catch (err) {
-        console.error("Error loading options:", err);
-      }
-    }
-    loadOptions();
-  }, []);
+    void loadCatalogs({ classes: ["/api/v1/classes", "lớp"] }).then(({ data, message }) => {
+      if (data.classes) setClassList(data.classes);
+      setCatalogError(message);
+    });
+  }, [catalogRetry]);
 
   // Fetch student list
   const fetchStudents = useCallback(async (signal?: AbortSignal) => {
@@ -387,11 +389,11 @@ export default function StudentsPage() {
         </div>
 
         {/* Filter Class */}
-        {isClassAdvisor || classList.length <= 1 ? (
+        {lockedClass ? (
           <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 flex items-center gap-1.5 shrink-0">
             <span className="text-slate-400">Lớp:</span>
             <span className="font-semibold text-slate-800">
-              {classList[0]?.className || classList[0]?.classId || user?.className || "Lớp phụ trách"}
+              {lockedClass}
             </span>
           </div>
         ) : (
@@ -456,6 +458,15 @@ export default function StudentsPage() {
           <option value="insufficient">Chưa đủ dữ liệu</option>
         </select>}
       </FilterBar>
+
+      {catalogError && (
+        <div role="alert" className="flex items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <span>{catalogError}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); setCatalogRetry((value) => value + 1); }} className="shrink-0 rounded-lg border border-amber-200 bg-white px-3 py-2 font-semibold">
+            Tải lại danh sách
+          </button>
+        </div>
+      )}
 
       {/* Students Data Table */}
       {loadError ? (

@@ -9,6 +9,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock, Filter, RefreshCw, RotateCcw, Search, User, Users, X, Eye } from "lucide-react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { loadCatalogs } from "@/lib/catalog-load";
+import { lockedClassName } from "@/lib/class-filter-options";
 import { useAuthStore } from "@/stores/authStore";
 import dynamic from "next/dynamic";
 const StudentProgressDetail = dynamic(() => import("./StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tiến độ…" /> });
@@ -16,7 +18,6 @@ import type {
   CohortOption,
   DepartmentProgressOverviewResult,
   DepartmentProgressStudentItem,
-  ListResponse,
 } from "./types";
 
 interface ClassOption {
@@ -55,6 +56,8 @@ export default function StudentProgressLookupTab() {
   const [cohorts, setCohorts] = useState<CohortOption[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [programs, setPrograms] = useState<ProgramOption[]>([]);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogRetry, setCatalogRetry] = useState(0);
 
   // Department KPI & Student list state
   const [kpi, setKpi] = useState<DepartmentProgressOverviewResult["kpi"]>({
@@ -72,6 +75,7 @@ export default function StudentProgressLookupTab() {
   const pageRequest = useRef<AbortController | null>(null);
   const summaryRequest = useRef<AbortController | null>(null);
   const appliedQuery = useRef(new URLSearchParams());
+  const lastRequest = useRef<[number, number, string, string, string, string, "ALL" | "ON_TRACK" | "BEHIND"]>([1, 20, "", "", "", "", "ALL"]);
   const summaryScope = useRef<string | null>(null);
   const summaryReady = useRef(false);
   const [students, setStudents] = useState<DepartmentProgressStudentItem[]>([]);
@@ -81,34 +85,19 @@ export default function StudentProgressLookupTab() {
   // Selected student for detail view
   const [selectedStudent, setSelectedStudent] = useState<DepartmentProgressStudentItem | null>(null);
 
-  // Load catalogs on mount
+  // Load catalogs on mount, and again on request
   useEffect(() => {
-    async function loadCatalogs() {
-      try {
-        const [cohortRes, classRes, programRes] = await Promise.all([
-          apiFetch("/api/v1/cohorts?pageSize=50"),
-          apiFetch("/api/v1/classes?pageSize=100"),
-          apiFetch("/api/v1/training-programs?pageSize=100"),
-        ]);
-
-        if (cohortRes.ok) {
-          const data: ListResponse<CohortOption> = await cohortRes.json();
-          setCohorts(data.items || []);
-        }
-        if (classRes.ok) {
-          const data = await classRes.json();
-          setClasses(data.items || []);
-        }
-        if (programRes.ok) {
-          const data = await programRes.json();
-          setPrograms(data.items || []);
-        }
-      } catch (err) {
-        console.error("Failed to load catalogs", err);
-      }
-    }
-    void loadCatalogs();
-  }, []);
+    void loadCatalogs({
+      cohorts: ["/api/v1/cohorts", "khóa"],
+      classes: ["/api/v1/classes", "lớp"],
+      programs: ["/api/v1/training-programs", "chương trình đào tạo"],
+    }).then(({ data, message }) => {
+      if (data.cohorts) setCohorts(data.cohorts);
+      if (data.classes) setClasses(data.classes);
+      if (data.programs) setPrograms(data.programs);
+      setCatalogError(message);
+    });
+  }, [catalogRetry]);
 
   // Filter available classes when cohort changes
   const filteredClasses = useMemo(() => {
@@ -160,6 +149,7 @@ export default function StudentProgressLookupTab() {
       pageRequest.current?.abort();
       const controller = new AbortController();
       pageRequest.current = controller;
+      lastRequest.current = [targetPage, targetSize, term, cohort, classId, program, status];
       setOverviewError("");
       setLoading(true);
       try {
@@ -297,6 +287,9 @@ export default function StudentProgressLookupTab() {
     { label: "Chưa thể kết luận", count: unknownCount, color: "bg-amber-500" },
   ].map(group => ({ ...group, percentage: kpi.totalStudents > 0 ? group.count / kpi.totalStudents * 100 : 0 }));
 
+  const totalKnown = kpiReady || kpi.totalStudents > 0;
+  const lockedClass = lockedClassName(isClassAdvisor, classes, user?.className);
+
   // Calculate items display bounds
   const startItem = total > 0 ? (page - 1) * pageSize + 1 : 0;
   const endItem = Math.min(page * pageSize, total);
@@ -308,8 +301,25 @@ export default function StudentProgressLookupTab() {
 
   return (
     <div className="space-y-6">
-      {overviewError && <p role="alert" className="text-sm text-rose-700">{overviewError}</p>}
-      {!kpiReady && (
+      {overviewError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <span>{overviewError}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); void fetchOverview(...lastRequest.current); }} disabled={loading}
+            className="shrink-0 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-50">
+            Thử lại
+          </button>
+        </div>
+      )}
+      {catalogError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <span>{catalogError}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); setCatalogRetry((value) => value + 1); }}
+            className="shrink-0 rounded-lg border border-amber-200 bg-white px-3 py-2 font-semibold">
+            Tải lại danh sách
+          </button>
+        </div>
+      )}
+      {!kpiReady && (summaryError || !overviewError) && (
         <div role={summaryError ? "alert" : "status"} className="flex items-center justify-between gap-3 text-xs text-slate-500">
           <span>{summaryError || (summaryLoading ? "Đang tính thống kê toàn phạm vi..." : "Đang tải dữ liệu thống kê...")}</span>
           {summaryError && (
@@ -330,7 +340,7 @@ export default function StudentProgressLookupTab() {
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-2xl font-bold font-mono text-slate-900">
-              {kpi.totalStudents.toLocaleString("vi-VN")}
+              {totalKnown ? kpi.totalStudents.toLocaleString("vi-VN") : "—"}
             </span>
             <span className="text-xs text-slate-400">sinh viên</span>
           </div>
@@ -479,10 +489,10 @@ export default function StudentProgressLookupTab() {
 
             {/* Class filter - 2 cols */}
             <div className="lg:col-span-2">
-              {isClassAdvisor || classes.length <= 1 ? (
+              {lockedClass ? (
                 <div className="w-full h-10 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                   <span className="text-slate-400 font-normal">Lớp:</span>
-                  <span className="truncate">{classes[0]?.className || classes[0]?.classId || user?.className || "Lớp phụ trách"}</span>
+                  <span className="truncate">{lockedClass}</span>
                 </div>
               ) : (
                 <select
@@ -635,7 +645,9 @@ export default function StudentProgressLookupTab() {
               Danh sách tiến độ sinh viên
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {total > 0
+              {overviewError
+                ? "Chưa tải được danh sách sinh viên"
+                : total > 0
                 ? `Hiển thị ${startItem} - ${endItem} trong tổng số ${total} sinh viên theo bộ lọc`
                 : "Không có sinh viên nào phù hợp với điều kiện lọc"}
             </p>
@@ -656,7 +668,7 @@ export default function StudentProgressLookupTab() {
             </div>
 
             <TextLabel className="font-mono text-xs font-bold text-slate-700">
-              {total} SV
+              {overviewError ? "—" : total} SV
             </TextLabel>
           </div>
         </div>
@@ -665,6 +677,8 @@ export default function StudentProgressLookupTab() {
         {/* Table or Empty/Loading States */}
         {loading ? (
           <div className="p-4"><LoadingState label="Đang tải và đối chiếu tiến độ sinh viên…" /></div>
+        ) : overviewError ? (
+          <p className="p-14 text-center text-sm text-slate-500">Chưa tải được danh sách sinh viên. Bấm &quot;Thử lại&quot; ở phía trên.</p>
         ) : students.length === 0 ? (
           <div className="p-14 text-center text-slate-400">
             <User size={38} className="mx-auto text-slate-300 mb-2.5" />

@@ -12,6 +12,8 @@ import {
 import FilterBar from "@/components/ui/FilterBar";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { dashboardHeading } from "@/lib/user-role";
+import { readApiJson } from "@/lib/api-data";
+import { lockedClassName } from "@/lib/class-filter-options";
 import { forecastCardView, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
 import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/dashboard-charts";
 import { useAuthStore } from "@/stores/authStore";
@@ -116,11 +118,7 @@ export default function DashboardPage() {
         if (filters.programCode) params.set("programCode", filters.programCode);
         if (filters.classId) params.set("classId", filters.classId);
         const response = await apiFetch(`/api/v1/dashboard/summary?${params.toString()}`, { signal: controller.signal });
-        if (!response.ok) {
-          const payload = await response.json().catch(() => null);
-          throw new Error(payload?.error?.message || "Không thể tải dữ liệu tổng quan. Vui lòng thử lại.");
-        }
-        const data = await response.json();
+        const data = await readApiJson<ApiData>(response);
         setSummaryData(data);
         const options = data.filterOptions || {};
         const optionTerms = Array.isArray(options.terms) ? options.terms : [];
@@ -149,6 +147,8 @@ export default function DashboardPage() {
         })));
       } catch (err) {
         if (!(err instanceof Error && err.name === "AbortError")) {
+          // Figures of another filter must not stay on screen as if they answered this one.
+          setSummaryData(null);
           setSummaryError(err instanceof Error ? err.message : "Không thể tải dữ liệu tổng quan");
         }
       } finally {
@@ -177,6 +177,7 @@ export default function DashboardPage() {
   const completionMetric = summaryData?.metrics?.completionRate as DashboardMetric | undefined;
   const conductMetric = summaryData?.metrics?.averageConductScore as DashboardMetric | undefined;
   const selectedClass = classes.find((item) => item.id === filters.classId);
+  const lockedClass = lockedClassName(isClassAdvisor, classes, user?.className);
   const metricPercent = (metric?: DashboardMetric) => metric?.status === "available" && typeof metric.value === "number"
     ? `${metric.value.toFixed(1)}%`
     : "—";
@@ -229,7 +230,7 @@ export default function DashboardPage() {
             <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
               {summaryData?.currentTerm
                 ? `${summaryData.currentTerm.academicYear} • ${summaryData.currentTerm.termName}`
-                : "TOÀN BỘ DỮ LIỆU HIỆN CÓ"}
+                : summaryData ? "TOÀN BỘ DỮ LIỆU HIỆN CÓ" : "CHƯA TẢI ĐƯỢC DỮ LIỆU"}
             </span>
             {scopeBadgeText && (
               <>
@@ -265,7 +266,7 @@ export default function DashboardPage() {
             gpaAggregation: "average",
           })
         }
-        actions={
+        actions={summaryData &&
           <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
             <span>Dữ liệu:</span>
             <span className="font-semibold text-slate-800">
@@ -336,10 +337,10 @@ export default function DashboardPage() {
           </select>
         )}
 
-        {isClassAdvisor || classes.length <= 1 ? (
+        {lockedClass ? (
           <TextLabel className="inline-flex items-center gap-1.5 text-emerald-800 text-xs font-bold">
 
-            <span>Lớp: {classes[0]?.className || user?.className || "Lớp phụ trách"}</span>
+            <span>Lớp: {lockedClass}</span>
           </TextLabel>
         ) : (
           <select
@@ -390,6 +391,8 @@ export default function DashboardPage() {
         </section>
       )}
 
+      {summaryData && (
+        <>
       {/* 2. 6 KPI Metric Cards */}
       <div>
         <div className="mb-3">
@@ -751,6 +754,8 @@ export default function DashboardPage() {
         {summaryData?.updatedAt ? `Dữ liệu tạo lúc ${new Date(summaryData.updatedAt).toLocaleString("vi-VN")} · ` : ""}
         Tổng hợp từ hồ sơ học vụ trong phạm vi được cấp
       </div>
+        </>
+      )}
     </div>
   );
 }

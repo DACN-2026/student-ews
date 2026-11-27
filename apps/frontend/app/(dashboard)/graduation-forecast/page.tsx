@@ -147,6 +147,8 @@ export default function GraduationForecastPage() {
   const [classFilter, setClassFilter] = useState("all");
 
   const statisticsReady = statisticsScope === `${selectedRun?.id}:${classFilter}`;
+  // A count not yet known shows as loading; after a failed load nothing is on its way.
+  const uncounted = studentsError ? "—" : "…";
 
   // Filter batches by cohort
   const [cohortFilter, setCohortFilter] = useState<string>("all");
@@ -319,24 +321,24 @@ export default function GraduationForecastPage() {
     {
       key: "all",
       label: "Tất cả",
-      count: statisticsReady ? statusCounts.all : "…",
+      count: statisticsReady ? statusCounts.all : uncounted,
     },
     {
       key: "EXPECTED_ELIGIBLE",
       label: "Đủ yêu cầu",
-      count: statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : "…",
+      count: statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : uncounted,
     },
     {
       key: "PENDING_GRADE",
       label: "Đang hoàn thiện",
-      count: statisticsReady ? statusCounts.PENDING_GRADE : "…",
+      count: statisticsReady ? statusCounts.PENDING_GRADE : uncounted,
     },
     {
       key: "NOT_ELIGIBLE",
       label: "Còn thiếu",
-      count: statisticsReady ? statusCounts.NOT_ELIGIBLE : "…",
+      count: statisticsReady ? statusCounts.NOT_ELIGIBLE : uncounted,
     },
-  ], [statusCounts, statisticsReady]);
+  ], [statusCounts, statisticsReady, uncounted]);
 
   // ==========================================
   // FILTERED STUDENTS LIST
@@ -556,7 +558,7 @@ export default function GraduationForecastPage() {
               </div>
               <p className="mt-0.5 text-xs text-slate-500 pl-8">
                 Đợt xét: {shownRun.assessmentTermCode} ({shownRun.assessmentAcademicYear}) • Tổng số:{" "}
-                <strong className="text-slate-800">{statisticsReady ? statusCounts.all : "…"} sinh viên {classFilter !== "all" && `(Lớp ${batchClasses.find((cls) => cls.classId === classFilter)?.className || classFilter})`}</strong>
+                <strong className="text-slate-800">{statisticsReady ? statusCounts.all : uncounted} sinh viên {classFilter !== "all" && `(Lớp ${batchClasses.find((cls) => cls.classId === classFilter)?.className || classFilter})`}</strong>
                 {" • "}Chuẩn CTĐT: <strong className="text-slate-800">{selectedTotalCreditsThreshold == null ? "Chưa có định mức" : `${selectedTotalCreditsThreshold} tín chỉ`}</strong>
               </p>
             </div>
@@ -595,7 +597,7 @@ export default function GraduationForecastPage() {
                     Thử lại thống kê
                   </button>
                 </div>
-              ) : !statisticsReady && (
+              ) : !statisticsReady && !studentsError && (
                 <LoadingIndicator label="Đang tải thống kê đợt đánh giá…" />
               )}
               {/* THẺ TỔNG QUAN 4 CHỈ SỐ: TỔNG SV, ĐỦ YÊU CẦU, ĐANG HOÀN THIỆN, CÒN THIẾU (INTERACTIVE: BẤM ĐỂ LỌC) */}
@@ -616,7 +618,7 @@ export default function GraduationForecastPage() {
                     <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng sinh viên</span>
                     <Users size={18} className="text-slate-400" />
                   </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">{statisticsReady ? statusCounts.all : "…"}</p>
+                  <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">{statisticsReady ? statusCounts.all : uncounted}</p>
                   <p className="mt-1 text-[11px] text-slate-500">
                     {classFilter === "all" ? `Khóa ${shownRun.cohortCode}` : `Lớp ${classFilter}`} • Bấm để xem tất cả
                   </p>
@@ -641,7 +643,7 @@ export default function GraduationForecastPage() {
                     </span>
                     <Check size={18} className="text-emerald-600" />
                   </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-emerald-700">{statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : "…"}</p>
+                  <p className="mt-2 font-mono text-3xl font-extrabold text-emerald-700">{statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : uncounted}</p>
                   <p className="mt-1 text-[11px] text-emerald-700">Đạt toàn bộ điều kiện • Bấm để lọc</p>
                 </div>
 
@@ -664,7 +666,7 @@ export default function GraduationForecastPage() {
                     </span>
                     <Clock size={18} className="text-sky-600" />
                   </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-sky-700">{statisticsReady ? statusCounts.PENDING_GRADE : "…"}</p>
+                  <p className="mt-2 font-mono text-3xl font-extrabold text-sky-700">{statisticsReady ? statusCounts.PENDING_GRADE : uncounted}</p>
                   <p className="mt-1 text-[11px] text-sky-700">Đang học / chờ điểm • Bấm để lọc</p>
                 </div>
 
@@ -687,7 +689,7 @@ export default function GraduationForecastPage() {
                     </span>
                     <AlertTriangle size={18} className="text-amber-600" />
                   </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-amber-700">{statisticsReady ? statusCounts.NOT_ELIGIBLE : "…"}</p>
+                  <p className="mt-2 font-mono text-3xl font-extrabold text-amber-700">{statisticsReady ? statusCounts.NOT_ELIGIBLE : uncounted}</p>
                   <p className="mt-1 text-[11px] text-amber-700">Chưa đủ điều kiện • Bấm để lọc</p>
                 </div>
               </div>
@@ -787,7 +789,7 @@ export default function GraduationForecastPage() {
 
                     </TextLabel>
                   )}
-                  <span className="text-slate-400">({studentTotal} sinh viên)</span>
+                  <span className="text-slate-400">({studentsError ? "—" : studentTotal} sinh viên)</span>
                   <div className="flex items-center gap-2 text-xs">
                     <button type="button" disabled={studentsLoading || studentPage <= 1} onClick={() => setStudentPage((value) => value - 1)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Trang trước</button>
                     <span>{studentPage} / {Math.max(1, Math.ceil(studentTotal / studentPageSize))}</span>
@@ -824,6 +826,12 @@ export default function GraduationForecastPage() {
                   <tbody className="divide-y divide-slate-100">
                     {studentsLoading ? (
                         <TableSkeletonRows columns={6} />
+                    ) : studentsError ? (
+                      <tr>
+                        <td colSpan={6} className="py-16 text-center text-sm text-slate-500">
+                          Chưa tải được danh sách sinh viên. Bấm &quot;Thử lại&quot; ở đầu trang.
+                        </td>
+                      </tr>
                     ) : filteredStudents.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-16 text-center text-slate-500">

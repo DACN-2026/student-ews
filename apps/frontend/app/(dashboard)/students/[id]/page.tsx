@@ -115,6 +115,7 @@ export default function StudentDetailPage() {
   const [dashboardData, setDashboardData] = useState<ApiData>(null);
   const [conductData, setConductData] = useState<ConductResponse | null>(null);
   const [loadIssues, setLoadIssues] = useState<string[]>([]);
+  const [failedResources, setFailedResources] = useState<string[]>([]);
   const [profileExporting, setProfileExporting] = useState(false);
   const [profileExportError, setProfileExportError] = useState("");
 
@@ -177,6 +178,7 @@ export default function StudentDetailPage() {
     setRegistrationsData([]);
     setConductData(null);
     setLoadIssues([]);
+    setFailedResources([]);
     setLoadError("");
     setLoading(true);
     async function loadProfile() {
@@ -208,6 +210,7 @@ export default function StudentDetailPage() {
     if (!missing.length) { setTabLoading(false); return; }
     setTabLoading(true);
     setLoadIssues([]);
+    setFailedResources([]);
     async function loadResource(resource: string) {
       try {
         const endpoint = resource === "warnings"
@@ -251,7 +254,9 @@ export default function StudentDetailPage() {
         }
         loadedResources.current.add(resource);
       } catch (error) {
-        if (!controller.signal.aborted) setLoadIssues((issues) => [...issues, error instanceof Error ? error.message : `Không thể tải ${resource}`]);
+        if (controller.signal.aborted) return;
+        setLoadIssues((issues) => [...issues, error instanceof Error ? error.message : `Không thể tải ${resource}`]);
+        setFailedResources((failed) => [...failed, resource]);
       }
     }
     void Promise.all(missing.map(loadResource)).finally(() => {
@@ -309,9 +314,13 @@ export default function StudentDetailPage() {
       score: record.scores.recognized,
       classification: record.classification,
     }));
-  const progressStatus = dashboardData?.completion?.available
+  const progressStatus = failedResources.includes("dashboard")
+    ? "Chưa tải được"
+    : dashboardData?.completion?.available
     ? scheduleLabel(dashboardData.completion.scheduleStatus)
     : "Chưa có kỳ đánh giá";
+  // A conduct record that did not arrive says nothing about whether the student has one.
+  const conductFailed = failedResources.includes("conduct");
   // GPA Trend data from summaries
   const gpaTrend = (summariesData?.terms || [])
     .filter((t: ApiData) => t.gpa4 != null || t.cumulativeGpa4 != null)
@@ -415,14 +424,14 @@ export default function StudentDetailPage() {
             className="min-w-[90px] cursor-pointer rounded-xl border border-lime-200 bg-[var(--color-primary-light)] px-4 py-2.5 text-center transition-colors hover:border-[var(--color-primary)] hover:bg-lime-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
             aria-label={latestConduct
               ? `Xem điểm rèn luyện, ${formatScore(latestConduct.scores.recognized)} điểm`
-              : "Xem thông tin điểm rèn luyện, chưa có điểm được công nhận"}
+              : conductData ? "Xem thông tin điểm rèn luyện, chưa có điểm được công nhận" : "Xem thông tin điểm rèn luyện"}
           >
             <div className="text-[10px] font-bold uppercase text-lime-700">ĐRL gần nhất</div>
             <div className="font-mono text-xl font-black text-lime-800">
               {latestConduct?.scores.recognized ?? "—"}
             </div>
             <div className="truncate text-[10px] font-semibold text-lime-700">
-              {latestConduct?.classification || "Chưa công nhận"}
+              {latestConduct?.classification || (conductData ? "Chưa công nhận" : conductFailed ? "Chưa tải được" : "Chưa tải")}
             </div>
           </button>
         </div>
@@ -490,7 +499,7 @@ export default function StudentDetailPage() {
               <div className="h-64 w-full">
                 {gpaTrend.length === 0 ? (
                   <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-                    Chưa có đủ dữ liệu điểm học kỳ để vẽ biểu đồ
+                    {failedResources.includes("grades/summary") ? "Chưa tải được điểm học kỳ." : "Chưa có đủ dữ liệu điểm học kỳ để vẽ biểu đồ"}
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
@@ -550,12 +559,12 @@ export default function StudentDetailPage() {
                   >
                     {latestConduct
                       ? `${formatScore(latestConduct.scores.recognized)}/100 - ${latestConduct.classification || "Chưa phân loại"}`
-                      : "Chưa có điểm công nhận"}
+                      : conductFailed ? "Chưa tải được" : "Chưa có điểm công nhận"}
                   </button>
                 </div>
                 <div className="flex justify-between py-2">
                   <span className="text-slate-500">Số quyết định xử lý:</span>
-                  <span className="font-semibold text-slate-800">{decisionsData.length} quyết định</span>
+                  <span className="font-semibold text-slate-800">{failedResources.includes("decisions") ? "Chưa tải được" : `${decisionsData.length} quyết định`}</span>
                 </div>
               </div>
             </div>
@@ -690,7 +699,7 @@ export default function StudentDetailPage() {
                   </ResponsiveContainer>
                 ) : (
                   <div className="flex h-full items-center justify-center rounded-xl bg-slate-50 px-6 text-center text-xs text-slate-500">
-                    Chưa có điểm rèn luyện được công nhận để hiển thị biểu đồ.
+                    {conductFailed ? "Chưa tải được điểm rèn luyện. Hãy bấm Thử tải lại dữ liệu." : "Chưa có điểm rèn luyện được công nhận để hiển thị biểu đồ."}
                   </div>
                 )}
               </div>
@@ -713,18 +722,18 @@ export default function StudentDetailPage() {
                   </TextLabel>
                 )}
                 <TextLabel className={`rounded-full   text-[11px] font-bold ${conductApprovalStyle(latestConduct?.approval.code || "unknown")}`}>
-                  {latestConduct?.approval.label || "Chưa có dữ liệu"}
+                  {latestConduct?.approval.label || (conductFailed ? "Chưa tải được" : "Chưa có dữ liệu")}
                 </TextLabel>
               </div>
 
               <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-lime-200 pt-4 text-xs">
                 <div>
                   <dt className="text-lime-700">Đã công nhận</dt>
-                  <dd className="mt-1 font-mono text-xl font-black text-lime-900">{approvedConductCount}</dd>
+                  <dd className="mt-1 font-mono text-xl font-black text-lime-900">{conductFailed ? "—" : approvedConductCount}</dd>
                 </div>
                 <div>
                   <dt className="text-lime-700">Đang chờ</dt>
-                  <dd className="mt-1 font-mono text-xl font-black text-lime-900">{pendingConductCount}</dd>
+                  <dd className="mt-1 font-mono text-xl font-black text-lime-900">{conductFailed ? "—" : pendingConductCount}</dd>
                 </div>
               </dl>
             </div>
@@ -784,7 +793,7 @@ export default function StudentDetailPage() {
                   {!conductItems.length && (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
-                        Chưa có dữ liệu điểm rèn luyện cho sinh viên này.
+                        {conductFailed ? "Chưa tải được điểm rèn luyện. Hãy bấm Thử tải lại dữ liệu." : "Chưa có dữ liệu điểm rèn luyện cho sinh viên này."}
                       </td>
                     </tr>
                   )}

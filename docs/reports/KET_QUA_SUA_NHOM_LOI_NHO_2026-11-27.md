@@ -2,7 +2,7 @@
 
 Phạm vi: các mục còn lại sau [đợt sửa lỗi rõ](KET_QUA_SUA_LOI_RO_2026-11-27.md), lấy từ [báo cáo kiểm thử](KET_QUA_KIEM_THU_2026-11-26.md) (mã E) và phần thấy thêm khi kiểm.
 
-Trạng thái: mã đã sửa trên nhánh `claude/system-testing-plan-2c403d`, **chưa đưa lên bản đang chạy**.
+Trạng thái: các mục dưới đây đã đưa lên bản đang chạy ngày 27/11 (`94ebc6c`).
 
 ## Đã sửa
 
