@@ -200,7 +200,7 @@ export default function AcademicsPage() {
     setSelectedPlanCourses({});
     setPlanCoursesState({ status: "loading" });
     try {
-      const json = await readApiJson<ApiData>(await apiFetch(`/api/v1/training-programs/${programId}/courses`));
+      const json = await readApiJson<ApiData>(await apiFetch(`/api/v1/training-programs/${programId}/courses?forPlan=true`));
       if (request !== programCoursesRequest.current) return;
       const items: ApiData[] = Array.isArray(json.items) ? json.items : Array.isArray(json) ? json : [];
       setProgramCoursesForPlan(items);
@@ -1209,6 +1209,9 @@ export default function AcademicsPage() {
                           <span className="font-mono font-bold text-slate-900 mr-2">{c.courseCode}</span>
                           <span className="font-semibold text-slate-800">{c.courseName}</span>
                           <span className="text-emerald-700 font-mono font-bold ml-2">({c.credits} TC)</span>
+                          {c.addedByRule && (
+                            <span title="Chương trình đào tạo và kế hoạch giảng dạy yêu cầu; dữ liệu nguồn chưa ghi" className="ml-2 inline-block whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Theo quy định</span>
+                          )}
                         </div>
                       </div>
 

@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 import { buildAcademicTermLinks, isConfiguredSummerTermCode } from "@/lib/academic-terms";
 import { syncStudentStudySuspensions } from "./student-study-suspension";
+import { loadProgramRows } from "./program-curriculum";
 
 const dateOnly = (value: Date | null) => value ? value.toISOString().slice(0, 10) : null;
 
@@ -566,6 +567,19 @@ export class TrainingProgramsService {
   static async getProgramCourses(id: string) {
     const program = await this.getProgramById(id);
     return program ? program.courses : [];
+  }
+
+  /** What a plan may open: the stored courses, then those the School's documents add (read, never stored). */
+  static async getPlanCourses(id: string) {
+    const program = await this.getProgramById(id);
+    if (!program) return [];
+    const stored = new Set(program.courses.map((course) => course.courseId));
+    const added = (await loadProgramRows(program.id)).flatMap((row) => "course" in row && !stored.has(row.courseId)
+      ? [{ courseId: row.courseId, courseCode: row.course.sCourseCode, courseName: row.course.sCourseName,
+        credits: row.sCredits, semesterNo: row.sSemesterNo, requirementType: row.sRequirementType, addedByRule: true }]
+      : []);
+    return [...program.courses.map((course) => ({ ...course, addedByRule: false })), ...added]
+      .sort((left, right) => left.semesterNo - right.semesterNo);
   }
 
   static async addProgramCourse(

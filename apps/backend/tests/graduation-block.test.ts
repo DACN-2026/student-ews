@@ -3,6 +3,7 @@ import test from "node:test";
 import { prisma } from "../lib/prisma";
 import { loadProgramCurriculum, loadProgramCurriculumCatalog, loadProgramRows } from "../lib/services/program-curriculum";
 import { TrainingProgressService } from "../lib/services/training-progress";
+import { TrainingProgramsService } from "../lib/services/training-programs";
 
 function replace(t: object, key: string, value: unknown) {
   const record = t as Record<string, unknown>, old = record[key]; record[key] = value;
@@ -114,4 +115,25 @@ test("every reader of a curriculum for a calculation applies the rule", async ()
   for (const file of ["student-training-progress", "training-progress", "graduation-evaluations", "program-curriculum"]) {
     assert.match(fs.readFileSync(`lib/services/${file}.ts`, "utf8"), /loadProgramRows|loadGraduationBlockRows/, file);
   }
+});
+
+const listed = (items: Array<{ courseCode: string; semesterNo: number; credits: number; requirementType: string; addedByRule?: boolean }>) =>
+  items.map(item => [item.courseCode, item.semesterNo, item.credits, item.requirementType, Boolean(item.addedByRule)]);
+
+test("the plan form is offered the courses the rules add, marked as such, while the source list stays as stored", async () => {
+  const undo = [...curriculum({ p: "CQ23CT" }, [row("p", "c-basic", 1)]), replace(prisma.academicYear, "findMany", async () => [])];
+  await within(undo, async () => {
+    assert.deepEqual(listed(await TrainingProgramsService.getPlanCourses("p")),
+      [["20CT1101", 1, 3, "Bắt Buộc", false], ["20CT4201D", 9, 8, "Bắt Buộc", true], ["20CT4202D", 9, 10, "Bắt Buộc", true]]);
+    assert.deepEqual((await TrainingProgramsService.getProgramCourses("p")).map(item => item.courseCode), ["20CT1101"]);
+  });
+});
+
+test("a K48 specialization the source lists nothing for still offers its plan form courses", async () => {
+  const undo = [...curriculum({ khdl: "CQ24CT-KHDL" }, [], withSpecialization), replace(prisma.academicYear, "findMany", async () => [])];
+  await within(undo, async () => {
+    const offered = await TrainingProgramsService.getPlanCourses("khdl");
+    assert.deepEqual(offered.map(item => item.semesterNo), [6, 6, 6, 6, 6, 6, 6, 9, 9]);
+    assert.ok(offered.every(item => item.addedByRule && item.courseId && item.courseName));
+  });
 });
