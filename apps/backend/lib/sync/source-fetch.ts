@@ -32,7 +32,7 @@ export async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T
 /** A missing list is empty; anything else that is not a list would silently delete data, so it fails. */
 function list(value: unknown, what: string): SourceRecord[] {
   if (value == null) return [];
-  if (!Array.isArray(value)) throw new Error(`Source answer for ${what} is not a list`);
+  if (!Array.isArray(value)) throw new Error(`Nguồn trả về ${what} không phải danh sách`);
   return value as SourceRecord[];
 }
 
@@ -43,7 +43,7 @@ export function deduplicateCurricula(curricula: SourceRecord[]) {
     const key = `${clean(row.MaCTDT)}|${clean(row.MaHP)}`;
     const previous = byProgramAndCode.get(key);
     if (previous && JSON.stringify(previous) !== JSON.stringify(row)) {
-      throw new Error(`Conflicting curriculum rows for ${key}; reconcile source instead of overwriting`);
+      throw new Error(`Chương trình đào tạo có các dòng mâu thuẫn tại ${key}; cần đối chiếu nguồn, không ghi đè`);
     }
     byProgramAndCode.set(key, row);
   }
@@ -70,7 +70,7 @@ export function candidateClassCodes(known: string[]) {
 async function classStudents(call: SourceCall, classCode: string) {
   const students = await call("LayDanhSachSinhVienTheoLop", { Id: classCode });
   if (students === NO_SUCH_CLASS) return null;
-  if (!Array.isArray(students)) throw new Error(`Student answer for ${classCode} is not a list`);
+  if (!Array.isArray(students)) throw new Error(`Nguồn trả về sinh viên lớp ${classCode} không phải danh sách`);
   return students as SourceRecord[];
 }
 
@@ -111,19 +111,19 @@ export async function fetchSourceData(call: SourceCall, classCodes: string[], on
   for (const { classCode, students } of classResults) {
     for (const student of students) {
       const code = clean(student.StudentID);
-      if (!code) throw new Error(`A student in ${classCode} has no StudentID`);
+      if (!code) throw new Error(`Có sinh viên lớp ${classCode} thiếu StudentID`);
       studentsByCode.set(code, student);
     }
   }
   const students = [...studentsByCode.values()];
-  if (!students.length) throw new Error("The source returned no students");
+  if (!students.length) throw new Error("Nguồn không trả về sinh viên nào");
 
   const studentPrograms = [...new Set(students.map(item => clean(item.StudyProgramID)).filter(Boolean))];
   const programCodes = [...new Set([...studentPrograms, ...studentPrograms.filter(code => code.includes("-")).map(code => code.split("-")[0])])].sort();
   onProgress(`Lấy chương trình đào tạo của ${programCodes.length} ngành`);
   const curricula = deduplicateCurricula((await mapLimit(programCodes, 5, async programCode => {
     const body = await call("LayDanhSachHocPhanTheoCTDT", { p1: programCode }) as { tbStudyPrograms?: unknown } | null;
-    if (!Array.isArray(body?.tbStudyPrograms)) throw new Error(`Curriculum answer for ${programCode} is invalid`);
+    if (!Array.isArray(body?.tbStudyPrograms)) throw new Error(`Chương trình đào tạo ${programCode} từ nguồn không hợp lệ`);
     return body.tbStudyPrograms as SourceRecord[];
   })).flat());
 
@@ -160,7 +160,7 @@ export async function fetchSourceData(call: SourceCall, classCodes: string[], on
   onProgress(`Lấy điểm rèn luyện của ${requests.length} lượt lớp – học kỳ`);
   const conductRows = (await mapLimit(requests, 8, async request => {
     const body = await call("LayBangDiemRenLuyenTheoLop", { YearStudy: request.yearCode, TermId: request.termCode, Id: request.classCode }) as { resultDanhSach?: unknown } | null;
-    if (!Array.isArray(body?.resultDanhSach)) throw new Error(`Conduct answer for ${request.classCode}/${request.yearCode}/${request.termCode} is invalid`);
+    if (!Array.isArray(body?.resultDanhSach)) throw new Error(`Điểm rèn luyện của ${request.classCode}/${request.yearCode}/${request.termCode} từ nguồn không hợp lệ`);
     return (body.resultDanhSach as SourceRecord[])
       .filter(record => [record.StudentScore, record.ClassScore, record.DepartmentScore, record.StatusID, record.LastScore, record.UpdateDay, record.UpdateStaff]
         .some(value => clean(value) !== ""))

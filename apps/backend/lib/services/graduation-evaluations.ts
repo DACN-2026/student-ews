@@ -11,7 +11,7 @@ import { runClassScopes } from "@/lib/auth/data-scope";
 import type { Actor } from "@/lib/auth/types";
 import { TrainingProgressService } from "@/lib/services/training-progress";
 import { GradesService } from "@/lib/services/grades";
-import { graduationReasonsWithoutConduct, graduationSnapshotWithoutConduct, isGraduationCriterionEnabled, omitGraduationConduct, reasonsWithoutSettledElectives } from "./graduation-criteria";
+import { creditPendingReason, creditShortfallReason, electiveAlreadyExplained, graduationReasonsWithoutConduct, graduationSnapshotWithoutConduct, isGraduationCriterionEnabled, omitGraduationConduct, reasonsWithoutSettledElectives } from "./graduation-criteria";
 import { buildGraduationForecast, type ForecastCourse, type ForecastGrade, type ForecastSchedule } from "@/lib/services/graduation-forecast";
 
 export const GRADUATION_STATUSES = [
@@ -809,10 +809,10 @@ export class GraduationEvaluationsService {
             reason = null;
           } else if (creditRule.actual + creditRule.pending >= required) {
             result = "PENDING";
-            reason = `Đang chờ điểm ${creditRule.pending} tín chỉ.`;
+            reason = creditPendingReason(creditRule.code, creditRule.pending);
           } else {
             result = "FAIL";
-            reason = `Còn thiếu ${Math.max(0, Number(required) - Number(creditRule.actual + creditRule.pending))} tín chỉ ngay cả khi đạt toàn bộ học phần đang chờ điểm.`;
+            reason = creditShortfallReason(creditRule.code, Math.max(0, Number(required) - Number(creditRule.actual + creditRule.pending)));
           }
           details.push({
             ruleCode: creditRule.code,
@@ -942,6 +942,7 @@ export class GraduationEvaluationsService {
         for (const detail of details) {
           if (detail.result === "PASS") continue;
           if (detail.ruleCode === "PROGRAM_COMPLETION") continue; // already detailed in courses
+          if (electiveAlreadyExplained(detail.ruleCode, reasons)) continue;
 
           let reasonCode = detail.ruleCode;
           if (detail.result === "NOT_AVAILABLE") {

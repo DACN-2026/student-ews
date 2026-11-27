@@ -682,19 +682,19 @@ export default function ForecastDetail({
             </span>
             <span className="text-slate-300">•</span>
             {actionCount > 0 ? (
-              <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800">
+              <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
 
                 Có {actionCount} yêu cầu cần xử lý
               </TextLabel>
             ) : (
-              <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+              <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
 
                 {isOngoingStudent ? "Không có yêu cầu tồn đọng từ kỳ trước" : "Đạt yêu cầu chương trình"}
               </TextLabel>
             )}
           </div>
 
-          <div className="text-[11px] text-slate-500 font-mono">
+          <div className="text-xs text-slate-500 font-mono">
             CTĐT: <span className="font-semibold text-slate-700">{programCode || "Chính quy"}</span>
             {cohortNumber && (
               <span> • K{cohortNumber} {isOngoingStudent ? `(Năm ${studyYear})` : "(Năm cuối)"}</span>
@@ -833,7 +833,7 @@ export default function ForecastDetail({
           <span>Cần xử lý</span>
           {actionCount > 0 && (
             <TextLabel
-              className={`ml-0.5    text-[10px] font-extrabold ${
+              className={`ml-0.5    text-xs font-extrabold ${
                 activeMainTab === "action" ? "bg-amber-400 text-slate-900" : "bg-amber-100 text-amber-800"
               }`}
             >
@@ -857,7 +857,7 @@ export default function ForecastDetail({
           <span>Đang học</span>
           {forecast.noScoreCourses.length > 0 && (
             <TextLabel
-              className={`ml-0.5    text-[10px] font-bold ${
+              className={`ml-0.5    text-xs font-bold ${
                 activeMainTab === "enrolled" ? "bg-sky-400 text-slate-900" : "bg-sky-100 text-sky-800"
               }`}
             >
@@ -881,7 +881,7 @@ export default function ForecastDetail({
           <span>Kế hoạch</span>
           {futureMandatoryCourses.length > 0 && (
             <TextLabel
-              className={`ml-0.5    text-[10px] font-semibold ${
+              className={`ml-0.5    text-xs font-semibold ${
                 activeMainTab === "plan" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
               }`}
             >
@@ -954,12 +954,12 @@ export default function ForecastDetail({
                           </div>
                           <div>
                             <h4 className="font-bold text-slate-900">{meta.name}</h4>
-                            <p className="text-[11px] text-slate-500 mt-0.5">{meta.desc}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">{meta.desc}</p>
                           </div>
                         </div>
 
                         <TextLabel
-                          className={`inline-flex shrink-0    text-[11px] font-bold ${
+                          className={`inline-flex shrink-0    text-xs font-bold ${
                             isPass
                               ? "bg-emerald-100 text-emerald-800  "
                               : isFail
@@ -971,7 +971,7 @@ export default function ForecastDetail({
                         </TextLabel>
                       </div>
 
-                      <div className="mt-2.5 pt-2 border-t border-slate-100 text-slate-600 text-[11px]">
+                      <div className="mt-2.5 pt-2 border-t border-slate-100 text-slate-600 text-xs">
                         {isPass ? "Đã đáp ứng điều kiện theo hồ sơ và kết quả học tập hiện có." : rule.reason ? academicExplanation(rule.reason) : meta.advice}
                       </div>
                     </div>
@@ -1053,12 +1053,12 @@ export default function ForecastDetail({
                 <table className="forecast-table w-full min-w-[600px] text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <tr>
-                      <th className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
-                      <th className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần / Yêu cầu</th>
-                      <th className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                      <th className="px-3 py-2.5 text-center table-cell-center">Loại</th>
-                      <th className="px-3 py-2.5 text-center table-cell-center">Tình trạng</th>
-                      <th className="px-3.5 py-2.5 text-center table-cell-center">Khuyến nghị xử lý</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần / Yêu cầu</th>
+                      <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
+                      <th scope="col" className="px-3 py-2.5 text-center table-cell-center">Loại</th>
+                      <th scope="col" className="px-3 py-2.5 text-center table-cell-center">Tình trạng</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Khuyến nghị xử lý</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1076,7 +1076,7 @@ export default function ForecastDetail({
                         </td>
                         <td data-label="Loại" className="px-3 py-2.5 text-center table-cell-center">
                           <TextLabel
-                            className={`rounded   text-[10px] font-semibold ${
+                            className={`rounded   text-xs font-semibold ${
                               item.requirementType === "Tự chọn"
                                 ? "bg-indigo-50 text-indigo-700"
                                 : item.requirementType === "Bắt buộc"
@@ -1089,7 +1089,7 @@ export default function ForecastDetail({
                         </td>
                         <td data-label="Tình trạng" className="px-3 py-2.5 whitespace-nowrap text-center table-cell-center">
                           <TextLabel
-                            className={`inline-flex items-center gap-1    text-[11px] font-bold ${
+                            className={`inline-flex items-center gap-1    text-xs font-bold ${
                               item.statusType === "fail"
                                 ? "bg-rose-50 text-rose-800  "
                                 : "bg-amber-50 text-amber-800  "
@@ -1142,11 +1142,11 @@ export default function ForecastDetail({
                 <table className="forecast-table w-full min-w-[550px] text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <tr>
-                      <th className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
-                      <th className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần</th>
-                      <th className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                      <th className="px-3 py-2.5 text-center table-cell-center">Loại yêu cầu</th>
-                      <th className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần</th>
+                      <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
+                      <th scope="col" className="px-3 py-2.5 text-center table-cell-center">Loại yêu cầu</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1159,7 +1159,7 @@ export default function ForecastDetail({
                         <td data-label="Số TC" className="px-2 py-2.5 text-center font-mono text-slate-700 table-cell-center">{c.credits}</td>
                         <td data-label="Loại yêu cầu" className="px-3 py-2.5 text-slate-600 text-center table-cell-center">{c.requirementType || "Bắt buộc"}</td>
                         <td data-label="Trạng thái" className="px-3.5 py-2.5 text-center whitespace-nowrap table-cell-center">
-                          <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800">
+                          <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-sky-800">
                              Đang học
                           </TextLabel>
                         </td>
@@ -1199,11 +1199,11 @@ export default function ForecastDetail({
                 <table className="forecast-table w-full min-w-[550px] text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                     <tr>
-                      <th className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
-                      <th className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần</th>
-                      <th className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                      <th className="px-3 py-2.5 text-center table-cell-center">Lộ trình học kỳ</th>
-                      <th className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần</th>
+                      <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
+                      <th scope="col" className="px-3 py-2.5 text-center table-cell-center">Lộ trình học kỳ</th>
+                      <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1218,7 +1218,7 @@ export default function ForecastDetail({
                           {c.semesterNo ? `Học kỳ ${c.semesterNo} (Năm ${Math.ceil(c.semesterNo / 2)})` : "Kỳ sau"}
                         </td>
                         <td data-label="Trạng thái" className="px-3.5 py-2.5 text-center whitespace-nowrap table-cell-center">
-                          <TextLabel className="text-[11px] font-medium text-slate-600">
+                          <TextLabel className="text-xs font-medium text-slate-600">
                             Kế hoạch tương lai
                           </TextLabel>
                         </td>
@@ -1336,11 +1336,11 @@ export default function ForecastDetail({
                   <table className="forecast-table w-full min-w-[550px] text-left text-xs">
                     <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <tr>
-                        <th className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
-                        <th className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                        <th className="px-3 py-2.5 text-center table-cell-center">Lộ trình CTĐT</th>
-                        <th className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên học phần</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
+                        <th scope="col" className="px-3 py-2.5 text-center table-cell-center">Lộ trình CTĐT</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1376,23 +1376,23 @@ export default function ForecastDetail({
                               </td>
                               <td data-label="Trạng thái" className="px-3.5 py-2 text-center whitespace-nowrap table-cell-center">
                                 {isPass ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
                                      Đã đạt
                                   </TextLabel>
                                 ) : isFail ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-rose-800">
                                      {courseFailureLabel(gradeByCourseCode.get(c.courseCode.toUpperCase()))}
                                   </TextLabel>
                                 ) : isNoScore ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-sky-800">
                                      Đang học
                                   </TextLabel>
                                 ) : isOverdue ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                                      Còn thiếu
                                   </TextLabel>
                                 ) : (
-                                  <TextLabel className="text-[11px] font-medium text-slate-600">
+                                  <TextLabel className="text-xs font-medium text-slate-600">
                                     Kế hoạch
                                   </TextLabel>
                                 )}
@@ -1481,18 +1481,18 @@ export default function ForecastDetail({
                         >
                           <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                             <span className="font-semibold text-slate-900">{electiveGroupName(group)}</span>
-                            <TextLabel className={`text-[10px] font-bold ${isPass ? "text-emerald-800" : isKnown ? "text-rose-700" : "text-slate-600"}`}>
+                            <TextLabel className={`text-xs font-bold ${isPass ? "text-emerald-800" : isKnown ? "text-rose-700" : "text-slate-600"}`}>
                               {!isKnown ? "Chưa xác định" : isPass ? "Đủ tín chỉ" : `Thiếu ${group.remainingCredits} tín chỉ`}
                             </TextLabel>
                           </span>
-                          <span className="mt-1 block text-[11px] text-slate-500">
+                          <span className="mt-1 block text-xs text-slate-500">
                             Nhóm {blockCode} · {group.requiredCredits == null ? "Chưa xác định yêu cầu" : `Yêu cầu ${group.requiredCredits} tín chỉ`}
                           </span>
                           <span className="mt-1 block text-slate-600">
                             Đã đạt <strong className="font-mono text-slate-900">{group.passedCredits} tín chỉ</strong>
                             {group.extraCredits != null && group.extraCredits > 0 && <span> · Vượt yêu cầu {group.extraCredits} tín chỉ</span>}
                           </span>
-                          <span className={`mt-2 flex items-center gap-1 text-[11px] font-medium ${isSelected ? "text-lime-800" : "text-slate-500"}`}>
+                          <span className={`mt-2 flex items-center gap-1 text-xs font-medium ${isSelected ? "text-lime-800" : "text-slate-500"}`}>
                             {group.courseIds ? `${isSelected ? "Đang xem" : "Xem"} ${group.courseIds.length} học phần` : "Chưa có danh sách học phần"}
                             <ChevronDown size={12} aria-hidden="true" />
                           </span>
@@ -1509,7 +1509,7 @@ export default function ForecastDetail({
                     <h4 id={`${electiveListId}-heading`} ref={electiveListHeadingRef} tabIndex={-1} className="text-xs font-semibold text-slate-900 focus:outline-none">
                       {selectedElectiveGroup ? `Học phần nhóm ${electiveGroupName(selectedElectiveGroup)}` : "Học phần của tất cả nhóm tự chọn"}
                     </h4>
-                    <p role="status" className="mt-1 text-[11px] text-slate-500">Hiển thị {displayedElectives.length} / {groupElectives.length} học phần</p>
+                    <p role="status" className="mt-1 text-xs text-slate-500">Hiển thị {displayedElectives.length} / {groupElectives.length} học phần</p>
                   </div>
                   {selectedElectiveGroup && (
                     <button type="button" onClick={() => selectElectiveGroup(null)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-lime-800 hover:bg-lime-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600">
@@ -1584,12 +1584,12 @@ export default function ForecastDetail({
                   <table className="forecast-table w-full min-w-[550px] text-left text-xs">
                     <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <tr>
-                        <th className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
-                        <th className="px-3.5 py-2.5 text-left table-cell-left">Tên môn học</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                        <th className="px-3 py-2.5 text-center table-cell-center">Kỳ học / Đợt</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Điểm chữ</th>
-                        <th className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Mã HP</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên môn học</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
+                        <th scope="col" className="px-3 py-2.5 text-center table-cell-center">Kỳ học / Đợt</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm chữ</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1633,19 +1633,19 @@ export default function ForecastDetail({
                               </td>
                               <td data-label="Trạng thái" className="px-3.5 py-2 text-center whitespace-nowrap table-cell-center">
                                 {isPassed ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
                                      Đã đạt
                                   </TextLabel>
                                 ) : isNoScore ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-sky-800">
                                      Đang học
                                   </TextLabel>
                                 ) : isFail ? (
-                                  <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-800">
+                                  <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-rose-800">
                                      {courseFailureLabel(grade)}
                                   </TextLabel>
                                 ) : (
-                                  <TextLabel className="text-[11px] font-medium text-slate-600">
+                                  <TextLabel className="text-xs font-medium text-slate-600">
                                     Chưa học
                                   </TextLabel>
                                 )}
@@ -1739,14 +1739,14 @@ export default function ForecastDetail({
                   <table className="forecast-table w-full min-w-[650px] text-left text-xs">
                     <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
                       <tr>
-                        <th className="px-3.5 py-2.5 text-center table-cell-center">Học kỳ</th>
-                        <th className="px-3 py-2.5 text-left table-cell-left">Mã HP</th>
-                        <th className="px-3.5 py-2.5 text-left table-cell-left">Tên môn học</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Điểm 10</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Điểm 4</th>
-                        <th className="px-2 py-2.5 text-center table-cell-center">Điểm chữ</th>
-                        <th className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Học kỳ</th>
+                        <th scope="col" className="px-3 py-2.5 text-left table-cell-left">Mã HP</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên môn học</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm 10</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm 4</th>
+                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm chữ</th>
+                        <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1772,7 +1772,7 @@ export default function ForecastDetail({
                                     : "hover:bg-slate-50/70"
                               }
                             >
-                              <td data-label="Học kỳ" className="px-3.5 py-2 text-slate-500 font-mono text-[11px] whitespace-nowrap text-center table-cell-center">
+                              <td data-label="Học kỳ" className="px-3.5 py-2 text-slate-500 font-mono text-xs whitespace-nowrap text-center table-cell-center">
                                 {g.academicYear} • {g.termCode}
                               </td>
                               <td data-label="Mã HP" className="px-3 py-2 font-mono font-bold text-slate-900 whitespace-nowrap text-left table-cell-left">
@@ -1809,19 +1809,19 @@ export default function ForecastDetail({
                               </td>
                               <td data-label="Trạng thái" className="px-3.5 py-2 text-center whitespace-nowrap table-cell-center">
                                 {isFail ? (
-                                  <TextLabel className="inline-flex text-[10px] font-bold text-rose-700">
+                                  <TextLabel className="inline-flex text-xs font-bold text-rose-700">
                                     Không đạt
                                   </TextLabel>
                                 ) : isPendingGrade ? (
-                                  <TextLabel className="inline-flex text-[10px] font-bold text-amber-800">
+                                  <TextLabel className="inline-flex text-xs font-bold text-amber-800">
                                     Chưa có điểm
                                   </TextLabel>
                                 ) : displayedCourseOutcome(g) === "passed" ? (
-                                  <TextLabel className="inline-flex text-[10px] font-bold text-emerald-800">
+                                  <TextLabel className="inline-flex text-xs font-bold text-emerald-800">
                                     Đạt
                                   </TextLabel>
                                 ) : (
-                                  <TextLabel className="inline-flex text-[10px] font-bold text-slate-600">Chưa xác định kết quả</TextLabel>
+                                  <TextLabel className="inline-flex text-xs font-bold text-slate-600">Chưa xác định kết quả</TextLabel>
                                 )}
                               </td>
                             </tr>
@@ -1860,7 +1860,7 @@ export default function ForecastDetail({
         {showTechnicalAudit && (
           <div id={`${electiveDisclosureId}-evaluation-details`} className="mt-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600 space-y-2">
             <p className="font-semibold text-slate-800">Các điều kiện đã được kiểm tra trong lần đánh giá này:</p>
-            <ul className="list-disc pl-5 space-y-1 text-[11px]">
+            <ul className="list-disc pl-5 space-y-1 text-xs">
               {reasons
                 .filter((r) => !EXCLUDED_RULE_CODES.has(r.code))
                 .map((r, i) => (
@@ -1872,7 +1872,7 @@ export default function ForecastDetail({
             {forecast.warnings.length > 0 && (
               <div className="mt-2 pt-2 border-t border-slate-200">
                 <p className="font-semibold text-amber-900">Thông tin chương trình đào tạo cần kiểm tra:</p>
-                <ul className="list-disc pl-5 space-y-1 text-amber-900 text-[11px]">
+                <ul className="list-disc pl-5 space-y-1 text-amber-900 text-xs">
                   {forecast.warnings.map((w, i) => (
                     <li key={i}>{academicExplanation(w)}</li>
                   ))}

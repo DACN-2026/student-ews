@@ -26,6 +26,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const permitted = await requirePermission("graduation.evaluate", request);
+    if (!permitted.authorized) return permitted.response;
     const body = await readJsonObject<{
       cohortId?: unknown;
       trainingProgramId?: unknown;
@@ -38,7 +40,7 @@ export async function POST(request: NextRequest) {
       typeof body.trainingProgramId !== "string" ||
       typeof body.assessmentAcademicTermId !== "string"
     ) {
-      return errorResponse("cohortId, trainingProgramId, and assessmentAcademicTermId are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn khóa, chương trình đào tạo và học kỳ.", "INVALID_REQUEST", 400);
     }
     const auth = await requireProgressScopePermission(request, {
       cohortId: body.cohortId,

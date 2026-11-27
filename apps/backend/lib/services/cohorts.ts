@@ -89,7 +89,7 @@ export class CohortsService {
 
   static async update(id: string, data: { cohortCode?: string; cohortName?: string; isActive?: boolean }) {
     const existing = await prisma.cohort.findFirst({ where: { id, deletedAt: null } });
-    if (!existing) throw new ApiError("Cohort not found", "NOT_FOUND", 404);
+    if (!existing) throw new ApiError("Không tìm thấy khóa sinh viên.", "NOT_FOUND", 404);
     const updated = await prisma.cohort.update({
       where: { id },
       data: {

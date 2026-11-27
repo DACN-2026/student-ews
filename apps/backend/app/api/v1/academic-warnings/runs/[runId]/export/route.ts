@@ -11,8 +11,8 @@ export const runtime='nodejs';
 export async function GET(req:NextRequest,{params}:{params:Promise<{runId:string}>}){
  try{
   const {runId}=await params;
-  if(!isUUID(runId))throw new ApiError('Mã đợt không hợp lệ.','INVALID_REQUEST',400);
   const exportAuth=await requirePermission('report.export',req);if(!exportAuth.authorized)return exportAuth.response;
+  if(!isUUID(runId))throw new ApiError('Mã đợt không hợp lệ.','INVALID_REQUEST',400);
   const auth=await requireWarningRunPermission(req,runId,'academic_warning.read');if(!auth.authorized)return auth.response;
   const format=req.nextUrl.searchParams.get('format');if(format!=='xlsx'&&format!=='pdf')throw new ApiError('Định dạng phải là xlsx hoặc pdf.','INVALID_EXPORT_PARAMETER',400);
   const run=await prisma.academicWarningRun.findUnique({where:{id:runId}});if(!run||run.status!=='completed')throw new ApiError('Không tìm thấy đợt đã hoàn tất.','NOT_FOUND',404);

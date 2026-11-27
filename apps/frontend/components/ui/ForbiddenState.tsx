@@ -7,13 +7,11 @@ import { roleLabel } from "@/lib/user-role";
 interface ForbiddenStateProps {
   title?: string;
   description?: string;
-  requiredPermission?: string | string[];
 }
 
 export default function ForbiddenState({
   title = "Không có quyền truy cập",
   description = "Tài khoản của bạn chưa được cấp quyền truy cập trang này. Liên hệ quản trị viên nếu bạn cần sử dụng chức năng này.",
-  requiredPermission,
 }: ForbiddenStateProps) {
   const { user } = useAuthStore();
 
@@ -69,14 +67,6 @@ export default function ForbiddenState({
             <div className="flex justify-between">
               <span className="text-slate-500">Lớp phân công:</span>
               <span className="font-medium text-slate-700">{user.className}</span>
-            </div>
-          )}
-          {requiredPermission && (
-            <div className="flex justify-between pt-1 border-t border-slate-200/60 text-[11px]">
-              <span className="text-slate-500">Yêu cầu quyền:</span>
-              <span className="font-mono text-slate-600">
-                {Array.isArray(requiredPermission) ? requiredPermission.join(" | ") : requiredPermission}
-              </span>
             </div>
           )}
         </div>

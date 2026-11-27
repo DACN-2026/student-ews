@@ -51,9 +51,9 @@ export class AcademicWarningEvidenceService {
     // Authorize the case before reading any student grades or supporting results.
     const detail = await InterventionCasesService.getDetail(caseId, actor);
     const resultId = expectedResultId || detail.currentWarning?.resultId;
-    if (!resultId) throw new ApiError("No warning result available", "NOT_FOUND", 404);
+    if (!resultId) throw new ApiError("Chưa có kết quả cảnh báo.", "NOT_FOUND", 404);
     const result = await prisma.academicWarningStudentResult.findUnique({ where: { id: resultId } });
-    if (!result || result.studentId !== detail.case.student.id) throw new ApiError("Warning result not found for this case", "NOT_FOUND", 404);
+    if (!result || result.studentId !== detail.case.student.id) throw new ApiError("Không tìm thấy kết quả cảnh báo của hồ sơ này.", "NOT_FOUND", 404);
     const run = await prisma.academicWarningRun.findUniqueOrThrow({ where: { id: result.runId } });
     const term = await prisma.academicTerm.findUniqueOrThrow({ where: { id: run.assessmentAcademicTermId } });
     const year = await prisma.academicYear.findUniqueOrThrow({ where: { id: term.academicYearId } });

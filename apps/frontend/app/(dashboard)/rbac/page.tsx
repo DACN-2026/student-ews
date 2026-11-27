@@ -1068,7 +1068,6 @@ export default function RbacPage() {
       <ForbiddenState
         title="Không có quyền quản lý phân quyền"
         description="Mô-đun Phân quyền & Vai trò chỉ dành cho Quản trị viên hệ thống có thẩm quyền quản lý tài khoản và phân quyền."
-        requiredPermission={["user.manage", "role.manage", "advisor_assignment.manage"]}
       />
     );
   }
@@ -1119,11 +1118,11 @@ export default function RbacPage() {
       {/* 2. Top Statistic Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tài khoản người dùng</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Tài khoản người dùng</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
             {failed.includes("users") ? "—" : users.length}
           </div>
-          <div className="text-[11px] text-emerald-600 mt-0.5 flex items-center gap-1 font-medium">
+          <div className="text-xs text-emerald-600 mt-0.5 flex items-center gap-1 font-medium">
             {failed.includes("users")
               ? <span className="text-amber-700">Chưa tải được dữ liệu</span>
               : <><span>●</span> {users.filter((u) => u.isActive !== false).length} đang hoạt động</>}
@@ -1131,27 +1130,27 @@ export default function RbacPage() {
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Vai trò đang sử dụng</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Vai trò đang sử dụng</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
             {failed.includes("roles") ? "—" : roles.length}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5 truncate">Ban chủ nhiệm, GVCN, Quản trị...</div>
+          <div className="text-xs text-slate-500 mt-0.5 truncate">Ban chủ nhiệm, GVCN, Quản trị...</div>
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Cố vấn đang phân công</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Cố vấn đang phân công</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
             {failed.includes("advisors") ? "—" : advisors.length}
           </div>
-          <div className="text-[11px] text-blue-600 mt-0.5 font-medium">Phân công theo lớp & học kỳ</div>
+          <div className="text-xs text-blue-600 mt-0.5 font-medium">Phân công theo lớp & học kỳ</div>
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tài khoản cần thiết lập</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Tài khoản cần thiết lập</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
             {failed.includes("users") ? "—" : inactiveUsersCount}
           </div>
-          <div className={`text-[11px] mt-0.5 font-medium ${failed.includes("users") || inactiveUsersCount > 0 ? "text-amber-600" : "text-slate-500"}`}>
+          <div className={`text-xs mt-0.5 font-medium ${failed.includes("users") || inactiveUsersCount > 0 ? "text-amber-600" : "text-slate-500"}`}>
             {failed.includes("users") ? "Chưa tải được dữ liệu" : inactiveUsersCount > 0 ? "Tài khoản tạm khóa cần kiểm tra" : "Tất cả tài khoản sẵn sàng"}
           </div>
         </div>
@@ -1186,7 +1185,7 @@ export default function RbacPage() {
                 }
               >
                 <div className="relative min-w-[280px]">
-                  <input
+                  <input aria-label="Tìm tài khoản"
                     type="text"
                     placeholder="Tìm kiếm tài khoản, họ tên hoặc email..."
                     value={userSearch}
@@ -1208,13 +1207,13 @@ export default function RbacPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                        <th className="py-3.5 px-4 text-center table-cell-center">Tên đăng nhập</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Họ và tên</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Vai trò</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Tên đăng nhập</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Họ và tên</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Vai trò</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1259,7 +1258,7 @@ export default function RbacPage() {
                                   </div>
                                   <div>
                                     <div className="font-mono font-bold text-slate-900">{u.username}</div>
-                                    <div className="text-[11px] text-slate-400">{u.email || "Chưa có email"}</div>
+                                    <div className="text-xs text-slate-400">{u.email || "Chưa có email"}</div>
                                   </div>
                                 </div>
                               </td>
@@ -1275,7 +1274,7 @@ export default function RbacPage() {
                                     return (
                                       <div key={code}>
                                         <div className="font-semibold text-slate-800 text-xs">{meta.label}</div>
-                                        <div className="text-[10px] text-slate-400 font-mono">{code}</div>
+                                        <div className="text-xs text-slate-400 font-mono">{code}</div>
                                       </div>
                                     );
                                   })}
@@ -1291,7 +1290,7 @@ export default function RbacPage() {
                                     {scope.label}
                                   </TextLabel>
                                   {scope.subLabel && (
-                                    <span className="text-[10px] text-slate-400 pl-0.5">{scope.subLabel}</span>
+                                    <span className="text-xs text-slate-400 pl-0.5">{scope.subLabel}</span>
                                   )}
                                 </div>
                               </td>
@@ -1299,7 +1298,7 @@ export default function RbacPage() {
                               {/* Trạng thái */}
                               <td className="py-3.5 px-4 text-center table-cell-center">
                                 <TextLabel
-                                  className={`inline-flex items-center gap-1.5    text-[11px] font-semibold ${
+                                  className={`inline-flex items-center gap-1.5    text-xs font-semibold ${
                                     u.isActive !== false
                                       ? "bg-emerald-50 text-emerald-700  "
                                       : "bg-slate-100 text-slate-500  "
@@ -1359,8 +1358,8 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-purple-500" />
                       <span className="text-xs font-bold text-slate-900">Toàn hệ thống</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">Quản trị hệ thống (admin)</div>
-                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    <div className="text-xs text-slate-500">Quản trị hệ thống (admin)</div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Toàn quyền quản trị tài khoản, phân quyền, cấu hình và xem toàn bộ dữ liệu tất cả các Khoa và Lớp.
                     </p>
                   </div>
@@ -1370,8 +1369,8 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-blue-500" />
                       <span className="text-xs font-bold text-slate-900">Theo Khoa</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">Ban chủ nhiệm Khoa (faculty_manager)</div>
-                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    <div className="text-xs text-slate-500">Ban chủ nhiệm Khoa (faculty_manager)</div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Theo dõi tiến độ đào tạo, điểm số và hồ sơ sinh viên của tất cả các lớp học trực thuộc Khoa.
                     </p>
                   </div>
@@ -1381,8 +1380,8 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       <span className="text-xs font-bold text-slate-900">Lớp được phân công</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">GVCN / Cố vấn học tập (class_advisor)</div>
-                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    <div className="text-xs text-slate-500">GVCN / Cố vấn học tập (class_advisor)</div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Chỉ được xem hồ sơ học vụ và điểm số của sinh viên thuộc các lớp sinh hoạt được phân công phụ trách.
                     </p>
                   </div>
@@ -1405,13 +1404,13 @@ export default function RbacPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                        <th className="py-3.5 px-4 text-center table-cell-center">Tên vai trò</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Mã hệ thống</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Số quyền truy cập</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Tên vai trò</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Mã hệ thống</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Số quyền truy cập</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1425,7 +1424,7 @@ export default function RbacPage() {
                           <tr key={r.id} className="hover:bg-slate-50/70 transition-colors">
                             <td className="py-3.5 px-4 text-center table-cell-center">
                               <div className="font-bold text-slate-900 text-xs">{roleMeta.label || r.name}</div>
-                              <div className="text-[11px] text-slate-500">{roleMeta.description}</div>
+                              <div className="text-xs text-slate-500">{roleMeta.description}</div>
                             </td>
                             <td className="py-3.5 px-4 font-mono font-bold text-slate-700 text-center table-cell-center">{r.code}</td>
                             <td className="py-3.5 px-4 text-center table-cell-center">
@@ -1440,14 +1439,14 @@ export default function RbacPage() {
                                   <span className="text-slate-400">/{permissions.length} quyền</span>
                                 </div>
                                 {isAdmin && (
-                                  <TextLabel className="inline-flex items-center text-[10px] font-semibold text-purple-700">
+                                  <TextLabel className="inline-flex items-center text-xs font-semibold text-purple-700">
                                     Toàn quyền
                                   </TextLabel>
                                 )}
                               </div>
                             </td>
                             <td className="py-3.5 px-4 text-center table-cell-center">
-                              <TextLabel className="inline-flex items-center text-[11px] font-semibold text-emerald-800">
+                              <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
                                 Hoạt động
                               </TextLabel>
                             </td>
@@ -1498,13 +1497,13 @@ export default function RbacPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                        <th className="py-3.5 px-4 text-center table-cell-center">Cố vấn</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Lớp phụ trách</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Năm học</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Học kỳ</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Cố vấn</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Lớp phụ trách</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Năm học</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Học kỳ</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1532,7 +1531,7 @@ export default function RbacPage() {
                                 <div className="font-semibold text-slate-900 text-xs">
                                   {displayName}
                                 </div>
-                                <div className="text-[11px] text-slate-400 font-mono">
+                                <div className="text-xs text-slate-400 font-mono">
                                   {displayUsername}
                                 </div>
                               </td>
@@ -1543,7 +1542,7 @@ export default function RbacPage() {
                                   {displayClassCode}
                                 </div>
                                 {displayClassName && (
-                                  <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{displayClassName}</div>
+                                  <div className="text-xs text-slate-500 truncate max-w-[180px]">{displayClassName}</div>
                                 )}
                               </td>
 
@@ -1559,7 +1558,7 @@ export default function RbacPage() {
 
                               {/* Trạng thái */}
                               <td className="py-3.5 px-4 text-center table-cell-center">
-                                <TextLabel className="inline-flex items-center text-[11px] font-semibold text-emerald-800">
+                                <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
                                   Đang hiệu lực
                                 </TextLabel>
                               </td>
@@ -1632,7 +1631,7 @@ export default function RbacPage() {
                     {isPassed ? "✓" : s.step}
                   </div>
                   <span
-                    className={`text-[11px] mt-1 font-medium ${
+                    className={`text-xs mt-1 font-medium ${
                       isCurrent ? "text-slate-900 font-bold" : isPassed ? "text-emerald-700" : "text-slate-400"
                     }`}
                   >
@@ -1662,7 +1661,7 @@ export default function RbacPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Họ và tên người dùng <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label="Họ và tên"
                   type="text"
                   required
                   placeholder="Ví dụ: ThS. Nguyễn Văn A"
@@ -1676,7 +1675,7 @@ export default function RbacPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Tên đăng nhập <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label="Tên đăng nhập"
                   type="text"
                   required
                   placeholder="Ví dụ: advisor_nguyen"
@@ -1684,12 +1683,12 @@ export default function RbacPage() {
                   onChange={(e) => setWizardForm({ ...wizardForm, username: e.target.value })}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Dùng để đăng nhập hệ thống, viết liền không dấu</p>
+                <p className="text-xs text-slate-400 mt-1">Dùng để đăng nhập hệ thống, viết liền không dấu</p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Email liên hệ (nếu có)</label>
-                <input
+                <input aria-label="Email"
                   type="email"
                   placeholder="Ví dụ: nguyen.va@dlu.edu.vn"
                   value={wizardForm.email}
@@ -1702,7 +1701,7 @@ export default function RbacPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Mật khẩu khởi tạo <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label="Mật khẩu"
                   type="password"
                   required
                   minLength={8}
@@ -1711,7 +1710,7 @@ export default function RbacPage() {
                   onChange={(e) => setWizardForm({ ...wizardForm, password: e.target.value })}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Mật khẩu ban đầu để người dùng đăng nhập lần đầu</p>
+                <p className="text-xs text-slate-400 mt-1">Mật khẩu ban đầu để người dùng đăng nhập lần đầu</p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
@@ -1768,21 +1767,21 @@ export default function RbacPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-slate-900">{meta.label || r.name}</span>
                           {r.code === "class_advisor" && (
-                            <TextLabel className="text-[10px] font-semibold text-emerald-800">
+                            <TextLabel className="text-xs font-semibold text-emerald-800">
                               Phổ biến
                             </TextLabel>
                           )}
                           {r.code === "admin" && (
-                            <TextLabel className="text-[10px] font-semibold text-purple-800">
+                            <TextLabel className="text-xs font-semibold text-purple-800">
                               Toàn quyền
                             </TextLabel>
                           )}
                         </div>
                         <p className="text-xs text-slate-600 mt-0.5">{meta.description || r.description}</p>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] text-slate-400 font-mono">Mã: {r.code}</span>
-                          <span className="text-[10px] text-slate-300">•</span>
-                          <span className="text-[10px] text-slate-500 font-medium">Phạm vi: {meta.defaultScope}</span>
+                          <span className="text-xs text-slate-400 font-mono">Mã: {r.code}</span>
+                          <span className="text-xs text-slate-300">•</span>
+                          <span className="text-xs text-slate-500 font-medium">Phạm vi: {meta.defaultScope}</span>
                         </div>
                       </div>
                     </label>
@@ -1865,7 +1864,7 @@ export default function RbacPage() {
                       />
                       <div>
                         <span className="text-xs font-bold text-slate-900">Phân công lớp phụ trách ngay</span>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Tự động gán lớp sinh hoạt cho Cố vấn học tập này trong cùng thao tác
                         </p>
                       </div>
@@ -1878,7 +1877,7 @@ export default function RbacPage() {
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Lớp phụ trách <span className="text-red-500">*</span>
                         </label>
-                        <select
+                        <select aria-label="Lớp"
                           value={wizardForm.classId}
                           onChange={(e) => setWizardForm({ ...wizardForm, classId: e.target.value })}
                           className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -1896,7 +1895,7 @@ export default function RbacPage() {
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Năm học <span className="text-red-500">*</span>
                           </label>
-                          <select
+                          <select aria-label="Năm học"
                             value={wizardForm.academicYearId}
                             onChange={(e) => {
                               const yId = e.target.value;
@@ -1921,7 +1920,7 @@ export default function RbacPage() {
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Học kỳ <span className="text-red-500">*</span>
                           </label>
-                          <select
+                          <select aria-label="Học kỳ"
                             value={wizardForm.academicTermId}
                             onChange={(e) => setWizardForm({ ...wizardForm, academicTermId: e.target.value })}
                             className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -2006,7 +2005,7 @@ export default function RbacPage() {
                             <div className="font-bold text-slate-900">
                               Lớp {classes.find((c) => c.id === wizardForm.classId)?.classId || "—"}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {termsForWizardYear.find((t: ApiData) => t.id === wizardForm.academicTermId)?.sTermCode || "Học kỳ"}
                               {" ("}
                               {years.find((y) => y.id === wizardForm.academicYearId)?.sYearCode || "Năm học"}
@@ -2027,7 +2026,7 @@ export default function RbacPage() {
 
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-500">Trạng thái ban đầu:</span>
-                  <TextLabel className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
+                  <TextLabel className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
 
                     Đang hoạt động
                   </TextLabel>
@@ -2077,7 +2076,7 @@ export default function RbacPage() {
           <form onSubmit={handleUpdateUser} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tên đăng nhập</label>
-              <input
+              <input aria-label="Tên đăng nhập"
                 type="text"
                 disabled
                 value={editingUser.username}
@@ -2089,7 +2088,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Họ và tên <span className="text-red-500">*</span>
               </label>
-              <input
+              <input aria-label="Họ và tên"
                 type="text"
                 required
                 value={editUserForm.fullName}
@@ -2100,7 +2099,7 @@ export default function RbacPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Email liên hệ</label>
-              <input
+              <input aria-label="Email"
                 type="email"
                 value={editUserForm.email}
                 onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
@@ -2112,7 +2111,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Đổi mật khẩu mới (tối thiểu 8 ký tự, để trống nếu không đổi)
               </label>
-              <input
+              <input aria-label="Mật khẩu mới"
                 type="password"
                 minLength={8}
                 placeholder="Nhập mật khẩu mới..."
@@ -2133,7 +2132,7 @@ export default function RbacPage() {
                 />
                 <div>
                   <span className="text-xs font-bold text-slate-800">Đang hoạt động</span>
-                  <p className="text-[10px] text-slate-500">Tài khoản bị khóa sẽ không thể đăng nhập vào hệ thống</p>
+                  <p className="text-xs text-slate-500">Tài khoản bị khóa sẽ không thể đăng nhập vào hệ thống</p>
                 </div>
               </label>
             </div>
@@ -2170,7 +2169,7 @@ export default function RbacPage() {
                       />
                       <div className="flex-1">
                         <div className="font-bold text-slate-900">{meta.label}</div>
-                        <div className="text-[10px] text-slate-500 font-normal">{meta.description}</div>
+                        <div className="text-xs text-slate-500 font-normal">{meta.description}</div>
                       </div>
                     </label>
                   );
@@ -2224,7 +2223,7 @@ export default function RbacPage() {
                     <span className="text-xs font-bold text-purple-900">
                       Quản trị hệ thống luôn có toàn quyền
                     </span>
-                    <TextLabel className="text-[10px] font-semibold text-purple-800">
+                    <TextLabel className="text-xs font-semibold text-purple-800">
                       Toàn quyền hệ thống (Superuser)
                     </TextLabel>
                   </div>
@@ -2240,7 +2239,7 @@ export default function RbacPage() {
               {/* Row 1: Primary Controls */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
-                  <input
+                  <input aria-label="Tìm quyền"
                     type="text"
                     placeholder="Tìm tên quyền tiếng Việt, mã quyền hoặc loại thao tác (vd: hỗ trợ, create, điểm)..."
                     value={permissionSearch}
@@ -2269,7 +2268,7 @@ export default function RbacPage() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <select
+                  <select aria-label="Trạng thái quyền"
                     value={permissionFilterStatus}
                     onChange={(e) => setPermissionFilterStatus(e.target.value as "all" | "selected" | "unselected")}
                     className="bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
@@ -2313,18 +2312,18 @@ export default function RbacPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/60 text-xs">
                 {/* Secondary: Accordion Controls */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-slate-500 font-medium mr-1">Hiển thị nhóm:</span>
+                  <span className="text-xs text-slate-500 font-medium mr-1">Hiển thị nhóm:</span>
                   <button
                     type="button"
                     onClick={expandAllGroups}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
+                    className="px-2.5 py-1 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
                   >
                     Mở tất cả
                   </button>
                   <button
                     type="button"
                     onClick={collapseAllGroups}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
+                    className="px-2.5 py-1 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
                   >
                     Thu gọn
                   </button>
@@ -2336,7 +2335,7 @@ export default function RbacPage() {
                     type="button"
                     disabled={isEditingAdmin}
                     onClick={handleSelectAll}
-                    className={`px-3 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                       isEditingAdmin
                         ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
                         : "bg-white text-slate-700 hover:bg-slate-100 border-slate-200 cursor-pointer"
@@ -2348,7 +2347,7 @@ export default function RbacPage() {
                     type="button"
                     disabled={isEditingAdmin || selectedPermissions.length === 0}
                     onClick={handleRequestDeselectAll}
-                    className={`px-3 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                       isEditingAdmin || selectedPermissions.length === 0
                         ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
                         : "bg-white text-rose-600 hover:bg-rose-50 border-rose-200 cursor-pointer"
@@ -2430,16 +2429,16 @@ export default function RbacPage() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs sm:text-sm font-bold text-slate-900">{module.name}</span>
-                            <span className="text-[10px] font-mono text-slate-400">({module.hintCode})</span>
+                            <span className="text-xs font-mono text-slate-400">({module.hintCode})</span>
                           </div>
-                          <p className="text-[11px] text-slate-500 truncate hidden sm:block">{module.description}</p>
+                          <p className="text-xs text-slate-500 truncate hidden sm:block">{module.description}</p>
                         </div>
                       </div>
 
                       {/* Module Actions & Count */}
                       <div className="flex items-center gap-2 shrink-0">
                         <TextLabel
-                          className={`px-2.5   text-[11px] font-semibold  ${
+                          className={`px-2.5   text-xs font-semibold  ${
                             selectedInGroup.length === groupCodes.length
                               ? "bg-slate-100 text-slate-700 "
                               : selectedInGroup.length > 0
@@ -2454,7 +2453,7 @@ export default function RbacPage() {
                           <button
                             type="button"
                             onClick={() => handleToggleGroup(groupCodes, isAllGroupSelected)}
-                            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                               isAllGroupSelected
                                 ? "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                                 : "bg-[var(--color-primary-light)] text-[var(--color-primary)] border-[var(--color-primary)]/30 hover:opacity-90"
@@ -2500,7 +2499,7 @@ export default function RbacPage() {
                                       : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/40 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                                   }`}
                                 >
-                                  <input
+                                  <input aria-hidden="true"
                                     type="checkbox"
                                     checked={isChecked}
                                     disabled={isEditingAdmin}
@@ -2515,7 +2514,7 @@ export default function RbacPage() {
                                         {info.name}
                                       </span>
                                       <TextLabel
-                                        className={`px-1.5   text-[9px] font-mono font-bold uppercase shrink-0  ${info.badgeStyle}`}
+                                        className={`px-1.5   text-xs font-mono font-bold uppercase shrink-0  ${info.badgeStyle}`}
                                       >
                                         {info.action}
                                       </TextLabel>
@@ -2523,11 +2522,11 @@ export default function RbacPage() {
 
                                     {/* Secondary Details: code & technical hints */}
                                     <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-[11px] font-mono text-slate-400 truncate">
+                                      <span className="text-xs font-mono text-slate-400 truncate">
                                         {info.code}
                                       </span>
                                       {permissionViewMode === "advanced" && (
-                                        <TextLabel className="text-[9px] text-slate-400 font-sans">
+                                        <TextLabel className="text-xs text-slate-400 font-sans">
                                           {info.actionLabel}
                                         </TextLabel>
                                       )}
@@ -2556,16 +2555,16 @@ export default function RbacPage() {
                 </span>
 
                 {isEditingAdmin ? (
-                  <TextLabel className="text-[11px] font-semibold text-purple-700">
+                  <TextLabel className="text-xs font-semibold text-purple-700">
                     Mặc định toàn quyền
                   </TextLabel>
                 ) : hasUnsavedChanges ? (
-                  <TextLabel className="text-[11px] font-semibold text-amber-700 flex items-center gap-1.5 animate-pulse">
+                  <TextLabel className="text-xs font-semibold text-amber-700 flex items-center gap-1.5 animate-pulse">
 
                     Có thay đổi chưa lưu
                   </TextLabel>
                 ) : (
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     (Chưa có thay đổi)
                   </span>
                 )}
@@ -2626,7 +2625,7 @@ export default function RbacPage() {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Giảng viên cố vấn <span className="text-red-500">*</span>
             </label>
-            <select
+            <select aria-label="Giảng viên"
               value={assignForm.userId}
               onChange={(e) => setAssignForm({ ...assignForm, userId: e.target.value })}
               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -2646,14 +2645,14 @@ export default function RbacPage() {
                 })
               )}
             </select>
-            <p className="text-[11px] text-slate-400 mt-1">Chỉ hiển thị các tài khoản đã được cấp vai trò GVCN / CVHT</p>
+            <p className="text-xs text-slate-400 mt-1">Chỉ hiển thị các tài khoản đã được cấp vai trò GVCN / CVHT</p>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Lớp phụ trách <span className="text-red-500">*</span>
             </label>
-            <select
+            <select aria-label="Lớp"
               value={assignForm.classId}
               onChange={(e) => setAssignForm({ ...assignForm, classId: e.target.value })}
               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -2671,7 +2670,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Năm học <span className="text-red-500">*</span>
               </label>
-              <select
+              <select aria-label="Năm học"
                 value={assignForm.academicYearId}
                 onChange={(e) => {
                   const yId = e.target.value;
@@ -2696,7 +2695,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Học kỳ <span className="text-red-500">*</span>
               </label>
-              <select
+              <select aria-label="Học kỳ"
                 value={assignForm.academicTermId}
                 onChange={(e) => setAssignForm({ ...assignForm, academicTermId: e.target.value })}
                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -2766,7 +2765,7 @@ export default function RbacPage() {
                 <div className="text-right">
                   <div className="font-bold text-slate-900">{viewingAdvisor.classCode || viewingAdvisor.classId}</div>
                   {viewingAdvisor.className && (
-                    <div className="text-[11px] text-slate-500">{viewingAdvisor.className}</div>
+                    <div className="text-xs text-slate-500">{viewingAdvisor.className}</div>
                   )}
                 </div>
               </div>
@@ -2792,7 +2791,7 @@ export default function RbacPage() {
 
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-500">Trạng thái:</span>
-                <TextLabel className="inline-flex items-center text-[11px] font-semibold text-emerald-800">
+                <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
                   Đang hiệu lực
                 </TextLabel>
               </div>

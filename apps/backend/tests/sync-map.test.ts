@@ -44,5 +44,5 @@ test("mapping the same source twice gives identical rows", () => {
 test("two different source attempts under one key stop the sync", () => {
   const conflicting = structuredClone(sample);
   conflicting.gradeRows.push({ ...conflicting.gradeRows[0], grade: { ...conflicting.gradeRows[0].grade, DiemTK_10: "9" } });
-  assert.throws(() => mapSource(conflicting), /Conflicting source attempt/);
+  assert.throws(() => mapSource(conflicting), /hai lần học mâu thuẫn/);
 });

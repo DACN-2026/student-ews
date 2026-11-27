@@ -6,7 +6,7 @@ import EarlyWarningSettingsPage from "@/components/settings/EarlyWarningSettings
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import LoadingState from "@/components/ui/LoadingState";
 import Tabs from "@/components/ui/Tabs";
-import { activeSettingsTab, settingsTabs, SETTINGS_PERMISSIONS } from "@/lib/settings-tabs";
+import { activeSettingsTab, settingsTabs } from "@/lib/settings-tabs";
 import { useAuthStore } from "@/stores/authStore";
 
 const PANELS: Record<string, () => React.ReactNode> = {
@@ -24,7 +24,7 @@ export default function SettingsPage() {
 
   if (status === "loading" || status === "idle") return <div className="mx-auto max-w-6xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải cấu hình…" /></div>;
   const tabs = settingsTabs(can);
-  if (!tabs.length) return <ForbiddenState requiredPermission={SETTINGS_PERMISSIONS} />;
+  if (!tabs.length) return <ForbiddenState />;
   const active = activeSettingsTab(tabs, chosen);
 
   return <>

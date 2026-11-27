@@ -155,7 +155,7 @@ export default function TrainingProgramDetailPage({
   }
 
   if (status !== "loading" && status !== "idle" && !can(["progress.read", "academic_term.manage"])) {
-    return <ForbiddenState requiredPermission="progress.read" />;
+    return <ForbiddenState />;
   }
 
   return (
@@ -182,7 +182,7 @@ export default function TrainingProgramDetailPage({
             <TextLabel className="font-mono text-xs font-bold text-emerald-700">
               {program.programCode}
             </TextLabel>
-            <TextLabel className="text-[11px] font-semibold text-slate-600">
+            <TextLabel className="text-xs font-semibold text-slate-600">
               {program.status === "archived" ? "Lưu trữ" : "Đang áp dụng"}
             </TextLabel>
           </div>
@@ -208,19 +208,19 @@ export default function TrainingProgramDetailPage({
       {/* Program Metadata Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Trình độ đào tạo</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Trình độ đào tạo</div>
           <div className="text-sm font-bold text-slate-800 mt-1">{program.degreeLevel || "Đại học chính quy"}</div>
         </div>
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Chuyên ngành</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Chuyên ngành</div>
           <div className="text-sm font-bold text-slate-800 mt-1">{program.majorName || "Công nghệ Thông tin"}</div>
         </div>
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Hình thức đào tạo</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Hình thức đào tạo</div>
           <div className="text-sm font-bold text-slate-800 mt-1">{program.studyType || "Tập trung tín chỉ"}</div>
         </div>
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Đơn vị quản lý</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Đơn vị quản lý</div>
           <div className="text-sm font-bold text-slate-800 mt-1">
             {program.facultyName || (program.facultyCode ? `Khoa ${program.facultyCode}` : "Khoa chuyên môn")}
           </div>
@@ -228,8 +228,10 @@ export default function TrainingProgramDetailPage({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
+      <div role="tablist" className="flex items-center gap-2 border-b border-slate-200">
         <button
+          role="tab"
+          aria-selected={activeTab === "curriculum"}
           onClick={() => setActiveTab("curriculum")}
           className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer ${activeTab === "curriculum"
             ? "border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-primary-light)]/40 rounded-t-xl"
@@ -244,6 +246,8 @@ export default function TrainingProgramDetailPage({
         </button>
 
         <button
+          role="tab"
+          aria-selected={activeTab === "plans"}
           onClick={() => setActiveTab("plans")}
           className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer ${activeTab === "plans"
             ? "border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-primary-light)]/40 rounded-t-xl"
@@ -297,7 +301,7 @@ export default function TrainingProgramDetailPage({
               </span>
             }
           >
-            <input
+            <input aria-label="Tìm học phần"
               type="text"
               placeholder="Tìm theo mã hoặc tên học phần..."
               value={searchQuery}
@@ -305,7 +309,7 @@ export default function TrainingProgramDetailPage({
               className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 min-w-[240px] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
             />
 
-            <select
+            <select aria-label="Loại học phần"
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
               className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -366,14 +370,14 @@ export default function TrainingProgramDetailPage({
                           <div className="overflow-x-auto">
                             <table className="w-full text-left text-xs">
                               <thead>
-                                <tr className="border-b border-slate-100 text-slate-500 font-semibold uppercase text-[10px]">
-                                  <th className="py-2.5 px-4 w-32 text-left table-cell-left">Mã HP</th>
-                                  <th className="py-2.5 px-4 text-left table-cell-left">Tên học phần</th>
-                                  <th className="py-2.5 px-4 w-20 text-center table-cell-center">HK thứ</th>
-                                  <th className="py-2.5 px-4 w-20 text-center table-cell-center">Số TC</th>
-                                  <th className="py-2.5 px-4 w-28 text-center table-cell-center">Loại</th>
-                                  <th className="py-2.5 px-4 w-28 text-center table-cell-center">LT / TH</th>
-                                  <th className="py-2.5 px-4 w-36 text-center table-cell-center">Bộ môn</th>
+                                <tr className="border-b border-slate-100 text-slate-500 font-semibold uppercase text-xs">
+                                  <th scope="col" className="py-2.5 px-4 w-32 text-left table-cell-left">Mã HP</th>
+                                  <th scope="col" className="py-2.5 px-4 text-left table-cell-left">Tên học phần</th>
+                                  <th scope="col" className="py-2.5 px-4 w-20 text-center table-cell-center">HK thứ</th>
+                                  <th scope="col" className="py-2.5 px-4 w-20 text-center table-cell-center">Số TC</th>
+                                  <th scope="col" className="py-2.5 px-4 w-28 text-center table-cell-center">Loại</th>
+                                  <th scope="col" className="py-2.5 px-4 w-28 text-center table-cell-center">LT / TH</th>
+                                  <th scope="col" className="py-2.5 px-4 w-36 text-center table-cell-center">Bộ môn</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100">
@@ -385,7 +389,7 @@ export default function TrainingProgramDetailPage({
                                     <td className="py-3 px-4 text-left table-cell-left">
                                       <div className="font-semibold text-slate-800">{course.courseName}</div>
                                       {course.note && (
-                                        <div className="text-[11px] text-slate-400 mt-0.5">{course.note}</div>
+                                        <div className="text-xs text-slate-400 mt-0.5">{course.note}</div>
                                       )}
                                     </td>
                                     <td className="py-3 px-4 text-center font-mono font-semibold text-slate-700 table-cell-center">
@@ -396,7 +400,7 @@ export default function TrainingProgramDetailPage({
                                     </td>
                                     <td className="py-3 px-4 text-center table-cell-center">
                                       <TextLabel
-                                        className={`inline-flex items-center    text-[10px] font-bold ${requirementKind(course.requirementType) === "mandatory"
+                                        className={`inline-flex items-center    text-xs font-bold ${requirementKind(course.requirementType) === "mandatory"
                                           ? "bg-blue-50 text-blue-700  "
                                           : "bg-amber-50 text-amber-700  "
                                           }`}
@@ -441,13 +445,13 @@ export default function TrainingProgramDetailPage({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                  <th className="py-3 px-4 text-center table-cell-center">Khóa áp dụng</th>
-                  <th className="py-3 px-4 text-center table-cell-center">Học kỳ / Năm học</th>
-                  <th className="py-3 px-4 text-center table-cell-center">Lộ trình</th>
-                  <th className="py-3 px-4 text-center table-cell-center">Phiên bản</th>
-                  <th className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
-                  <th className="py-3 px-4 text-center table-cell-center">TC Tự chọn yêu cầu</th>
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Khóa áp dụng</th>
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Học kỳ / Năm học</th>
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Lộ trình</th>
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Phiên bản</th>
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">TC Tự chọn yêu cầu</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -471,7 +475,7 @@ export default function TrainingProgramDetailPage({
                       <td className="py-3.5 px-4 font-mono text-center table-cell-center">v{pl.version}</td>
                       <td className="py-3.5 px-4 text-center table-cell-center">
                         <TextLabel
-                          className={`inline-flex items-center    text-[10px] font-semibold ${pl.status === "locked"
+                          className={`inline-flex items-center    text-xs font-semibold ${pl.status === "locked"
                             ? "bg-blue-100 text-blue-800"
                             : pl.status === "archived"
                               ? "bg-slate-100 text-slate-600"

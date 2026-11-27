@@ -4,7 +4,7 @@ import type { Actor } from "./types";
 function getSecretKey() {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 32) {
-    throw new Error("JWT_SECRET must be configured with at least 32 characters");
+    throw new Error("Chưa đặt JWT_SECRET dài ít nhất 32 ký tự.");
   }
   return new TextEncoder().encode(secret);
 }

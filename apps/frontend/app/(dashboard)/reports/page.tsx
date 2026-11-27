@@ -4,8 +4,9 @@ import TableAction from "@/components/ui/TableAction";
 import { ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiFetch, hasApiData, peekApiData, hasSessionTask, runSessionTask, invalidateApiCache } from "@/lib/api-client";
+import { apiFetch, hasApiData, peekApiData, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
+import { percentLabel } from "@/lib/percent";
 import { readApiJson } from "@/lib/api-data";
 import { classFilterOptions } from "@/lib/class-filter-options";
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
@@ -198,7 +199,7 @@ const INTERVENTION_STATUS_STYLE: Record<string, { bg: string; text: string; bord
 // ────────────────────────────────────────────────────────────────────────────
 
 function RegulatoryStatus({ record }: { record: InterventionCaseItem }) {
-  return <div className="max-w-44 text-xs leading-5 text-slate-700"><span>{record.regulatoryAssessment === "BREACHED" ? "Chạm ngưỡng QĐ600" : record.regulatoryAssessment === "NOT_BREACHED" ? "Chưa chạm ngưỡng QĐ600" : "Chưa đối chiếu đủ"}</span>{record.regulatoryCoverage === "PARTIAL" && <p className="text-[10px] text-slate-500">Còn tiêu chí chưa đánh giá</p>}</div>;
+  return <div className="max-w-44 text-xs leading-5 text-slate-700"><span>{record.regulatoryAssessment === "BREACHED" ? "Chạm ngưỡng QĐ600" : record.regulatoryAssessment === "NOT_BREACHED" ? "Chưa chạm ngưỡng QĐ600" : "Chưa đối chiếu đủ"}</span>{record.regulatoryCoverage === "PARTIAL" && <p className="text-xs text-slate-500">Còn tiêu chí chưa đánh giá</p>}</div>;
 }
 
 function BusinessStatusBadge({ status }: { status: string | null }) {
@@ -213,7 +214,7 @@ function BusinessStatusBadge({ status }: { status: string | null }) {
 
       <span>{label}</span>
       {isVerify && (
-        <span className="text-[10px] opacity-75 font-normal ml-0.5" title="Cần xác minh">
+        <span className="text-xs opacity-75 font-normal ml-0.5" title="Cần xác minh">
           (Cần xác minh)
         </span>
       )}
@@ -225,7 +226,7 @@ function InterventionStatusBadge({ status }: { status: string }) {
   const s = INTERVENTION_STATUS_STYLE[status] || INTERVENTION_STATUS_STYLE.OPEN;
   const label = INTERVENTION_STATUS_LABELS[status] || status;
   return (
-    <TextLabel className={`inline-flex items-center gap-1    text-[11px] font-semibold  ${s.bg} ${s.text} ${s.border}`}>
+    <TextLabel className={`inline-flex items-center gap-1    text-xs font-semibold  ${s.bg} ${s.text} ${s.border}`}>
       {label}
     </TextLabel>
   );
@@ -233,7 +234,7 @@ function InterventionStatusBadge({ status }: { status: string }) {
 
 function OverdueBadge() {
   return (
-    <TextLabel className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700">
+    <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
 
       Quá hạn theo dõi
     </TextLabel>
@@ -256,7 +257,7 @@ function SummaryCard({ label, value, color = "slate", onClick }: { label: string
       onClick={onClick}
       className={`text-left p-4 border rounded-2xl shadow-xs transition ${cls} ${onClick ? "hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]" : ""}`}
     >
-      <span className="text-[10px] uppercase font-bold block tracking-wider">{label}</span>
+      <span className="text-xs uppercase font-bold block tracking-wider">{label}</span>
       <span className="text-2xl font-bold font-mono mt-1 block">{value}</span>
     </Tag>
   );
@@ -326,10 +327,10 @@ function WarningPieTooltip({ active, payload, totalStudents }: PieTooltipProps) 
         <span className="font-semibold text-slate-800 leading-tight">{name}</span>
       </div>
       <div className="flex items-baseline justify-between gap-3 pt-1 border-t border-slate-100">
-        <span className="text-slate-500 text-[11px]">Số sinh viên:</span>
+        <span className="text-slate-500 text-xs">Số sinh viên:</span>
         <span className="font-mono text-sm font-bold text-slate-900">{value} SV</span>
       </div>
-      <div className="flex items-baseline justify-between gap-3 text-[11px] text-slate-500">
+      <div className="flex items-baseline justify-between gap-3 text-xs text-slate-500">
         <span>Tỷ lệ:</span>
         <span className="font-mono font-semibold text-slate-700">{percent}%</span>
       </div>
@@ -351,11 +352,11 @@ function WarningTrendTooltip({ active, payload, label }: TrendTooltipProps) {
     <div className="bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-xl text-xs space-y-2 min-w-[180px] pointer-events-none">
       <div className="font-bold text-slate-900 pb-1 border-b border-slate-100 flex items-center justify-between">
         <span>{label}</span>
-        <span className="text-[10px] text-slate-400 font-normal">Học kỳ</span>
+        <span className="text-xs text-slate-400 font-normal">Học kỳ</span>
       </div>
       <div className="space-y-1">
         {payload.map((entry) => (
-          <div key={entry.name} className="flex items-center justify-between gap-3 text-[11px] text-slate-600">
+          <div key={entry.name} className="flex items-center justify-between gap-3 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
               <span>{entry.name}</span>
@@ -364,11 +365,11 @@ function WarningTrendTooltip({ active, payload, label }: TrendTooltipProps) {
           </div>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-100 text-[11px] text-slate-500">
+      <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-100 text-xs text-slate-500">
         <span>Đủ dữ liệu phân loại</span>
         <span className="font-mono font-semibold text-slate-700">{evaluated} SV</span>
       </div>
-      <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500">
+      <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
         <span>Có dữ liệu trong kỳ</span>
         <span className="font-mono font-semibold text-slate-700">{available} SV</span>
       </div>
@@ -386,7 +387,6 @@ export default function ReportsPage() {
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
   const isFacultyManager = user?.role === "FACULTY_BOARD";
   const isSystemAdmin = user?.role === "SYSTEM_ADMIN";
-  const canCalculateWarning = can("academic_warning.calculate");
 
   // Tab state
   const [activeTab, setActiveTab] = useState<ReportTab>("overview");
@@ -409,11 +409,8 @@ export default function ReportsPage() {
   const [summaryLoading, setSummaryLoading] = useState(() => !report?.latestPeriod || !hasApiData(`/api/v1/academic-warnings/interventions/summary?academicTermId=${report.latestPeriod.academicTermId}`));
   const [assessmentListOpen, setAssessmentListOpen] = useState(false);
   const [summaryError, setSummaryError] = useState("");
-  const [reconcilingHistory, setReconcilingHistory] = useState(false);
-  const [reconciliationReady, setReconciliationReady] = useState(() => hasSessionTask("warning-history-reconciliation"));
-  const [reconciliationRevision, setReconciliationRevision] = useState(0);
-  const [reconciliationError, setReconciliationError] = useState("");
-  const reconciliationStarted = useRef(false);
+  // Opening this page only reads; evaluations run with data updates, threshold changes and term finalization.
+  const authReady = authStatus !== "idle" && authStatus !== "loading";
 
   // Export state
   const [exporting, setExporting] = useState<"xlsx" | "pdf" | null>(null);
@@ -603,46 +600,20 @@ export default function ReportsPage() {
 
   // ─── EFFECTS ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (authStatus === "idle" || authStatus === "loading" || reconciliationStarted.current) return;
-    reconciliationStarted.current = true;
-    queueMicrotask(() => void (async () => {
-      // Stored assessments can render immediately while history catches up.
-      setReconciliationReady(true);
-      if (canCalculateWarning) {
-        const needsRefresh = !hasSessionTask("warning-history-reconciliation");
-        try {
-          setReconcilingHistory(!hasSessionTask("warning-history-reconciliation"));
-          setReconciliationError("");
-          await runSessionTask("warning-history-reconciliation", async () => {
-            const response = await apiFetch("/api/v1/academic-warnings/reconcile", { method: "POST" });
-            const payload = await response.json().catch(() => null);
-            if (!response.ok) throw new Error(payload?.error?.message || "Không thể tự động đồng bộ lịch sử cảnh báo.");
-          });
-          if (needsRefresh) setReconciliationRevision(value => value + 1);
-        } catch (error) {
-          setReconciliationError(error instanceof Error ? error.message : "Không thể tự động đồng bộ lịch sử cảnh báo.");
-        } finally {
-          setReconcilingHistory(false);
-        }
-      }
-    })());
-  }, [authStatus, canCalculateWarning, loadOverview, loadSummary]);
+    if (authReady) queueMicrotask(() => void loadOverview());
+  }, [loadOverview, authReady]);
 
   useEffect(() => {
-    if (reconciliationReady) queueMicrotask(() => void loadOverview());
-  }, [loadOverview, reconciliationReady, reconciliationRevision]);
+    if (activeTab === "queue" && authReady) queueMicrotask(() => void loadQueue(queuePage, queueFilters));
+  }, [activeTab, queuePage, queueFilters, loadQueue, authReady]);
 
   useEffect(() => {
-    if (activeTab === "queue" && reconciliationReady) queueMicrotask(() => void loadQueue(queuePage, queueFilters));
-  }, [activeTab, queuePage, queueFilters, loadQueue, reconciliationReady, reconciliationRevision]);
+    if (activeTab === "history" && authReady) queueMicrotask(() => void loadHistory(historyPage, historyFilters));
+  }, [activeTab, historyPage, historyFilters, loadHistory, authReady]);
 
   useEffect(() => {
-    if (activeTab === "history" && reconciliationReady) queueMicrotask(() => void loadHistory(historyPage, historyFilters));
-  }, [activeTab, historyPage, historyFilters, loadHistory, reconciliationReady, reconciliationRevision]);
-
-  useEffect(() => {
-    if (drawerCaseId && reconciliationReady) queueMicrotask(() => void loadDrawerDetail(drawerCaseId));
-  }, [drawerCaseId, loadDrawerDetail, reconciliationReady, reconciliationRevision]);
+    if (drawerCaseId && authReady) queueMicrotask(() => void loadDrawerDetail(drawerCaseId));
+  }, [drawerCaseId, loadDrawerDetail, authReady]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -766,10 +737,10 @@ export default function ReportsPage() {
   // ────────────────────────────────────────────────────────────────────────
 
   if (authStatus !== "loading" && authStatus !== "idle" && !can("academic_warning.read")) {
-    return <ForbiddenState requiredPermission="academic_warning.read" />;
+    return <ForbiddenState />;
   }
   if (loadError && loadError.includes("403")) {
-    return <ForbiddenState requiredPermission="academic_warning.read" />;
+    return <ForbiddenState />;
   }
 
   // ────────────────────────────────────────────────────────────────────────
@@ -880,17 +851,6 @@ export default function ReportsPage() {
       ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          {reconcilingHistory && (
-            <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-              Đang đánh giá cảnh báo cho các học kỳ chính đã kết thúc và cập nhật lịch sử sinh viên…
-            </div>
-          )}
-          {!reconcilingHistory && reconciliationError && (
-            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-              Tự động đồng bộ chưa hoàn tất: {reconciliationError}
-            </div>
-          )}
-
           {overviewLoading && report && <LoadingIndicator label="Đang cập nhật báo cáo…" />}
           {loadError && report && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{otherTermShown ? "Chưa tải được kỳ đã chọn. " : ""}{loadError}<button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
           {overviewLoading && !report ? (
@@ -910,11 +870,11 @@ export default function ReportsPage() {
                     <span className="font-medium text-slate-700">{report.policy.name} — Theo dõi sớm, đối chiếu QĐ600</span>
                     <span className="text-slate-300">•</span>
                     <span className="font-semibold text-slate-600">Phạm vi:</span>
-                    <TextLabel className="inline-flex items-center text-[11px] font-medium text-slate-700">
+                    <TextLabel className="inline-flex items-center text-xs font-medium text-slate-700">
                       {report.policy?.evaluationScope || "Đánh giá một phần"}
                     </TextLabel>
                   </div>
-                  <p className="text-slate-500 text-[11px] leading-relaxed">
+                  <p className="text-slate-500 text-xs leading-relaxed">
                     Mục tiêu: Phát hiện sinh viên cần hỗ trợ để tránh cảnh báo học vụ. Mức nguy cơ nội bộ và trạng thái đối chiếu QĐ600 được hiển thị riêng; kết quả không phải quyết định cảnh báo học vụ.
                   </p>
                 </div>
@@ -976,7 +936,7 @@ export default function ReportsPage() {
 
               {!otherTermShown && (
                 <>
-                  {!report.hasCompletedOfficialRun && (
+                  {!report.hasCompletedOfficialRun && !(isClassAdvisor && !user?.className) && (
                     <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-xs">
                       <div className="flex items-start gap-3">
                         <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600" aria-hidden="true">
@@ -985,7 +945,7 @@ export default function ReportsPage() {
                         <div>
                           <h2 className="text-sm font-bold text-slate-900">Chưa có đợt đánh giá cảnh báo học tập nào được hoàn tất.</h2>
                           <p className="mt-1 text-xs leading-5 text-slate-600">
-                            Hệ thống đang đánh giá cảnh báo cho các học kỳ chính đã kết thúc và đã có kết quả học tập. Kết quả được lưu theo học kỳ, năm học và hiển thị trong lịch sử của từng sinh viên.
+                            Kết quả có sau khi học kỳ chính được chốt điểm. Mỗi kỳ được lưu riêng và hiển thị trong lịch sử của từng sinh viên.
                           </p>
                         </div>
                       </div>
@@ -997,12 +957,7 @@ export default function ReportsPage() {
                     <section aria-label="Tổng hợp kết quả đánh giá" className="space-y-3">
                       <div className="flex items-baseline justify-between gap-3">
                         <div className="text-xs text-slate-500 font-medium">
-                          <span className="font-bold text-slate-900 font-mono text-sm">{evaluatedStudents}</span> / <span className="font-mono">{totalStudents}</span> sinh viên có kết quả phân loại · {report.latestPeriod?.label}
-                          {totalStudents > 0 && (
-                            <span className="text-slate-400 ml-1.5 font-mono">
-                              ({Math.round((evaluatedStudents / totalStudents) * 100)}%)
-                            </span>
-                          )}
+                          <span className="font-bold text-slate-900 font-mono text-sm">{evaluatedStudents}</span> / <span className="font-mono">{totalStudents}</span>{totalStudents > 0 && <span className="text-slate-400 font-mono"> ({percentLabel(evaluatedStudents, totalStudents)})</span>} sinh viên có kết quả phân loại · {report.latestPeriod?.label} <span className="text-slate-400">(gồm cả người đang nghỉ học, không gồm người đã rời lớp)</span>
                         </div>
                       </div>
 
@@ -1018,8 +973,8 @@ export default function ReportsPage() {
                           <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-700 tracking-tight">
                             {normalCount}
                           </div>
-                          <div className="mt-1 text-[11px] text-emerald-600/90 font-medium">
-                            {evaluatedStudents > 0 ? `${Math.round((normalCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
+                          <div className="mt-1 text-xs text-emerald-600/90 font-medium">
+                            {evaluatedStudents > 0 ? `${percentLabel(normalCount, evaluatedStudents)} số SV đã đánh giá` : "—"}
                           </div>
                         </div>
 
@@ -1034,15 +989,15 @@ export default function ReportsPage() {
                               <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
                               <span className="text-xs font-semibold text-amber-800 tracking-wide">Cần chú ý</span>
                             </div>
-                            <span className="text-[10px] text-amber-600 font-semibold group-hover:underline flex items-center gap-0.5">
+                            <span className="text-xs text-amber-600 font-semibold group-hover:underline flex items-center gap-0.5">
                               Xem DS →
                             </span>
                           </div>
                           <div className="text-2xl sm:text-3xl font-bold font-mono text-amber-700 tracking-tight">
                             {monitoringCount}
                           </div>
-                          <div className="mt-1 text-[11px] text-amber-600/90 font-medium">
-                            {evaluatedStudents > 0 ? `${Math.round((monitoringCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
+                          <div className="mt-1 text-xs text-amber-600/90 font-medium">
+                            {evaluatedStudents > 0 ? `${percentLabel(monitoringCount, evaluatedStudents)} số SV đã đánh giá` : "—"}
                           </div>
                         </button>
 
@@ -1057,15 +1012,15 @@ export default function ReportsPage() {
                               <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
                               <span className="text-xs font-semibold text-red-800 tracking-wide">Nguy cơ cao</span>
                             </div>
-                            <span className="text-[10px] text-red-600 font-semibold group-hover:underline flex items-center gap-0.5">
+                            <span className="text-xs text-red-600 font-semibold group-hover:underline flex items-center gap-0.5">
                               Xem DS →
                             </span>
                           </div>
                           <div className="text-2xl sm:text-3xl font-bold font-mono text-red-700 tracking-tight">
                             {highRiskCount}
                           </div>
-                          <div className="mt-1 text-[11px] text-red-600/90 font-medium">
-                            {evaluatedStudents > 0 ? `${Math.round((highRiskCount / evaluatedStudents) * 100)}% số SV đã đánh giá` : "—"}
+                          <div className="mt-1 text-xs text-red-600/90 font-medium">
+                            {evaluatedStudents > 0 ? `${percentLabel(highRiskCount, evaluatedStudents)} số SV đã đánh giá` : "—"}
                           </div>
                         </button>
                       </div>
@@ -1075,7 +1030,7 @@ export default function ReportsPage() {
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
                           <div>
                             <p><strong className="font-mono text-slate-900">{insufficientCount}</strong> sinh viên không phân mức trong học kỳ này.</p>
-                            <p className="mt-1 text-[11px] leading-5">{(report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.excludedStandingCount} nghỉ được chấp thuận hoặc ngoài phạm vi kỳ đánh giá. `}{report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0)} chưa có kết quả đánh giá. `}{report.evaluationState.persistedInsufficientDataCount > 0 && `${report.evaluationState.persistedInsufficientDataCount} có kết quả nhưng thiếu dữ liệu. `}Nhóm này chưa được tính vào ba mức nguy cơ phía trên.</p>
+                            <p className="mt-1 text-xs leading-5">{(report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.excludedStandingCount} nghỉ được chấp thuận hoặc ngoài phạm vi kỳ đánh giá. `}{report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0) > 0 && `${report.evaluationState.noPersistedResultCount - (report.evaluationState.excludedStandingCount || 0)} chưa có kết quả đánh giá. `}{report.evaluationState.persistedInsufficientDataCount > 0 && `${report.evaluationState.persistedInsufficientDataCount} có kết quả nhưng thiếu dữ liệu. `}Nhóm này chưa được tính vào ba mức nguy cơ phía trên.</p>
                           </div>
                           <button type="button" aria-haspopup="dialog" onClick={() => setAssessmentListOpen(true)} className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] cursor-pointer">Xem {insufficientCount} sinh viên →</button>
                         </div>
@@ -1131,10 +1086,10 @@ export default function ReportsPage() {
                             <ResponsiveContainer width="100%" height="100%">
                               <BarChart data={report.trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} tickLine={false} axisLine={false} />
-                                <YAxis tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                                <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                                <YAxis tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
                                 <Tooltip content={<WarningTrendTooltip />} />
-                                <Legend wrapperStyle={{ fontSize: 11 }} />
+                                <Legend wrapperStyle={{ fontSize: 12 }} />
                                 <Bar dataKey="high" name="Nguy cơ cao" fill="#DC2626" radius={[3, 3, 0, 0]} />
                                 <Bar dataKey="medium" name="Cần chú ý" fill="#F59E0B" radius={[3, 3, 0, 0]} />
                               </BarChart>
@@ -1155,7 +1110,7 @@ export default function ReportsPage() {
                           <h2 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
                             Tình hình can thiệp
                           </h2>
-                          <p className="text-[11px] text-slate-500">Theo {report.latestPeriod?.label} · {summary.studentCount} sinh viên có nguy cơ · {summary.total} hồ sơ hiện hành. Mỗi sinh viên được tính một hồ sơ.</p>
+                          <p className="text-xs text-slate-500">Theo {report.latestPeriod?.label} · {summary.studentCount} sinh viên có nguy cơ · {summary.total} hồ sơ hiện hành. Mỗi sinh viên được tính một hồ sơ.</p>
                         </div>
                         <button
                           type="button"
@@ -1202,7 +1157,7 @@ export default function ReportsPage() {
                           <p>Lịch sử can thiệp: <strong>{summary.history?.resolved ?? 0} đợt hỗ trợ đã hoàn tất</strong>, được lưu riêng để tra cứu.</p>
                           <button type="button" onClick={() => { if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current); setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: "", search: "" }); setActiveTab("history"); }} className="font-semibold text-[var(--color-primary)] hover:underline cursor-pointer">Xem lịch sử can thiệp →</button>
                         </div>
-                        {summary.allPeriods.otherPeriodStudents > 0 && <p className="mt-1 text-[11px]">Có {summary.allPeriods.otherPeriodStudents} sinh viên có hồ sơ hiện hành ở học kỳ khác. <button type="button" onClick={() => openOverviewQueue({}, true)} className="font-semibold text-[var(--color-primary)] hover:underline">Xem các học kỳ khác →</button></p>}
+                        {summary.allPeriods.otherPeriodStudents > 0 && <p className="mt-1 text-xs">Có {summary.allPeriods.otherPeriodStudents} sinh viên có hồ sơ hiện hành ở học kỳ khác. <button type="button" onClick={() => openOverviewQueue({}, true)} className="font-semibold text-[var(--color-primary)] hover:underline">Xem các học kỳ khác →</button></p>}
                       </div>
                     </section>
                   )}
@@ -1236,12 +1191,12 @@ export default function ReportsPage() {
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
                           <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-500 font-semibold uppercase text-[11px]">
-                              <th className="px-4 py-3 text-center table-cell-center">Lớp</th>
-                              <th className="px-4 py-3 text-center table-cell-center">Chưa xử lý</th>
-                              <th className="px-4 py-3 text-center table-cell-center">Đang xử lý</th>
-                              <th className="px-4 py-3 text-center table-cell-center">Quá hạn</th>
-                              <th className="px-4 py-3 text-center table-cell-center">Nguy cơ cao</th>
+                            <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-500 font-semibold uppercase text-xs">
+                              <th scope="col" className="px-4 py-3 text-center table-cell-center">Lớp</th>
+                              <th scope="col" className="px-4 py-3 text-center table-cell-center">Chưa xử lý</th>
+                              <th scope="col" className="px-4 py-3 text-center table-cell-center">Đang xử lý</th>
+                              <th scope="col" className="px-4 py-3 text-center table-cell-center">Quá hạn</th>
+                              <th scope="col" className="px-4 py-3 text-center table-cell-center">Nguy cơ cao</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -1299,7 +1254,7 @@ export default function ReportsPage() {
               setQueuePage(1);
             }}
             actions={activeQueueFilterCount > 0 ? (
-              <TextLabel className="text-[11px] font-semibold text-emerald-700">
+              <TextLabel className="text-xs font-semibold text-emerald-700">
                 {activeQueueFilterCount} bộ lọc đang dùng
               </TextLabel>
             ) : undefined}
@@ -1373,7 +1328,7 @@ export default function ReportsPage() {
           </FilterBar>
 
           {/* Queue Table */}
-          {queueLoading || !reconciliationReady ? (
+          {queueLoading || !authReady ? (
             <LoadingSkeleton rows={5} />
           ) : queueError ? (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{queueError}<button type="button" onClick={() => { invalidateApiCache(); void loadQueue(queuePage, queueFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
@@ -1388,7 +1343,7 @@ export default function ReportsPage() {
                   render: (_, record) => (
                     <div className="min-w-[160px]">
                       <div className="font-semibold text-slate-900">{record.student?.fullName || "—"}</div>
-                      <div className="text-[11px] text-slate-500 font-mono">{record.student?.studentCode || ""}</div>
+                      <div className="text-xs text-slate-500 font-mono">{record.student?.studentCode || ""}</div>
                     </div>
                   ),
                 },
@@ -1484,7 +1439,7 @@ export default function ReportsPage() {
               setHistoryPage(1);
             }}
             actions={activeHistoryFilterCount > 0 ? (
-              <TextLabel className="text-[11px] font-semibold text-emerald-700">
+              <TextLabel className="text-xs font-semibold text-emerald-700">
                 {activeHistoryFilterCount} bộ lọc đang dùng
               </TextLabel>
             ) : undefined}
@@ -1539,7 +1494,7 @@ export default function ReportsPage() {
             </div>
           </FilterBar>
 
-          {historyLoading || !reconciliationReady ? (
+          {historyLoading || !authReady ? (
             <LoadingSkeleton rows={5} />
           ) : historyError ? (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{historyError}<button type="button" onClick={() => { invalidateApiCache(); void loadHistory(historyPage, historyFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
@@ -1554,7 +1509,7 @@ export default function ReportsPage() {
                   render: (_, record) => (
                     <div>
                       <div className="font-semibold text-slate-900">{record.student?.fullName || "—"}</div>
-                      <div className="text-[11px] text-slate-500 font-mono">{record.student?.studentCode || ""}</div>
+                      <div className="text-xs text-slate-500 font-mono">{record.student?.studentCode || ""}</div>
                     </div>
                   ),
                 },
@@ -1639,7 +1594,7 @@ export default function ReportsPage() {
         </>}
       >
         {drawerLoading ? (
-          <div className="space-y-3">{!reconciliationReady && <p role="status" className="text-xs text-slate-500">Đang đồng bộ lịch sử để mở đúng cảnh báo mới nhất…</p>}<LoadingSkeleton rows={6} /></div>
+          <div className="space-y-3"><LoadingSkeleton rows={6} /></div>
         ) : drawerError ? (
           <div
             role="alert"

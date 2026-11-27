@@ -228,7 +228,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
               >
                 PORTAL CNTT
               </div>
-              <div className="text-[11px] text-[var(--color-text-secondary)] truncate">
+              <div className="text-xs text-[var(--color-text-secondary)] truncate">
                 Đại học Đà Lạt
               </div>
             </div>
@@ -248,15 +248,15 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
       {!collapsed && roleMeta && (
         <div className="px-3.5 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg)]/40">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-[var(--color-surface)] flex items-center justify-center text-[10px] font-bold text-[var(--color-primary)] border border-[var(--color-border)] shadow-xs">
+            <div className="w-7 h-7 rounded-lg bg-[var(--color-surface)] flex items-center justify-center text-xs font-bold text-[var(--color-primary)] border border-[var(--color-border)] shadow-xs">
               {roleMeta.avatar}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] text-[var(--color-text-secondary)] uppercase tracking-wider font-semibold">
+              <div className="text-xs text-[var(--color-text-secondary)] uppercase tracking-wider font-semibold">
                 Vai trò truy cập
               </div>
               <div
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border mt-0.5 truncate inline-block ${roleMeta.badgeClass}`}
+                className={`text-xs font-semibold px-2 py-0.5 rounded-md border mt-0.5 truncate inline-block ${roleMeta.badgeClass}`}
               >
                 {roleLabel(user?.role)}
               </div>
@@ -311,9 +311,9 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
           <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)] bg-[var(--color-surface2)]/60 px-3 py-2 rounded-xl">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[var(--color-green)] animate-pulse flex-shrink-0" />
-              <span className="font-medium text-[11px]">Dữ liệu theo quyền được cấp</span>
+              <span className="font-medium text-xs">Dữ liệu theo quyền được cấp</span>
             </div>
-            <TextLabel className="text-[10px] font-mono">
+            <TextLabel className="text-xs font-mono">
               Phân quyền
             </TextLabel>
           </div>

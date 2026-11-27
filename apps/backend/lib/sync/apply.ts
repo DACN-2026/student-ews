@@ -51,7 +51,7 @@ async function write(tx: SyncDb, plan: SyncPlan, runId: string) {
   const ids = Object.fromEntries(TABLE_ORDER.map(table => [table, new Map(plan.ids[table])])) as SyncPlan["ids"];
   const resolve = (table: SyncTable, key: string) => {
     const id = ids[table].get(key);
-    if (id === undefined) throw new Error(`No row for ${table} ${key}`);
+    if (id === undefined) throw new Error(`Không có dòng ${table} ${key}`);
     return table === "decisionTypes" ? Number(id) : id;
   };
   const fees = new Set(plan.usedFeeObjectIds);

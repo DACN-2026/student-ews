@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ runI
     const auth = await requireCompletionRunPermission(req, runId, "progress.read");
     if (!auth.authorized) return auth.response;
     const run = await TrainingProgressService.getCompletionRunDetail(runId, await completionRunClassScope(auth.actor, runId));
-    if (!run) return errorResponse("Completion run not found", "NOT_FOUND", 404);
+    if (!run) return errorResponse("Không tìm thấy đợt tính tiến độ.", "NOT_FOUND", 404);
     return jsonResponse(run);
   } catch (e: any) {
     return errorResponse(e.message || "Internal server error", "INTERNAL_ERROR", 500);

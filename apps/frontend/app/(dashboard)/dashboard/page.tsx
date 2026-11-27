@@ -61,6 +61,9 @@ const THEME_COLORS = {
   slate: "#94A3B8",
 };
 
+/** Chart labels stay on one line; the tooltip still shows the full name. */
+const shortTick = (name: string) => name.length > 14 ? `${name.slice(0, 13)}…` : name;
+
 export default function DashboardPage() {
   const router = useRouter();
   const { user, can } = useAuthStore();
@@ -212,7 +215,7 @@ export default function DashboardPage() {
       type="button"
       onClick={(e) => { e.stopPropagation(); setFilters({ ...filters, academicYear: anchor.academicYear, termCode: anchor.termCode }); }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="mt-1 cursor-pointer text-[10px] font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
+      className="mt-1 cursor-pointer text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
     >
       Xem {anchor.label}
     </button>
@@ -235,7 +238,7 @@ export default function DashboardPage() {
             {scopeBadgeText && (
               <>
                 <span className="text-xs text-slate-300">•</span>
-                <TextLabel className="inline-flex items-center text-[11px] font-semibold text-slate-700">
+                <TextLabel className="inline-flex items-center text-xs font-semibold text-slate-700">
                   {scopeBadgeText}
                 </TextLabel>
               </>
@@ -279,7 +282,7 @@ export default function DashboardPage() {
           </div>
         }
       >
-        <select
+        <select aria-label="Năm học"
           value={filters.academicYear}
           onChange={(e) => setFilters({ ...filters, academicYear: e.target.value, termCode: "" })}
           className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -292,7 +295,7 @@ export default function DashboardPage() {
           ))}
         </select>
 
-        <select
+        <select aria-label="Học kỳ"
           value={filters.termCode}
           onChange={(e) => setFilters({ ...filters, termCode: e.target.value })}
           className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -323,7 +326,7 @@ export default function DashboardPage() {
             CTĐT: {programs[0]?.programName || programs[0]?.programCode || "Chính quy"}
           </TextLabel>
         ) : (
-          <select
+          <select aria-label="Chương trình đào tạo"
             value={filters.programCode}
             onChange={(e) => setFilters({ ...filters, programCode: e.target.value })}
             className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -343,10 +346,10 @@ export default function DashboardPage() {
             <span>Lớp: {lockedClass}</span>
           </TextLabel>
         ) : (
-          <select
+          <select aria-label="Lớp học"
             value={filters.classId}
             onChange={(e) => setFilters({ ...filters, classId: e.target.value })}
-            className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+            className="min-w-0 max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
           >
             <option value="">Tất cả lớp học</option>
             {classes.map((c) => (
@@ -405,31 +408,31 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           {/* Card 1: Sinh viên */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs hover:border-[var(--color-primary)] transition-all">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Sinh viên</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Sinh viên</span>
             <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
               {totalStudents}
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">Đang theo học</p>
+            <p className="text-xs text-slate-400 mt-1">Không tính người đã rời lớp, nghỉ học</p>
           </div>
 
           {/* Card 2: Rèn luyện */}
           <div className="bg-violet-50/20 border border-violet-200/90 rounded-2xl p-4 shadow-xs hover:border-violet-400 transition-all">
-            <span className="text-[11px] font-semibold text-violet-800 uppercase tracking-wider block">Điểm rèn luyện TB</span>
+            <span className="text-xs font-semibold text-violet-800 uppercase tracking-wider block">Điểm rèn luyện TB</span>
             <div className="text-2xl font-bold text-violet-700 mt-1 font-mono">
               {conductMetric?.status === "available" && typeof conductMetric.value === "number" ? conductMetric.value.toFixed(1) : "—"}
             </div>
-            <p className="text-[10px] text-violet-700/80 mt-1">{conductMetric?.numerator ?? 0}/{totalStudents} SV đã công nhận</p>
+            <p className="text-xs text-violet-700/80 mt-1">{conductMetric?.numerator ?? 0}/{totalStudents} SV đã công nhận</p>
           </div>
 
           {/* Card 3: GPA tích lũy TB */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs hover:border-[var(--color-primary)] transition-all">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
               GPA {filters.gpaScope === "term" ? "học kỳ" : "tích lũy"} {filters.gpaAggregation === "average" ? "TB" : "trung vị"}
             </span>
             <div className="text-2xl font-bold text-blue-600 mt-1" style={{ fontFamily: "JetBrains Mono, monospace" }}>
               {gpaMetric?.status === "available" && typeof gpaMetric.value === "number" ? gpaMetric.value.toFixed(2) : "—"}
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               {gpaMetric?.status === "available" ? `${gpaMetric.denominator}/${totalStudents} SV · Hệ 4` : "Chưa có dữ liệu GPA"}
             </p>
           </div>
@@ -444,26 +447,26 @@ export default function DashboardPage() {
             title="Nhấn để xem chi tiết Tiến độ CTĐT"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider block">Tiến độ CTĐT</span>
-              <span className="text-[10px] text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
+              <span className="text-xs font-semibold text-emerald-800 uppercase tracking-wider block">Tiến độ CTĐT</span>
+              <span className="text-xs text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
                 Chi tiết →
               </span>
             </div>
             <div className="text-2xl font-bold text-emerald-600 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
               {metricPercent(completionMetric)}
             </div>
-            <p className="text-[10px] text-emerald-700/80 mt-1">
+            <p className="text-xs text-emerald-700/80 mt-1">
               {metricRatio(completionMetric, "Chưa có lần tính tiến độ", "Đáp ứng yêu cầu đến mốc")}
             </p>
           </div>
 
           {/* Card 5: Cảnh báo học tập */}
           {canReadWarnings && <div className="bg-white border border-amber-200/80 rounded-2xl p-4 shadow-xs bg-amber-50/20 hover:border-amber-400 transition-all">
-            <span className="text-[11px] font-semibold text-amber-800 uppercase tracking-wider block">Cảnh báo học tập</span>
+            <span className="text-xs font-semibold text-amber-800 uppercase tracking-wider block">Cảnh báo học tập</span>
             <div className="text-2xl font-bold text-amber-600 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
               {warningCard.value}
             </div>
-            <p className="text-[10px] text-amber-700/80 mt-1">{warningCard.caption}</p>
+            <p className="text-xs text-amber-700/80 mt-1">{warningCard.caption}</p>
             {anchorButton(warningCard.anchor)}
           </div>}
 
@@ -477,15 +480,15 @@ export default function DashboardPage() {
             title="Nhấn để xem chi tiết Dự báo tốt nghiệp"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-cyan-800 uppercase tracking-wider block">Dự kiến tốt nghiệp</span>
-              <span className="text-[10px] text-cyan-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
+              <span className="text-xs font-semibold text-cyan-800 uppercase tracking-wider block">Dự kiến tốt nghiệp</span>
+              <span className="text-xs text-cyan-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
                 Chi tiết →
               </span>
             </div>
             <div className="text-2xl font-bold text-cyan-700 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
               {forecastCard.value}
             </div>
-            <p className="text-[10px] text-cyan-700/80 mt-1">{forecastCard.caption}</p>
+            <p className="text-xs text-cyan-700/80 mt-1">{forecastCard.caption}</p>
             {anchorButton(forecastCard.anchor)}
           </div>
         </div>
@@ -539,7 +542,7 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-slate-100 text-[11px] text-slate-600">
+          <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-slate-100 text-xs text-slate-600">
             {gradeDistributionData.map((item: { name: string; count: number; rate: number }) => (
               <div key={item.name} className="flex items-center gap-2">
                 <span
@@ -575,8 +578,8 @@ export default function DashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={gpaTrendData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748B" }} />
-                  <YAxis domain={[0, 4]} tick={{ fontSize: 11, fill: "#64748B" }} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#64748B" }} />
+                  <YAxis domain={[0, 4]} tick={{ fontSize: 12, fill: "#64748B" }} />
                   <Tooltip
                     formatter={(val: ApiData, name: ApiData, item: ApiData) => {
                       const point = item?.payload;
@@ -660,8 +663,8 @@ export default function DashboardPage() {
                   margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: "#64748B" }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: "#64748B" }} width={70} />
+                  <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: "#64748B" }} />
+                  <YAxis type="category" dataKey="name" tickFormatter={shortTick} interval={0} tick={{ fontSize: 12, fill: "#64748B" }} width={96} />
                   <Tooltip
                     formatter={(val: ApiData) => [`${val}%`, ""]}
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
@@ -699,12 +702,12 @@ export default function DashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={warningByClassData} layout="vertical" margin={{ top: 10, right: 20, left: 20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: "#64748B" }} />
-                  <YAxis type="category" dataKey="classId" interval={0} tick={{ fontSize: 11, fill: "#64748B" }} width={70} />
+                  <XAxis type="number" tick={{ fontSize: 12, fill: "#64748B" }} />
+                  <YAxis type="category" dataKey="classId" interval={0} tick={{ fontSize: 12, fill: "#64748B" }} width={70} />
                   <Tooltip
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="red" name="Nguy cơ cao (Đỏ)" fill={THEME_COLORS.red} stackId="a" radius={[0, 0, 0, 0]} />
                   <Bar dataKey="yellow" name="Cần lưu ý (Vàng)" fill={THEME_COLORS.yellow} stackId="a" radius={[0, 4, 4, 0]} />
                 </BarChart>
@@ -734,8 +737,8 @@ export default function DashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={conductDistributionData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "#64748B" }} />
-                  <YAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: "#64748B" }} />
+                  <XAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: "#64748B" }} />
+                  <YAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "#64748B" }} />
                   <Tooltip
                     formatter={(val: ApiData) => [val, "Sinh viên"]}
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
@@ -750,7 +753,7 @@ export default function DashboardPage() {
 
 
       {/* Footer Meta */}
-      <div className="text-center text-[11px] text-slate-400 pt-2" suppressHydrationWarning>
+      <div className="text-center text-xs text-slate-400 pt-2" suppressHydrationWarning>
         {summaryData?.updatedAt ? `Dữ liệu tạo lúc ${new Date(summaryData.updatedAt).toLocaleString("vi-VN")} · ` : ""}
         Tổng hợp từ hồ sơ học vụ trong phạm vi được cấp
       </div>

@@ -95,7 +95,7 @@ export class DecisionsService {
       const rawName = item.name ?? item.decisionName;
       const decisionName = typeof rawName === "string" ? rawName.trim() : "";
       if (!Number.isInteger(decisionTypeId) || decisionTypeId <= 0 || !decisionName) {
-        throw new ApiError(`Invalid decision type at row ${index + 1}`, "IMPORT_FAILED", 422);
+        throw new ApiError(`Loại quyết định ở dòng ${index + 1} không hợp lệ.`, "IMPORT_FAILED", 422);
       }
       return {
         decisionTypeId,
@@ -159,6 +159,7 @@ export class DecisionsService {
       signDate: d.sSignDate ? new Date(d.sSignDate).toISOString().split("T")[0] : null,
       reason: d.sReason,
       fullText: d.sFullText,
+      signStaff: d.sSignStaff,
       yearStudy: d.sYearStudy,
       termId: d.sTermId,
       isAcademicWarning: d.isAcademicWarning,
@@ -195,6 +196,7 @@ export class DecisionsService {
       signDate: decision.sSignDate ? new Date(decision.sSignDate).toISOString().split("T")[0] : null,
       reason: decision.sReason,
       fullText: decision.sFullText,
+      signStaff: decision.sSignStaff,
       yearStudy: decision.sYearStudy,
       termId: decision.sTermId,
       isAcademicWarning: decision.isAcademicWarning,
@@ -210,7 +212,7 @@ export class DecisionsService {
       },
     });
 
-    if (!student) throw new Error("Student not found");
+    if (!student) throw new Error("Không tìm thấy sinh viên.");
 
     const { term, year } = await recordingTerm(data);
 
@@ -239,7 +241,7 @@ export class DecisionsService {
 
   static async update(studentIdentifier: string, decisionId: string, data: any) {
     const existing = await this.getById(decisionId, studentIdentifier);
-    if (!existing) throw new ApiError("Decision not found for student", "NOT_FOUND", 404);
+    if (!existing) throw new ApiError("Sinh viên không có quyết định này.", "NOT_FOUND", 404);
     const updateData: any = {};
     if (data.yearStudy !== undefined || data.termId !== undefined) {
       const { term, year } = await recordingTerm({ yearStudy: data.yearStudy ?? existing.yearStudy, termId: data.termId ?? existing.termId });
@@ -263,7 +265,7 @@ export class DecisionsService {
 
   static async delete(studentIdentifier: string, decisionId: string) {
     const existing = await this.getById(decisionId, studentIdentifier);
-    if (!existing) throw new ApiError("Decision not found for student", "NOT_FOUND", 404);
+    if (!existing) throw new ApiError("Sinh viên không có quyết định này.", "NOT_FOUND", 404);
     await prisma.studentDecision.update({
       where: { id: decisionId },
       data: { deletedAt: new Date() },

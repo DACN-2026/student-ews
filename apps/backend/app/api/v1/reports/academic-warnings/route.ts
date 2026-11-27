@@ -12,11 +12,11 @@ export async function GET(req: NextRequest) {
     const { page, pageSize } = parsePagination(req.nextUrl.searchParams);
     const severity = req.nextUrl.searchParams.get("severity") || undefined;
     if (severity && !["high", "medium"].includes(severity)) {
-      return errorResponse("severity must be high or medium", "INVALID_FILTER", 400);
+      return errorResponse("Mức cảnh báo chỉ nhận cao hoặc trung bình.", "INVALID_FILTER", 400);
     }
     const assessmentStatus = req.nextUrl.searchParams.get("assessmentStatus") || undefined;
     if (assessmentStatus && assessmentStatus !== "unassessed") {
-      return errorResponse("assessmentStatus must be unassessed", "INVALID_FILTER", 400);
+      return errorResponse("Trạng thái đánh giá chỉ nhận “chưa đánh giá”.", "INVALID_FILTER", 400);
     }
     const report = await ReportsService.academicWarningStudents({
       severity,

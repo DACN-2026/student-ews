@@ -80,7 +80,7 @@ export function parseDecimal(
   if (!s || s.trim() === "") return null;
   const v = Number(s.trim());
   if (!Number.isFinite(v) || v < min || v > max) {
-    throw new ApiError(`Invalid ${field}: ${s}`, "INVALID_REQUEST", 400);
+    throw new ApiError(`Giá trị ${field} không hợp lệ: ${s}.`, "INVALID_REQUEST", 400);
   }
   return v;
 }
@@ -91,7 +91,7 @@ export function parseScore10(s: string | undefined | null): { value: number | nu
   if (trimmed === "VT") return { value: null, special: "VT" };
   const v = Number(trimmed);
   if (!Number.isFinite(v) || v < 0 || v > 10) {
-    throw new ApiError(`Invalid score_10: ${s}`, "INVALID_REQUEST", 400);
+    throw new ApiError(`Điểm hệ 10 không hợp lệ: ${s}.`, "INVALID_REQUEST", 400);
   }
   return { value: v, special: "" };
 }
@@ -102,18 +102,18 @@ export function parseScore4(s: string | undefined | null): { value: number | nul
   if (trimmed === "VT") return { value: null, special: "VT" };
   const v = Number(trimmed);
   if (!Number.isFinite(v) || v < 0 || v > 4) {
-    throw new ApiError(`Invalid score_4: ${s}`, "INVALID_REQUEST", 400);
+    throw new ApiError(`Điểm hệ 4 không hợp lệ: ${s}.`, "INVALID_REQUEST", 400);
   }
   return { value: v, special: "" };
 }
 
 export function parseCredits(s: string | undefined | null): number {
   if (!s || s.trim() === "") {
-    throw new ApiError("Credits are required", "INVALID_REQUEST", 400);
+    throw new ApiError("Thiếu số tín chỉ.", "INVALID_REQUEST", 400);
   }
   const v = Number(s.trim());
   if (!Number.isInteger(v) || v < 0 || v > 32767) {
-    throw new ApiError(`Invalid credits: ${s}`, "INVALID_REQUEST", 400);
+    throw new ApiError(`Số tín chỉ không hợp lệ: ${s}.`, "INVALID_REQUEST", 400);
   }
   return v;
 }
@@ -423,15 +423,15 @@ export class GradesService {
     // Validate and flatten
     const uniqueRows = new Map<string, { year: string; term: string; grade: SourceGrade; payload: string; row: number }>();
     for (const y of input) {
-      if (!validYear(y.NamHoc)) throw new ApiError(`Invalid year format: ${y.NamHoc}`, "INVALID_REQUEST", 400);
+      if (!validYear(y.NamHoc)) throw new ApiError(`Năm học không đúng định dạng: ${y.NamHoc}.`, "INVALID_REQUEST", 400);
       for (const t of (y.DanhSachDiem || [])) {
         const term = normalizeTerm(t.HocKy);
         if (term !== "HK01" && term !== "HK02" && term !== "HK03") {
-          throw new ApiError(`Invalid term code: ${t.HocKy}`, "INVALID_REQUEST", 400);
+          throw new ApiError(`Mã học kỳ không hợp lệ: ${t.HocKy}.`, "INVALID_REQUEST", 400);
         }
         for (const g of (t.DanhSachDiemHK || [])) {
           if (!g.StudentID?.trim() || !g.CurriculumID?.trim()) {
-            throw new ApiError("StudentID and CurriculumID are required", "INVALID_REQUEST", 400);
+            throw new ApiError("Thiếu mã sinh viên (StudentID) hoặc mã học phần (CurriculumID).", "INVALID_REQUEST", 400);
           }
           // The database identity is a source attempt, independent of program.
           // Two programs claiming that same attempt require reconciliation,
@@ -439,7 +439,7 @@ export class GradesService {
           const key = gradeImportRowKey(y.NamHoc, term, { ...g, StudyProgramID: "" });
           const previous = uniqueRows.get(key);
           if (previous && previous.payload !== JSON.stringify(g)) {
-            throw new ApiError("Conflicting attempts share the same source identity; reconciliation is required", "AMBIGUOUS_GRADE_ATTEMPT", 422);
+            throw new ApiError("Nhiều lần học trùng mã nguồn nhưng khác nội dung; cần đối chiếu trước khi nhập.", "AMBIGUOUS_GRADE_ATTEMPT", 422);
           }
           uniqueRows.set(key, { year: y.NamHoc, term, grade: g, payload: JSON.stringify(g), row: uniqueRows.size });
         }
@@ -455,11 +455,11 @@ export class GradesService {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`grade-import:${idempotencyKey}`}))`;
         const existing = await tx.gradeImportBatch.findFirst({ where: { idempotencyKey } });
         if (existing) {
-          if (existing.sourceHash !== hash) throw new ApiError("Idempotency key was used with another payload", "IDEMPOTENCY_CONFLICT", 409);
+          if (existing.sourceHash !== hash) throw new ApiError("Mã lần nhập này đã dùng cho dữ liệu khác.", "IDEMPOTENCY_CONFLICT", 409);
           if (existing.status === "completed") {
             return { cached: { batchId: existing.id, total: existing.totalRows, imported: existing.importedRows } };
           }
-          if (existing.status === "running") throw new ApiError("An import with this idempotency key is running", "IMPORT_IN_PROGRESS", 409);
+          if (existing.status === "running") throw new ApiError("Lần nhập với mã này đang chạy.", "IMPORT_IN_PROGRESS", 409);
           await tx.gradeImportBatch.update({ where: { id: existing.id }, data: { idempotencyKey: null } });
         }
       }
@@ -486,7 +486,7 @@ export class GradesService {
       const studentByCode = new Map(students.map((student) => [student.sStudentId, student]));
       const inaccessible = studentCodes.filter((code) => !studentByCode.has(code));
       if (inaccessible.length) {
-        throw new ApiError(`Students not found or outside data scope: ${inaccessible.slice(0, 10).join(", ")}`, "NOT_FOUND", 404);
+        throw new ApiError(`Không tìm thấy sinh viên trong phạm vi bạn phụ trách: ${inaccessible.slice(0, 10).join(", ")}`, "NOT_FOUND", 404);
       }
 
       await prisma.$transaction(async (tx) => {
@@ -521,7 +521,7 @@ export class GradesService {
         for (const row of rows) {
           const code = row.grade.CurriculumID.trim();
           const name = (row.grade.CurriculumNamePrint || row.grade.CurriculumName || "").trim();
-          if (!name) throw new ApiError(`Course name is required for ${code}`, "INVALID_REQUEST", 400);
+          if (!name) throw new ApiError(`Thiếu tên học phần của mã ${code}.`, "INVALID_REQUEST", 400);
           courseRows.set(code, name);
         }
         const courseByCode = new Map<string, string>();
@@ -645,7 +645,7 @@ export class GradesService {
       WHERE student_course_offerings.s_program_code IS NOT DISTINCT FROM EXCLUDED.s_program_code
       RETURNING id::text
     `;
-    if (!offeringResult.length) throw new ApiError("The existing source attempt belongs to a different program; reconciliation is required", "AMBIGUOUS_GRADE_ATTEMPT", 422);
+    if (!offeringResult.length) throw new ApiError("Lần học đã lưu thuộc chương trình khác; cần đối chiếu trước khi nhập.", "AMBIGUOUS_GRADE_ATTEMPT", 422);
     const offeringId = offeringResult[0].id;
 
     // Parse scores

@@ -8,7 +8,7 @@ export const validYear = (value: unknown) => /^\d{4}-\d{4}$/.test(clean(value));
 export function normalizeTerm(value: unknown) {
   const text = clean(value).toUpperCase();
   const match = text.match(/^(?:HK)?0?(\d)$/);
-  if (!match) throw new Error(`Invalid academic term: ${text}`);
+  if (!match) throw new Error(`Học kỳ không hợp lệ: ${text}`);
   return `HK0${Number(match[1])}`;
 }
 
@@ -21,7 +21,7 @@ export function parseDate(value: unknown) {
     return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
   }
   const parsed = new Date(text);
-  if (Number.isNaN(parsed.getTime())) throw new Error(`Invalid date: ${text}`);
+  if (Number.isNaN(parsed.getTime())) throw new Error(`Ngày không hợp lệ: ${text}`);
   return parsed;
 }
 

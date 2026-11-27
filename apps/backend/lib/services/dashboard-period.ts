@@ -1,7 +1,22 @@
 import { buildAcademicTermLinks } from "../academic-terms";
+import { isBeforeCohortAdmission } from "./academic-standing";
 
 export type SummerAnchor = { academicTermId: string; academicYear: string; termCode: string; label: string };
 type PeriodTerm = { id: string; academicYearId: string; sTermOrder: number; sTermCode: string; sIsSummer: boolean };
+
+export function termAnchor(termId: string, terms: PeriodTerm[], years: Array<{ id: string; sYearCode: string }>): SummerAnchor | null {
+  const term = terms.find(item => item.id === termId);
+  if (!term) return null;
+  const academicYear = years.find(item => item.id === term.academicYearId)?.sYearCode || "";
+  return { academicTermId: term.id, academicYear, termCode: term.sTermCode, label: `${term.sTermCode} ${academicYear}` };
+}
+
+/** Classes whose cohort starts after the academic year: their students did not study in it yet. */
+export function classesAdmittedAfter(classes: Array<{ classId: string; cohortId: string | null }>,
+  cohorts: Array<{ id: string; sCohortName: string }>, academicYearCode: string) {
+  const names = new Map(cohorts.map(cohort => [cohort.id, cohort.sCohortName]));
+  return classes.filter(item => isBeforeCohortAdmission(academicYearCode, names.get(item.cohortId || "") || "")).map(item => item.classId);
+}
 
 /** Warnings and graduation are assessed on main terms; a summer term points at the one before it. */
 export function summerScope(termId: string, terms: PeriodTerm[], years: Array<{ id: string; sYearCode: string }>): null | { anchor: SummerAnchor | null; reason: string } {
@@ -12,9 +27,8 @@ export function summerScope(termId: string, terms: PeriodTerm[], years: Array<{ 
     academicYearCode: yearCodes.get(item.academicYearId) || "", termOrder: item.sTermOrder, isSummer: item.sIsSummer })));
   const main = terms.find(item => item.id === links.get(termId)?.previousMainTermId);
   if (!main) return { reason: "Kỳ hè không xét cảnh báo", anchor: null };
-  const academicYear = yearCodes.get(main.academicYearId) || "";
-  const label = `${main.sTermCode} ${academicYear}`;
-  return { reason: `Xét theo kỳ chính ${label}`, anchor: { academicTermId: main.id, academicYear, termCode: main.sTermCode, label } };
+  const anchor = termAnchor(main.id, terms, years)!;
+  return { reason: `Xét theo kỳ chính ${anchor.label}`, anchor };
 }
 
 /** A period with nobody evaluated has no warning count, which is different from zero warnings. */

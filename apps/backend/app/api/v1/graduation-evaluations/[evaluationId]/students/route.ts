@@ -12,7 +12,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || undefined;
     if (status && !GRADUATION_STATUSES.includes(status as (typeof GRADUATION_STATUSES)[number])) {
-      return errorResponse("Invalid graduation status", "INVALID_FILTER", 400);
+      return errorResponse("Trạng thái xét tốt nghiệp không hợp lệ.", "INVALID_FILTER", 400);
     }
     const { page, pageSize } = parsePagination(searchParams);
     return jsonResponse(await GraduationEvaluationsService.listStudents(evaluationId, {

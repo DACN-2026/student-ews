@@ -12,7 +12,7 @@ export async function GET(
     const auth = await requireStudentPermission(req, id, "decision.read");
     if (!auth.authorized) return auth.response;
     const item = await DecisionsService.getById(decisionId, id);
-    if (!item) return errorResponse("Decision not found", "NOT_FOUND", 404);
+    if (!item) return errorResponse("Không tìm thấy quyết định.", "NOT_FOUND", 404);
     return jsonResponse(item);
   } catch (err) {
     console.error("Get decision error:", err);

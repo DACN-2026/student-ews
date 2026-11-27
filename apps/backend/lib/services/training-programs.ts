@@ -125,7 +125,7 @@ type ProgramImportItem = {
 
 function requiredImportString(value: unknown, field: string, row: number) {
   const normalized = typeof value === "string" ? value.trim() : "";
-  if (!normalized) throw new ApiError(`Row ${row}: ${field} is required`, "IMPORT_FAILED", 422);
+  if (!normalized) throw new ApiError(`Dòng ${row}: thiếu ${field}.`, "IMPORT_FAILED", 422);
   return normalized;
 }
 
@@ -133,7 +133,7 @@ function importInteger(value: unknown, field: string, row: number, required = tr
   if ((value === null || value === undefined || value === "") && !required) return null;
   const number = typeof value === "number" ? value : Number(String(value).trim());
   if (!Number.isInteger(number) || number < 0 || number > 32767 || (required && number === 0)) {
-    throw new ApiError(`Row ${row}: ${field} must be a valid integer`, "IMPORT_FAILED", 422);
+    throw new ApiError(`Dòng ${row}: ${field} phải là số nguyên.`, "IMPORT_FAILED", 422);
   }
   return number;
 }
@@ -142,7 +142,7 @@ function importSemester(value: unknown, row: number) {
   const match = String(value ?? "").trim().match(/^(?:học\s*kỳ\s*)?(\d+)$/i);
   const semester = match ? Number(match[1]) : 0;
   if (semester < 1 || semester > 9) {
-    throw new ApiError(`Row ${row}: HocKy must be between 1 and 9`, "IMPORT_FAILED", 422);
+    throw new ApiError(`Dòng ${row}: HocKy phải từ 1 đến 9.`, "IMPORT_FAILED", 422);
   }
   return semester;
 }
@@ -152,10 +152,10 @@ function importAcademicSource(yearValue: unknown, termValue: unknown, row: numbe
   const termCode = requiredImportString(termValue, "TermID", row).toUpperCase();
   const match = yearCode.match(/^(\d{4})-(\d{4})$/);
   if (!match || Number(match[2]) !== Number(match[1]) + 1) {
-    throw new ApiError(`Row ${row}: YearStudy must contain consecutive years`, "IMPORT_FAILED", 422);
+    throw new ApiError(`Dòng ${row}: YearStudy phải là hai năm liền nhau.`, "IMPORT_FAILED", 422);
   }
   if (!new Set(["HK01", "HK02", "HK03"]).has(termCode)) {
-    throw new ApiError(`Row ${row}: TermID must be HK01, HK02 or HK03`, "IMPORT_FAILED", 422);
+    throw new ApiError(`Dòng ${row}: TermID phải là HK01, HK02 hoặc HK03.`, "IMPORT_FAILED", 422);
   }
   return { yearCode, termCode };
 }
@@ -415,10 +415,10 @@ export class TrainingProgramsService {
 
   static async setProgramStatus(id: string, status: string) {
     if (status !== "active" && status !== "archived") {
-      throw new ApiError("Status must be active or archived", "VALIDATION_ERROR", 422);
+      throw new ApiError("Trạng thái chỉ nhận đang dùng hoặc lưu trữ.", "VALIDATION_ERROR", 422);
     }
     const program = await prisma.trainingProgram.findFirst({ where: { id, deletedAt: null } });
-    if (!program) throw new ApiError("Training program not found", "NOT_FOUND", 404);
+    if (!program) throw new ApiError("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
     const updated = await prisma.trainingProgram.update({
       where: { id },
       data: { status, isActive: status === "active" },
@@ -468,7 +468,7 @@ export class TrainingProgramsService {
           where: { sProgramCode: item.programCode },
         });
         if (existingProgram && existingProgram.status !== "active") {
-          throw new ApiError(`Training program ${item.programCode} is archived`, "IMPORT_FAILED", 422);
+          throw new ApiError(`Chương trình đào tạo ${item.programCode} đã lưu trữ.`, "IMPORT_FAILED", 422);
         }
         const program = await tx.trainingProgram.upsert({
           where: { sProgramCode: item.programCode },
@@ -619,7 +619,7 @@ export class TrainingProgramsService {
     }
 
     if (!cId) {
-      throw new Error("Course ID or Course Code is required");
+      throw new ApiError("Cần chọn học phần.", "INVALID_REQUEST", 422);
     }
 
     return prisma.trainingProgramCourse.create({
@@ -661,7 +661,7 @@ export class TrainingProgramsService {
     const existing = await prisma.trainingProgramCourse.findFirst({
       where: { id: courseIdInProgram, trainingProgramId: programId },
     });
-    if (!existing) throw new Error("Program course not found");
+    if (!existing) throw new ApiError("Chương trình đào tạo không có học phần này.", "NOT_FOUND", 404);
     const updateData: any = {};
     if (data.semesterNo !== undefined) updateData.sSemesterNo = data.semesterNo;
     if (data.credits !== undefined) updateData.sCredits = data.credits;
@@ -685,7 +685,7 @@ export class TrainingProgramsService {
     const deleted = await prisma.trainingProgramCourse.deleteMany({
       where: { id: courseIdInProgram, trainingProgramId: programId },
     });
-    if (!deleted.count) throw new Error("Program course not found");
+    if (!deleted.count) throw new ApiError("Chương trình đào tạo không có học phần này.", "NOT_FOUND", 404);
     return true;
   }
 
@@ -745,7 +745,7 @@ export class TrainingProgramsService {
 
   static async updateCourse(id: string, data: { courseCode?: string; courseName?: string }) {
     const course = await prisma.course.findFirst({ where: { id, deletedAt: null } });
-    if (!course) throw new ApiError("Course not found", "NOT_FOUND", 404);
+    if (!course) throw new ApiError("Không tìm thấy học phần.", "NOT_FOUND", 404);
     const updated = await prisma.course.update({
       where: { id },
       data: {
@@ -853,7 +853,7 @@ export class TrainingProgramsService {
   }) {
     const result = await prisma.$transaction(async (tx) => {
       const year = await tx.academicYear.findFirst({ where: { id, deletedAt: null } });
-      if (!year) throw new ApiError("Academic year not found", "NOT_FOUND", 404);
+      if (!year) throw new ApiError("Không tìm thấy năm học.", "NOT_FOUND", 404);
       if (data.isCurrent) await tx.academicYear.updateMany({ where: { isCurrent: true, id: { not: id } }, data: { isCurrent: false } });
       const updated = await tx.academicYear.update({
         where: { id },
@@ -903,7 +903,7 @@ export class TrainingProgramsService {
   }) {
     const result = await prisma.$transaction(async (tx) => {
       const year = await tx.academicYear.findFirst({ where: { id: yearId, deletedAt: null } });
-      if (!year) throw new Error("Academic year not found");
+      if (!year) throw new Error("Không tìm thấy năm học.");
       if (data.isCurrent) await tx.academicTerm.updateMany({ where: { isCurrent: true }, data: { isCurrent: false } });
       const created = await tx.academicTerm.create({
         data: {
@@ -938,7 +938,7 @@ export class TrainingProgramsService {
       const term = await tx.academicTerm.findFirst({
         where: { id: termId, academicYearId: yearId, deletedAt: null },
       });
-      if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+      if (!term) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
       if (data.isCurrent) await tx.academicTerm.updateMany({ where: { isCurrent: true, id: { not: termId } }, data: { isCurrent: false } });
       const updated = await tx.academicTerm.update({
         where: { id: termId },
@@ -964,7 +964,7 @@ export class TrainingProgramsService {
       where: { id: termId, academicYearId: yearId, deletedAt: null },
       data: { deletedAt: new Date(), isCurrent: false },
     });
-    if (!result.count) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+    if (!result.count) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
     await syncStudentStudySuspensions(undefined, true);
   }
 }

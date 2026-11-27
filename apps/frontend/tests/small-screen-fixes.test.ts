@@ -71,7 +71,8 @@ test("birth dates read the Vietnamese way and file names carry today's local dat
   assert.equal(localDateStamp(new Date(2026, 8, 20, 0, 30)), "2026-09-20");
   assert.equal(localDateStamp(new Date(2026, 0, 2, 23, 59)), "2026-01-02");
   const page = read("app/(dashboard)/students/page.tsx");
-  assert.match(page, /formatDate\(s\.dBirthDate\)/);
+  assert.match(page, /birthDate: s\.birthDate \? formatDate\(s\.birthDate\)/);
+  assert.doesNotMatch(page, /dBirthDate/); // a name the server never sends
   assert.match(page, /Danh_sach_sinh_vien_\$\{localDateStamp\(new Date\(\)\)\}/);
 });
 

@@ -283,7 +283,7 @@ export async function requireProgressScopePermission(
   const auth = await requirePermission(permission, request);
   if (!auth.authorized) return auth;
   const allowed = (await progressScopeFilter(auth.actor))(scope);
-  return allowed ? auth : scopedNotFound("Requested scope is not accessible");
+  return allowed ? auth : scopedNotFound("Phạm vi này nằm ngoài phần bạn phụ trách.");
 }
 
 export async function requirePlanPermission(request: Request, planId: string, permission: string): Promise<AuthResult> {
@@ -293,7 +293,7 @@ export async function requirePlanPermission(request: Request, planId: string, pe
     where: { AND: [{ id: planId }, await progressPlanScopeWhere(auth.actor)] },
     select: { id: true },
   });
-  return plan ? auth : scopedNotFound("Plan not found or outside data scope");
+  return plan ? auth : scopedNotFound("Không tìm thấy kế hoạch trong phạm vi bạn phụ trách.");
 }
 
 export async function requireProgramPermission(request: Request, programId: string, permission: string): Promise<AuthResult> {
@@ -301,19 +301,19 @@ export async function requireProgramPermission(request: Request, programId: stri
   if (!auth.authorized) return auth;
   if (hasGlobalDataScope(auth.actor)) return auth;
   const allowed = (await facultyProgramIds(auth.actor)).includes(programId);
-  return allowed ? auth : scopedNotFound("Training program not found or outside data scope");
+  return allowed ? auth : scopedNotFound("Không tìm thấy chương trình đào tạo trong phạm vi bạn phụ trách.");
 }
 
 export async function requireProgressRunPermission(request: Request, runId: string, permission: string): Promise<AuthResult> {
   const auth = await requirePermission(permission, request);
   if (!auth.authorized) return auth;
   const run = await prisma.trainingProgressCalculationRun.findUnique({ where: { id: runId }, select: { planId: true } });
-  if (!run) return scopedNotFound("Run not found or outside data scope");
+  if (!run) return scopedNotFound("Không tìm thấy đợt tính trong phạm vi bạn phụ trách.");
   const plan = await prisma.trainingProgressPlan.findFirst({
     where: { AND: [{ id: run.planId }, await progressPlanScopeWhere(auth.actor)] },
     select: { id: true },
   });
-  return plan ? auth : scopedNotFound("Run not found or outside data scope");
+  return plan ? auth : scopedNotFound("Không tìm thấy đợt tính trong phạm vi bạn phụ trách.");
 }
 
 export async function requireCompletionRunPermission(request: Request, runId: string, permission: string): Promise<AuthResult> {
@@ -323,7 +323,7 @@ export async function requireCompletionRunPermission(request: Request, runId: st
     where: { AND: [{ id: runId }, await completionRunScopeWhere(auth.actor)] },
     select: { id: true },
   });
-  return run ? auth : scopedNotFound("Completion run not found or outside data scope");
+  return run ? auth : scopedNotFound("Không tìm thấy đợt tính tiến độ trong phạm vi bạn phụ trách.");
 }
 
 export async function requireWarningRunPermission(request: Request, runId: string, permission: string): Promise<AuthResult> {
@@ -333,7 +333,7 @@ export async function requireWarningRunPermission(request: Request, runId: strin
     where: { AND: [{ id: runId }, await warningRunScopeWhere(auth.actor)] },
     select: { id: true },
   });
-  return run ? auth : scopedNotFound("Warning run not found or outside data scope");
+  return run ? auth : scopedNotFound("Không tìm thấy đợt đánh giá cảnh báo trong phạm vi bạn phụ trách.");
 }
 
 export async function requireGraduationEvaluationPermission(
@@ -347,7 +347,7 @@ export async function requireGraduationEvaluationPermission(
     where: { AND: [{ id: evaluationId }, await graduationEvaluationScopeWhere(auth.actor)] },
     select: { id: true },
   });
-  return evaluation ? auth : scopedNotFound("Graduation evaluation not found or outside data scope");
+  return evaluation ? auth : scopedNotFound("Không tìm thấy đợt dự kiến tốt nghiệp trong phạm vi bạn phụ trách.");
 }
 
 export async function progressRunClassScope(actor: Actor, runId: string) {

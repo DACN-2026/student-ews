@@ -112,7 +112,7 @@ export default function EarlyWarningSettingsPage() {
     setRetrying(false);
   }
 
-  if (status !== "loading" && status !== "idle" && !permitted) return <ForbiddenState title="Không có quyền cấu hình chính sách" description="Chức năng này dành cho người được cấp quyền quản lý chính sách cảnh báo học tập." requiredPermission="academic_warning.policy.manage" />;
+  if (status !== "loading" && status !== "idle" && !permitted) return <ForbiddenState title="Không có quyền cấu hình chính sách" description="Chức năng này dành cho người được cấp quyền quản lý chính sách cảnh báo học tập." />;
   if (loading) return <div className="mx-auto max-w-6xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải cấu hình cảnh báo học tập…" /></div>;
 
   function creditPair(title: string, description: string, monitoring: CreditField, high: CreditField, max: number) {

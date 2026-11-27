@@ -344,7 +344,7 @@ export default function StudentProgressLookupTab() {
             </span>
             <span className="text-xs text-slate-400">sinh viên</span>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500">
+          <div className="mt-2 text-xs text-slate-500">
             Phạm vi đang theo dõi
           </div>
         </div>
@@ -371,7 +371,7 @@ export default function StudentProgressLookupTab() {
               {kpiReady ? `${kpi.onTrackPercentage}%` : "—"}
             </TextLabel>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500 flex items-center justify-between">
+          <div className="mt-2 text-xs text-slate-500 flex items-center justify-between">
             <span>Đáp ứng yêu cầu học phần đến mốc</span>
             {selectedStatus === "ON_TRACK" && (
               <span className="text-emerald-700 font-semibold">Đang lọc</span>
@@ -401,7 +401,7 @@ export default function StudentProgressLookupTab() {
               {kpiReady ? `${kpi.behindPercentage}%` : "—"}
             </TextLabel>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500 flex items-center justify-between">
+          <div className="mt-2 text-xs text-slate-500 flex items-center justify-between">
             <span>Còn thiếu yêu cầu kỳ kết thúc</span>
             {selectedStatus === "BEHIND" && (
               <span className="text-rose-700 font-semibold">Đang lọc</span>
@@ -450,7 +450,7 @@ export default function StudentProgressLookupTab() {
                 size={16}
                 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
-              <input
+              <input aria-label="Tìm sinh viên"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -473,7 +473,7 @@ export default function StudentProgressLookupTab() {
 
             {/* Cohort filter - 2 cols */}
             <div className="lg:col-span-2">
-              <select
+              <select aria-label="Khóa sinh viên"
                 value={selectedCohort}
                 onChange={(e) => handleCohortChange(e.target.value)}
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -495,7 +495,7 @@ export default function StudentProgressLookupTab() {
                   <span className="truncate">{lockedClass}</span>
                 </div>
               ) : (
-                <select
+                <select aria-label="Lớp học"
                   value={selectedClass}
                   onChange={(e) => handleClassChange(e.target.value)}
                   className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -512,7 +512,7 @@ export default function StudentProgressLookupTab() {
 
             {/* Program filter - 2 cols */}
             <div className="lg:col-span-2">
-              <select
+              <select aria-label="Chương trình đào tạo"
                 value={selectedProgram}
                 onChange={(e) => handleProgramChange(e.target.value)}
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -528,7 +528,7 @@ export default function StudentProgressLookupTab() {
 
             {/* Status filter - 2 cols */}
             <div className="lg:col-span-2">
-              <select
+              <select aria-label="Trạng thái tiến độ"
                 value={selectedStatus}
                 onChange={(e) => handleStatusChange(e.target.value as "ALL" | "ON_TRACK" | "BEHIND")}
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -604,7 +604,7 @@ export default function StudentProgressLookupTab() {
                   )}
                 </>
               ) : (
-                <span className="text-[11px] text-slate-400">Chưa áp dụng bộ lọc nào</span>
+                <span className="text-xs text-slate-400">Chưa áp dụng bộ lọc nào</span>
               )}
             </div>
 
@@ -656,7 +656,7 @@ export default function StudentProgressLookupTab() {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1 text-xs text-slate-500">
               <span>Hiển thị:</span>
-              <select
+              <select aria-label="Số dòng mỗi trang"
                 value={pageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none focus:border-emerald-600 cursor-pointer"
@@ -703,14 +703,14 @@ export default function StudentProgressLookupTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                  <th className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">MSSV</th>
-                  <th className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">Họ và tên</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Khóa / Lớp</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Mốc đánh giá</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Chênh lệch</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap table-cell-center">HP bắt buộc thiếu</th>
-                  <th className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center">Thao tác</th>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  <th scope="col" className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">MSSV</th>
+                  <th scope="col" className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">Họ và tên</th>
+                  <th scope="col" className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Khóa / Lớp</th>
+                  <th scope="col" className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Mốc đánh giá</th>
+                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Chênh lệch</th>
+                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">HP bắt buộc thiếu</th>
+                  <th scope="col" className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -770,7 +770,7 @@ export default function StudentProgressLookupTab() {
                       {/* Missing Required Courses */}
                       <td className="py-3 px-3 text-center whitespace-nowrap table-cell-center">
                         {st.missingRequiredCoursesCount > 0 ? (
-                          <TextLabel className="inline-flex items-center text-[11px] font-bold text-rose-700">
+                          <TextLabel className="inline-flex items-center text-xs font-bold text-rose-700">
                             Thiếu {st.missingRequiredCoursesCount} HP
                           </TextLabel>
                         ) : (

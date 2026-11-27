@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     const auth = await requirePermission("graduation.evaluate", request);
     if (!auth.authorized) return auth.response;
     const academicTermId = new URL(request.url).searchParams.get("assessmentAcademicTermId") || "";
-    if (!isUUID(academicTermId)) return errorResponse("assessmentAcademicTermId is required", "INVALID_REQUEST", 400);
+    if (!isUUID(academicTermId)) return errorResponse("Cần chọn học kỳ xét.", "INVALID_REQUEST", 400);
     const allowed = await progressScopeFilter(auth.actor);
     const groups = await GraduationEvaluationsService.listGroups(academicTermId);
     return jsonResponse({ items: groups.filter((group) => allowed({ ...group, academicTermId })) });

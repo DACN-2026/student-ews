@@ -1264,7 +1264,7 @@ test("Phase 3 export helpers produce real XLSX/PDF files and safe names", async 
   assert.equal(safeExportStem("Hồ sơ: SV/001"), "Ho_so_SV_001");
   assert.equal(buildExportFileName("warnings", "xlsx", new Date("2026-09-19T00:00:00Z")), "bao_cao_canh_bao_2026-09-19.xlsx");
   assert.equal(parseExportParameter("pdf", ["xlsx", "pdf"] as const, "format"), "pdf");
-  assert.throws(() => parseExportParameter("csv", ["xlsx", "pdf"] as const, "format"), /format must be one of/);
+  assert.throws(() => parseExportParameter("csv", ["xlsx", "pdf"] as const, "format"), /Giá trị format không hợp lệ/);
 });
 
 function apiOperations(): Set<string> {
@@ -1442,10 +1442,10 @@ test("grade import rejects malformed numeric data instead of silently storing nu
   assert.deepEqual(parseScore4("3.5"), { value: 3.5, special: "" });
   assert.equal(parseCredits("3"), 3);
   assert.equal(parseDecimal("8.25", 0, 10, "gpa"), 8.25);
-  assert.throws(() => parseScore10("ten"), /Invalid score_10/);
-  assert.throws(() => parseScore4("4.5"), /Invalid score_4/);
-  assert.throws(() => parseCredits("2.5"), /Invalid credits/);
-  assert.throws(() => parseDecimal("NaN", 0, 10, "gpa"), /Invalid gpa/);
+  assert.throws(() => parseScore10("ten"), /Điểm hệ 10 không hợp lệ/);
+  assert.throws(() => parseScore4("4.5"), /Điểm hệ 4 không hợp lệ/);
+  assert.throws(() => parseCredits("2.5"), /Số tín chỉ không hợp lệ/);
+  assert.throws(() => parseDecimal("NaN", 0, 10, "gpa"), /Giá trị gpa không hợp lệ/);
 });
 
 test("grade import identity deduplicates repeated rows without merging two programs", () => {
@@ -1460,14 +1460,14 @@ test("grade import identity deduplicates repeated rows without merging two progr
 });
 
 test("grade import rejects missing year, term and source identifiers before persistence", async () => {
-  await assert.rejects(() => GradesService.importGrades([{ NamHoc: "2025", DanhSachDiem: [] }]), /Invalid year format/);
+  await assert.rejects(() => GradesService.importGrades([{ NamHoc: "2025", DanhSachDiem: [] }]), /Năm học không đúng định dạng/);
   await assert.rejects(() => GradesService.importGrades([{
     NamHoc: "2025-2026", DanhSachDiem: [{ HocKy: "HK04", DanhSachDiemHK: [] }],
-  }]), /Invalid term code/);
+  }]), /Mã học kỳ không hợp lệ/);
   await assert.rejects(() => GradesService.importGrades([{
     NamHoc: "2025-2026",
     DanhSachDiem: [{ HocKy: "HK01", DanhSachDiemHK: [{ StudentID: "", StudyProgramID: "A", CurriculumID: "HP", StudyUnitID: "", Credits: "3" }] }],
-  }]), /StudentID and CurriculumID are required/);
+  }]), /Thiếu mã sinh viên/);
 });
 
 test("admin and explicit grants authorize; unrelated grants do not", () => {

@@ -33,7 +33,7 @@ export class StudentDashboardService {
       (yearFilter && !termFilter) ||
       (yearFilter && (!validYear(yearFilter) || !validTerm(termFilter)))
     ) {
-      throw new ApiError("academicYear and termCode must be a valid pair", "INVALID_FILTER", 400);
+      throw new ApiError("Năm học và học kỳ phải đi cùng nhau và hợp lệ.", "INVALID_FILTER", 400);
     }
 
     const student = await prisma.student.findFirst({
@@ -69,7 +69,7 @@ export class StudentDashboardService {
     const targetRow = yearFilter
       ? historicalTerms.find((row) => row.s_year_code === yearFilter && row.s_term_code === termFilter)
       : historicalTerms.find((row) => row.is_current) || historicalTerms[0];
-    if (!targetRow) throw new ApiError("Academic term not found", "INVALID_FILTER", 400);
+    if (!targetRow) throw new ApiError("Không tìm thấy học kỳ.", "INVALID_FILTER", 400);
     const target: DashboardTerm = {
       academicYear: targetRow.s_year_code,
       termCode: targetRow.s_term_code,

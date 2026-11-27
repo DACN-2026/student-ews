@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     if (!auth.authorized) return auth.response;
     const canReadWarnings = hasPermission(auth.actor, "academic_warning.read");
     if ((req.nextUrl.searchParams.has("warningLevel") || req.nextUrl.searchParams.has("supportStatus")) && !canReadWarnings) {
-      return errorResponse("academic_warning.read is required for warning dashboard filters", "FORBIDDEN", 403);
+      return errorResponse("Bạn cần quyền xem cảnh báo học tập để dùng bộ lọc này.", "FORBIDDEN", 403);
     }
     const { page, pageSize } = parsePagination(req.nextUrl.searchParams);
     const summary = await DashboardService.getSummary({

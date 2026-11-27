@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { graduationForecastCounts, summerScope, warningStudentsMetric } from "../lib/services/dashboard-period";
+import { classesAdmittedAfter, graduationForecastCounts, summerScope, termAnchor, warningStudentsMetric } from "../lib/services/dashboard-period";
 import { DashboardService } from "../lib/services/dashboard";
 import { ReportsService } from "../lib/services/reports";
 import { prisma } from "../lib/prisma";
@@ -45,6 +45,8 @@ test("selecting a summer term never asks the warning report for that term", asyn
   mock(prisma.academicYear, "findFirst", async () => years[0]);
   mock(prisma.academicYear, "findMany", async () => years);
   mock(prisma.student, "findMany", async () => []);
+  mock(prisma.class, "findMany", async () => []);
+  mock(prisma.cohort, "findMany", async () => []);
   mock(ReportsService, "academicWarningStudents", async () => { throw new Error("REPORT_CALLED"); });
   await assert.rejects(DashboardService.getSummary({ academicTermId: "hk3" }), error => error === stop);
 });
@@ -66,4 +68,53 @@ test("E02: filtering by year alone only reads graduation evaluations of that yea
   mock(prisma.graduationEvaluation, "findMany", async (query: { where: { assessmentAcademicTermId?: unknown } }) => { where = query.where; throw stop; });
   await assert.rejects(DashboardService.getSummary({ academicYear: "2024-2025" }), error => error === stop);
   assert.deepEqual(where?.assessmentAcademicTermId, { in: ["hk1", "hk2", "hk3"] });
+});
+
+const cohorts = [{ id: "k46", sCohortName: "Khóa 46 (2022-2026)" }, { id: "k48", sCohortName: "Khóa 48 (2024-2028)" }];
+const cohortClasses = [{ classId: "CTK46A", cohortId: "k46" }, { classId: "CTK48A", cohortId: "k48" }];
+
+test("E09: a past year leaves out classes admitted later", () => {
+  assert.deepEqual(classesAdmittedAfter(cohortClasses, cohorts, "2023-2024"), ["CTK48A"]);
+  assert.deepEqual(classesAdmittedAfter(cohortClasses, cohorts, "2024-2025"), []);
+  assert.deepEqual(classesAdmittedAfter(cohortClasses, [], "2023-2024"), []);
+});
+
+test("E09: the dashboard counts only students already admitted in the selected term", async context => {
+  const cleanup: Array<() => void> = [];
+  const mock = (target: object, key: string, value: unknown) => { const record = target as Record<string, unknown>, old = record[key]; record[key] = value; cleanup.push(() => { record[key] = old; }); };
+  context.after(() => cleanup.reverse().forEach(restore => restore()));
+  mock(prisma.academicTerm, "findFirst", async () => ({ ...terms[1] }));
+  mock(prisma.academicYear, "findFirst", async () => ({ id: "y23", sYearCode: "2023-2024" }));
+  mock(prisma.class, "findMany", async () => cohortClasses);
+  mock(prisma.cohort, "findMany", async () => cohorts);
+  const stop = new Error("STOP_AT_STUDENTS");
+  let where: unknown;
+  mock(prisma.student, "findMany", async (query: { where: unknown }) => { where = query.where; throw stop; });
+  await assert.rejects(DashboardService.getSummary({ academicTermId: "hk2" }), error => error === stop);
+  assert.ok(JSON.stringify(where).includes('{"OR":[{"sClassStudentId":null},{"sClassStudentId":{"notIn":["CTK48A"]}}]}'));
+});
+
+test("E08: without a period the dashboard reads the latest evaluated term as if it were selected", async context => {
+  const cleanup: Array<() => void> = [];
+  const mock = (target: object, key: string, value: unknown) => { const record = target as Record<string, unknown>, old = record[key]; record[key] = value; cleanup.push(() => { record[key] = old; }); };
+  context.after(() => cleanup.reverse().forEach(restore => restore()));
+  mock(prisma.academicTerm, "findFirst", async () => ({ ...terms[1] }));
+  mock(prisma.academicYear, "findFirst", async () => years[0]);
+  mock(prisma.class, "findMany", async () => []);
+  mock(prisma.cohort, "findMany", async () => []);
+  mock(prisma.student, "findMany", async () => []);
+  const stop = new Error("STOP_AT_SECOND_REPORT");
+  const asked: Array<string | undefined> = [];
+  mock(ReportsService, "academicWarningStudents", async (filters: { academicTermId?: string }) => {
+    asked.push(filters.academicTermId);
+    if (asked.length > 1) throw stop;
+    return { counts: {}, latestPeriod: { academicTermId: "hk2" } };
+  });
+  await assert.rejects(DashboardService.getSummary({}), error => error === stop);
+  assert.deepEqual(asked, [undefined, "hk2"]);
+});
+
+test("E08: a term anchor names the term it points at", () => {
+  assert.deepEqual(termAnchor("hk2", terms, years), { academicTermId: "hk2", academicYear: "2024-2025", termCode: "HK02", label: "HK02 2024-2025" });
+  assert.equal(termAnchor("none", terms, years), null);
 });

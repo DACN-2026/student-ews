@@ -119,6 +119,10 @@ export class RbacService {
     }
     return prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({ where: { id: userId }, data: updatePayload });
+      // Otherwise unlocking the account would bring the old sessions back to life.
+      if (updatePayload.isActive === false) {
+        await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      }
       if (Array.isArray(data.roleCodes)) {
         const roles = await tx.role.findMany({
           where: { code: { in: data.roleCodes }, isActive: true, deletedAt: null },

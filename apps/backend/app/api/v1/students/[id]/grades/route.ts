@@ -16,7 +16,7 @@ export async function GET(
     const termCode = searchParams.get("termCode") || undefined;
     const courseCode = searchParams.get("courseCode") || undefined;
     const view = searchParams.get("view") || "best";
-    if (view !== "best" && view !== "attempts") return errorResponse("view must be best or attempts", "INVALID_FILTER", 400);
+    if (view !== "best" && view !== "attempts") return errorResponse("Kiểu xem điểm không hợp lệ.", "INVALID_FILTER", 400);
 
     const items = await GradesService.list(id, { academicYear, termCode, courseCode, view });
     return jsonResponse({ items, total: items.length });

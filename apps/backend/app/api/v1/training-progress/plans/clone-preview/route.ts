@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { requirePermission } from "@/lib/auth/authorize";
 import { TrainingProgressService } from "@/lib/services/training-progress";
 import { apiErrorResponse, readJsonBody } from "@/lib/utils/api-error";
 import { errorResponse, jsonResponse } from "@/lib/utils/api-response";
@@ -12,9 +13,11 @@ interface CloneInput {
 
 export async function POST(request: NextRequest) {
   try {
+    const permitted = await requirePermission("progress.plan.manage", request);
+    if (!permitted.authorized) return permitted.response;
     const body = await readJsonBody<CloneInput>(request, 2 * 1024 * 1024);
     if (!body.sourceTrainingProgramId || !body.targetTrainingProgramId || !body.cohortId) {
-      return errorResponse("sourceTrainingProgramId, targetTrainingProgramId and cohortId are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn chương trình nguồn, chương trình đích và khóa sinh viên.", "INVALID_REQUEST", 400);
     }
     const sourceAuth = await requireProgramPermission(request, body.sourceTrainingProgramId, "progress.plan.manage");
     if (!sourceAuth.authorized) return sourceAuth.response;

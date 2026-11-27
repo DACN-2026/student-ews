@@ -128,14 +128,14 @@ export function academicWarningRunAction(status?: string | null) {
 async function facultyCodeForActor(actor: Actor) {
   if (actor.grants.some((grant) => grant.role === "admin" || grant.scope === "system")) return null;
   if (!actor.grants.some((grant) => grant.scope === "faculty")) {
-    throw new ApiError("Only system or faculty scope can retry warning evaluation", "FORBIDDEN", 403);
+    throw new ApiError("Chỉ tài khoản phạm vi toàn hệ thống hoặc khoa được chạy lại đánh giá cảnh báo.", "FORBIDDEN", 403);
   }
   const lecturer = await prisma.lecturerProfile.findUnique({
     where: { userId: actor.userId },
     select: { facultyCode: true },
   });
   if (!lecturer?.facultyCode) {
-    throw new ApiError("Faculty scope is not configured for this account", "FACULTY_SCOPE_UNAVAILABLE", 403);
+    throw new ApiError("Tài khoản này chưa được gắn khoa phụ trách.", "FACULTY_SCOPE_UNAVAILABLE", 403);
   }
   return lecturer.facultyCode;
 }
@@ -213,7 +213,7 @@ export class AcademicWarningAutomationService {
     const term = await prisma.academicTerm.findFirst({
       where: { id: input.termId, deletedAt: null },
     });
-    if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+    if (!term) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
     try {
       assertAcademicWarningAssessmentTermAllowed({
         isCurrent: term.isCurrent,
@@ -299,7 +299,7 @@ export class AcademicWarningAutomationService {
           status: "failed",
           runId: null,
           errorCode: error instanceof ApiError ? error.code : "WARNING_EVALUATION_FAILED",
-          errorMessage: error instanceof Error ? error.message : "Warning evaluation failed",
+          errorMessage: error instanceof Error ? error.message : "Đánh giá cảnh báo không thành công.",
         });
       }
     }
@@ -452,7 +452,7 @@ export class AcademicWarningAutomationService {
         ...(input.academicYearId ? { academicYearId: input.academicYearId } : {}),
       },
     });
-    if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+    if (!term) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
     if (term.sIsSummer) {
       throw new ApiError(
         "Học kỳ hè không thuộc phạm vi Cảnh báo sớm học vụ.",

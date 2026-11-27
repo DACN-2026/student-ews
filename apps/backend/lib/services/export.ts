@@ -77,7 +77,7 @@ export function buildExportFileName(type: ExportType, format: ExportFormat, date
 
 export function parseExportParameter<T extends string>(value: string | null, allowed: readonly T[], name: string): T {
   if (value && allowed.includes(value as T)) return value as T;
-  throw new Error(`${name} must be one of: ${allowed.join(", ")}`);
+  throw new Error(`Giá trị ${name} không hợp lệ; chỉ nhận: ${allowed.join(", ")}.`);
 }
 
 function styleWorksheet(sheet: ExcelJS.Worksheet, table: ExportTable) {
@@ -149,7 +149,7 @@ function pdfBuffer(render: (document: PDFKit.PDFDocument) => void) {
       const relative = path.join("assets", "fonts", fileName);
       const candidates = [path.resolve(process.cwd(), relative), path.resolve(process.cwd(), "apps/backend", relative)];
       const found = candidates.find((candidate) => fs.existsSync(candidate));
-      if (!found) throw new Error(`PDF font asset not found: ${fileName}`);
+      if (!found) throw new Error(`Không tìm thấy phông chữ để tạo PDF: ${fileName}`);
       return found;
     };
     // CSS unicode-range subsets omit ordinary Latin letters and digits. PDFKit

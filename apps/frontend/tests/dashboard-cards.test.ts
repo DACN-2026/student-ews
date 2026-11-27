@@ -35,3 +35,9 @@ test("one measure has one name wherever it appears", () => {
     assert.match(page, /"Đáp ứng yêu cầu đến mốc"/);
   }
 });
+
+test("a term without a graduation run offers the latest one instead of borrowing its number", () => {
+  const view = forecastCardView({ metrics: { graduationForecastRate: { status: "unavailable", value: null, reason: "Chưa có đợt" } },
+    dataContext: { graduationForecast: { latest: anchor } } });
+  assert.deepEqual(view, { value: "—", caption: "Chưa có đợt", anchor });
+});

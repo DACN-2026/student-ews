@@ -24,6 +24,13 @@ export default function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    if (!mobileOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [mobileOpen]);
+
+  useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
@@ -46,8 +53,8 @@ export default function DashboardShell({
 
       {/* Sidebar Container (Responsive) */}
       <div
-        className={`fixed md:relative inset-y-0 left-0 z-40 md:z-20 transition-transform duration-200 ease-in-out ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        className={`fixed md:relative inset-y-0 left-0 z-40 md:z-20 transition-[transform,translate,visibility] duration-200 ease-in-out ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full invisible md:visible md:translate-x-0"
         }`}
       >
         <Sidebar

@@ -14,14 +14,14 @@ interface Params {
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    if (!isUUID(id)) return errorResponse("Invalid warning action id", "INVALID_ID", 400);
     const auth = await requirePermission("academic_warning.action.update", req);
     if (!auth.authorized) return auth.response;
+    if (!isUUID(id)) return errorResponse("Mã việc cần xử lý không hợp lệ.", "INVALID_ID", 400);
     const existing = await prisma.warningAction.findUnique({
       where: { id },
       select: { studentId: true, runId: true },
     });
-    if (!existing) return errorResponse("Warning action not found", "NOT_FOUND", 404);
+    if (!existing) return errorResponse("Không tìm thấy việc cần xử lý.", "NOT_FOUND", 404);
 
     const studentAuth = await requireStudentPermission(req, existing.studentId, "academic_warning.action.update");
     if (!studentAuth.authorized) return studentAuth.response;

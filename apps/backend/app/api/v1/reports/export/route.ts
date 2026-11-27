@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
       format = parseExportParameter(req.nextUrl.searchParams.get("format"), EXPORT_FORMATS, "format");
       type = parseExportParameter(req.nextUrl.searchParams.get("type"), EXPORT_TYPES, "type");
     } catch (error) {
-      throw new ApiError(error instanceof Error ? error.message : "Invalid export parameter", "INVALID_EXPORT_PARAMETER", 400);
+      throw new ApiError(error instanceof Error ? error.message : "Tham số xuất tệp không hợp lệ.", "INVALID_EXPORT_PARAMETER", 400);
     }
     if (["warnings", "support", "student-profile"].includes(type)) {
       const warningAuth = await requirePermission("academic_warning.read", req);
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       throw new ApiError("Xuất hồ sơ đầy đủ cần quyền đọc hồ sơ, điểm, quyết định và tiến độ.", "FORBIDDEN", 403);
     }
     if (format === "pdf" && !["warnings", "student-profile"].includes(type)) {
-      throw new ApiError("PDF is supported for warnings and student-profile", "UNSUPPORTED_EXPORT_COMBINATION", 400);
+      throw new ApiError("Tệp PDF chỉ có cho danh sách cảnh báo và hồ sơ sinh viên.", "UNSUPPORTED_EXPORT_COMBINATION", 400);
     }
     const filters = {
       academicTermId: optional(req.nextUrl.searchParams, "academicTermId"),
@@ -44,13 +44,13 @@ export async function GET(req: NextRequest) {
       studentId: optional(req.nextUrl.searchParams, "studentId"),
     };
     if (filters.severity && !["high", "medium"].includes(filters.severity)) {
-      throw new ApiError("severity must be high or medium", "INVALID_FILTER", 400);
+      throw new ApiError("Mức cảnh báo chỉ nhận cao hoặc trung bình.", "INVALID_FILTER", 400);
     }
     if (type === "student-profile" && !filters.studentId) {
-      throw new ApiError("studentId is required for student-profile", "INVALID_FILTER", 400);
+      throw new ApiError("Cần chọn sinh viên để xuất hồ sơ.", "INVALID_FILTER", 400);
     }
     const artifact = await ExportService.create(format, type, filters, await studentScopeWhere(auth.actor));
-    if (!artifact) throw new ApiError("Export data was not found", "NOT_FOUND", 404);
+    if (!artifact) throw new ApiError("Không có dữ liệu để xuất.", "NOT_FOUND", 404);
 
     await prisma.auditLog.create({
       data: {

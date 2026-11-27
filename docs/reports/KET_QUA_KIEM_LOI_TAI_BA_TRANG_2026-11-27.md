@@ -62,7 +62,7 @@ Kiểm trên bản sao CSDL (đã xoá sau khi kiểm): 57 kế hoạch đang l�
 
 ## Sửa thêm: hộp tạo kế hoạch thiếu học phần quy định bổ sung
 
-Trạng thái: sửa trên cùng nhánh, **chưa đưa lên bản đang chạy**.
+Trạng thái: sửa trên cùng nhánh, đưa lên bản đang chạy ngày 27/11 (`1eefad6`). Sau khi đưa lên mới kiểm không đăng nhập (máy chủ phản hồi, chặn truy cập chưa đăng nhập, mã mới đã được build và phục vụ).
 
 Lỗi (tái hiện trên bản sao CSDL): hộp chỉ liệt kê học phần nguồn ghi cho chương trình, trong khi bước khoá còn đòi học phần chương trình đào tạo và kế hoạch giảng dạy bổ sung. 9 trong 11 chương trình bị thiếu; ba chuyên ngành K48 (CQ24CT-KHDL, -MMT, -PM) hộp ghi "CTĐT chưa có học phần nào". Kế hoạch học kỳ 9 của CQ23CT và học kỳ 6 của CQ24CT-MMT lập từ hộp không khoá được vì thiếu học phần bắt buộc.
 

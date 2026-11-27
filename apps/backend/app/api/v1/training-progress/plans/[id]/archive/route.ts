@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { TrainingProgressService } from "@/lib/services/training-progress";
-import { jsonResponse, errorResponse } from "@/lib/utils/api-response";
+import { jsonResponse } from "@/lib/utils/api-response";
 import { requirePlanPermission } from "@/lib/auth/data-scope";
+import { apiErrorResponse } from "@/lib/utils/api-error";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -10,9 +11,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!auth.authorized) return auth.response;
     const plan = await TrainingProgressService.archivePlan(id);
     return jsonResponse(plan);
-  } catch (e: any) {
-    if (e.message === "Plan not found") return errorResponse("Plan not found", "NOT_FOUND", 404);
-    if (e.message?.includes("draft") || e.message?.includes("locked")) return errorResponse(e.message, "INVALID_STATE", 422);
-    return errorResponse(e.message || "Internal server error", "INTERNAL_ERROR", 500);
+  } catch (e) {
+    return apiErrorResponse(e, "Failed to archive progress plan");
   }
 }

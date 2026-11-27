@@ -15,7 +15,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     const { id } = await params;
     const scopeWhere = await classScopeWhere(auth.actor);
     const result = await ClassesService.getById(id, scopeWhere);
-    if (!result) return errorResponse("Class not found or outside data scope", "NOT_FOUND", 404);
+    if (!result) return errorResponse("Không tìm thấy lớp trong phạm vi bạn phụ trách.", "NOT_FOUND", 404);
     return jsonResponse(result);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load class");

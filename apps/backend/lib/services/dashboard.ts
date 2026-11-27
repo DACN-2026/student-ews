@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
 import { buildAcademicTermLinks } from "@/lib/academic-terms";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
-import { graduationForecastCounts, summerScope, warningStudentsMetric } from "./dashboard-period";
+import { classesAdmittedAfter, graduationForecastCounts, summerScope, termAnchor, warningStudentsMetric } from "./dashboard-period";
 
 interface DashboardFilters {
   academicYear?: string;
@@ -104,6 +104,11 @@ function progressPoint(
 }
 
 export class DashboardService {
+  /** The same summary for a chosen term. Its stated type keeps the call below from defining its own type. */
+  private static forTerm(...args: [DashboardFilters, Prisma.StudentWhereInput, Prisma.AcademicWarningRunWhereInput, boolean]): Promise<never> {
+    return DashboardService.getSummary(...args) as Promise<never>;
+  }
+
   static async getSummary(
     filters: DashboardFilters = {},
     studentScope: Prisma.StudentWhereInput = {},
@@ -186,6 +191,14 @@ export class DashboardService {
       gpaScope = "term";
     }
 
+    // A past period counts only students who had been admitted by then.
+    const admittedLater = selectedYear
+      ? classesAdmittedAfter(...await Promise.all([
+          prisma.class.findMany({ where: { deletedAt: null }, select: { classId: true, cohortId: true } }),
+          prisma.cohort.findMany({ where: { deletedAt: null }, select: { id: true, sCohortName: true } }),
+        ]), selectedYear.sYearCode)
+      : [];
+
     const studentWhere: Prisma.StudentWhereInput = {
       AND: [
         monitoredStudentWhere(selectedTerm && selectedYear ? { yearCode: selectedYear.sYearCode, termOrder: selectedTerm.sTermOrder } : undefined),
@@ -195,6 +208,7 @@ export class DashboardService {
           : []),
         ...(filteredClasses ? [{ sClassStudentId: { in: filteredClasses.map((item) => item.classId) } }] : []),
         ...supportConditions,
+        ...(admittedLater.length ? [{ OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: admittedLater } }] }] : []),
       ],
     };
     const scopedStudents = await prisma.student.findMany({
@@ -231,6 +245,11 @@ export class DashboardService {
           reportContext: { isSummer: false, classification: "unavailable", participantStudents: 0, scopedStudents: 0, coverage: 0, note: null },
           filterOptions: { terms: [] },
         };
+    // With no period chosen the page names the latest evaluated term, so it must read it as selected.
+    if (!filters.academicTermId && !filters.termCode && !filters.academicYear && liveWarningReport.latestPeriod) {
+      return DashboardService.forTerm({ ...filters, academicTermId: liveWarningReport.latestPeriod.academicTermId },
+        studentScope, warningScope, includeAcademicWarnings);
+    }
     if (!hasExplicitTermFilter && liveWarningReport.latestPeriod) {
       selectedTerm = await prisma.academicTerm.findFirst({
         where: { id: liveWarningReport.latestPeriod.academicTermId, deletedAt: null },
@@ -708,6 +727,14 @@ export class DashboardService {
       ? { ...percentage(gradForecast.onTime, gradForecast.total), eligible: gradForecast.eligible, pendingGrade: gradForecast.pendingGrade,
         ...(gradForecast.scopeLabel ? { scopeLabel: gradForecast.scopeLabel } : {}) }
       : unavailableMetric(summer?.reason || "Chưa có đợt");
+    // Another term's evaluation is never shown in its place; the page only offers to open it.
+    // Prisma ignores an undefined condition, so this matches the evaluations of any term.
+    const anyTermEvaluation = { ...gradEvalFilter, assessmentAcademicTermId: undefined };
+    const otherEvaluation = gradForecast || summer ? null : await prisma.graduationEvaluation.findFirst({
+      where: anyTermEvaluation, orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }], select: { assessmentAcademicTermId: true } });
+    const latestForecast = otherEvaluation && otherEvaluation.assessmentAcademicTermId !== selectedTerm?.id
+      ? termAnchor(otherEvaluation.assessmentAcademicTermId, chronologyTerms, chronologyYears)
+      : null;
     const currentYear = selectedYear || years.find((year) => year.isCurrent) || null;
     const terms = currentYear
       ? await prisma.academicTerm.findMany({ where: { academicYearId: currentYear.id, deletedAt: null }, orderBy: { sTermOrder: "asc" } })
@@ -846,6 +873,7 @@ export class DashboardService {
           academicTermId: selectedTerm?.id || null,
           reason: summer?.reason || "Chưa có đợt",
           anchor: summer?.anchor || null,
+          latest: latestForecast,
         },
       },
       filterOptions: {

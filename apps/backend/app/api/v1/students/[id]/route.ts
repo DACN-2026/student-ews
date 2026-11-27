@@ -14,7 +14,7 @@ export async function GET(
     if (!auth.authorized) return auth.response;
     const student = await StudentsService.getById(id);
     if (!student) {
-      return errorResponse("Student not found", "NOT_FOUND", 404);
+      return errorResponse("Không tìm thấy sinh viên.", "NOT_FOUND", 404);
     }
     const { cumulative, termSummaries, ...profile } = student;
     return jsonResponse(hasPermission(auth.actor, "grade.read") ? { ...profile, cumulative, termSummaries } : profile);

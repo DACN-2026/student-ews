@@ -10,10 +10,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ runI
     if (!auth.authorized) return auth.response;
     const classScope = await progressRunClassScope(auth.actor, runId);
     if (classScope !== null) {
-      return errorResponse("Cohort aggregate is outside assigned-class scope", "FORBIDDEN", 403);
+      return errorResponse("Số liệu toàn khóa nằm ngoài các lớp bạn phụ trách.", "FORBIDDEN", 403);
     }
     const result = await TrainingProgressService.getCohortResult(runId);
-    if (!result) return errorResponse("Cohort result not found", "NOT_FOUND", 404);
+    if (!result) return errorResponse("Không tìm thấy kết quả của khóa.", "NOT_FOUND", 404);
     return jsonResponse(result);
   } catch (e: any) {
     return errorResponse(e.message || "Internal server error", "INTERNAL_ERROR", 500);

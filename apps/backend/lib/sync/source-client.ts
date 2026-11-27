@@ -30,7 +30,7 @@ export function createSourceCall(config: SourceConfig, fetchImpl: typeof fetch =
         if (response.status === 404 && endpoint === "LayDanhSachSinhVienTheoLop") return NO_SUCH_CLASS;
         if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
         const payload = await response.json() as { ok?: boolean; body?: unknown } | null;
-        if (!payload || payload.ok !== true) throw new Error("the source reported an unsuccessful result");
+        if (!payload || payload.ok !== true) throw new Error("nguồn trả về kết quả không thành công");
         return payload.body;
       } catch (error) {
         failure = redact(error instanceof Error ? error.message : String(error));

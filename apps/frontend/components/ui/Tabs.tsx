@@ -25,6 +25,7 @@ export default function Tabs({
 }: TabsProps) {
   return (
     <div
+      role="tablist"
       className={`flex items-center space-x-1.5 border-b border-slate-200/90 overflow-x-auto scrollbar-hide ${className}`}
     >
       {tabs.map((tab) => {
@@ -33,6 +34,8 @@ export default function Tabs({
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               isActive
@@ -44,7 +47,7 @@ export default function Tabs({
             <span>{tab.label}</span>
             {tab.badge !== undefined && (
               <TextLabel
-                className={`px-1.5   text-[10px] font-bold ${
+                className={`px-1.5   text-xs font-bold ${
                   isActive
                     ? "bg-[var(--color-primary)] text-white"
                     : "bg-slate-100 text-slate-600"

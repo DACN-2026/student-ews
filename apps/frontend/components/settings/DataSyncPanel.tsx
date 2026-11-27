@@ -59,7 +59,7 @@ function RunChanges({ run }: { run: SyncRun }) {
     {!current && !error ? <LoadingIndicator label="Đang tải thay đổi…" /> : current && <>
       <div className="overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full min-w-[36rem] text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600"><tr><th className="px-3 py-2 font-semibold">Thao tác</th><th className="px-3 py-2 font-semibold">Dòng dữ liệu</th><th className="px-3 py-2 font-semibold">Giá trị thay đổi</th></tr></thead>
+          <thead className="bg-slate-50 text-slate-600"><tr><th scope="col" className="px-3 py-2 font-semibold">Thao tác</th><th scope="col" className="px-3 py-2 font-semibold">Dòng dữ liệu</th><th scope="col" className="px-3 py-2 font-semibold">Giá trị thay đổi</th></tr></thead>
           <tbody className="divide-y divide-slate-100">{current.data.map(change => <tr key={change.id} className="align-top">
             <td className="whitespace-nowrap px-3 py-2 font-semibold text-slate-800">{SYNC_ACTION_LABELS[change.action]}</td>
             <td className="break-all px-3 py-2 text-slate-700">{change.naturalKey.split("|").join(" · ")}</td>
@@ -160,7 +160,7 @@ export default function DataSyncPanel() {
       <h2 id="sync-history-title" className="font-semibold text-slate-900">Lịch sử cập nhật</h2>
       {runs === null ? (error ? null : <LoadingIndicator label="Đang tải lịch sử…" />) : !runs.length ? <p className="text-sm text-slate-600">Chưa có lượt cập nhật nào.</p> : <div className="overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full min-w-[40rem] text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600"><tr>{["Bắt đầu", "Người chạy", "Trạng thái", "Số thay đổi", ""].map((label, index) => <th key={index} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-slate-600"><tr>{["Bắt đầu", "Người chạy", "Trạng thái", "Số thay đổi", ""].map((label, index) => <th scope="col" key={index} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">{runs.map(run => <tr key={run.id} className={open?.id === run.id ? "bg-lime-50/40" : undefined}>
             <td className="whitespace-nowrap px-3 py-2 text-slate-800">{formatSyncTime(run.startedAt)}</td>
             <td className="px-3 py-2 text-slate-700">{run.actorName || "Lệnh trên máy chủ"}</td>

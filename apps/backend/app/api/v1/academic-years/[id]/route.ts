@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     if (!access.authorized) return access.response;
     const { id } = await params;
     const year = await TrainingProgramsService.getAcademicYearById(id);
-    if (!year) return errorResponse("Academic year not found", "NOT_FOUND", 404);
+    if (!year) return errorResponse("Không tìm thấy năm học.", "NOT_FOUND", 404);
     return jsonResponse(year);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load academic year");

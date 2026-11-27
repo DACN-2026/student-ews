@@ -187,14 +187,14 @@ export class ReportsService {
     }) || null;
     const requestedTerm = filters.academicTermId ? termMap.get(filters.academicTermId) : null;
     if (filters.academicTermId && !requestedTerm) {
-      throw new ApiError("Academic term not found", "INVALID_ACADEMIC_TERM", 400);
+      throw new ApiError("Không tìm thấy học kỳ.", "INVALID_ACADEMIC_TERM", 400);
     }
     if (requestedTerm && filters.academicYearId && requestedTerm.academicYearId !== filters.academicYearId) {
-      throw new ApiError("Academic term does not belong to the selected academic year", "INVALID_ACADEMIC_TERM", 400);
+      throw new ApiError("Học kỳ không thuộc năm học đã chọn.", "INVALID_ACADEMIC_TERM", 400);
     }
     if (requestedTerm?.sIsSummer) {
       throw new ApiError(
-        "Summer terms are outside the Early Academic Warning workflow",
+        "Học kỳ hè không thuộc quy trình cảnh báo học tập.",
         "SUMMER_EARLY_WARNING_OUT_OF_SCOPE",
         422,
       );
@@ -484,7 +484,7 @@ export class ReportsService {
     const policy = sourcePolicy || qd600Policy || activePolicy;
     if (!policy) {
       throw new ApiError(
-        "No persisted or active academic warning policy is available for this report.",
+        "Chưa có chính sách cảnh báo nào để lập báo cáo này.",
         "WARNING_POLICY_REQUIRED",
         503,
       );

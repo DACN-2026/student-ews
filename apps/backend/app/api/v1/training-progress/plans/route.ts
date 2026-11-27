@@ -35,6 +35,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const permitted = await requirePermission("progress.plan.manage", req);
+    if (!permitted.authorized) return permitted.response;
     const body = await readJsonObject<Record<string, any>>(req, 2 * 1024 * 1024);
     if (
       typeof body.cohortId !== "string" ||
@@ -42,11 +44,11 @@ export async function POST(req: NextRequest) {
       !Number.isInteger(Number(body.curriculumSemesterNo)) ||
       Number(body.curriculumSemesterNo) < 1
     ) {
-      return errorResponse("Missing required plan fields", "INVALID_REQUEST", 400);
+      return errorResponse("Thiếu thông tin bắt buộc của kế hoạch.", "INVALID_REQUEST", 400);
     }
 
     if (!body.trainingProgramId) {
-      return errorResponse("trainingProgramId is required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn chương trình đào tạo.", "INVALID_REQUEST", 400);
     }
     const auth = await requireProgressScopePermission(req, {
       cohortId: body.cohortId,

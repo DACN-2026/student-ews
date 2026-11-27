@@ -32,6 +32,8 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/review-display-fixes.test.ts",
   "tests/graduation-run-groups.test.ts",
   "tests/auth-session-revocation.test.ts",
+  "tests/permission-before-validation.test.ts",
+  "tests/server-messages.test.ts",
   "tests/pdf-export-regression.test.ts",
   "tests/warning-run-export.test.ts",
   "tests/system-integrity.test.ts",

@@ -1022,7 +1022,7 @@ export class TrainingProgressService {
   }, heldCourseIds: string[] = []) {
     const plan = await prisma.$transaction(async (tx) => {
       const term = await tx.academicTerm.findUnique({ where: { id: data.academicTermId } });
-      if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+      if (!term) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
       if (term.sIsSummer) {
         throw new ApiError(
           "Không tạo kế hoạch đào tạo riêng cho học kỳ hè. Hãy giữ học phần ở milestone gốc và dùng đợt đối chiếu sau hè.",
@@ -1033,7 +1033,7 @@ export class TrainingProgressService {
       const program = data.trainingProgramId
         ? await tx.trainingProgram.findUnique({ where: { id: data.trainingProgramId } })
         : await tx.trainingProgram.findFirst({ where: { deletedAt: null, isActive: true }, orderBy: { sProgramCode: "asc" } });
-      if (!program) throw new ApiError("Training program not found", "NOT_FOUND", 404);
+      if (!program) throw new ApiError("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${data.cohortId}:${program.id}:${data.academicTermId}`}))`;
       const latest = await tx.trainingProgressPlan.findFirst({
         where: { cohortId: data.cohortId, trainingProgramId: program.id, academicTermId: data.academicTermId },
@@ -1080,14 +1080,14 @@ export class TrainingProgressService {
     cohortId: string;
   }) {
     if (!data.sourceTrainingProgramId || !data.targetTrainingProgramId || !data.cohortId || data.sourceTrainingProgramId === data.targetTrainingProgramId) {
-      throw new ApiError("Source, target and cohort must be valid and distinct", "PLAN_INVALID", 422);
+      throw new ApiError("Chương trình nguồn, chương trình đích và khóa phải hợp lệ và khác nhau.", "PLAN_INVALID", 422);
     }
     const [cohort, sourceProgram, targetProgram] = await Promise.all([
       prisma.cohort.findFirst({ where: { id: data.cohortId, deletedAt: null } }),
       prisma.trainingProgram.findFirst({ where: { id: data.sourceTrainingProgramId, deletedAt: null } }),
       prisma.trainingProgram.findFirst({ where: { id: data.targetTrainingProgramId, deletedAt: null } }),
     ]);
-    if (!cohort || !sourceProgram || !targetProgram) throw new ApiError("Clone scope not found", "PLAN_INVALID", 422);
+    if (!cohort || !sourceProgram || !targetProgram) throw new ApiError("Không tìm thấy chương trình hoặc khóa để sao chép.", "PLAN_INVALID", 422);
 
     const sourceCandidates = await prisma.trainingProgressPlan.findMany({
       where: { cohortId: data.cohortId, trainingProgramId: data.sourceTrainingProgramId, status: { not: "archived" } },
@@ -1099,7 +1099,7 @@ export class TrainingProgressService {
       if (!selected.has(key)) selected.set(key, plan);
     }
     const sourcePlans = [...selected.values()];
-    if (!sourcePlans.length) throw new ApiError("No source plans found", "PLAN_INVALID", 422);
+    if (!sourcePlans.length) throw new ApiError("Chương trình nguồn chưa có kế hoạch để sao chép.", "PLAN_INVALID", 422);
 
     const [sourceCourses, targetProgramCourses, catalog, terms, years] = await Promise.all([
       prisma.trainingProgressPlanCourse.findMany({ where: { planId: { in: sourcePlans.map((plan) => plan.id) } } }),
@@ -1149,7 +1149,7 @@ export class TrainingProgressService {
     cohortId: string;
   }) {
     const preview = await this.previewPlanClone(data);
-    if (!preview.canClone) throw new ApiError("Clone preview contains blocking issues", "PLAN_INVALID", 422);
+    if (!preview.canClone) throw new ApiError("Bản xem trước còn lỗi chặn nên chưa sao chép được.", "PLAN_INVALID", 422);
     const sourcePlans = await prisma.trainingProgressPlan.findMany({
       where: { id: { in: preview.items.map((item) => item.sourcePlanId) } },
     });
@@ -1198,7 +1198,7 @@ export class TrainingProgressService {
         });
         const courses = (sourceByPlan.get(source.id) || []).map((course) => {
           const target = targetBySemesterAndCode.get(`${source.curriculumSemesterNo}:${course.sCourseCode}`);
-          if (!target) throw new ApiError(`Target course missing: ${course.sCourseCode}`, "PLAN_INVALID", 422);
+          if (!target) throw new ApiError(`Chương trình đích không có học phần ${course.sCourseCode}.`, "PLAN_INVALID", 422);
           return {
             planId: created.id,
             courseId: target.item.courseId,
@@ -1221,7 +1221,7 @@ export class TrainingProgressService {
 
   static async createPlanVersion(id: string) {
     const source = await prisma.trainingProgressPlan.findUnique({ where: { id } });
-    if (!source) throw new ApiError("Plan not found", "NOT_FOUND", 404);
+    if (!source) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
     const courses = await prisma.trainingProgressPlanCourse.findMany({ where: { planId: id } });
     return this.createPlan({
       cohortId: source.cohortId,
@@ -1252,8 +1252,8 @@ export class TrainingProgressService {
     },
   ) {
     const plan = await prisma.trainingProgressPlan.findUnique({ where: { id } });
-    if (!plan) throw new Error("Plan not found");
-    if (plan.status !== "draft") throw new Error("Only draft plans can be updated");
+    if (!plan) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
+    if (plan.status !== "draft") throw new ApiError("Chỉ sửa được kế hoạch ở trạng thái bản nháp.", "INVALID_STATE", 422);
 
     await prisma.$transaction(async (tx) => {
       const updated = await tx.trainingProgressPlan.updateMany({
@@ -1265,7 +1265,7 @@ export class TrainingProgressService {
           updatedAt: new Date(),
         },
       });
-      if (!updated.count) throw new ApiError("Draft plan not found", "NOT_FOUND", 404);
+      if (!updated.count) throw new ApiError("Không còn bản nháp này (có thể đã được khoá hoặc lưu trữ).", "NOT_FOUND", 404);
       if (data.courseIds) {
         const catalog = data.courseIds.length ? await tx.course.findMany({ where: { id: { in: data.courseIds.map(course => course.courseId) }, deletedAt: null }, select: { id: true, sCourseCode: true, sCourseName: true } }) : [];
         const snapshots = canonicalPlanCourseSnapshots(data.courseIds, catalog);
@@ -1294,8 +1294,8 @@ export class TrainingProgressService {
 
   static async lockPlan(id: string) {
     const plan = await prisma.trainingProgressPlan.findUnique({ where: { id } });
-    if (!plan) throw new Error("Plan not found");
-    if (plan.status !== "draft") throw new Error("Only draft plans can be locked");
+    if (!plan) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
+    if (plan.status !== "draft") throw new ApiError("Chỉ khoá được kế hoạch ở trạng thái bản nháp.", "INVALID_STATE", 422);
     const validation = await validatePlanForLock(id);
     if (!validation.valid) {
       throw new ApiError(validation.issues.join(" "), "PLAN_INVALID", 422);
@@ -1305,14 +1305,14 @@ export class TrainingProgressService {
       where: { id, status: "draft" },
       data: { status: "locked", updatedAt: new Date() },
     });
-    if (!updated.count) throw new ApiError("Draft plan not found", "NOT_FOUND", 404);
+    if (!updated.count) throw new ApiError("Không còn bản nháp này (có thể đã được khoá hoặc lưu trữ).", "NOT_FOUND", 404);
     return this.getPlanById(id);
   }
 
   static async activatePlan(id: string) {
     const plan = await prisma.trainingProgressPlan.findUnique({ where: { id } });
-    if (!plan) throw new Error("Plan not found");
-    if (plan.status !== "locked") throw new Error("Only locked plans can be activated");
+    if (!plan) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
+    if (plan.status !== "locked") throw new ApiError("Chỉ áp dụng được kế hoạch đã khoá.", "INVALID_STATE", 422);
 
     await prisma.$transaction(async (tx) => {
       await tx.trainingProgressPlan.updateMany({
@@ -1335,16 +1335,16 @@ export class TrainingProgressService {
         where: { id, status: "locked" },
         data: { isCurrent: true, status: "locked", updatedAt: new Date() },
       });
-      if (!activated.count) throw new ApiError("Locked plan not found", "NOT_FOUND", 404);
+      if (!activated.count) throw new ApiError("Không còn kế hoạch đã khoá này.", "NOT_FOUND", 404);
     });
     return this.getPlanById(id);
   }
 
   static async archivePlan(id: string) {
     const plan = await prisma.trainingProgressPlan.findUnique({ where: { id } });
-    if (!plan) throw new Error("Plan not found");
+    if (!plan) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
     if (plan.status !== "draft" && plan.status !== "locked") {
-      throw new Error("Only draft or locked plans can be archived");
+      throw new ApiError("Chỉ lưu trữ được kế hoạch bản nháp hoặc đã khoá.", "INVALID_STATE", 422);
     }
 
     await prisma.trainingProgressPlan.update({
@@ -1358,8 +1358,8 @@ export class TrainingProgressService {
 
   static async triggerCalculate(planId: string) {
     const plan = await prisma.trainingProgressPlan.findUnique({ where: { id: planId } });
-    if (!plan) throw new Error("Plan not found");
-    if (plan.status !== "locked") throw new Error("Only locked plans can be calculated");
+    if (!plan) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
+    if (plan.status !== "locked") throw new ApiError("Chỉ tính được tiến độ từ kế hoạch đã khoá.", "INVALID_STATE", 422);
     if (!plan.isCurrent) throw new ApiError("Chỉ kế hoạch hiện hành mới được dùng để kiểm tra đăng ký.", "PLAN_NOT_CURRENT", 422);
 
     // Load plan courses
@@ -1378,7 +1378,7 @@ export class TrainingProgressService {
 
     // Get program code for loading students
     const program = await prisma.trainingProgram.findUnique({ where: { id: plan.trainingProgramId } });
-    if (!program) throw new Error("Training program not found");
+    if (!program) throw new ApiError("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
 
     // Load students
     const equivalentCourseIds = await loadEquivalentCourseIds(program.sProgramCode);
@@ -2230,17 +2230,17 @@ export class TrainingProgressService {
       JOIN academic_years y ON y.id = t.academic_year_id
       WHERE t.id = ${data.assessmentAcademicTermId}::uuid
     `;
-    if (assessmentInfo.length === 0) throw new Error("Assessment term not found");
+    if (assessmentInfo.length === 0) throw new ApiError("Không tìm thấy học kỳ xét.", "NOT_FOUND", 404);
     const assessmentYear = assessmentInfo[0].s_year_code;
     const assessmentOrder = Number(assessmentInfo[0].s_term_order);
 
     // Get program code
     const program = await prisma.trainingProgram.findUnique({ where: { id: data.trainingProgramId } });
-    if (!program) throw new Error("Training program not found");
+    if (!program) throw new ApiError("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
 
     // Load current locked plans for this cohort+program
     const plans = await loadCompletionPlans(data.cohortId, data.trainingProgramId);
-    if (plans.length === 0 && mode !== "graduation_forecast") throw new Error("No current locked plans found");
+    if (plans.length === 0 && mode !== "graduation_forecast") throw new ApiError("Chưa có kế hoạch đã khoá và đang áp dụng cho khóa và chương trình này.", "NO_PLAN", 422);
 
     // Determine due plans
     const duePlans = plans.filter((p) => termDue(p, assessmentYear, assessmentOrder));

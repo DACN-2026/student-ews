@@ -12,7 +12,7 @@ const termCodeOf = (value: unknown) => { try { return normalizeTerm(value); } ca
 
 function cohortForClass(classCode: string) {
   const match = classCode.match(/K(\d{2})/);
-  if (!match) throw new Error(`Cannot derive cohort from class ${classCode}`);
+  if (!match) throw new Error(`Không suy ra được khóa từ mã lớp ${classCode}`);
   const startYear = 1976 + Number(match[1]);
   return { code: `K${match[1]}`, name: `Khóa ${Number(match[1])} (${startYear}-${startYear + 4})` };
 }
@@ -40,7 +40,7 @@ export function mapSource(source: SourceData): SourceDataset {
   for (const item of source.students) {
     const code = clean(item.StudentID);
     const birthDate = parseDate(item.BirthDay);
-    if (!birthDate) throw new Error(`Missing birth date for student ${code}`);
+    if (!birthDate) throw new Error(`Sinh viên ${code} thiếu ngày sinh`);
     put("students", code, {
       sStudentId: code, sFirstName: clean(item.FirstName), sLastName: clean(item.LastName),
       sFullName: clean(item.StudentNameWithoutID) || clean(item.StudentName) || `${clean(item.LastName)} ${clean(item.FirstName)}`.trim(),
@@ -77,7 +77,7 @@ export function mapSource(source: SourceData): SourceDataset {
   for (const row of source.conductRows) seen(row.yearCode, row.termCode);
   for (const row of [...source.decisions, ...source.feePolicies]) seen(row.YearStudy, row.TermID);
   const current = source.gradeRows.map(row => `${row.yearCode}|${row.termCode}`).filter(key => !key.endsWith("|HK03")).sort().at(-1);
-  if (!current) throw new Error("No main academic term with source registrations was found");
+  if (!current) throw new Error("Nguồn không có học kỳ chính nào có đăng ký học phần");
   for (const year of [...years].sort()) {
     const isCurrentYear = current.startsWith(`${year}|`);
     put("academicYears", year, { sYearCode: year, status: isCurrentYear ? "open" : "draft", isCurrent: isCurrentYear });
@@ -111,13 +111,13 @@ export function mapSource(source: SourceData): SourceDataset {
     const course = clean(grade.CurriculumID);
     const termKey = `${item.yearCode}|${item.termCode}`;
     if (!tables.students.has(student) || !tables.academicTerms.has(termKey) || !tables.courses.has(course)) {
-      throw new Error(`Cannot resolve grade dependencies for ${student}/${course}`);
+      throw new Error(`Điểm của ${student}/${course} thiếu dữ liệu liên quan`);
     }
     const studyUnit = clean(grade.StudyUnitID), schedule = clean(grade.ScheduleStudyUnitID);
     const key = `${student}|${termKey}|${course}|${studyUnit}|${schedule}`;
     const previous = tables.studentCourseOfferings.get(key);
     if (previous && canonicalJson(previous.data.sourcePayload) !== canonicalJson(grade)) {
-      throw new Error(`Conflicting source attempt for ${student}/${termKey}/${course}; reconciliation required`);
+      throw new Error(`Nguồn có hai lần học mâu thuẫn của ${student}/${termKey}/${course}; cần đối chiếu`);
     }
     if (previous) continue;
     const credits = parseInteger(grade.Credits);
@@ -153,7 +153,7 @@ export function mapSource(source: SourceData): SourceDataset {
   for (const item of source.unscopedGradeRows) {
     const grade = item.grade;
     const student = clean(grade.StudentID) || item.studentId;
-    if (!tables.students.has(student)) throw new Error(`Cannot resolve unscoped grade student ${student}`);
+    if (!tables.students.has(student)) throw new Error(`Không xác định được sinh viên ${student} của dòng điểm`);
     const credits = parseNumber(grade.Credits, 0, 32767);
     put("unscopedGradeRecords", `${student}|${item.reason}|${sha256(grade)}`, {
       sStudentId: student, sCourseCode: unscopedCourse(grade), sCourseName: nullable(grade.CurriculumNamePrint) || nullable(grade.CurriculumName),

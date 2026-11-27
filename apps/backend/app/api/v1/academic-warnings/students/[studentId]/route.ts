@@ -13,7 +13,7 @@ export async function GET(
     const auth = await requireStudentPermission(request, studentId, "academic_warning.read");
     if (!auth.authorized) return auth.response;
     const overview = await AcademicWarningsService.getStudentOverview(studentId);
-    if (!overview) return errorResponse("Student not found", "NOT_FOUND", 404);
+    if (!overview) return errorResponse("Không tìm thấy sinh viên.", "NOT_FOUND", 404);
     return jsonResponse(overview);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load student academic warnings");

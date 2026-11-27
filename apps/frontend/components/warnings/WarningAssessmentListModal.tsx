@@ -25,9 +25,9 @@ function AssessmentReason({ row }: { row: StudentRow }) {
     : row.assessmentCategory === "LEFT_PROGRAM" ? "Đã rời lớp"
     : row.assessmentCategory === "BEFORE_ADMISSION" ? "Trước kỳ nhập học" : null;
   return <div className="min-w-44 max-w-lg whitespace-normal leading-5">
-    {label && <span className="mb-1 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{label}</span>}
+    {label && <span className="mb-1 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{label}</span>}
     <p>{row.assessmentIssue}</p>
-    <p className="mt-1 text-[11px] text-slate-500">{row.assessmentFollowUp || (row.hasPersistedResult ? "Cần bổ sung dữ liệu và đánh giá lại." : "Kiểm tra dữ liệu và phạm vi kỳ đánh giá; đánh giá lại sau khi xác minh.")}</p>
+    <p className="mt-1 text-xs text-slate-500">{row.assessmentFollowUp || (row.hasPersistedResult ? "Cần bổ sung dữ liệu và đánh giá lại." : "Kiểm tra dữ liệu và phạm vi kỳ đánh giá; đánh giá lại sau khi xác minh.")}</p>
   </div>;
 }
 

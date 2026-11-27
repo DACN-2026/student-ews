@@ -148,7 +148,7 @@ export default function StudentsPage() {
           fullName: s.sFullName || s.fullName || `${s.sFirstName || ""} ${s.sLastName || ""}`.trim() || "Sinh viên",
           firstName: s.sFirstName || s.firstName || "",
           lastName: s.sLastName || s.lastName || "",
-          birthDate: s.dBirthDate ? formatDate(s.dBirthDate) : "",
+          birthDate: s.birthDate ? formatDate(s.birthDate) : "",
           gender: s.sGender || s.gender || "Nam",
           classId: s.sClassStudentId || s.classId || "",
           className: s.sClassStudentId || s.className || "Chưa xếp lớp",
@@ -232,7 +232,7 @@ export default function StudentsPage() {
         <div>
           <div className="font-semibold text-slate-800">{r.fullName}</div>
           {r.classRoleId === 1 && (
-            <span className="block text-[10px] font-medium text-blue-700 mt-0.5">
+            <span className="block text-xs font-medium text-blue-700 mt-0.5">
               Lớp trưởng
             </span>
           )}
@@ -302,7 +302,7 @@ export default function StudentsPage() {
   ];
 
   if (status !== "loading" && status !== "idle" && !can("student.read")) {
-    return <ForbiddenState requiredPermission="student.read" />;
+    return <ForbiddenState />;
   }
 
   return (
@@ -360,7 +360,7 @@ export default function StudentsPage() {
         }}
         actions={
           <span className="text-xs text-slate-500 font-medium">
-            {loadError ? "Chưa tải được số lượng sinh viên" : loading && students.length === 0 ? "Đang tải số lượng sinh viên…" : <>Tổng cộng: <strong className="font-semibold text-slate-900">{total}</strong> sinh viên</>}
+            {loadError ? "Chưa tải được số lượng sinh viên" : loading && students.length === 0 ? "Đang tải số lượng sinh viên…" : <>Tổng cộng: <strong className="font-semibold text-slate-900">{total}</strong> sinh viên{filterInClass === "all" && " (gồm cả người đã rời lớp, nghỉ học)"}</>}
           </span>
         }
       >
@@ -376,7 +376,7 @@ export default function StudentsPage() {
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          <input
+          <input aria-label="Tìm sinh viên"
             type="text"
             placeholder="Tìm theo MSSV hoặc họ tên..."
             value={search}
@@ -397,7 +397,7 @@ export default function StudentsPage() {
             </span>
           </div>
         ) : (
-          <select
+          <select aria-label="Lớp"
             value={filterClass}
             onChange={(e) => {
               setFilterClass(e.target.value);
@@ -415,7 +415,7 @@ export default function StudentsPage() {
         )}
 
         {/* Filter Gender */}
-        <select
+        <select aria-label="Giới tính"
           value={filterGender}
           onChange={(e) => {
             setFilterGender(e.target.value);
@@ -429,7 +429,7 @@ export default function StudentsPage() {
         </select>
 
         {/* Filter InClass */}
-        <select
+        <select aria-label="Trạng thái trong lớp"
           value={filterInClass}
           onChange={(e) => {
             setFilterInClass(e.target.value);
@@ -443,7 +443,7 @@ export default function StudentsPage() {
         </select>
 
         {/* Warning Level Filter */}
-        {canReadWarnings && <select
+        {canReadWarnings && <select aria-label="Mức cảnh báo"
           value={filterWarning}
           onChange={(e) => {
             setFilterWarning(e.target.value);

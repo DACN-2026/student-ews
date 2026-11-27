@@ -346,7 +346,7 @@ export default function GraduationForecastPage() {
   const filteredStudents = students;
 
   if (status !== "loading" && status !== "idle" && !can("graduation.read")) {
-    return <ForbiddenState requiredPermission="graduation.read" />;
+    return <ForbiddenState />;
   }
 
   return (
@@ -399,7 +399,7 @@ export default function GraduationForecastPage() {
               }`}
             >
               <span>Sinh viên năm cuối (Năm 5)</span>
-              <TextLabel className="text-lime-800 text-[10px] font-mono">
+              <TextLabel className="text-lime-800 text-xs font-mono">
                 {finalYearRuns.length}
               </TextLabel>
             </button>
@@ -413,7 +413,7 @@ export default function GraduationForecastPage() {
               }`}
             >
               <span>Sinh viên năm 2 - 4</span>
-              <TextLabel className="text-blue-800 text-[10px] font-mono">
+              <TextLabel className="text-blue-800 text-xs font-mono">
                 {ongoingRuns.length}
               </TextLabel>
             </button>
@@ -619,7 +619,7 @@ export default function GraduationForecastPage() {
                     <Users size={18} className="text-slate-400" />
                   </div>
                   <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">{statisticsReady ? statusCounts.all : uncounted}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     {classFilter === "all" ? `Khóa ${shownRun.cohortCode}` : `Lớp ${classFilter}`} • Bấm để xem tất cả
                   </p>
                 </div>
@@ -644,7 +644,7 @@ export default function GraduationForecastPage() {
                     <Check size={18} className="text-emerald-600" />
                   </div>
                   <p className="mt-2 font-mono text-3xl font-extrabold text-emerald-700">{statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : uncounted}</p>
-                  <p className="mt-1 text-[11px] text-emerald-700">Đạt toàn bộ điều kiện • Bấm để lọc</p>
+                  <p className="mt-1 text-xs text-emerald-700">Đạt toàn bộ điều kiện • Bấm để lọc</p>
                 </div>
 
                 {/* 3. Đang hoàn thiện (🔵) */}
@@ -667,7 +667,7 @@ export default function GraduationForecastPage() {
                     <Clock size={18} className="text-sky-600" />
                   </div>
                   <p className="mt-2 font-mono text-3xl font-extrabold text-sky-700">{statisticsReady ? statusCounts.PENDING_GRADE : uncounted}</p>
-                  <p className="mt-1 text-[11px] text-sky-700">Đang học / chờ điểm • Bấm để lọc</p>
+                  <p className="mt-1 text-xs text-sky-700">Đang học / chờ điểm • Bấm để lọc</p>
                 </div>
 
                 {/* 4. Còn thiếu (🟠) */}
@@ -690,7 +690,7 @@ export default function GraduationForecastPage() {
                     <AlertTriangle size={18} className="text-amber-600" />
                   </div>
                   <p className="mt-2 font-mono text-3xl font-extrabold text-amber-700">{statisticsReady ? statusCounts.NOT_ELIGIBLE : uncounted}</p>
-                  <p className="mt-1 text-[11px] text-amber-700">Chưa đủ điều kiện • Bấm để lọc</p>
+                  <p className="mt-1 text-xs text-amber-700">Chưa đủ điều kiện • Bấm để lọc</p>
                 </div>
               </div>
 
@@ -718,7 +718,7 @@ export default function GraduationForecastPage() {
                   {batchClasses.length > 1 ? (
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs text-slate-500 font-semibold whitespace-nowrap">Lớp:</span>
-                      <select
+                      <select aria-label="Lớp học"
                         value={classFilter}
                         onChange={(e) => changeClassFilter(e.target.value)}
                         className="h-10 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-lime-500 focus:bg-white focus:ring-2 focus:ring-lime-100 cursor-pointer"
@@ -745,7 +745,7 @@ export default function GraduationForecastPage() {
 
                   <div className="relative w-full sm:w-72">
                     <Search size={15} className="pointer-events-none absolute left-3.5 top-3 text-slate-400" />
-                    <input
+                    <input aria-label="Tìm sinh viên"
                       value={keyword}
                       onChange={(e) => changeKeyword(e.target.value)}
                       placeholder="Tìm họ tên, MSSV..."
@@ -813,14 +813,14 @@ export default function GraduationForecastPage() {
               {/* BẢNG DANH SÁCH SINH VIÊN */}
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="px-4 py-3.5 text-left table-cell-left">Họ tên & MSSV</th>
-                      <th className="px-3 py-3.5 text-center table-cell-center">Khóa / Lớp</th>
-                      <th className="px-3 py-3.5 text-center table-cell-center">Tích lũy / Tổng CTĐT</th>
-                      <th className="px-3 py-3.5 text-center table-cell-center">HP đang học</th>
-                      <th className="px-3 py-3.5 text-center table-cell-center">Trạng thái</th>
-                      <th className="px-4 py-3.5 text-center table-cell-center">Thao tác</th>
+                      <th scope="col" className="px-4 py-3.5 text-left table-cell-left">Họ tên & MSSV</th>
+                      <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Khóa / Lớp</th>
+                      <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Tích lũy / Tổng CTĐT</th>
+                      <th scope="col" className="px-3 py-3.5 text-center table-cell-center">HP đang học</th>
+                      <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Trạng thái</th>
+                      <th scope="col" className="px-4 py-3.5 text-center table-cell-center">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -897,7 +897,7 @@ export default function GraduationForecastPage() {
                                     }`}
                                     style={{ width: `${completionPercent}%` }}
                                   />
-                                </div> : <span className="mt-1 text-[11px] text-slate-500">Chưa đủ căn cứ tính tỷ lệ</span>}
+                                </div> : <span className="mt-1 text-xs text-slate-500">Chưa đủ căn cứ tính tỷ lệ</span>}
                               </div>
                             </td>
 

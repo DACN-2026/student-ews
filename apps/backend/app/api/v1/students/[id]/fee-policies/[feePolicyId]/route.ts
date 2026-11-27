@@ -12,7 +12,7 @@ export async function GET(
     const auth = await requireStudentPermission(req, id, "fee_policy.read");
     if (!auth.authorized) return auth.response;
     const item = await FeePoliciesService.getById(feePolicyId, id);
-    if (!item) return errorResponse("Fee policy not found", "NOT_FOUND", 404);
+    if (!item) return errorResponse("Không tìm thấy chính sách học phí.", "NOT_FOUND", 404);
     return jsonResponse(item);
   } catch (err) {
     console.error("Get fee policy error:", err);

@@ -89,7 +89,7 @@ export class ConductService {
       where: { ...studentIdWhere(studentIdentifier), deletedAt: null },
       select: { id: true, sStudentId: true, sFullName: true },
     });
-    if (!student) throw new ApiError("Student not found", "NOT_FOUND", 404);
+    if (!student) throw new ApiError("Không tìm thấy sinh viên.", "NOT_FOUND", 404);
 
     const records = await prisma.studentConductRecord.findMany({
       where: { studentId: student.id },
@@ -147,7 +147,7 @@ export class ConductService {
   static async detailForStudent(studentIdentifier: string, academicTermId: string) {
     const list = await this.listForStudent(studentIdentifier);
     const item = list.items.find((record) => record.academicTermId === academicTermId);
-    if (!item) throw new ApiError("Conduct record not found for the selected term", "NOT_FOUND", 404);
+    if (!item) throw new ApiError("Học kỳ này không có điểm rèn luyện.", "NOT_FOUND", 404);
     return { student: list.student, item };
   }
 }

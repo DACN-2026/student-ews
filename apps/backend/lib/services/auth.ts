@@ -5,6 +5,29 @@ import { randomToken, sha256Hex } from "@/lib/utils/crypto";
 import { getActorById } from "@/lib/auth/get-actor";
 import type { Actor, AuthTokens, UserProfile } from "@/lib/auth/types";
 import { isUUID } from "@/lib/utils/is-uuid";
+import type { Prisma } from "@prisma/client";
+
+/** A replaced token seen again within this window is two tabs refreshing together, not a stolen copy. */
+const REFRESH_REUSE_GRACE_MS = 10_000;
+
+/** Ends each session and every session that replaced it. */
+async function revokeSessionChains(tx: Prisma.TransactionClient, roots: Iterable<string>) {
+  const visited = new Set<string>();
+  for (const root of roots) {
+    let id: string | null = root;
+    while (id && !visited.has(id)) {
+      visited.add(id);
+      // UPDATE locks each link and returns its latest replacement pointer.
+      // A concurrent refresh either wins first and its child is also revoked,
+      // or loses the revokedAt compare-and-set and rolls back its new child.
+      const rows: Array<{ replacedBy: string | null }> = await tx.$queryRaw`
+        UPDATE refresh_tokens SET revoked_at = COALESCE(revoked_at, NOW())
+        WHERE id = ${id}::uuid RETURNING replaced_by AS "replacedBy"
+      `;
+      id = rows[0]?.replacedBy || null;
+    }
+  }
+}
 
 export class AuthService {
   static async login(
@@ -84,15 +107,17 @@ export class AuthService {
 
     const tokenHash = sha256Hex(trimmed);
 
-    const tokenRecord = await prisma.refreshToken.findFirst({
-      where: {
-        tokenHash,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-    });
-
+    const tokenRecord = await prisma.refreshToken.findFirst({ where: { tokenHash } });
     if (!tokenRecord) return null;
+
+    if (tokenRecord.revokedAt) {
+      // A token that was already exchanged is in two hands: end the session for both.
+      if (tokenRecord.replacedBy && Date.now() - tokenRecord.revokedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+        await prisma.$transaction((tx) => revokeSessionChains(tx, [tokenRecord.id]));
+      }
+      return null;
+    }
+    if (tokenRecord.expiresAt <= new Date()) return null;
 
     const user = await prisma.user.findFirst({
       where: { id: tokenRecord.userId, deletedAt: null, isActive: true },
@@ -159,22 +184,7 @@ export class AuthService {
     if (!rawRefreshToken && !sessionId) return;
     await prisma.$transaction(async (tx) => {
       const refresh = rawRefreshToken ? await tx.refreshToken.findFirst({ where: { tokenHash: sha256Hex(rawRefreshToken) }, select: { id: true } }) : null;
-      const roots = new Set([refresh?.id, sessionId].filter((id): id is string => Boolean(id)));
-      const visited = new Set<string>();
-      for (const root of roots) {
-        let id: string | null = root;
-        while (id && !visited.has(id)) {
-          visited.add(id);
-          // UPDATE locks each link and returns its latest replacement pointer.
-          // A concurrent refresh either wins first and its child is also revoked,
-          // or loses the revokedAt compare-and-set and rolls back its new child.
-          const rows: Array<{ replacedBy: string | null }> = await tx.$queryRaw`
-            UPDATE refresh_tokens SET revoked_at = COALESCE(revoked_at, NOW())
-            WHERE id = ${id}::uuid RETURNING replaced_by AS "replacedBy"
-          `;
-          id = rows[0]?.replacedBy || null;
-        }
-      }
+      await revokeSessionChains(tx, [refresh?.id, sessionId].filter((id): id is string => Boolean(id)));
     });
   }
 

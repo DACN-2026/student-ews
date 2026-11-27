@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     }>(req);
     const name = body.name || body.policyName;
     if (!name) {
-      return errorResponse("name is required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần nhập tên chính sách.", "INVALID_REQUEST", 400);
     }
     const created = await AcademicWarningsService.createPolicy({ ...body, name }, auth.actor.userId);
     return jsonResponse(created, 201);
@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest) {
       conductScoreThreshold?: number;
       status?: string;
     }>(req);
-    if (!body.id) return errorResponse("id is required", "INVALID_REQUEST", 400);
+    if (!body.id) return errorResponse("Thiếu mã chính sách.", "INVALID_REQUEST", 400);
     const updated = await AcademicWarningsService.updatePolicy(body.id, body, auth.actor.userId);
     return jsonResponse(updated);
   } catch (err) {

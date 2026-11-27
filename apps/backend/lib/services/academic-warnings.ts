@@ -82,7 +82,7 @@ type AcademicWarningRunPolicyContract = {
 export function resolveAcademicWarningExecutionProfile(value?: string): AcademicWarningExecutionProfile {
   if (value === undefined || value === "LEGACY_SCALAR_RULES") return "LEGACY_SCALAR_RULES";
   if (value === QD600_EXECUTION_PROFILE) return QD600_EXECUTION_PROFILE;
-  throw new ApiError("Unsupported academic warning execution profile", "INVALID_EXECUTION_PROFILE", 422);
+  throw new ApiError("Kiểu chạy đánh giá cảnh báo không được hỗ trợ.", "INVALID_EXECUTION_PROFILE", 422);
 }
 
 /**
@@ -358,11 +358,11 @@ async function loadWarningContext(
         where: { status: "active" },
         orderBy: { version: "desc" },
       });
-  if (!policy) throw new Error("No active academic warning policy found");
+  if (!policy) throw new Error("Chưa có chính sách cảnh báo đang áp dụng.");
 
   // Get program code
   const program = await prisma.trainingProgram.findUnique({ where: { id: trainingProgramId } });
-  if (!program) throw new Error("Training program not found");
+  if (!program) throw new Error("Không tìm thấy chương trình đào tạo.");
 
   // Find latest completed completion run
   const completionRun: any[] = await prisma.$queryRaw`
@@ -372,7 +372,7 @@ async function loadWarningContext(
     ORDER BY r.completed_at DESC NULLS LAST, r.id DESC LIMIT 1
   `;
   if (completionRun.length === 0 && requireLegacyProgressSnapshots) {
-    throw new Error("No completed completion run found. Run a completion evaluation first.");
+    throw new ApiError("Chưa có đợt tính hoàn thành chương trình cho phạm vi này. Hãy tính tiến độ trước.", "NO_COMPLETION_RUN", 422);
   }
   const completionRunId = completionRun[0]?.id || null;
 
@@ -386,7 +386,7 @@ async function loadWarningContext(
     ORDER BY r.completed_at DESC NULLS LAST, r.id DESC LIMIT 1
   `;
   if (progressRun.length === 0 && requireLegacyProgressSnapshots) {
-    throw new Error("No completed progress calculation run found. Run a calculation first.");
+    throw new ApiError("Chưa có đợt kiểm tra đăng ký cho phạm vi này. Hãy tính tiến độ trước.", "NO_PROGRESS_RUN", 422);
   }
   const progressRunId = progressRun[0]?.id || null;
 
@@ -635,8 +635,8 @@ async function loadSummerMonitoringContext(
     }),
     prisma.trainingProgram.findUnique({ where: { id: trainingProgramId } }),
   ]);
-  if (!policy) throw new ApiError("No active academic warning policy found", "WARNING_POLICY_REQUIRED", 422);
-  if (!program) throw new ApiError("Training program not found", "NOT_FOUND", 404);
+  if (!policy) throw new ApiError("Chưa có chính sách cảnh báo đang áp dụng.", "WARNING_POLICY_REQUIRED", 422);
+  if (!program) throw new ApiError("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
 
   const studentRows: Array<{
     id: string; class_uuid: string; cohort_uuid: string; s_student_id: string; s_full_name: string;
@@ -835,7 +835,7 @@ export class AcademicWarningsService {
     status?: string;
   }, actorId?: string | null) {
     const name = (data.name || "").trim();
-    if (!name) throw new ApiError("Policy name is required", "INVALID_REQUEST", 400);
+    if (!name) throw new ApiError("Cần nhập tên chính sách.", "INVALID_REQUEST", 400);
     let normalized: ReturnType<typeof normalizeAcademicWarningPolicyInput>;
     try {
       normalized = normalizeAcademicWarningPolicyInput(data);
@@ -846,7 +846,7 @@ export class AcademicWarningsService {
     const { definition, termGpaThreshold, cumulativeGpaThreshold, conductScoreThreshold } = normalized;
     const status = data.status || (definition.evaluationProfile === "LEGACY_ADVISORY" ? "active" : "draft");
     if (!["draft", "active"].includes(status)) {
-      throw new ApiError("Unsupported policy status", "INVALID_STATUS", 400);
+      throw new ApiError("Trạng thái chính sách không hợp lệ.", "INVALID_STATUS", 400);
     }
     if (status === "active") {
       try {
@@ -926,7 +926,7 @@ export class AcademicWarningsService {
     actorId?: string | null,
   ) {
     const current = await prisma.academicWarningPolicy.findUnique({ where: { id: policyId } });
-    if (!current) throw new ApiError("Policy not found", "NOT_FOUND", 404);
+    if (!current) throw new ApiError("Không tìm thấy chính sách cảnh báo.", "NOT_FOUND", 404);
     const completedOfficialRunCount = await prisma.academicWarningRun.count({
       where: { policyId, status: "completed", runMode: "OFFICIAL" },
     });
@@ -952,7 +952,7 @@ export class AcademicWarningsService {
         : parsePolicyDefinitionOrThrow(suppliedDefinition);
     const status = data.status || current.status;
     if (!["draft", "active", "archived"].includes(status)) {
-      throw new ApiError("Unsupported policy status", "INVALID_STATUS", 400);
+      throw new ApiError("Trạng thái chính sách không hợp lệ.", "INVALID_STATUS", 400);
     }
     if (status === "active") {
       try {
@@ -1105,7 +1105,7 @@ export class AcademicWarningsService {
       const assessmentTerm = await prisma.academicTerm.findFirst({
         where: { id: data.assessmentAcademicTermId, deletedAt: null },
       });
-      if (!assessmentTerm) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+      if (!assessmentTerm) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
       try {
         assertAcademicWarningAssessmentTermAllowed({
           isCurrent: assessmentTerm.isCurrent,
@@ -1124,7 +1124,7 @@ export class AcademicWarningsService {
 
     if (runMode === "SUMMER_MONITORING") {
       throw new ApiError(
-        "assessmentAcademicTermId is required for summer monitoring",
+        "Cần chọn học kỳ để theo dõi học kỳ hè.",
         "INVALID_REQUEST",
         400,
       );
@@ -1178,7 +1178,7 @@ export class AcademicWarningsService {
     syncInterventions?: boolean;
   }) {
     if (!data.cohortId || !data.trainingProgramId) {
-      throw new Error("cohortId and trainingProgramId are required");
+      throw new Error("Cần chọn khóa sinh viên và chương trình đào tạo.");
     }
 
     await assertCohortTrainingProgramPair({
@@ -1213,7 +1213,7 @@ export class AcademicWarningsService {
     const assessmentAcademicTermId = assessmentTerm.id;
     if (data.expectedAssessmentAcademicTermId && data.expectedAssessmentAcademicTermId !== assessmentAcademicTermId) {
       throw new ApiError(
-        "Academic term configuration changed while the warning run was being authorized. Please retry.",
+        "Cấu hình học kỳ vừa thay đổi trong lúc kiểm tra quyền. Hãy thử lại.",
         "ACADEMIC_TERM_CONFIGURATION_CHANGED",
         409,
       );

@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       dueDate?: string | null;
     }>(req);
     if (!body.studentId || !body.actionType || !body.note?.trim()) {
-      return errorResponse("studentId, actionType, and note are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn sinh viên, loại xử lý và nhập ghi chú.", "INVALID_REQUEST", 400);
     }
     const studentAuth = await requireStudentPermission(req, body.studentId, "academic_warning.action.create");
     if (!studentAuth.authorized) return studentAuth.response;
@@ -77,13 +77,13 @@ export async function POST(req: NextRequest) {
       where: { ...studentIdWhere(body.studentId), deletedAt: null },
       select: { id: true },
     });
-    if (!student) return errorResponse("Student not found", "NOT_FOUND", 404);
+    if (!student) return errorResponse("Không tìm thấy sinh viên.", "NOT_FOUND", 404);
     if (body.runId) {
       const result = await prisma.academicWarningStudentResult.findFirst({
         where: { runId: body.runId, studentId: student.id },
         select: { id: true },
       });
-      if (!result) return errorResponse("Student is not part of the warning run", "INVALID_REQUEST", 400);
+      if (!result) return errorResponse("Sinh viên không thuộc đợt đánh giá cảnh báo này.", "INVALID_REQUEST", 400);
     }
     const action = await WarningActionsService.create({
       studentId: student.id,

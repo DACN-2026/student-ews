@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     if (!access.authorized) return access.response;
     const { id, termId } = await params;
     const term = await TrainingProgramsService.getTermById(id, termId);
-    if (!term) return errorResponse("Academic term not found", "NOT_FOUND", 404);
+    if (!term) return errorResponse("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
     return jsonResponse(term);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load academic term");

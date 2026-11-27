@@ -120,13 +120,13 @@ export class FeePoliciesService {
       },
     });
 
-    if (!student) throw new Error("Student not found");
+    if (!student) throw new Error("Không tìm thấy sinh viên.");
 
     const term = await prisma.academicTerm.findFirst({
       where: { deletedAt: null },
       orderBy: [{ isCurrent: "desc" }, { updatedAt: "desc" }],
     });
-    if (!term) throw new Error("Academic term not found");
+    if (!term) throw new Error("Không tìm thấy học kỳ.");
     const year = await prisma.academicYear.findUnique({ where: { id: term.academicYearId } });
 
     const created = await prisma.studentFeePolicy.create({
@@ -152,7 +152,7 @@ export class FeePoliciesService {
   static async update(studentIdentifier: string, feePolicyId: string, data: any) {
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new ApiError("Chính sách không hợp lệ.", "INVALID_REQUEST", 400);
     const existing = await this.getById(feePolicyId, studentIdentifier);
-    if (!existing) throw new ApiError("Fee policy not found for student", "NOT_FOUND", 404);
+    if (!existing) throw new ApiError("Sinh viên không có chính sách học phí này.", "NOT_FOUND", 404);
     const updateData: any = {};
     if (data.feeObjectDicId !== undefined) {
       const type = await requirePolicyType(data.feeObjectDicId);
@@ -173,7 +173,7 @@ export class FeePoliciesService {
 
   static async delete(studentIdentifier: string, feePolicyId: string) {
     const existing = await this.getById(feePolicyId, studentIdentifier);
-    if (!existing) throw new ApiError("Fee policy not found for student", "NOT_FOUND", 404);
+    if (!existing) throw new ApiError("Sinh viên không có chính sách học phí này.", "NOT_FOUND", 404);
     await prisma.studentFeePolicy.update({
       where: { id: feePolicyId },
       data: { deletedAt: new Date() },
@@ -187,7 +187,7 @@ export class FeePoliciesService {
       where: { deletedAt: null },
       orderBy: [{ isCurrent: "desc" }, { updatedAt: "desc" }],
     });
-    if (!term) throw new Error("Academic term not found");
+    if (!term) throw new Error("Không tìm thấy học kỳ.");
     const year = await prisma.academicYear.findUnique({ where: { id: term.academicYearId } });
     const [availableTerms, availableYears] = await Promise.all([
       prisma.academicTerm.findMany({ where: { deletedAt: null } }),

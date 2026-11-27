@@ -395,7 +395,7 @@ export class StudentsService {
       where: { ...studentIdWhere(id), deletedAt: null },
     });
 
-    if (!student) throw new Error("Student not found");
+    if (!student) throw new Error("Không tìm thấy sinh viên.");
 
     if (!input.fullName && (input.firstName !== undefined || input.lastName !== undefined)) {
       data.sFullName = `${input.firstName?.trim() ?? student.sFirstName} ${input.lastName?.trim() ?? student.sLastName}`.trim();

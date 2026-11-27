@@ -7,7 +7,7 @@ import { FileText } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
 import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
-import { decisionKindLabel } from "@/lib/decision-label";
+import { decisionKindLabel, decisionTermLabel } from "@/lib/decision-label";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Scatter,
@@ -266,11 +266,11 @@ export default function StudentDetailPage() {
   }, [student, studentId, activeTab, canReadWarnings, canReadGrades, canReadDecisions, canReadFees, canReadProgress, tabRetry]);
 
   if (status !== "loading" && status !== "idle" && !can("student.read")) {
-    return <ForbiddenState requiredPermission="student.read" />;
+    return <ForbiddenState />;
   }
 
   if (loadError === "403") {
-    return <ForbiddenState requiredPermission="student.read" />;
+    return <ForbiddenState />;
   }
 
   if (loading) {
@@ -278,7 +278,7 @@ export default function StudentDetailPage() {
   }
 
   if (loadError && !["403", "404"].includes(loadError)) return <div role="alert" className="mx-auto max-w-3xl space-y-4 p-6"><p className="text-sm text-red-700">{loadError}</p><button type="button" onClick={() => setProfileRetry(value => value + 1)} className="rounded-lg border px-4 py-2 text-sm hover:bg-slate-50">Thử lại</button></div>;
-  if (student && !can(tabPermission[activeTab])) return <ForbiddenState requiredPermission={tabPermission[activeTab]} />;
+  if (student && !can(tabPermission[activeTab])) return <ForbiddenState />;
 
   if (!student) {
     return (
@@ -398,21 +398,21 @@ export default function StudentDetailPage() {
         {/* Mini stats */}
         <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 md:w-auto">
           <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
-            <div className="text-[10px] uppercase font-bold text-slate-400">GPA Tích lũy (4)</div>
+            <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (4)</div>
             <div className="text-xl font-black text-slate-800 font-mono">
               {cumulative?.cumulativeGpa4 != null ? Number(cumulative.cumulativeGpa4).toFixed(2) : "—"}
             </div>
           </div>
 
           <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
-            <div className="text-[10px] uppercase font-bold text-slate-400">GPA Tích lũy (10)</div>
+            <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (10)</div>
             <div className="text-xl font-black text-slate-800 font-mono">
               {cumulative?.cumulativeGpa10 != null ? Number(cumulative.cumulativeGpa10).toFixed(2) : "—"}
             </div>
           </div>
 
           <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
-            <div className="text-[10px] uppercase font-bold text-slate-400">TC Đạt</div>
+            <div className="text-xs uppercase font-bold text-slate-400">TC Đạt</div>
             <div className="text-xl font-black text-emerald-600 font-mono">
               {cumulative?.cumulativeCredits ?? "—"}
             </div>
@@ -426,11 +426,11 @@ export default function StudentDetailPage() {
               ? `Xem điểm rèn luyện, ${formatScore(latestConduct.scores.recognized)} điểm`
               : conductData ? "Xem thông tin điểm rèn luyện, chưa có điểm được công nhận" : "Xem thông tin điểm rèn luyện"}
           >
-            <div className="text-[10px] font-bold uppercase text-lime-700">ĐRL gần nhất</div>
+            <div className="text-xs font-bold uppercase text-lime-700">ĐRL gần nhất</div>
             <div className="font-mono text-xl font-black text-lime-800">
               {latestConduct?.scores.recognized ?? "—"}
             </div>
-            <div className="truncate text-[10px] font-semibold text-lime-700">
+            <div className="truncate text-xs font-semibold text-lime-700">
               {latestConduct?.classification || (conductData ? "Chưa công nhận" : conductFailed ? "Chưa tải được" : "Chưa tải")}
             </div>
           </button>
@@ -447,7 +447,7 @@ export default function StudentDetailPage() {
       {profileExportError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800" role="alert">{profileExportError}</div>}
 
       {/* Profile tabs */}
-      <div className="flex items-center space-x-1 border-b border-[var(--color-border)] overflow-x-auto scrollbar-hide">
+      <div role="tablist" className="flex items-center space-x-1 border-b border-[var(--color-border)] overflow-x-auto scrollbar-hide">
         {[
           { id: "overview", label: "1. Tổng quan" },
           { id: "conduct", label: "2. Rèn luyện" },
@@ -463,6 +463,8 @@ export default function StudentDetailPage() {
         ].filter(t => can(tabPermission[t.id as ActiveTab])).map((t) => (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={activeTab === t.id}
             onClick={() => { setActiveTab(t.id as ActiveTab); if (t.id === "warnings") setWarningWorkspaceOpened(true); }}
             className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === t.id
@@ -473,7 +475,7 @@ export default function StudentDetailPage() {
           >
             <span>{t.label}</span>
             {t.badge && (
-              <TextLabel className="text-red-700 text-[10px] font-bold leading-none">
+              <TextLabel className="text-red-700 text-xs font-bold leading-none">
                 {t.badge}
               </TextLabel>
             )}
@@ -505,8 +507,8 @@ export default function StudentDetailPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={gpaTrend} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} />
-                      <YAxis domain={[0, 4]} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                      <XAxis dataKey="semester" tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} />
+                      <YAxis domain={[0, 4]} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: "#FFFFFF",
@@ -548,7 +550,7 @@ export default function StudentDetailPage() {
                 </div>}
                 <div className="flex justify-between py-2 border-b border-slate-100">
                   <span className="text-slate-500">Tiến độ đào tạo:</span>
-                  <span className="text-right"><span className="block font-semibold text-slate-800">{progressStatus}</span>{dashboardData?.completion?.assessmentTermCode && <span className="block text-[11px] text-slate-500">Đợt tiến độ chuẩn · {dashboardData.completion.assessmentTermCode} {dashboardData.completion.assessmentAcademicYear}</span>}</span>
+                  <span className="text-right"><span className="block font-semibold text-slate-800">{progressStatus}</span>{dashboardData?.completion?.assessmentTermCode && <span className="block text-xs text-slate-500">Đợt tiến độ chuẩn · {dashboardData.completion.assessmentTermCode} {dashboardData.completion.assessmentAcademicYear}</span>}</span>
                 </div>
                 <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
                   <span className="text-slate-500">Rèn luyện gần nhất:</span>
@@ -579,7 +581,7 @@ export default function StudentDetailPage() {
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">Dữ liệu hồ sơ đang lưu trong hệ thống</p>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">{sCode}</span>
+                <span className="text-xs font-mono text-slate-400">{sCode}</span>
               </div>
               <dl className="grid grid-cols-[minmax(7rem,0.8fr)_minmax(0,1.2fr)] gap-x-4 text-xs">
                 {[
@@ -607,7 +609,7 @@ export default function StudentDetailPage() {
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">Thông tin đào tạo đối chiếu từ CTĐT và bảng điểm</p>
                 </div>
-                <TextLabel className="self-start text-[11px] font-mono font-semibold text-slate-700">
+                <TextLabel className="self-start text-xs font-mono font-semibold text-slate-700">
                   {sProgram}
                 </TextLabel>
               </div>
@@ -675,8 +677,8 @@ export default function StudentDetailPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={conductTrend} margin={{ top: 12, right: 18, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
-                      <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                      <XAxis dataKey="semester" tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                      <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
                       <Tooltip
                         formatter={(value) => [`${value}/100`, "Điểm công nhận"]}
                         contentStyle={{
@@ -717,11 +719,11 @@ export default function StudentDetailPage() {
 
               <div className="mt-5 flex flex-wrap gap-2">
                 {latestConduct?.classification && (
-                  <TextLabel className={`rounded-full   text-[11px] font-bold ${conductClassificationStyle(latestConduct.classification)}`}>
+                  <TextLabel className={`rounded-full   text-xs font-bold ${conductClassificationStyle(latestConduct.classification)}`}>
                     {latestConduct.classification}
                   </TextLabel>
                 )}
-                <TextLabel className={`rounded-full   text-[11px] font-bold ${conductApprovalStyle(latestConduct?.approval.code || "unknown")}`}>
+                <TextLabel className={`rounded-full   text-xs font-bold ${conductApprovalStyle(latestConduct?.approval.code || "unknown")}`}>
                   {latestConduct?.approval.label || (conductFailed ? "Chưa tải được" : "Chưa có dữ liệu")}
                 </TextLabel>
               </div>
@@ -748,7 +750,7 @@ export default function StudentDetailPage() {
               <table className="w-full text-left text-xs">
                 <caption className="sr-only">Điểm rèn luyện của sinh viên theo từng học kỳ</caption>
                 <thead>
-                  <tr className="bg-slate-50 text-[10px] font-semibold uppercase text-slate-500">
+                  <tr className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                     <th scope="col" className="px-4 py-3 text-center table-cell-center">Học kỳ</th>
                     <th scope="col" className="px-4 py-3 text-center table-cell-center">Tự đánh giá</th>
                     <th scope="col" className="px-4 py-3 text-center table-cell-center">Lớp</th>
@@ -764,10 +766,10 @@ export default function StudentDetailPage() {
                       <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-800 text-center table-cell-center">
                         <div className="flex items-center gap-2 justify-center">
                           <span>{conductPeriodLabel(record)}</span>
-                          {record.isSummer && <TextLabel className="text-[10px] font-bold text-amber-800">Hè</TextLabel>}
+                          {record.isSummer && <TextLabel className="text-xs font-bold text-amber-800">Hè</TextLabel>}
                         </div>
                         {record.isSummer && (
-                          <p className="mt-1 max-w-sm whitespace-normal text-[10px] font-normal leading-4 text-amber-700">
+                          <p className="mt-1 max-w-sm whitespace-normal text-xs font-normal leading-4 text-amber-700">
                             {record.note}{record.evaluationTerm ? ` Đánh giá trong ${record.evaluationTerm.termCode} ${record.evaluationTerm.yearCode}.` : " Chưa xác định kỳ đánh giá tiếp theo."}
                           </p>
                         )}
@@ -778,13 +780,13 @@ export default function StudentDetailPage() {
                       <td className="px-4 py-3 font-mono font-bold text-slate-900 text-center table-cell-center">{record.isSummer ? record.scores.sourceTemporary ?? "—" : record.scores.recognized ?? "—"}</td>
                       <td className="px-4 py-3 text-center table-cell-center">
                         {record.classification ? (
-                          <TextLabel className={`whitespace-nowrap    text-[10px] font-bold ${conductClassificationStyle(record.classification)}`}>
+                          <TextLabel className={`whitespace-nowrap    text-xs font-bold ${conductClassificationStyle(record.classification)}`}>
                             {record.classification}
                           </TextLabel>
                         ) : "—"}
                       </td>
                       <td className="px-4 py-3 text-center table-cell-center">
-                        <TextLabel className={`whitespace-nowrap    text-[10px] font-bold ${conductApprovalStyle(record.approval.code)}`}>
+                        <TextLabel className={`whitespace-nowrap    text-xs font-bold ${conductApprovalStyle(record.approval.code)}`}>
                           {record.approval.label}
                         </TextLabel>
                       </td>
@@ -826,14 +828,14 @@ export default function StudentDetailPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-[11px]">
-                  <th className="py-3 px-3 text-center table-cell-center">Số quyết định</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Tên quyết định</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Ngày ký</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Học kỳ áp dụng</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Cảnh báo học vụ</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Nội dung tóm tắt</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Thao tác</th>
+                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-xs">
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Số quyết định</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Tên quyết định</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Ngày ký</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Học kỳ áp dụng</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Cảnh báo học vụ</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Nội dung tóm tắt</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -849,14 +851,14 @@ export default function StudentDetailPage() {
                       <td className="py-3 px-3 font-mono font-bold text-slate-800 text-center table-cell-center">{d.decisionNumber || d.sDecisionNumber}</td>
                       <td className="py-3 px-3 font-medium text-slate-900 text-center table-cell-center">{d.decisionName || d.sDecisionName}</td>
                       <td className="py-3 px-3 text-slate-500 text-center table-cell-center">{d.signDate ? new Date(d.signDate).toLocaleDateString("vi-VN") : "—"}</td>
-                      <td className="py-3 px-3 text-slate-500 text-center table-cell-center">{d.termCode || d.sTermId}</td>
+                      <td className="py-3 px-3 text-slate-500 text-center table-cell-center">{decisionTermLabel(d.termId, d.yearStudy)}</td>
                       <td className="py-3 px-3 text-center table-cell-center">
                         {d.isAcademicWarning ? (
-                          <TextLabel className="text-[11px] font-semibold text-red-700">
+                          <TextLabel className="text-xs font-semibold text-red-700">
                             Cảnh báo học vụ
                           </TextLabel>
                         ) : (
-                          <TextLabel className="text-[11px] font-semibold text-slate-600">
+                          <TextLabel className="text-xs font-semibold text-slate-600">
                             Khác
                           </TextLabel>
                         )}
@@ -903,11 +905,11 @@ export default function StudentDetailPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-[11px]">
-                  <th className="py-3 px-3 text-center table-cell-center">Tên chính sách / Đối tượng</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Tỷ lệ miễn giảm</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Năm học / Học kỳ</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Số quyết định</th>
+                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-xs">
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Tên chính sách / Đối tượng</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Tỷ lệ miễn giảm</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Năm học / Học kỳ</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Số quyết định</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -950,12 +952,12 @@ export default function StudentDetailPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-[11px]">
-                  <th className="py-3 px-3 text-left table-cell-left">Mã học phần</th>
-                  <th className="py-3 px-3 text-left table-cell-left">Tên môn học</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Số tín chỉ</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Năm học / Học kỳ</th>
-                  <th className="py-3 px-3 text-center table-cell-center">Thời gian ghi nhận</th>
+                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-xs">
+                  <th scope="col" className="py-3 px-3 text-left table-cell-left">Mã học phần</th>
+                  <th scope="col" className="py-3 px-3 text-left table-cell-left">Tên môn học</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Số tín chỉ</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Năm học / Học kỳ</th>
+                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Thời gian ghi nhận</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -973,7 +975,7 @@ export default function StudentDetailPage() {
                       <td className="py-3 px-3 font-mono text-center table-cell-center">{r.credits} TC</td>
                       <td className="py-3 px-3 text-slate-500 text-center table-cell-center">
                         {r.termCode && r.academicYear ? `${r.termCode} • ${r.academicYear}` : "—"}
-                        {r.isSummer && <TextLabel className="ml-2 text-[10px] font-bold text-amber-800">Kỳ phụ</TextLabel>}
+                        {r.isSummer && <TextLabel className="ml-2 text-xs font-bold text-amber-800">Kỳ phụ</TextLabel>}
                       </td>
                       <td className="py-3 px-3 text-slate-400 text-center table-cell-center">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("vi-VN") : "—"}</td>
                     </tr>
@@ -1024,21 +1026,21 @@ export default function StudentDetailPage() {
           <div className="space-y-4 text-xs">
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-2 gap-3">
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Ngày ban hành</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Ngày ban hành</span>
                 <span className="font-bold text-slate-800">
                   {selectedDecisionDetail.signDate ? new Date(selectedDecisionDetail.signDate).toLocaleDateString("vi-VN") : "—"}
                 </span>
               </div>
+              {selectedDecisionDetail.signStaff && <div>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Người ký</span>
+                <span className="font-bold text-slate-800">{selectedDecisionDetail.signStaff}</span>
+              </div>}
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Người ký</span>
-                <span className="font-bold text-slate-800">{selectedDecisionDetail.signStaff || "Ban Giám hiệu"}</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Học kỳ áp dụng</span>
+                <span className="font-bold text-slate-800">{decisionTermLabel(selectedDecisionDetail.termId, selectedDecisionDetail.yearStudy)}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Học kỳ áp dụng</span>
-                <span className="font-bold text-slate-800">{selectedDecisionDetail.termCode || selectedDecisionDetail.sTermId || "—"}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Phân loại</span>
+                <span className="text-slate-400 block text-xs uppercase font-bold">Phân loại</span>
                 <span className={selectedDecisionDetail.isAcademicWarning ? "text-red-700 font-bold" : "text-slate-700 font-bold"}>
                   {decisionKindLabel(selectedDecisionDetail.isAcademicWarning)}
                 </span>
@@ -1056,8 +1058,8 @@ export default function StudentDetailPage() {
 
             <div className="space-y-1">
               <span className="font-bold text-slate-800">Toàn văn nội dung quyết định:</span>
-              <div className="p-4 bg-white border border-slate-200 rounded-xl font-mono text-[11px] text-slate-700 leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
-                {selectedDecisionDetail.fullText || selectedDecisionDetail.sFullText || "Nội dung đang được cập nhật từ hệ thống hồ sơ đào tạo."}
+              <div className="p-4 bg-white border border-slate-200 rounded-xl font-mono text-xs text-slate-700 leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
+                {selectedDecisionDetail.fullText || selectedDecisionDetail.sFullText || "Quyết định không ghi nội dung."}
               </div>
             </div>
           </div>

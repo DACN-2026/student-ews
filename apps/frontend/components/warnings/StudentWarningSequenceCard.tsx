@@ -26,7 +26,7 @@ export default function StudentWarningSequenceCard({ studentId }: { studentId: s
   return (
     <section aria-label="Chuỗi cảnh báo học tập" className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 shadow-xs">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Chuỗi cảnh báo học tập</h2>
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Chuỗi cảnh báo học tập</h2>
         {!current && <span className="text-xs text-slate-500" role="status">Đang tải…</span>}
         {current && !current.view && (
           <span className="flex items-center gap-2 text-xs text-red-700" role="alert">

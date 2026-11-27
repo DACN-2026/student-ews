@@ -10,7 +10,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const auth = await requireGraduationEvaluationPermission(request, evaluationId, "graduation.read");
     if (!auth.authorized) return auth.response;
     const evaluation = await GraduationEvaluationsService.getEvaluation(evaluationId, auth.actor);
-    if (!evaluation) return errorResponse("Graduation evaluation not found", "NOT_FOUND", 404);
+    if (!evaluation) return errorResponse("Không tìm thấy đợt dự kiến tốt nghiệp.", "NOT_FOUND", 404);
     return jsonResponse(evaluation);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load graduation evaluation");

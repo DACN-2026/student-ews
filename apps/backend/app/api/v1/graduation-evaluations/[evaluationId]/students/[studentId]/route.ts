@@ -15,7 +15,7 @@ export async function GET(
     const studentAuth = await requireStudentPermission(request, studentId, "graduation.read");
     if (!studentAuth.authorized) return studentAuth.response;
     const result = await GraduationEvaluationsService.getStudent(evaluationId, studentId);
-    if (!result) return errorResponse("Student evaluation not found", "NOT_FOUND", 404);
+    if (!result) return errorResponse("Không tìm thấy kết quả xét của sinh viên.", "NOT_FOUND", 404);
     return jsonResponse(result);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load graduation student evaluation");

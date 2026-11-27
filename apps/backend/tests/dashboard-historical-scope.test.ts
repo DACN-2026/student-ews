@@ -11,6 +11,8 @@ test('dashboard resolves a selected term before applying departure and leave mem
  mock(prisma.academicYear,'findFirst',async()=>({id:'TEST-YEAR',sYearCode:'2025-2026'}));
  const stop=new Error('TEST_STOP_AFTER_STUDENT_SCOPE');
  let scope='';
+ mock(prisma.class,'findMany',async()=>[]);
+ mock(prisma.cohort,'findMany',async()=>[]);
  mock(prisma.student,'findMany',async(query:unknown)=>{scope=JSON.stringify(query);throw stop});
  await assert.rejects(DashboardService.getSummary({academicTermId:'TEST-TERM'}),error=>error===stop);
  assert.ok(scope.includes('leftClassFromYear'),'must use historical year/term rather than current departure date');

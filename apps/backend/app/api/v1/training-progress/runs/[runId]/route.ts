@@ -12,7 +12,7 @@ export async function GET(
     const auth = await requireProgressRunPermission(req, runId, "progress.read");
     if (!auth.authorized) return auth.response;
     const detail = await TrainingProgressService.getRunDetail(runId, await progressRunClassScope(auth.actor, runId));
-    if (!detail) return errorResponse("Run not found", "NOT_FOUND", 404);
+    if (!detail) return errorResponse("Không tìm thấy đợt tính.", "NOT_FOUND", 404);
     return jsonResponse(detail);
   } catch (err) {
     console.error("Get progress run error:", err);

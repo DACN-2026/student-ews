@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { classifyCumulativeGpa4, distributeAcademicBands } from "../lib/academic-bands";
 import { buildGraduationForecast } from "../lib/services/graduation-forecast";
-import { reasonsWithoutSettledElectives } from "../lib/services/graduation-criteria";
+import { creditPendingReason, creditShortfallReason, electiveAlreadyExplained, reasonsWithoutSettledElectives } from "../lib/services/graduation-criteria";
 import { TrainingProgramsService } from "../lib/services/training-programs";
 import { prisma } from "../lib/prisma";
 
@@ -80,4 +80,32 @@ test("the distribution lists every band from the highest down", () => {
     { name: "Trung bình", count: 0, rate: 0 }, { name: "Yếu", count: 2, rate: 50 }, { name: "Kém", count: 1, rate: 25 },
   ]);
   assert.deepEqual(distributeAcademicBands([]), []);
+});
+
+test("a decision carries the signer and term the source recorded", async context => {
+  const { DecisionsService } = await import("../lib/services/decisions");
+  const decision = { id: "d1", studentId: "s1", decisionTypeId: 1, sDecisionNumber: "1", sDecisionName: "Quyết định", sSignDate: null,
+    sReason: "", sFullText: "Nội dung", sYearStudy: "2023-2024", sTermId: "HK01", sSignStaff: "Người ký thử", isAcademicWarning: false, createdAt: new Date(0) };
+  mock(context, prisma.student, "findFirst", async () => ({ id: "s1" }));
+  mock(context, prisma.studentDecision, "findMany", async () => [decision]);
+  mock(context, prisma.studentDecision, "findUnique", async () => decision);
+  mock(context, prisma.decisionType, "findMany", async () => []);
+  mock(context, prisma.decisionType, "findUnique", async () => null);
+  assert.equal((await DecisionsService.list("s1"))[0].signStaff, "Người ký thử");
+  assert.equal((await DecisionsService.getById("d1"))?.signStaff, "Người ký thử");
+});
+
+// S10: three credit conditions printed the same sentence, and the elective one twice.
+test("each missing-credit line names its kind of credit", () => {
+  const lines = ["TOTAL_CREDITS", "COMPULSORY_CREDITS", "ELECTIVE_CREDITS"].map(code => creditShortfallReason(code, 3));
+  assert.equal(new Set(lines).size, 3);
+  assert.equal(lines[0], "Còn thiếu 3 tín chỉ tích lũy ngay cả khi đạt toàn bộ học phần đang chờ điểm.");
+  assert.equal(creditPendingReason("COMPULSORY_CREDITS", 6), "Đang chờ điểm 6 tín chỉ bắt buộc.");
+});
+
+test("the elective condition is not repeated once an elective line explains it", () => {
+  assert.equal(electiveAlreadyExplained("ELECTIVE_CREDITS", [{ code: "MISSING_ELECTIVE_CREDITS" }]), true);
+  assert.equal(electiveAlreadyExplained("ELECTIVE_CREDITS", [{ code: "PENDING_ELECTIVE_CREDITS" }]), true);
+  assert.equal(electiveAlreadyExplained("ELECTIVE_CREDITS", [{ code: "FAILED_COURSE" }]), false);
+  assert.equal(electiveAlreadyExplained("TOTAL_CREDITS", [{ code: "MISSING_ELECTIVE_CREDITS" }]), false);
 });

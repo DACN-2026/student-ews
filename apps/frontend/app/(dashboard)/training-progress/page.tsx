@@ -25,7 +25,7 @@ export default function TrainingProgressPage() {
     : "Theo dõi Tiến độ Đào tạo";
 
   if (status !== "loading" && status !== "idle" && !can("progress.read")) {
-    return <ForbiddenState requiredPermission="progress.read" />;
+    return <ForbiddenState />;
   }
 
   return (

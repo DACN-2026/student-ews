@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     if (!access.authorized) return access.response;
     const { id } = await params;
     const cohort = await CohortsService.getById(id);
-    if (!cohort) return errorResponse("Cohort not found", "NOT_FOUND", 404);
+    if (!cohort) return errorResponse("Không tìm thấy khóa sinh viên.", "NOT_FOUND", 404);
     return jsonResponse(cohort);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load cohort");

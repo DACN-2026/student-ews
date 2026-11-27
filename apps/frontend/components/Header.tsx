@@ -53,12 +53,12 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
           </svg>
         </button>
 
-        <h1
+        <p
           className="text-sm sm:text-base font-bold text-[var(--color-text)] truncate tracking-tight"
           style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
         >
           {title}
-        </h1>
+        </p>
       </div>
 
       {/* Right Controls */}
@@ -72,7 +72,7 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
             >
               {userInfo.name}
             </div>
-            <div className="text-[10px] sm:text-[11px] text-[var(--color-text-secondary)]">
+            <div className="text-xs text-[var(--color-text-secondary)]">
               {userInfo.unit}
             </div>
           </div>

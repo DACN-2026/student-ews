@@ -104,7 +104,7 @@ export class ClassesService {
   static async create(data: { classId: string; className: string; cohortId?: string }) {
     if (data.cohortId) {
       const cohort = await prisma.cohort.findFirst({ where: { id: data.cohortId, deletedAt: null } });
-      if (!cohort) throw new ApiError("Cohort not found", "VALIDATION_ERROR", 422);
+      if (!cohort) throw new ApiError("Không tìm thấy khóa sinh viên.", "VALIDATION_ERROR", 422);
     }
     const created = await prisma.class.create({
       data: {
@@ -119,7 +119,7 @@ export class ClassesService {
   static async update(id: string, data: { classId?: string; className?: string; cohortId?: string | null; isActive?: boolean }) {
     if (data.cohortId) {
       const cohort = await prisma.cohort.findFirst({ where: { id: data.cohortId, deletedAt: null } });
-      if (!cohort) throw new ApiError("Cohort not found", "VALIDATION_ERROR", 422);
+      if (!cohort) throw new ApiError("Không tìm thấy khóa sinh viên.", "VALIDATION_ERROR", 422);
     }
     return prisma.class.update({
       where: { id },
@@ -141,7 +141,7 @@ export class ClassesService {
       const classId = typeof item.classId === "string" ? item.classId.trim() : "";
       const className = typeof item.className === "string" ? item.className.trim() : "";
       if (!classId || !className) {
-        throw new ApiError(`Invalid class at row ${index + 1}`, "IMPORT_FAILED", 422);
+        throw new ApiError(`Lớp ở dòng ${index + 1} không hợp lệ.`, "IMPORT_FAILED", 422);
       }
       return { classId, className };
     });

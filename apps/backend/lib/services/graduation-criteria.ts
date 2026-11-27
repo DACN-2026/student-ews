@@ -22,6 +22,14 @@ export function reasonsWithoutSettledElectives(reasons: Array<Record<string, unk
   return reasons.filter(reason => reason.code !== "FAILED_COURSE" || reason.isMandatory !== false || listed.has(String(reason.courseCode)));
 }
 
+const CREDIT_KINDS: Record<string, string> = { TOTAL_CREDITS: "tích lũy", COMPULSORY_CREDITS: "bắt buộc", ELECTIVE_CREDITS: "tự chọn" };
+export const creditPendingReason = (code: string, pending: number) => `Đang chờ điểm ${pending} tín chỉ ${CREDIT_KINDS[code]}.`;
+export const creditShortfallReason = (code: string, missing: number) => `Còn thiếu ${missing} tín chỉ ${CREDIT_KINDS[code]} ngay cả khi đạt toàn bộ học phần đang chờ điểm.`;
+
+/** An elective group or programme line already says what the elective condition would say again. */
+export const electiveAlreadyExplained = (ruleCode: string, reasons: Array<{ code: string }>) =>
+  ruleCode === "ELECTIVE_CREDITS" && reasons.some(reason => reason.code === "MISSING_ELECTIVE_CREDITS" || reason.code === "PENDING_ELECTIVE_CREDITS");
+
 export function graduationSnapshotWithoutConduct(snapshot: Record<string, unknown>) {
   const result = { ...snapshot };
   if (Array.isArray(result.rules)) result.rules = result.rules.filter(rule => isGraduationCriterionEnabled(String(rule?.code || "")));

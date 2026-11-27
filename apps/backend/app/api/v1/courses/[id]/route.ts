@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     if (!access.authorized) return access.response;
     const { id } = await params;
     const course = await TrainingProgramsService.getCourseById(id);
-    if (!course) return errorResponse("Course not found", "NOT_FOUND", 404);
+    if (!course) return errorResponse("Không tìm thấy học phần.", "NOT_FOUND", 404);
     return jsonResponse(course);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load course");

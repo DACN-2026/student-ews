@@ -54,9 +54,9 @@ export default function DataTable<T extends Record<string, ApiData>>({
       <div className="overflow-x-auto scrollbar-thin">
         <table className="w-full text-center text-xs border-collapse">
           <thead>
-            <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider">
+            <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs tracking-wider">
               {columns.map((col) => (
-                <th
+                <th scope="col"
                   key={col.key}
                   style={{ width: col.width }}
                   className={`py-3.5 px-4 font-semibold ${columnAlignment(col)} ${col.className || ""}`}

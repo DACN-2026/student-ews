@@ -12,7 +12,7 @@ export async function GET(
     if (!access.authorized) return access.response;
     const { id } = await params;
     const program = await TrainingProgramsService.getProgramById(id);
-    if (!program) return errorResponse("Training program not found", "NOT_FOUND", 404);
+    if (!program) return errorResponse("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
     return jsonResponse(program);
   } catch (err) {
     console.error("Get training program error:", err);
