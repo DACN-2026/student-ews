@@ -15,10 +15,15 @@ export type WarningSequenceInput = {
   endTermOutcome?: RegulatoryOutcome;
   threshold: 2 | 3;
 };
+/** TB 1270/TB-ĐHĐL: from HK2 2024-2025 two consecutive terms reach the dismissal line; earlier QĐ 600 asks for three. */
+export function dismissalThreshold(term: { academicYearCode: string; termOrder: number }): 2 | 3 {
+  return term.academicYearCode > "2024-2025" || term.academicYearCode === "2024-2025" && term.termOrder >= 2 ? 2 : 3;
+}
 export type WarningSequence = {
   official: number;
   provisional: 0 | 1;
   level: number;
+  threshold: 2 | 3;
   status: "NONE" | "ATTENTION" | "DISMISSAL_RISK";
   insufficientTermIds: string[];
   lastIssuedTermId: string | null;
@@ -58,7 +63,7 @@ export function buildWarningSequence(input: WarningSequenceInput): WarningSequen
   if (provisional) terms.push(entry(latest!, "PROVISIONAL"));
   const level = endTermOutcome === "NOT_BREACHED" ? 0 : between.length ? provisional : official + provisional;
   return {
-    official, provisional, level,
+    official, provisional, level, threshold: input.threshold,
     status: level >= input.threshold ? "DISMISSAL_RISK" : level >= 2 ? "ATTENTION" : "NONE",
     insufficientTermIds: [...between.map(term => term.id), ...(endTermOutcome === "UNRESOLVED" ? [latest!.id] : [])],
     lastIssuedTermId: lastIssued >= 0 ? main[lastIssued].id : null,

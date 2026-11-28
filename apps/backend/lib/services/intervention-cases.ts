@@ -188,6 +188,15 @@ async function scopedQueueRows(
       })
     : [];
   const classById = new Map(classes.map((item) => [item.id, item]));
+  // A case can outlive its saved result; the student record still names the person. Scope never uses it.
+  const unnamedIds = cases.flatMap((item) => resultById.has(item.latestWarningResultId || "") ? [] : [item.studentId]);
+  const unnamed = unnamedIds.length
+    ? await prisma.student.findMany({
+        where: { id: { in: unnamedIds } },
+        select: { id: true, sStudentId: true, sFullName: true, sClassStudentId: true },
+      })
+    : [];
+  const studentById = new Map(unnamed.map((item) => [item.id, item]));
 
   const roles = new Set(actor.grants.map((grant) => grant.role));
   const global = roles.has("admin") || actorHasScope(actor, "system") || actorHasScope(actor, "all_students");
@@ -227,6 +236,9 @@ async function scopedQueueRows(
       ? runById.get(interventionCase.latestWarningRunId)
       : undefined;
     const studentClass = result?.classId ? classById.get(result.classId) : undefined;
+    const record = result ? undefined : studentById.get(interventionCase.studentId);
+    const studentCode = result?.sStudentId || record?.sStudentId || null;
+    const fullName = result?.sStudentName || record?.sFullName || null;
     const inScope = global || Boolean(
       result && run && (
         (advisor && result.classId && advisorClassIds.has(result.classId)) ||
@@ -236,17 +248,17 @@ async function scopedQueueRows(
     if (!inScope) return [];
     if (filters.classId && result?.classId !== filters.classId && studentClass?.classId !== filters.classId) return [];
     if (filters.academicTermId && run?.assessmentAcademicTermId !== filters.academicTermId) return [];
-    if (search && !`${result?.sStudentId || ""} ${result?.sStudentName || ""}`.toLocaleLowerCase("vi").includes(search)) return [];
+    if (search && !`${studentCode || ""} ${fullName || ""}`.toLocaleLowerCase("vi").includes(search)) return [];
     const overdue = isInterventionCaseOverdue(interventionCase, now);
     return [{
       caseId: interventionCase.id,
       episodeKey: interventionCase.episodeKey,
       student: {
         id: interventionCase.studentId,
-        studentCode: result?.sStudentId || null,
-        fullName: result?.sStudentName || null,
+        studentCode,
+        fullName,
         classId: result?.classId || null,
-        classCode: studentClass?.classId || null,
+        classCode: studentClass?.classId || record?.sClassStudentId || null,
         className: studentClass?.className || result?.sClassName || null,
         programCode: result?.sProgramCode || null,
       },

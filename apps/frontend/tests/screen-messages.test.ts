@@ -36,3 +36,24 @@ test("screens use the menu's names, not field names", () => {
   assert.doesNotMatch(read("app/(dashboard)/dashboard/page.tsx"), /điểm lastScore/);
   assert.match(read("components/Breadcrumb.tsx"), /reports: "Cảnh báo học tập"/);
 });
+
+test("screens name the scope being viewed and offer no editing that does not exist", () => {
+  const dashboard = read("app/(dashboard)/dashboard/page.tsx");
+  const roles = read("lib/user-role.ts");
+  const students = read("app/(dashboard)/students/page.tsx");
+  assert.ok(dashboard.includes("Tỷ lệ xếp loại học lực trong phạm vi đang xem"));
+  assert.ok(dashboard.includes("Các chỉ số là số liệu mô tả và có thể không đại diện cho cả phạm vi đang xem."));
+  assert.ok(roles.includes("Theo dõi kết quả đào tạo, tiến độ và cảnh báo học vụ trong dữ liệu hiện có"));
+  assert.ok(students.includes('"Hồ sơ Sinh viên";'));
+  assert.ok(students.includes("Tra cứu hồ sơ sinh viên toàn Khoa"));
+  assert.ok(students.includes("Tra cứu hồ sơ, lớp sinh viên và bảng điểm theo dữ liệu của Trường"));
+  assert.doesNotMatch(dashboard + roles, /toàn khoa|toàn trường/i);
+  assert.doesNotMatch(students, /cập nhật thông tin nhân thân|Quản trị Hồ sơ/);
+});
+
+test("each warning level filter says which cases it holds", () => {
+  const page = read("app/(dashboard)/reports/page.tsx");
+  assert.match(page, /HIGH_RISK_OR_VERIFY">Nguy cơ cao \(gồm cần xác minh\)<[\s\S]{0,80}HIGH_RISK">Nguy cơ cao đã xác định<[\s\S]{0,80}VERIFY_REQUIRED">Chỉ cần xác minh</);
+  assert.equal(page.match(/VERIFY_REQUIRED">Chỉ cần xác minh</g)?.length, 2);
+  assert.doesNotMatch(page, /Nguy cơ cao và cần xác minh|Cần xác minh \(Nguy cơ cao\)/);
+});

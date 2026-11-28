@@ -1373,10 +1373,10 @@ function ReportsContent() {
               aria-label="Mức cảnh báo"
             >
               <option value="">Tất cả mức cảnh báo</option>
-              <option value="HIGH_RISK">Nguy cơ cao</option>
-              <option value="HIGH_RISK_OR_VERIFY">Nguy cơ cao và cần xác minh</option>
+              <option value="HIGH_RISK_OR_VERIFY">Nguy cơ cao (gồm cần xác minh)</option>
+              <option value="HIGH_RISK">Nguy cơ cao đã xác định</option>
+              <option value="VERIFY_REQUIRED">Chỉ cần xác minh</option>
               <option value="MONITORING">Cần chú ý</option>
-              <option value="VERIFY_REQUIRED">Cần xác minh (Nguy cơ cao)</option>
               <option value="INSUFFICIENT_DATA">Chưa đủ dữ liệu</option>
             </select>}
             <select
@@ -1597,7 +1597,7 @@ function ReportsContent() {
               <option value="HIGH_RISK">Nguy cơ cao</option>
               <option value="MONITORING">Cần chú ý</option>
               <option value="NORMAL">Bình thường</option>
-              <option value="VERIFY_REQUIRED">Cần xác minh (Nguy cơ cao)</option>
+              <option value="VERIFY_REQUIRED">Chỉ cần xác minh</option>
             </select>
             {!hideClassContext && classOptions.length > 0 && (
               <select

@@ -6,6 +6,7 @@ import styles from "./ForecastDetail.module.css";
 import ElectiveAlternatives, { type ElectiveReplacementGroup } from "./ElectiveAlternatives";
 import { studyTimeline } from "@/lib/academic-timeline";
 import { rankText, type ExpectedRank } from "@/lib/graduation-rank-view";
+import { forecastHeadline } from "@/lib/graduation-headline";
 import { displayedCourseOutcome, courseFailureLabel } from "@/lib/student-academic-display";
 import { academicExplanation } from "@/lib/academic-explanation";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
@@ -157,6 +158,8 @@ const K44_ELECTIVE_GROUP_NAMES: Record<string, string> = {
   B2: "Kiến thức chuyên ngành",
   B3: "Kiến thức bổ trợ",
 };
+
+const HEADLINE_TONES = { action: "text-amber-800", ok: "text-emerald-800", pending: "text-sky-800" };
 
 type ActionItem = {
   id: string;
@@ -401,6 +404,8 @@ export default function ForecastDetail({
   ]);
 
   const actionCount = actionItems.length;
+  const headline = forecastHeadline({ actionCount, isOngoing: isOngoingStudent,
+    finalStatus: finalStatus || student?.finalStatus, remainingCredits: summary.remainingCredits });
   const [expandedElectiveId, setExpandedElectiveId] = useState<string | null>(null);
   const electiveDisclosureId = useId();
   const renderAdvice = (item: ActionItem) => (
@@ -683,17 +688,9 @@ export default function ForecastDetail({
               {isOngoingStudent ? "Rà soát yêu cầu CTĐT" : "Dự kiến kết quả xét tốt nghiệp"}
             </span>
             <span className="text-slate-300">•</span>
-            {actionCount > 0 ? (
-              <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
-
-                Có {actionCount} yêu cầu cần xử lý
-              </TextLabel>
-            ) : (
-              <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
-
-                {isOngoingStudent ? "Không có yêu cầu tồn đọng từ kỳ trước" : "Đạt yêu cầu chương trình"}
-              </TextLabel>
-            )}
+            <TextLabel className={`inline-flex items-center gap-1 text-xs font-semibold ${HEADLINE_TONES[headline.tone]}`}>
+              {headline.text}
+            </TextLabel>
           </div>
 
           <div className="text-xs text-slate-500 font-mono">

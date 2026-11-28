@@ -334,7 +334,7 @@ function DashboardContent() {
               <h2 className="text-sm font-bold text-amber-950">Bạn đang xem dữ liệu học kỳ hè (kỳ phụ)</h2>
               <p className="mt-0.5 text-xs leading-5 text-amber-800">
                 Có <strong>{summerContext.participantStudents}/{summerContext.scopedStudents} sinh viên</strong> trong phạm vi tham gia ({(Number(summerContext.coverage || 0) * 100).toFixed(1)}%).
-                Các chỉ số là số liệu mô tả và có thể không đại diện cho toàn khoa.
+                Các chỉ số là số liệu mô tả và có thể không đại diện cho cả phạm vi đang xem.
                 {summerContext.anchor && <> Cảnh báo và tốt nghiệp xét theo kỳ chính {summerContext.anchor.label}.</>}
               </p>
               {anchorButton(summerContext.anchor)}
@@ -452,7 +452,7 @@ function DashboardContent() {
               <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
                 Phân bổ Học lực
               </h3>
-              <p className="text-xs text-slate-500">Tỷ lệ xếp loại học lực toàn khoa</p>
+              <p className="text-xs text-slate-500">Tỷ lệ xếp loại học lực trong phạm vi đang xem</p>
             </div>
             <TextLabel className="text-xs font-semibold text-slate-600">
               {ACADEMIC_BANDS.length} mức

@@ -3,13 +3,13 @@ import test from "node:test";
 import { warningSequenceText, type StudentWarningSequenceView } from "../lib/warning-sequence";
 
 const view = (sequence: object | null, over: Partial<StudentWarningSequenceView> = {}): StudentWarningSequenceView => ({
-  sequence: sequence && { official: 0, provisional: 0, level: 0, status: "NONE", endTermOutcome: null, ...sequence } as StudentWarningSequenceView["sequence"],
+  sequence: sequence && { official: 0, provisional: 0, level: 0, status: "NONE", endTermOutcome: null, threshold: 2, ...sequence } as StudentWarningSequenceView["sequence"],
   lastIssuedTermLabel: "HK01 2025-2026", evaluatedTermLabel: "HK02 2025-2026", insufficientTermLabels: [], appealedTermLabels: [], ...over });
 
 test("decided and provisional warnings stay distinguishable", () => {
   const text = warningSequenceText(view({ official: 2, provisional: 1, level: 3, status: "DISMISSAL_RISK", endTermOutcome: "BREACHED" }));
   assert.equal(text.headline, "2 lần theo quyết định + 1 dự kiến");
-  assert.equal(text.badge, "Nguy cơ buộc thôi học (tính cả dự kiến)");
+  assert.equal(text.badge, "Thuộc diện buộc thôi học, cần xét");
   assert.ok(text.notes.includes("HK02 2025-2026: hệ thống tính chạm tiêu chí Điều 18. Dự kiến, chưa phải quyết định."));
 });
 
@@ -33,4 +33,15 @@ test("a provisional term after a gap is not added to the decided count", () => {
   const text = warningSequenceText(view({ official: 2, provisional: 1, level: 1, endTermOutcome: "BREACHED" }, { insufficientTermLabels: ["HK01 2025-2026"] }));
   assert.equal(text.headline, "2 lần theo quyết định; 1 dự kiến chưa cộng dồn");
   assert.ok(text.notes.includes("Còn kỳ chưa đủ căn cứ ở giữa nên dự kiến không cộng vào chuỗi."));
+});
+
+test("the badge says whether the School's decisions alone reach the line", () => {
+  const read = (sequence: object) => warningSequenceText(view({ status: "DISMISSAL_RISK", endTermOutcome: "BREACHED", ...sequence }));
+  const decided = read({ official: 2, level: 2, threshold: 2 });
+  assert.equal(decided.badge, "Thuộc diện buộc thôi học, cần xét");
+  assert.ok(decided.notes.includes("Mốc đang áp dụng: từ 2 học kỳ liên tiếp (TB 1270)."));
+  assert.equal(read({ official: 1, provisional: 1, level: 2, threshold: 2 }).badge, "Dự kiến thuộc diện buộc thôi học");
+  assert.ok(read({ official: 3, level: 3, threshold: 3 }).notes.includes("Mốc đang áp dụng: từ 3 học kỳ liên tiếp (QĐ 600)."));
+  const none = warningSequenceText(view({ endTermOutcome: "NOT_BREACHED", threshold: 2 }));
+  assert.ok(!none.notes.some(note => note.startsWith("Mốc đang áp dụng")));
 });

@@ -15,18 +15,21 @@ export type EarlyWarningSettings = {
   progressHighRiskFrom: number;
 };
 
+/** Conduct status of a score the School has approved; used when a policy names no other status. */
+export const SCHOOL_RECOGNIZED_CONDUCT_STATUS = "1";
+
 export const DEFAULT_EARLY_WARNING_SETTINGS: EarlyWarningSettings = {
   termGpaBelow: null, cumulativeGpaBelow: null, termGpaDrop: null, cumulativeGpaDrop: null,
   failedCreditRatioFrom: null, repeatedFailuresFrom: null, conductScoreBelow: null, conductScoreDrop: null,
-  recognizedConductStatusIds: [], debtMonitoringFrom: 13, debtHighRiskFrom: 19,
+  recognizedConductStatusIds: [SCHOOL_RECOGNIZED_CONDUCT_STATUS], debtMonitoringFrom: 13, debtHighRiskFrom: 19,
   progressMonitoringFrom: 4, progressHighRiskFrom: 12,
 };
 
 export function parseEarlyWarningSettings(value: unknown): EarlyWarningSettings {
-  if (value === undefined) return { ...DEFAULT_EARLY_WARNING_SETTINGS, recognizedConductStatusIds: [] };
+  if (value === undefined) return { ...DEFAULT_EARLY_WARNING_SETTINGS, recognizedConductStatusIds: [SCHOOL_RECOGNIZED_CONDUCT_STATUS] };
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Cấu hình theo dõi sớm không hợp lệ.");
   const input = value as Record<string, unknown>;
-  const result: EarlyWarningSettings = { ...DEFAULT_EARLY_WARNING_SETTINGS, recognizedConductStatusIds: [] };
+  const result: EarlyWarningSettings = { ...DEFAULT_EARLY_WARNING_SETTINGS };
   const ranges: Record<Exclude<keyof EarlyWarningSettings, "recognizedConductStatusIds">, [number, number, boolean?]> = {
     termGpaBelow: [0, 4], cumulativeGpaBelow: [0, 4], termGpaDrop: [0.01, 4], cumulativeGpaDrop: [0.01, 4],
     failedCreditRatioFrom: [0.01, 0.5], repeatedFailuresFrom: [2, 100, true],
@@ -47,10 +50,8 @@ export function parseEarlyWarningSettings(value: unknown): EarlyWarningSettings 
   if (!Array.isArray(statuses) || statuses.some(entry => typeof entry !== "string" || !entry.trim() || entry.length > 32)) {
     throw new Error("Mã trạng thái công nhận điểm rèn luyện không hợp lệ.");
   }
-  result.recognizedConductStatusIds = [...new Set(statuses.map(entry => (entry as string).trim()))];
-  if ((result.conductScoreBelow !== null || result.conductScoreDrop !== null) && !result.recognizedConductStatusIds.length) {
-    throw new Error("Cần cấu hình mã trạng thái đã công nhận trước khi bật theo dõi rèn luyện.");
-  }
+  const named = [...new Set(statuses.map(entry => (entry as string).trim()))];
+  result.recognizedConductStatusIds = named.length ? named : [SCHOOL_RECOGNIZED_CONDUCT_STATUS];
   if (result.debtMonitoringFrom >= result.debtHighRiskFrom || result.progressMonitoringFrom >= result.progressHighRiskFrom) {
     throw new Error("Ngưỡng nguy cơ cao phải lớn hơn ngưỡng cần chú ý.");
   }

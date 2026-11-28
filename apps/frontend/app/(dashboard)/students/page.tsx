@@ -51,13 +51,13 @@ export default function StudentsPage() {
     ? advisorPageTitle("Hồ sơ Sinh viên", user?.className)
     : isFacultyBoard
     ? "Hồ sơ Sinh viên Khoa"
-    : "Quản trị Hồ sơ Sinh viên";
+    : "Hồ sơ Sinh viên";
 
   const pageSubtitle = isClassAdvisor
     ? `Theo dõi thông tin và học vụ sinh viên lớp ${user?.className || "phụ trách"}`
     : isFacultyBoard
-    ? "Quản lý và tra cứu hồ sơ sinh viên toàn Khoa"
-    : "Quản lý hồ sơ, lớp sinh viên, tra cứu bảng điểm và cập nhật thông tin nhân thân";
+    ? "Tra cứu hồ sơ sinh viên toàn Khoa"
+    : "Tra cứu hồ sơ, lớp sinh viên và bảng điểm theo dữ liệu của Trường";
 
   const scopeBadgeText = isClassAdvisor
     ? null

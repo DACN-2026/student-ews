@@ -1,6 +1,6 @@
 import type { AcademicTermLinkInput } from "../academic-terms";
 import { compareAcademicTerms } from "../academic-terms";
-import { buildWarningSequence, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
+import { buildWarningSequence, dismissalThreshold, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
 import { classifyDecision, isRevokedDecision, normalizeDecisionText as normalized } from "../academic-decision-classifier.cjs";
 import type { Qd600RuleEvaluation } from "./academic-warning-qd600-rules";
 import type { StudentSourceQuality } from "./academic-source-quality";
@@ -218,6 +218,9 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
     result.excluded = exemption.effect === "LEFT_PROGRAM" || result.absenceEvidence !== "REGISTERED";
   }
   if (result.excluded) return result;
+  // The dismissal line is the current rule for full-time study; TB1270's appeal review stays on its own batch.
+  const sequenceLimit = normalized(source.studyType) === "chinh quy" ? dismissalThreshold(assessment) : 3;
+  const noticeReference = sequenceLimit === 2 ? "TB1270-DHDL-2024-2025-HKII" : null;
   const add = (ruleCode: Qd600RuleEvaluation["ruleCode"], explanation: string, observedValue: number | null, thresholdValue: number | null,
     triggered: boolean, dataStatus: Qd600RuleEvaluation["dataStatus"], reference: string | null = null) => {
     result.rules.push({ ruleCode, sourceType: "OPERATIONAL", evaluationStatus: dataStatus === "INSUFFICIENT" && !triggered ? "NOT_EVALUATED" : "EVALUATED",
@@ -230,21 +233,22 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
     add("EARLY_NO_REGISTRATION", result.absenceEvidence === "CONFIRMED_ZERO"
       ? "Bảng tổng hợp ghi nhận 0 tín chỉ và chưa có học phần đăng ký hoặc quyết định giải thích hợp lệ. Ưu tiên liên hệ sinh viên, xác minh lý do chính đáng và thủ tục nghỉ học; chưa tự ban hành cảnh báo học vụ."
       : "Chưa ghi nhận đăng ký học phần. Cần xác minh dữ liệu nguồn và lý do với sinh viên; thiếu bản ghi chưa chứng minh sinh viên không đăng ký.", 0, 1, true,
-      result.absenceEvidence === "CONFIRMED_ZERO" ? "COMPLETE" : "UNVERIFIED", applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
+      result.absenceEvidence === "CONFIRMED_ZERO" ? "COMPLETE" : "UNVERIFIED", noticeReference);
     const previous = termById.get(source.previousTermId || "");
     if (previous && !previous.beforeAdmission && source.previousRegisteredOfferings === 0 && !(source.previousRegisteredCredits! > 0)) {
       const previousAssessment = assessAcademicStanding({ ...source, assessmentTermId: previous.id, previousTermId: null,
         summaryPresent: source.previousSummaryPresent, registeredOfferings: source.previousRegisteredOfferings,
         summaryRegisteredCredits: source.previousRegisteredCredits });
-      if (!previousAssessment.excluded && !previousAssessment.exemption) add("EARLY_NO_REGISTRATION_CONSECUTIVE", "Hai kỳ chính liền nhau chưa ghi nhận đăng ký học phần và chưa có quyết định nghỉ hợp lệ cho từng kỳ. Ưu tiên xử lý nguy cơ gián đoạn học; cần xác minh trước khi đối chiếu diện buộc thôi học.", 2, 2, true,
-        result.absenceEvidence === "CONFIRMED_ZERO" && source.previousSummaryPresent && source.previousRegisteredCredits === 0 ? "COMPLETE" : "UNVERIFIED",
-        applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
+      const confirmed = result.absenceEvidence === "CONFIRMED_ZERO" && source.previousSummaryPresent && source.previousRegisteredCredits === 0;
+      if (!previousAssessment.excluded && !previousAssessment.exemption) add("EARLY_NO_REGISTRATION_CONSECUTIVE", confirmed && sequenceLimit === 2
+        ? "Hai kỳ chính liền nhau không đăng ký học phần và chưa có quyết định nghỉ hợp lệ: thuộc diện buộc thôi học theo TB 1270, cần xét."
+        : "Hai kỳ chính liền nhau chưa ghi nhận đăng ký học phần và chưa có quyết định nghỉ hợp lệ cho từng kỳ. Ưu tiên xử lý nguy cơ gián đoạn học; cần xác minh trước khi đối chiếu diện buộc thôi học.", 2, 2, true,
+        confirmed ? "COMPLETE" : "UNVERIFIED", noticeReference);
     }
   }
   const mainTerms = source.terms.filter(term => !term.isSummer && compareAcademicTerms(term, assessment) <= 0).sort(compareAcademicTerms);
   const warnedTerms = new Set(decisions.filter(item => item.effect === "ACADEMIC_WARNING" && !item.from.isSummer).map(item => item.from.id));
   result.officialWarningCount = warnedTerms.size;
-  const sequenceLimit = applicable ? 2 : 3;
   const reprieved = new Set(decisions.flatMap(item => item.effect === "REPRIEVE" && !item.from.isSummer ? [item.from.id] : item.period.reprieveTermIds)
     .filter(id => { const term = termById.get(id); return term && !term.isSummer && compareAcademicTerms(term, assessment) <= 0; }));
   const termSets = studentWarningTermSets(source.decisions, source.terms);
@@ -264,9 +268,15 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
     ? "; 1 dự kiến (hệ thống tính, chưa phải quyết định) chưa cộng dồn vì còn kỳ chưa đủ căn cứ ở giữa"
     : " + 1 dự kiến (hệ thống tính, chưa phải quyết định)";
   const counted = unknown && !sequence.official ? "chưa đủ căn cứ" : `${sequence.official} lần theo quyết định${provisionalText}`;
-  add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Chuỗi cảnh báo: ${counted}. ${applicable ? "TB1270 của đợt HKII 2024–2025 nêu từ 2 kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.`, unknown ? null : sequence.level, sequenceLimit, sequence.level >= 2, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : "QD600-DHDL-2021");
+  // Only the School's decisions may place a student in the group; a system result is said to be expected.
+  const decided = sequence.official >= sequenceLimit;
+  const standingText = sequence.level < sequenceLimit ? "" : decided ? " Thuộc diện buộc thôi học, cần xét."
+    : " Dự kiến thuộc diện buộc thôi học nếu tính cả kỳ chưa có quyết định.";
+  add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Chuỗi cảnh báo: ${counted}. ${sequenceLimit === 2 ? "TB 1270/TB-ĐHĐL (06/08/2025) nêu từ 2 học kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.${standingText}`, unknown ? null : sequence.level, sequenceLimit, sequence.level >= 2, "PARTIAL", noticeReference || "QD600-DHDL-2021");
   const afterReprieve = reprieved.has(source.previousTermId || "") && sequence.level >= sequenceLimit;
-  if (afterReprieve) add("ACADEMIC_REPRIEVE_FOLLOWUP", "Đã có quyết định cứu xét ở kỳ chính liền trước và tiếp tục đạt mốc cần rà soát diện buộc thôi học. Cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.", 1, 1, true, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
+  if (afterReprieve) add("ACADEMIC_REPRIEVE_FOLLOWUP", sequenceLimit === 2
+    ? `Đã được cứu xét kỳ chính liền trước và ${decided ? "" : "dự kiến "}tiếp tục thuộc diện buộc thôi học, cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.`
+    : "Đã có quyết định cứu xét ở kỳ chính liền trước và tiếp tục đạt mốc cần rà soát diện buộc thôi học. Cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.", 1, 1, true, "PARTIAL", noticeReference);
   if (applicable) {
     result.appealStatus = result.absenceEvidence === "CONFIRMED_ZERO" && !result.exemption ? "NO_REGISTRATION"
       : reprieved.has(source.previousTermId || "") && [...reprieved].some(id => mainTerms.findIndex(term => term.id === id) === mainTerms.length - 3)

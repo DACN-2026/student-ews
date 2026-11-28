@@ -26,7 +26,7 @@ export default function StudentTermSignalsCard({ studentId }: { studentId: strin
   // Students who left their class are not followed in the term in progress.
   if (view && !view.watched) return null;
   const title = view?.term ? `Tín hiệu trong kỳ ${view.term.label}` : "Tín hiệu trong kỳ";
-  const forecast = forecastLines(view?.forecast ?? null);
+  const forecast = forecastLines(view?.forecast ?? null, view?.signals);
 
   return (
     <section aria-label="Tín hiệu trong kỳ" className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 shadow-xs">

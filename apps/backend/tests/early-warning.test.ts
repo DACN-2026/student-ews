@@ -92,10 +92,19 @@ test("confirmed VT uses source IsPass for credits while GPA keeps the API aggreg
 });
 
 test("invalid and reversed monitoring settings cannot be applied", () => {
-  for (const settings of [{ termGpaDrop: 0 }, { failedCreditRatioFrom: 0.51 }, { repeatedFailuresFrom: 1 }, { debtMonitoringFrom: 20, debtHighRiskFrom: 19 }, { progressMonitoringFrom: 12, progressHighRiskFrom: 4 }, { conductScoreBelow: 50 }]) {
+  for (const settings of [{ termGpaDrop: 0 }, { failedCreditRatioFrom: 0.51 }, { repeatedFailuresFrom: 1 }, { debtMonitoringFrom: 20, debtHighRiskFrom: 19 }, { progressMonitoringFrom: 12, progressHighRiskFrom: 4 }]) {
     assert.throws(() => parseEarlyWarningSettings(settings));
   }
   assert.equal(parseEarlyWarningSettings({ conductScoreBelow: 50, recognizedConductStatusIds: ["recognized"] }).conductScoreBelow, 50);
+});
+
+test("recognised conduct is the School status unless a policy names others, and nothing turns on by itself", () => {
+  const stored = parseEarlyWarningSettings({ recognizedConductStatusIds: [] });
+  assert.deepEqual(stored.recognizedConductStatusIds, ["1"]);
+  assert.equal(stored.conductScoreBelow, null);
+  assert.equal(stored.conductScoreDrop, null);
+  assert.equal(parseEarlyWarningSettings({ conductScoreBelow: 50 }).conductScoreBelow, 50);
+  assert.deepEqual(parseEarlyWarningSettings({ recognizedConductStatusIds: ["recognized"] }).recognizedConductStatusIds, ["recognized"]);
 });
 
 test("GPA and failed-credit signals detect risk before a regulatory breach with exact boundaries", () => {

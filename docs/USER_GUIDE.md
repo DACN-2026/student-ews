@@ -33,7 +33,9 @@ Mức Bình thường / Cần chú ý / Nguy cơ cao là phân mức theo dõi n
 
 Sinh viên đang được theo dõi, thuộc khóa/CTĐT cấu hình nhưng thiếu bảng tổng hợp đúng chương trình trong kỳ xét được đưa vào **Nguy cơ cao – cần ưu tiên xác minh**, kể cả khi chưa ghi nhận đăng ký. Đây là ưu tiên liên hệ và xử lý hồ sơ, không gán GPA bằng 0 hoặc tự kết luận vi phạm học vụ. Nếu có quyết định nghỉ hợp lệ bao phủ kỳ đó hoặc đã thôi học/chuyển khỏi chương trình, hệ thống loại khỏi phân tích theo hiệu lực quyết định. Quyết định khác, nguyện vọng học chậm, quyết định hết hiệu lực hoặc kỳ trước thời điểm nhập học không được suy diễn thành không đăng ký trái quy định.
 
-TB1270 áp dụng riêng K45–K48 chính quy, HKII 2024–2025: theo dõi việc không đăng ký một kỳ, hai kỳ chính liên tiếp, lịch sử cảnh báo, cứu xét và hạn đào tạo. Mốc cảnh báo liên tiếp của đợt này là từ 2 kỳ; ngoài phạm vi đó đối chiếu QĐ600 Điều 18 khoản 2(a), quá 2 lần liên tiếp (từ 3). Mức nội bộ từ 2 kỳ ưu tiên hỗ trợ, không thay quyết định xử lý học vụ.
+Mốc buộc thôi học theo Thông báo 1270/TB-ĐHĐL (06/08/2025) được áp dụng từ học kỳ II 2024–2025 trở đi cho mọi khóa chính quy: cảnh báo học tập từ 2 học kỳ liên tiếp, hoặc 2 học kỳ chính liền nhau không đăng ký học phần. Kỳ xét sớm hơn và hình thức đào tạo khác đối chiếu QĐ600 Điều 18 khoản 2(a), quá 2 lần liên tiếp (từ 3). Hệ thống chỉ ghi **thuộc diện buộc thôi học, cần xét** khi riêng các quyết định của Trường đã đạt mốc; nếu phải tính cả kết quả chưa có quyết định thì ghi **dự kiến**. Hệ thống không tự ra quyết định buộc thôi học.
+
+Phần xét cứu xét của TB1270 vẫn chỉ dành cho đợt HKII 2024–2025, K45–K48 chính quy. Mức nội bộ từ 2 kỳ ưu tiên hỗ trợ, không thay quyết định xử lý học vụ.
 
 ## 3. Hồ sơ sinh viên
 

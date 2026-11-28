@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assessAcademicStanding, standingDecisionEffect, standingDecisionPeriod, resolveFirstMainSemester, type StandingSources, type StandingDecision } from "../lib/services/academic-standing-rules";
+import { buildStudentWarningSequence } from "../lib/services/student-warning-sequence";
 import { readStandingReview, isBeforeCohortAdmission, verifyAcademicStandingDecision, loadAcademicStandingSources } from "../lib/services/academic-standing";
 import { evaluateQd600Article18 } from "../lib/services/academic-warning-qd600-rules";
 import { createQd600PolicyDefinition } from "../lib/services/academic-warning-policy";
@@ -154,16 +155,17 @@ test("two absent terms are not inferred before admission and an approved precedi
   assert.equal(isBeforeCohortAdmission("2025-2026", "Khóa 49 (2025-2029)"), false);
 });
 
-test("TB1270 thresholds apply only to its stated cohort, study type and assessment term", () => {
+test("dismissal follows TB1270 from HK2 2024-2025 while its appeal review stays on that batch", () => {
   const warnings = [decision("Cảnh báo học tập", { id: "prior", termId: "2024-2025:1" }), decision("Cảnh báo học tập"), decision("Cảnh báo học tập", { id: "duplicate" })];
-  const assessed = assessAcademicStanding(source({ summaryPresent: true, registeredOfferings: 1, decisions: warnings }));
-  assert.equal(assessed.notice1270Applicable, true);
-  assert.equal(assessed.consecutiveOfficialWarnings, 2);
-  assert.equal(assessed.rules.find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")?.thresholdValue, 2);
-  for (const outside of [{ cohortCode: "K49" }, { studyType: "Vừa làm vừa học" }, { assessmentTermId: "2025-2026:2" }]) {
-    const other = assessAcademicStanding(source({ registeredOfferings: 1, decisions: warnings, ...outside }));
-    assert.equal(other.notice1270Applicable, false);
-    assert.equal(other.rules.find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")?.thresholdValue, 3);
+  assert.equal(assessAcademicStanding(source({ summaryPresent: true, registeredOfferings: 1, decisions: warnings })).consecutiveOfficialWarnings, 2);
+  for (const [over, threshold, batch] of [
+    [{}, 2, true], [{ cohortCode: "K49" }, 2, false], [{ assessmentTermId: "2025-2026:2" }, 2, false],
+    [{ studyType: "Vừa làm vừa học" }, 3, false], [{ assessmentTermId: "2024-2025:1" }, 3, false],
+  ] as const) {
+    const assessed = assessAcademicStanding(source({ summaryPresent: true, registeredOfferings: 1, decisions: warnings, ...over }));
+    assert.equal(assessed.rules.find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")?.thresholdValue, threshold);
+    assert.equal(assessed.notice1270Applicable, batch);
+    assert.equal(assessed.rules.some(rule => rule.ruleCode === "ACADEMIC_APPEAL_ELIGIBILITY_REVIEW"), batch);
   }
   assert.equal(assessAcademicStanding(source({ decisions: [decision("Buộc thôi học")] })).consecutiveOfficialWarnings, 0);
 });
@@ -215,7 +217,7 @@ const streakRule = (current?: { outcome: "BREACHED" | "NOT_BREACHED" | "UNRESOLV
   assessAcademicStanding(streakSource(), current).rules.find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")!;
 
 test("a run on an unissued term adds one provisional warning to the official streak", () => {
-  assert.deepEqual([streakRule({ outcome: "BREACHED" }).observedValue, streakRule({ outcome: "BREACHED" }).thresholdValue], [3, 3]);
+  assert.deepEqual([streakRule({ outcome: "BREACHED" }).observedValue, streakRule({ outcome: "BREACHED" }).thresholdValue], [3, 2]);
   assert.match(streakRule({ outcome: "BREACHED" }).explanation, /2 lần theo quyết định \+ 1 dự kiến/);
   assert.equal(streakRule({ outcome: "NOT_BREACHED" }).isThresholdBreached, false);
   assert.equal(assessAcademicStanding(streakSource(), { outcome: "NOT_BREACHED" }).consecutiveOfficialWarnings, 2);
@@ -274,4 +276,41 @@ test("a provisional term after a gap is not worded as part of the streak", () =>
   assert.equal(rule.observedValue, 1);
   assert.doesNotMatch(rule.explanation, /\+ 1 dự kiến/);
   assert.match(rule.explanation, /2 lần theo quyết định; 1 dự kiến \(hệ thống tính, chưa phải quyết định\) chưa cộng dồn vì còn kỳ chưa đủ căn cứ ở giữa/);
+});
+
+test("a decided streak and a provisional one are worded differently", () => {
+  assert.match(streakRule().explanation, /Thuộc diện buộc thôi học, cần xét\./);
+  const once = { ...streakSource(), issuedWarningTermIds: ["2025-2026:1"],
+    decisions: [decision("Cảnh báo học tập", { id: "b", termId: "2025-2026:1" })] };
+  const text = assessAcademicStanding(once, { outcome: "BREACHED" }).rules
+    .find(rule => rule.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")!.explanation;
+  assert.match(text, /Dự kiến thuộc diện buộc thôi học nếu tính cả kỳ chưa có quyết định\./);
+  assert.doesNotMatch(text, /Thuộc diện buộc thôi học, cần xét/);
+});
+
+test("a reprieved student reaching the line only provisionally is not described as already in the group", () => {
+  const reprieve = decision("Cứu xét học vụ", { id: "r", termId: "2025-2026:1", fullText: "Cứu xét học vụ HK I, NH 2025-2026" });
+  const followUp = (s: StandingSources, current?: { outcome: "BREACHED" }) => assessAcademicStanding(s, current).rules
+    .find(rule => rule.ruleCode === "ACADEMIC_REPRIEVE_FOLLOWUP")!;
+  const decided = followUp({ ...streakSource(), decisions: [...streakSource().decisions, reprieve] });
+  assert.match(decided.explanation, /và tiếp tục thuộc diện buộc thôi học/);
+  assert.equal(decided.regulatorySource, "TB1270-DHDL-2024-2025-HKII");
+  const once = { ...streakSource(), issuedWarningTermIds: ["2025-2026:1"],
+    decisions: [decision("Cảnh báo học tập", { id: "b", termId: "2025-2026:1" }), reprieve] };
+  assert.match(followUp(once, { outcome: "BREACHED" }).explanation, /và dự kiến tiếp tục thuộc diện buộc thôi học/);
+});
+
+test("two terms without registration are in the dismissal group only when both zeros are confirmed", () => {
+  const twice = (over: object) => assessAcademicStanding(source({ summaryPresent: true, summaryRegisteredCredits: 0,
+    previousSummaryPresent: true, previousRegisteredOfferings: 0, previousRegisteredCredits: 0, ...over })).rules
+    .find(rule => rule.ruleCode === "EARLY_NO_REGISTRATION_CONSECUTIVE")!.explanation;
+  assert.match(twice({}), /thuộc diện buộc thôi học theo TB 1270, cần xét/);
+  assert.doesNotMatch(twice({ previousSummaryPresent: false }), /thuộc diện/);
+  assert.doesNotMatch(twice({ studyType: "Vừa làm vừa học" }), /thuộc diện/);
+});
+
+test("the profile chain uses the same line as the assessment", () => {
+  const view = buildStudentWarningSequence({ terms, closedTermId: "2025-2026:1", systemResult: null,
+    issuedTermIds: new Set(["2024-2025:2", "2025-2026:1"]), studentDecisions: streakSource().decisions });
+  assert.deepEqual([view.sequence?.threshold, view.sequence?.status], [2, "DISMISSAL_RISK"]);
 });

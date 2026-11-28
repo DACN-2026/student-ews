@@ -26,7 +26,7 @@ export function dashboardHeading(user: RoleOwner) {
   };
   if (user?.role === "SYSTEM_ADMIN") return {
     title: "Dashboard Quản trị Hệ thống",
-    subtitle: "Theo dõi toàn diện kết quả đào tạo, tiến độ và cảnh báo học vụ toàn trường",
+    subtitle: "Theo dõi kết quả đào tạo, tiến độ và cảnh báo học vụ trong dữ liệu hiện có",
   };
   return {
     title: user?.role === "STUDENT_AFFAIRS_ASSISTANT" ? "Dashboard Công tác sinh viên" : "Dashboard",

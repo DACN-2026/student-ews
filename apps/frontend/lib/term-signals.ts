@@ -64,12 +64,14 @@ export function signalFreshness(dataUpdatedAt: string | null) {
 }
 
 /** What further failed credits would cross each Article 18 line. Not a conclusion. */
-export function forecastLines(forecast: TermForecast | null) {
+export function forecastLines(forecast: TermForecast | null, signals: TermSignal[] = []) {
   if (!forecast) return [];
   const lines: string[] = [];
   if (forecast.failHalfFrom !== null) {
     lines.push(`Không đạt từ ${forecast.failHalfFrom} tín chỉ trong kỳ này thì quá 50% khối lượng đăng ký (${forecast.registeredCredits} tín chỉ).`);
   }
-  if (forecast.debtOver24From !== null) lines.push(`Không đạt thêm ${forecast.debtOver24From} tín chỉ thì nợ trên 24 tín chỉ.`);
+  // The debt signal states the same distance to 24 credits.
+  const debtSaid = signals.some(signal => signal.code === "DEBT_NEAR_LIMIT");
+  if (forecast.debtOver24From !== null && !debtSaid) lines.push(`Không đạt thêm ${forecast.debtOver24From} tín chỉ thì nợ trên 24 tín chỉ.`);
   return lines;
 }

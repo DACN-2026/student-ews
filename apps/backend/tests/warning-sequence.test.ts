@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildWarningSequence, type WarningSequenceInput } from "../lib/academic-timeline/warning-sequence";
+import { buildWarningSequence, dismissalThreshold, type WarningSequenceInput } from "../lib/academic-timeline/warning-sequence";
 
 const ids = ["23:1", "23:2", "24:1", "24:2", "25:1", "25:2"];
 const terms = [...ids.map(id => { const [y, order] = id.split(":"); return { id, label: id, academicYearId: y, academicYearCode: `20${y}-20${Number(y) + 1}`, termOrder: Number(order), isSummer: false }; }),
@@ -43,4 +43,10 @@ test("with nothing issued only the end term is judged", () => {
   const first = run({ officialTermIds: set(), issuedTermIds: set(), endTermOutcome: "BREACHED" });
   assert.deepEqual([first.official, first.provisional, first.level, first.lastIssuedTermId], [0, 1, 1, null]);
   assert.deepEqual(first.insufficientTermIds, []);
+});
+
+test("the dismissal line follows TB1270 from HK2 2024-2025", () => {
+  const line = (academicYearCode: string, termOrder: number) => dismissalThreshold({ academicYearCode, termOrder });
+  assert.deepEqual([line("2023-2024", 2), line("2024-2025", 1), line("2024-2025", 2), line("2025-2026", 1)], [3, 3, 2, 2]);
+  assert.equal(run({ endTermId: "25:1", threshold: 2 }).threshold, 2);
 });

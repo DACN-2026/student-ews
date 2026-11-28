@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { compareAcademicTerms } from "../academic-terms";
-import { buildWarningSequence, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
+import { buildWarningSequence, dismissalThreshold, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
 import { studentWarningTermSets, type StandingDecision, type StandingTerm } from "./academic-standing-rules";
 import { standingDecisionRecords, WARNING_DECISION_WHERE } from "./academic-standing";
 import { regulatoryAssessment } from "./warning-regulatory-assessment";
@@ -36,7 +36,7 @@ export function buildStudentWarningSequence(input: {
   const end = sequenceEndTerm(input.terms, issued, input.closedTermId);
   if (!end) return { sequence: null, lastIssuedTermLabel: null, evaluatedTermLabel: null, insufficientTermLabels: [], appealedTermLabels: [], systemResult: null };
   const sequence = buildWarningSequence({ terms: input.terms, endTermId: end.id, officialTermIds: sets.official, issuedTermIds: issued,
-    leaveTermIds: sets.leave, appealedTermIds: sets.appealed, endTermOutcome: input.systemResult?.outcome, threshold: 3 });
+    leaveTermIds: sets.leave, appealedTermIds: sets.appealed, endTermOutcome: input.systemResult?.outcome, threshold: dismissalThreshold(end) });
   const main = input.terms.filter(term => !term.isSummer && compareAcademicTerms(term, end) <= 0).sort(compareAcademicTerms);
   const label = (id: string | null) => main.find(term => term.id === id)?.label ?? null;
   const from = main.findIndex(term => term.id === (sequence.terms[0]?.termId ?? end.id));

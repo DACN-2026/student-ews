@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { AlertCircle, CheckCircle2, ChevronDown, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { LoadingIndicator } from "@/components/ui/LoadingState";
+import { standingEvidenceNote } from "@/lib/warning-standing-note";
 
 type EvidenceCheck = { key: string; label: string; status: "MATCHED" | "CHANGED" | "UNAVAILABLE"; recorded: number | null; current: number | null };
 type Course = { isPass?: boolean | null; courseCode: string; courseName: string; credits: number; semesterNo?: number | null; status?: string; letter?: string | null; requirementType?: string; score10?: number | null; score4?: number | null; attemptCount?: number; passedAcademicYear?: string | null; passedTermCode?: string | null };
@@ -190,10 +191,10 @@ export function WarningCreditOverview({ debtReasons, progressReasons, onOpenGrad
 
 export function WarningReasonEvidence({ ruleCode }: { ruleCode: string }) {
   const { data, error } = useContext(VerificationContext);
-  if (ruleCode.includes("NO_REGISTRATION") || ruleCode === "EARLY_MISSING_TERM_DATA" || ruleCode.startsWith("ACADEMIC_")) {
+  if (standingEvidenceNote(ruleCode, false)) {
     if (!data) return error ? <p className="text-xs text-slate-500">Chưa tải được nguồn đối chiếu hồ sơ học vụ.</p> : <LoadingIndicator label="Đang đối chiếu hồ sơ học vụ…" />;
     const check = data.checks.find(item => item.key === "standing");
-    return <div className="space-y-1 border-t border-slate-100 pt-2"><CheckStatus check={check} /><p className="text-xs leading-5 text-slate-500">{check?.status === "CHANGED" ? "Thông tin đăng ký, kết quả học tập hoặc quyết định của kỳ xét đã thay đổi. Kiểm tra thay đổi rồi thực hiện đánh giá lại cảnh báo." : "Kiểm tra thông tin đăng ký và quyết định có hiệu lực trong kỳ xét. Số liệu trùng khớp chưa xác nhận lý do sinh viên không đăng ký; CVHT cần liên hệ sinh viên để làm rõ."}</p></div>;
+    return <div className="space-y-1 border-t border-slate-100 pt-2"><CheckStatus check={check} /><p className="text-xs leading-5 text-slate-500">{standingEvidenceNote(ruleCode, check?.status === "CHANGED")}</p></div>;
   }
   const kind = ruleCode.includes("ACCUMULATED_DEBT") ? "debt" : ruleCode.includes("PROGRESS") ? "progress" : ruleCode.includes("FAILED_CREDIT_RATIO") ? "failedRatio" : ruleCode.includes("CUMULATIVE_GPA") ? "cumulativeGpa" : ruleCode.includes("TERM_GPA") ? "termGpa" : null;
   if (!kind) return null;

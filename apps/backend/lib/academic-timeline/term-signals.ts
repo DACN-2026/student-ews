@@ -96,6 +96,13 @@ export type TermSignalInput = {
   debtWatchFrom: number;
 };
 
+/** What the streak means at its line: only decisions place a student in the group. */
+function dismissalText(sequence: WarningSequence) {
+  const basis = sequence.threshold === 2 ? "TB 1270" : "QĐ 600";
+  return sequence.official >= sequence.threshold
+    ? `thuộc diện buộc thôi học (${basis}), cần xét` : `dự kiến thuộc diện buộc thôi học (${basis})`;
+}
+
 function chainText(sequence: WarningSequence) {
   const official = sequence.official ? `${sequence.official} lần theo quyết định` : "";
   const provisional = sequence.provisional ? "1 dự kiến" : "";
@@ -112,7 +119,7 @@ export function buildTermSignals(input: TermSignalInput): TermSignal[] {
   // Support for a suspended student is frozen: only the leave itself is followed.
   if (!input.suspended) {
     const { sequence, conductStreak, debt } = input;
-    if (sequence?.status === "DISMISSAL_RISK") found.set("CHAIN_DISMISSAL", `${chainText(sequence)} — nguy cơ buộc thôi học`);
+    if (sequence?.status === "DISMISSAL_RISK") found.set("CHAIN_DISMISSAL", `${chainText(sequence)} — ${dismissalText(sequence)}`);
     if (sequence?.status === "ATTENTION") found.set("CHAIN_ATTENTION", chainText(sequence));
     if (conductStreak.length) found.set("CONDUCT_WEAK", `Rèn luyện yếu, kém ${conductStreak.length} học kỳ liền: ${
       conductStreak.map(item => `${item.label} (${item.score})`).join(", ")}`);
@@ -144,7 +151,7 @@ function addRegistrationSignals(input: TermSignalInput, found: Map<SignalCode, s
   if (!input.registrationsOpen) return;
   if (!input.isSummer && !courses.size) {
     if (input.previousMainTermLabel && !input.previousCourseCount && !input.previousTermExcused) {
-      found.set("NO_REGISTRATION_TWO_TERMS", `Chưa ghi nhận đăng ký hai học kỳ chính liền: ${input.previousMainTermLabel}, ${input.termLabel}`);
+      found.set("NO_REGISTRATION_TWO_TERMS", `Chưa ghi nhận đăng ký hai học kỳ chính liền: ${input.previousMainTermLabel}, ${input.termLabel} — cần xác minh, có thể thuộc diện buộc thôi học (TB 1270)`);
     } else found.set("NO_REGISTRATION", `Chưa ghi nhận đăng ký học phần ở ${input.termLabel}`);
   }
   const owed = input.debt?.unregistered ?? [];

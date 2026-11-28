@@ -1265,3 +1265,26 @@ test("the summary names classes without an advisor to those who can appoint one"
     assert.equal("classesWithoutAdvisor" in await InterventionCasesService.summary(advisor), false);
   } finally { students(); cleanup(); }
 });
+
+test("history keeps the student's name when the saved warning result is gone, without widening anyone's scope", async () => {
+  const state = createMemoryState();
+  const restore = installMemoryDatabase(state);
+  try {
+    addRun(state, "lost", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("lost");
+    Object.assign(state.cases[0], { status: "RESOLVED", resolvedAt: new Date("2026-09-30") });
+    state.results.length = 0;
+    state.assignments.push({ userId: IDS.advisor, classId: IDS.classA, status: "active", revokedAt: null });
+    const lookup = mockMethod(prisma.student, "findMany", async ({ select }: any) => select?.sFullName
+      ? [{ id: IDS.studentA, sStudentId: "SV-1", sFullName: "Student 1", sClassStudentId: "CLASS-A" }] : []);
+    try {
+      const filters = { page: 1, pageSize: 20, view: "history" as const };
+      const [row] = (await InterventionCasesService.list(filters, adminActor)).items;
+      assert.deepEqual([row.student.studentCode, row.student.fullName, row.student.classCode], ["SV-1", "Student 1", "CLASS-A"]);
+      assert.equal((await InterventionCasesService.list({ ...filters, search: "student 1" }, adminActor)).total, 1);
+      const advisor: Actor = { userId: IDS.advisor, username: "advisor", fullName: "Advisor",
+        grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" }] };
+      assert.equal((await InterventionCasesService.list(filters, advisor)).total, 0);
+    } finally { lookup(); }
+  } finally { restore(); }
+});

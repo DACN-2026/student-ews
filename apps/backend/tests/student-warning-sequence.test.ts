@@ -18,6 +18,7 @@ test("profile view combines decisions with the latest system result", () => {
   const view = buildStudentWarningSequence({ terms, studentDecisions: decisions, issuedTermIds, closedTermId: "2025-2026:2",
     systemResult: { runId: "r", completedAt: null, outcome: "BREACHED" } });
   assert.deepEqual([view.sequence?.official, view.sequence?.provisional, view.sequence?.level], [2, 1, 3]);
+  assert.equal(view.sequence?.threshold, 2);
   assert.equal(view.lastIssuedTermLabel, "2025-2026:1");
   assert.equal(view.evaluatedTermLabel, "2025-2026:2");
   assert.deepEqual(view.systemResult, { runId: "r", completedAt: null });
