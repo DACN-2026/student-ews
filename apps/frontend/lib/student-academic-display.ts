@@ -19,10 +19,19 @@ export function displayedCourseOutcome(grade: DisplayGrade): "passed" | "failed"
   return "unknown";
 }
 
+const RESULT_LABELS = { passed: "Đạt", failed: "Không đạt", pending: "Chờ điểm", unknown: "Chưa rõ kết quả" };
+
+/** VT says the student missed the exam; the outcome beside it is the one the School recorded. */
+export function courseResultLabel(outcome: keyof typeof RESULT_LABELS, mark: string | null) {
+  if (mark?.trim().toUpperCase() !== "VT") return RESULT_LABELS[outcome];
+  return outcome === "failed" ? "Vắng thi — Trường ghi không đạt"
+    : outcome === "passed" ? "Vắng thi — Trường ghi đạt" : "Vắng thi — chưa rõ kết quả";
+}
+
 export function courseFailureLabel(grade?: DisplayGrade | null) {
   const marker = (grade?.specialCode || grade?.letterCode || grade?.letterGrade || "").trim().toUpperCase();
-  return marker === "VT" ? "Vắng thi (VT) — chưa đạt"
-    : marker === "F" ? "Chưa đạt (F)" : "Chưa đạt";
+  if (grade && marker === "VT") return courseResultLabel(displayedCourseOutcome(grade), marker);
+  return marker === "F" ? "Chưa đạt (F)" : "Chưa đạt";
 }
 
 export function completionCoursePresentation(course: { passed: boolean; pendingResult: boolean; requirementType: string; isRegistrationRequired: boolean }, isDue: boolean, needsReview = false) {
@@ -34,7 +43,7 @@ export function completionCoursePresentation(course: { passed: boolean; pendingR
   return { tone: "required", label: "Chưa hoàn thành yêu cầu" };
 }
 
-export function latestTermWithGpa<T extends { gpa4?: number | null; gpa10?: number | null; programCode?: string | null }>(terms: T[], programCode?: string | null): T | undefined {
-  // The API supplies chronological order; never call an ungraded term a result.
-  return terms.filter(term => (!programCode || term.programCode === programCode) && (term.gpa4 != null || term.gpa10 != null)).at(-1);
+export function latestTermWithGpa<T extends { gpa4?: number | null; gpa10?: number | null; programCode?: string | null; isSummer?: boolean }>(terms: T[], programCode?: string | null): T | undefined {
+  // The API supplies chronological order; never call an ungraded term a result, nor a summer the latest term.
+  return terms.filter(term => !term.isSummer && (!programCode || term.programCode === programCode) && (term.gpa4 != null || term.gpa10 != null)).at(-1);
 }

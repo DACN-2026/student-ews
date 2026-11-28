@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
 import { buildAcademicTermLinks } from "@/lib/academic-terms";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
-import { classesAdmittedAfter, graduationForecastCounts, summerScope, termAnchor, warningStudentsMetric } from "./dashboard-period";
+import { classesAdmittedAfter, graduationForecastCounts, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "./dashboard-period";
 
 interface DashboardFilters {
   academicYear?: string;
@@ -269,9 +269,7 @@ export class DashboardService {
       });
       if (selectedTerm && !selectedYear) selectedYear = await prisma.academicYear.findFirst({ where: { id: selectedTerm.academicYearId, deletedAt: null } });
     }
-    const progressAssessment = selectedTerm && selectedYear && !selectedTerm.isCurrent
-      ? { academicYear: selectedYear.sYearCode, termCode: selectedTerm.sTermCode, termOrder: selectedTerm.sTermOrder, boundary: "END_OF_TERM" as const }
-      : undefined;
+    const progressAssessment = selectedTerm && selectedYear ? progressAssessmentFor(selectedTerm, selectedYear.sYearCode) : undefined;
     const progressStudentWhere: Prisma.StudentWhereInput = { AND: [
       monitoredStudentWhere(progressAssessment ? { yearCode: progressAssessment.academicYear, termOrder: progressAssessment.termOrder } : undefined),
       studentScope,

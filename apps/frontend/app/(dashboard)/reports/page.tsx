@@ -3,7 +3,7 @@
 import TableAction from "@/components/ui/TableAction";
 import { ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, hasApiData, peekApiData, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
 import { percentLabel } from "@/lib/percent";
@@ -26,6 +26,10 @@ const WarningAssessmentListModal = dynamic(() => import("@/components/warnings/W
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import type { WarningHistoryEvent } from "@/lib/warning-history";
+import TermSelect from "@/components/TermSelect";
+import { useTermChoice } from "@/lib/use-term-choice";
+import { formatTermParam, termTitle } from "@/lib/term-choice";
+import { warningPeriodView, warningsExportable } from "@/lib/assessment-period-view";
 import { INTERVENTION_STATUS_LABELS, type WarningBusinessStatus } from "@/lib/intervention-workflow";
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -382,6 +386,14 @@ function WarningTrendTooltip({ active, payload, label }: TrendTooltipProps) {
 // ────────────────────────────────────────────────────────────────────────────
 
 export default function ReportsPage() {
+  return (
+    <Suspense fallback={<LoadingState variant="page" label="Đang tải báo cáo cảnh báo học tập…" />}>
+      <ReportsContent />
+    </Suspense>
+  );
+}
+
+function ReportsContent() {
   const router = useRouter();
   const { user, can, status: authStatus } = useAuthStore();
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
@@ -395,7 +407,10 @@ export default function ReportsPage() {
   const [overviewLoading, setOverviewLoading] = useState(() => !hasApiData("/api/v1/reports/academic-warnings?pageSize=20"));
   const [report, setReport] = useState<WarningReport | null>(() => peekApiData("/api/v1/reports/academic-warnings?pageSize=20", true));
   const [loadError, setLoadError] = useState("");
-  const [selectedTermId, setSelectedTermId] = useState("");
+  const term = useTermChoice();
+  const selectedTermId = term.selected?.id ?? "";
+  const summerSelected = Boolean(term.selected?.isSummer);
+  const termReady = term.ready;
   // The term choice the report on screen was loaded for.
   const [reportSelection, setReportSelection] = useState("");
   const summaryTermRef = useRef(report?.latestPeriod?.academicTermId || "");
@@ -599,9 +614,10 @@ export default function ReportsPage() {
   }, []);
 
   // ─── EFFECTS ─────────────────────────────────────────────────────────────
+  // Summer is never assessed, so there is no report to ask for.
   useEffect(() => {
-    if (authReady) queueMicrotask(() => void loadOverview());
-  }, [loadOverview, authReady]);
+    if (authReady && termReady && !summerSelected) queueMicrotask(() => void loadOverview());
+  }, [loadOverview, authReady, termReady, summerSelected]);
 
   useEffect(() => {
     if (activeTab === "queue" && authReady) queueMicrotask(() => void loadQueue(queuePage, queueFilters));
@@ -779,6 +795,10 @@ export default function ReportsPage() {
 
   const drawerCase = drawerDetail?.case;
   const otherTermShown = Boolean(loadError && report && reportSelection !== selectedTermId);
+  // Figures loaded for another choice are not this term's, so they stay hidden until its report arrives.
+  const awaitingTerm = !termReady || (!loadError && reportSelection !== selectedTermId);
+  const periodView = warningPeriodView(term.selected, awaitingTerm || otherTermShown ? null : report?.counts.evaluated ?? null);
+  const summerAnchor = periodView.kind === "SUMMER" ? periodView.anchor : null;
   const totalStudents = report?.counts.students ?? 0;
   const evaluatedStudents = report?.counts.evaluated ?? 0;
   const highRiskCount = report?.counts.high ?? 0;
@@ -828,7 +848,7 @@ export default function ReportsPage() {
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)]" />
             <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
-              {report?.latestPeriod && !otherTermShown ? `Kỳ đánh giá: ${report.latestPeriod.label}` : "Hệ thống cảnh báo sớm"}
+              {!summerSelected && !awaitingTerm && report?.latestPeriod && !otherTermShown ? `Kỳ đánh giá: ${report.latestPeriod.label}` : "Hệ thống cảnh báo sớm"}
             </span>
             {scopeBadgeText && (
               <>
@@ -851,9 +871,47 @@ export default function ReportsPage() {
       ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          {overviewLoading && report && <LoadingIndicator label="Đang cập nhật báo cáo…" />}
+          {/* Term selection and Export controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TermSelect id="report-term" label="Kỳ thống kê" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry} />
+            {warningsExportable(periodView) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(exporting) || awaitingTerm || !report}
+                  onClick={() => void handleExport("xlsx")}
+                  className="px-3.5 py-2 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 active:scale-[0.98] transition bg-white disabled:opacity-50 cursor-pointer shadow-2xs"
+                >
+                  {exporting === "xlsx" ? "Đang tạo..." : "Xuất Excel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(exporting) || awaitingTerm || !report}
+                  onClick={() => void handleExport("pdf")}
+                  className="px-3.5 py-2 bg-[var(--color-primary)] text-white text-xs font-semibold rounded-xl hover:opacity-90 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer shadow-2xs"
+                >
+                  {exporting === "pdf" ? "Đang tạo..." : "Xuất PDF"}
+                </button>
+              </div>
+            )}
+          </div>
+          {exportError && warningsExportable(periodView) && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {exportError}
+            </div>
+          )}
+          {summerSelected ? (
+            <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-700 shadow-xs">
+              <p>Học kỳ hè không xét cảnh báo.{summerAnchor ? ` Xét theo kỳ chính ${termTitle(summerAnchor)}.` : ""}</p>
+              {summerAnchor && (
+                <button type="button" onClick={() => term.select(formatTermParam(summerAnchor))} className="mt-3 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer">Xem {termTitle(summerAnchor)}</button>
+              )}
+            </div>
+          ) : !termReady && term.state === "failed" ? null : (
+            <>
+          {overviewLoading && report && !awaitingTerm && <LoadingIndicator label="Đang cập nhật báo cáo…" />}
           {loadError && report && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{otherTermShown ? "Chưa tải được kỳ đã chọn. " : ""}{loadError}<button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
-          {overviewLoading && !report ? (
+          {awaitingTerm || (overviewLoading && !report) ? (
             <LoadingState variant="page" label="Đang tải báo cáo cảnh báo học tập…" />
           ) : !report ? (
             <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
@@ -893,50 +951,23 @@ export default function ReportsPage() {
                 )}
               </div>
 
-              {/* Term selection and Export controls */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="sr-only" htmlFor="report-term">Kỳ thống kê</label>
-                  <select
-                    id="report-term"
-                    value={selectedTermId}
-                    onChange={(e) => setSelectedTermId(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                  >
-                    <option value="">Kết quả gần nhất</option>
-                    {(report.filterOptions?.terms || []).map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={Boolean(exporting)}
-                    onClick={() => void handleExport("xlsx")}
-                    className="px-3.5 py-2 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 active:scale-[0.98] transition bg-white disabled:opacity-50 cursor-pointer shadow-2xs"
-                  >
-                    {exporting === "xlsx" ? "Đang tạo..." : "Xuất Excel"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={Boolean(exporting)}
-                    onClick={() => void handleExport("pdf")}
-                    className="px-3.5 py-2 bg-[var(--color-primary)] text-white text-xs font-semibold rounded-xl hover:opacity-90 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer shadow-2xs"
-                  >
-                    {exporting === "pdf" ? "Đang tạo..." : "Xuất PDF"}
-                  </button>
-                </div>
-              </div>
-              {exportError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
-                  {exportError}
-                </div>
-              )}
-
               {!otherTermShown && (
                 <>
-                  {!report.hasCompletedOfficialRun && !(isClassAdvisor && !user?.className) && (
+                  {periodView.kind === "UNEVALUATED" && (
+                    <section aria-label="Tổng hợp kết quả đánh giá" className="space-y-3">
+                      <p role="status" className="text-xs text-slate-600"><strong className="text-slate-900">{report.latestPeriod?.label}</strong> chưa có kết quả đánh giá cảnh báo.</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        {["Chưa ghi nhận nguy cơ", "Cần chú ý", "Nguy cơ cao"].map(label => (
+                          <div key={label} className="p-4 bg-white border border-slate-200 rounded-2xl shadow-xs">
+                            <div className="mb-1.5 text-xs font-semibold text-slate-700 tracking-wide">{label}</div>
+                            <div className="text-lg font-bold text-slate-500">{periodView.message}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {periodView.kind !== "UNEVALUATED" && !report.hasCompletedOfficialRun && !(isClassAdvisor && !user?.className) && (
                     <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-xs">
                       <div className="flex items-start gap-3">
                         <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600" aria-hidden="true">
@@ -953,7 +984,7 @@ export default function ReportsPage() {
                   )}
 
                   {/* B. EVALUATION SUMMARY */}
-                  {report.hasCompletedOfficialRun && (
+                  {periodView.kind !== "UNEVALUATED" && report.hasCompletedOfficialRun && (
                     <section aria-label="Tổng hợp kết quả đánh giá" className="space-y-3">
                       <div className="flex items-baseline justify-between gap-3">
                         <div className="text-xs text-slate-500 font-medium">
@@ -1103,7 +1134,7 @@ export default function ReportsPage() {
                   )}
 
                   {/* E. INTERVENTION SUMMARY ("Tình hình can thiệp") */}
-                  {summary && summary.academicTermId === report.latestPeriod?.academicTermId && (
+                  {periodView.kind !== "UNEVALUATED" && summary && summary.academicTermId === report.latestPeriod?.academicTermId && (
                     <section aria-label="Tình hình can thiệp" className="space-y-3 pt-2">
                       <div className="flex items-center justify-between gap-3">
                         <div>
@@ -1176,7 +1207,7 @@ export default function ReportsPage() {
                   )}
 
                   {/* Faculty Manager: Can thiệp theo lớp */}
-                  {isFacultyManager && summary?.academicTermId === report.latestPeriod?.academicTermId && summary?.byClass && summary.byClass.length > 0 && (
+                  {periodView.kind !== "UNEVALUATED" && isFacultyManager && summary?.academicTermId === report.latestPeriod?.academicTermId && summary?.byClass && summary.byClass.length > 0 && (
                     <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                       <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
                         <div>
@@ -1228,6 +1259,8 @@ export default function ReportsPage() {
                   )}
                 </>
               )}
+            </>
+          )}
             </>
           )}
         </div>

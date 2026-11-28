@@ -3,13 +3,16 @@
 import LoadingState from "@/components/ui/LoadingState";
 
 import TextLabel from "@/components/ui/TextLabel";
-import { useState, useEffect, useMemo } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, Line, PieChart, Pie, Cell, ComposedChart, Scatter,
 } from "recharts";
 import FilterBar from "@/components/ui/FilterBar";
+import TermSelect from "@/components/TermSelect";
+import { formatTermParam, termTitle, withTerm } from "@/lib/term-choice";
+import { useTermChoice } from "@/lib/use-term-choice";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { dashboardHeading } from "@/lib/user-role";
 import { readApiJson } from "@/lib/api-data";
@@ -19,8 +22,6 @@ import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/das
 import { useAuthStore } from "@/stores/authStore";
 
 interface FilterState {
-  academicYear?: string;
-  termCode?: string;
   programCode?: string;
   classId?: string;
   gpaScope: "cumulative" | "term";
@@ -65,7 +66,17 @@ const THEME_COLORS = {
 const shortTick = (name: string) => name.length > 14 ? `${name.slice(0, 13)}…` : name;
 
 export default function DashboardPage() {
+  return (
+    <Suspense fallback={<LoadingState variant="page" label="Đang tải thống kê tổng quan…" />}>
+      <DashboardContent />
+    </Suspense>
+  );
+}
+
+function DashboardContent() {
   const router = useRouter();
+  const term = useTermChoice();
+  const { ready: termReady, selected: selectedTerm } = term;
   const { user, can } = useAuthStore();
   const canReadWarnings = can("academic_warning.read");
 
@@ -82,8 +93,6 @@ export default function DashboardPage() {
 
   // Filters state
   const [filters, setFilters] = useState<FilterState>({
-    academicYear: "",
-    termCode: "",
     programCode: "",
     classId: "",
     gpaScope: "cumulative",
@@ -93,7 +102,6 @@ export default function DashboardPage() {
   const [completionBreakdown, setCompletionBreakdown] = useState<"class" | "cohort">("class");
 
   // Options
-  const [academicYears, setAcademicYears] = useState<ApiData[]>([]);
   const [programs, setPrograms] = useState<ApiData[]>([]);
   const [classes, setClasses] = useState<ApiData[]>([]);
   const [summaryData, setSummaryData] = useState<ApiData>(null);
@@ -108,6 +116,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    // A term named in the address is only requested once it is known to be one of the listed terms.
+    if (!termReady) return;
     const controller = new AbortController();
     async function loadSummary() {
       setSummaryError(null);
@@ -116,28 +126,16 @@ export default function DashboardPage() {
           gpaScope: filters.gpaScope,
           gpaAggregation: filters.gpaAggregation,
         });
-        if (filters.academicYear) params.set("academicYear", filters.academicYear);
-        if (filters.termCode) params.set("termCode", filters.termCode);
+        if (selectedTerm) {
+          params.set("academicYear", selectedTerm.academicYear);
+          params.set("termCode", selectedTerm.termCode);
+        }
         if (filters.programCode) params.set("programCode", filters.programCode);
         if (filters.classId) params.set("classId", filters.classId);
         const response = await apiFetch(`/api/v1/dashboard/summary?${params.toString()}`, { signal: controller.signal });
         const data = await readApiJson<ApiData>(response);
         setSummaryData(data);
         const options = data.filterOptions || {};
-        const optionTerms = Array.isArray(options.terms) ? options.terms : [];
-        const optionYear = data.filter?.academicYear || data.currentAcademicYear?.yearCode || "";
-        setAcademicYears((options.academicYears || []).map((item: FilterOption) => ({
-          id: item.value,
-          sYearCode: item.value,
-          terms: item.value === optionYear
-            ? optionTerms.map((term: FilterOption) => ({
-                id: term.value,
-                sTermCode: term.value,
-                sTermName: term.label,
-                isSummer: Boolean(term.isSummer),
-              }))
-            : [],
-        })));
         setPrograms((options.programs || []).map((item: FilterOption) => ({
           id: item.value,
           programCode: item.value,
@@ -160,17 +158,7 @@ export default function DashboardPage() {
     }
     void loadSummary();
     return () => controller.abort();
-  }, [filters, summaryReload]);
-
-  // Filtered terms based on selected year
-  const termOptions = useMemo(() => {
-    if (!Array.isArray(academicYears)) return [];
-    if (!filters.academicYear) {
-      return academicYears.flatMap((y) => y?.terms || []);
-    }
-    const foundYear = academicYears.find((y) => y?.sYearCode === filters.academicYear || y?.yearCode === filters.academicYear);
-    return foundYear?.terms || [];
-  }, [academicYears, filters.academicYear]);
+  }, [filters, summaryReload, termReady, selectedTerm]);
 
   // Derived metrics
   const totalStudents = summaryData?.totalStudents ?? 0;
@@ -207,13 +195,11 @@ export default function DashboardPage() {
   const cohortProgressData = toPercentages(summaryData?.cohortProgress || []);
   const warningChart = warningChartLayout<ApiData>(Array.isArray(summaryData?.warningByClass) ? summaryData.warningByClass : []);
   const warningByClassData = warningChart.rows;
-  const mainTermOptions = termOptions.filter((term: ApiData) => !term.isSummer);
-  const summerTermOptions = termOptions.filter((term: ApiData) => term.isSummer);
   const summerContext = summaryData?.summerContext;
   const anchorButton = (anchor?: PeriodAnchor | null) => anchor ? (
     <button
       type="button"
-      onClick={(e) => { e.stopPropagation(); setFilters({ ...filters, academicYear: anchor.academicYear, termCode: anchor.termCode }); }}
+      onClick={(e) => { e.stopPropagation(); term.select(formatTermParam(anchor)); }}
       onKeyDown={(e) => e.stopPropagation()}
       className="mt-1 cursor-pointer text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
     >
@@ -221,7 +207,7 @@ export default function DashboardPage() {
     </button>
   ) : null;
 
-  if (!summaryData && !summaryError) return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải thống kê tổng quan…" /><div className="mt-5"><LoadingState variant="chart" label="Đang tải biểu đồ…" /></div></div>;
+  if (!summaryData && !summaryError && term.state !== "failed") return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải thống kê tổng quan…" /><div className="mt-5"><LoadingState variant="chart" label="Đang tải biểu đồ…" /></div></div>;
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -259,67 +245,30 @@ export default function DashboardPage() {
 
       {/* 1. Filter Bar */}
       <FilterBar
-        onReset={() =>
+        onReset={() => {
           setFilters({
-            academicYear: "",
-            termCode: "",
             programCode: "",
             classId: "",
             gpaScope: "cumulative",
             gpaAggregation: "average",
-          })
-        }
+          });
+          term.select("");
+        }}
         actions={summaryData &&
           <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
             <span>Dữ liệu:</span>
             <span className="font-semibold text-slate-800">
               {summaryData?.currentTerm
                 ? `${summaryData.currentTerm.academicYear} · ${summaryData.currentTerm.termName}`
-                : filters.academicYear || "Tất cả dữ liệu hiện có"}
+                : selectedTerm ? termTitle(selectedTerm) : "Tất cả dữ liệu hiện có"}
               {filters.programCode ? ` · ${filters.programCode}` : ""}
               {isClassAdvisor ? ` · ${user?.className || classes[0]?.className || "Lớp phụ trách"}` : (filters.classId ? ` · ${selectedClass?.classId || selectedClass?.className || filters.classId}` : "")}
             </span>
           </div>
         }
       >
-        <select aria-label="Năm học"
-          value={filters.academicYear}
-          onChange={(e) => setFilters({ ...filters, academicYear: e.target.value, termCode: "" })}
-          className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-        >
-          <option value="">Tất cả năm học</option>
-          {academicYears.map((y) => (
-            <option key={y.id} value={y.sYearCode || y.yearCode}>
-              {y.sYearCode || y.yearCode}
-            </option>
-          ))}
-        </select>
-
-        <select aria-label="Học kỳ"
-          value={filters.termCode}
-          onChange={(e) => setFilters({ ...filters, termCode: e.target.value })}
-          className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-        >
-          <option value="">Tất cả học kỳ</option>
-          {mainTermOptions.length > 0 && (
-            <optgroup label="Học kỳ chính">
-              {mainTermOptions.map((t: ApiData) => (
-                <option key={t.id} value={t.sTermCode || t.termCode}>
-                  {t.sTermCode || t.termCode} - {t.sTermName || t.termName}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {summerTermOptions.length > 0 && (
-            <optgroup label="Kỳ phụ">
-              {summerTermOptions.map((t: ApiData) => (
-                <option key={t.id} value={t.sTermCode || t.termCode}>
-                  {t.sTermCode || t.termCode} - {t.sTermName || t.termName} (Kỳ phụ)
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+        <TermSelect id="dashboard-term" label="Học kỳ" options={term.options} value={term.value} state={term.state}
+          onChange={term.select} onRetry={term.retry} />
 
         {isClassAdvisor && programs.length <= 1 ? (
           <TextLabel className="inline-flex items-center text-xs font-semibold text-slate-700">
@@ -441,8 +390,8 @@ export default function DashboardPage() {
           <div
             role="button"
             tabIndex={0}
-            onClick={() => router.push("/training-progress")}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push("/training-progress"); }}
+            onClick={() => router.push(withTerm("/training-progress", term.value))}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/training-progress", term.value)); }}
             className="group cursor-pointer bg-white border border-emerald-200/80 rounded-2xl p-4 shadow-xs bg-emerald-50/20 hover:border-emerald-400 hover:shadow-md transition-all relative"
             title="Nhấn để xem chi tiết Tiến độ CTĐT"
           >
@@ -474,8 +423,8 @@ export default function DashboardPage() {
           <div
             role="button"
             tabIndex={0}
-            onClick={() => router.push("/graduation-forecast")}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push("/graduation-forecast"); }}
+            onClick={() => router.push(withTerm("/graduation-forecast", term.value))}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/graduation-forecast", term.value)); }}
             className="group cursor-pointer bg-white border border-cyan-200/80 rounded-2xl p-4 shadow-xs bg-cyan-50/20 hover:border-cyan-400 hover:shadow-md transition-all relative"
             title="Nhấn để xem chi tiết Dự báo tốt nghiệp"
           >

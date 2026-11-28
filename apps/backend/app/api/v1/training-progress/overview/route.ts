@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
-import { jsonResponse, errorResponse, parsePagination } from "@/lib/utils/api-response";
+import { jsonResponse, parsePagination } from "@/lib/utils/api-response";
+import { apiErrorResponse } from "@/lib/utils/api-error";
+import { excludeClasses } from "@/lib/services/dashboard-period";
+import { loadProgressPeriod } from "@/lib/services/progress-period";
 import { requirePermission } from "@/lib/auth/authorize";
 import { studentScopeWhere } from "@/lib/auth/data-scope";
 
@@ -22,7 +25,9 @@ export async function GET(req: NextRequest) {
     const statusParam = (searchParams.get("status") || searchParams.get("progressStatus") || "ALL").toUpperCase();
     const progressStatus = statusParam === "ON_TRACK" || statusParam === "BEHIND" ? statusParam : "ALL";
 
-    const scopeWhere = await studentScopeWhere(auth.actor);
+    const academicTermId = searchParams.get("academicTermId");
+    const period = academicTermId === null ? null : await loadProgressPeriod(academicTermId);
+    const scopeWhere = excludeClasses(await studentScopeWhere(auth.actor), period?.admittedLaterClassIds ?? []);
 
     const result = await StudentTrainingProgressService.getDepartmentProgressOverview({
       page,
@@ -33,6 +38,7 @@ export async function GET(req: NextRequest) {
       studyProgramId,
       progressStatus,
       scopeWhere,
+      assessment: period?.assessment,
       lazy: searchParams.get("mode") !== "summary",
     });
 
@@ -43,7 +49,6 @@ export async function GET(req: NextRequest) {
       ? { kpi: response.kpi, kpiComplete: true }
       : response);
   } catch (err) {
-    console.error("Get training progress overview error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
+    return apiErrorResponse(err, "Get training progress overview error");
   }
 }

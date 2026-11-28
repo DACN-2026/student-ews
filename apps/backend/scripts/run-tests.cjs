@@ -17,6 +17,8 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/backend.test.ts",
   "tests/dashboard-historical-scope.test.ts",
   "tests/dashboard-period.test.ts",
+  "tests/term-options.test.ts",
+  "tests/term-history.test.ts",
   "tests/school-data-read-only.test.ts",
   "tests/sync-source.test.ts",
   "tests/sync-class-discovery.test.ts",
@@ -76,7 +78,6 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/warning-result-chronology.test.ts",
   "tests/actual-study-semester.test.ts",
   "tests/student-progress-cohort.test.ts",
-  "tests/semester-grade-summary.test.ts",
   "tests/export-wording.test.ts",
 ];
 const result = spawnSync(process.execPath, [

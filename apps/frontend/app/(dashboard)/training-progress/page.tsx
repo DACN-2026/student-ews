@@ -1,10 +1,32 @@
 "use client";
 
+import { Suspense } from "react";
+import LoadingState from "@/components/ui/LoadingState";
+import TermSelect from "@/components/TermSelect";
+import { progressPeriodLabel } from "@/lib/term-choice";
+import { useTermChoice } from "@/lib/use-term-choice";
 import TextLabel from "@/components/ui/TextLabel";
 import StudentProgressLookupTab from "@/components/training-progress/StudentProgressLookupTab";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { advisorPageTitle } from "@/lib/user-role";
+
+/** The list for the chosen term; it waits until a term named in the address is known. */
+function TermProgress() {
+  const term = useTermChoice();
+  const label = progressPeriodLabel(term.selected, term.options);
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <TermSelect id="progress-term" label="Học kỳ" options={term.options} value={term.value} state={term.state}
+          onChange={term.select} onRetry={term.retry} />
+        {label && <p className="text-xs font-medium text-slate-600">{label}</p>}
+      </div>
+      {term.ready ? <StudentProgressLookupTab term={term.selected} />
+        : term.state === "loading" && <LoadingState variant="page" label="Đang tải danh sách học kỳ…" />}
+    </>
+  );
+}
 
 export default function TrainingProgressPage() {
   const { user, can, status } = useAuthStore();
@@ -56,7 +78,9 @@ export default function TrainingProgressPage() {
       </div>
 
       {/* Active Main View */}
-      <StudentProgressLookupTab />
+      <Suspense fallback={<LoadingState variant="page" label="Đang tải tiến độ đào tạo…" />}>
+        <TermProgress />
+      </Suspense>
     </main>
   );
 }

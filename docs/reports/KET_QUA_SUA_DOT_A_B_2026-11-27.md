@@ -1,6 +1,6 @@
 # Kết quả sửa đợt A và B (27/11/2026)
 
-Theo [kế hoạch sửa phần còn lại](../superpowers/plans/2026-11-27-sua-phan-con-lai.md). Quy tắc áp dụng: dữ liệu không có trong APIdog thì không hiện. Chưa commit, chưa gộp, chưa đưa lên bản đang chạy.
+Theo [kế hoạch sửa phần còn lại](../superpowers/plans/2026-11-27-sua-phan-con-lai.md). Quy tắc áp dụng: dữ liệu không có trong APIdog thì không hiện. Đã commit, gộp và chạy ở `f0d1da8`.
 
 ## Đợt A: số liệu và mục trống
 

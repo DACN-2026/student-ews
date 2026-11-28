@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classesAdmittedAfter, graduationForecastCounts, summerScope, termAnchor, warningStudentsMetric } from "../lib/services/dashboard-period";
+import { classesAdmittedAfter, excludeClasses, graduationForecastCounts, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "../lib/services/dashboard-period";
 import { DashboardService } from "../lib/services/dashboard";
 import { ReportsService } from "../lib/services/reports";
 import { prisma } from "../lib/prisma";
+import { loadProgressPeriod } from "../lib/services/progress-period";
 
 const years = [{ id: "y25", sYearCode: "2024-2025" }];
 const terms = [1, 2, 3].map(order => ({ id: `hk${order}`, academicYearId: "y25", sTermOrder: order, sTermCode: `HK0${order}`, sIsSummer: order === 3 }));
@@ -117,4 +118,36 @@ test("E08: without a period the dashboard reads the latest evaluated term as if 
 test("E08: a term anchor names the term it points at", () => {
   assert.deepEqual(termAnchor("hk2", terms, years), { academicTermId: "hk2", academicYear: "2024-2025", termCode: "HK02", label: "HK02 2024-2025" });
   assert.equal(termAnchor("none", terms, years), null);
+});
+
+test("a past term is read to its end, the current term as today", () => {
+  assert.deepEqual(progressAssessmentFor({ sTermCode: "HK02", sTermOrder: 2, isCurrent: false }, "2024-2025"),
+    { academicYear: "2024-2025", termCode: "HK02", termOrder: 2, boundary: "END_OF_TERM" });
+  assert.equal(progressAssessmentFor({ sTermCode: "HK03", sTermOrder: 3, isCurrent: false }, "2024-2025")?.boundary, "END_OF_TERM");
+  assert.equal(progressAssessmentFor({ sTermCode: "HK01", sTermOrder: 1, isCurrent: true }, "2026-2027"), undefined);
+});
+
+test("classes admitted after the term are left out, students without a class stay", () => {
+  const scope = { sStudyProgramId: "P" };
+  assert.equal(excludeClasses(scope, []), scope);
+  assert.deepEqual(excludeClasses(scope, ["K49A"]),
+    { AND: [scope, { OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: ["K49A"] } }] }] });
+});
+
+test("a progress period is only a listed term", async context => {
+  const cleanup: Array<() => void> = [];
+  const mock = (target: object, key: string, value: unknown) => { const record = target as Record<string, unknown>, old = record[key]; record[key] = value; cleanup.push(() => { record[key] = old; }); };
+  context.after(() => cleanup.reverse().forEach(restore => restore()));
+  const ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
+  const rows = ids.map((id, index) => ({ id, academicYearId: "y23", sTermOrder: index + 1, sTermCode: `HK0${index + 1}`, sIsSummer: index === 2, isCurrent: index === 1 }));
+  mock(prisma.academicTerm, "findMany", async () => rows);
+  mock(prisma.academicTerm, "findUniqueOrThrow", async () => rows[0]);
+  mock(prisma.academicYear, "findMany", async () => [{ id: "y23", sYearCode: "2023-2024" }]);
+  mock(prisma.class, "findMany", async () => cohortClasses);
+  mock(prisma.cohort, "findMany", async () => cohorts);
+  await assert.rejects(loadProgressPeriod("abc"), { code: "INVALID_REQUEST", status: 400 });
+  // The third term comes after the current one.
+  await assert.rejects(loadProgressPeriod(ids[2]), { code: "NOT_FOUND", status: 404 });
+  assert.deepEqual(await loadProgressPeriod(ids[0]), { admittedLaterClassIds: ["CTK48A"],
+    assessment: { academicYear: "2023-2024", termCode: "HK01", termOrder: 1, boundary: "END_OF_TERM" } });
 });

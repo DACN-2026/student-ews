@@ -3,7 +3,9 @@
 import TextLabel from "@/components/ui/TextLabel";
 import Link from "next/link";
 import { SETTINGS_PERMISSIONS } from "@/lib/settings-tabs";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { withTerm } from "@/lib/term-choice";
 import { useAuthStore, type Role } from "@/stores/authStore";
 import { roleLabel } from "@/lib/user-role";
 
@@ -190,6 +192,17 @@ const roleBadges: Record<Role, { badgeClass: string; avatar: string }> = {
   },
 };
 
+type PageLinkProps = Omit<React.ComponentProps<typeof Link>, "href"> & { href: string };
+
+function TermCarryingLink({ href, ...props }: PageLinkProps) {
+  return <Link {...props} href={withTerm(href, useSearchParams().get("term"))} />;
+}
+
+/** A menu link that keeps the chosen term when moving between the pages that read it. */
+function PageLink(props: PageLinkProps) {
+  return <Suspense fallback={<Link {...props} />}><TermCarryingLink {...props} /></Suspense>;
+}
+
 export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const { user, can } = useAuthStore();
@@ -213,7 +226,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
     >
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-4 py-4 border-b border-[var(--color-border)] h-16">
-        <Link href="/dashboard" className="flex items-center gap-3 min-w-0">
+        <PageLink href="/dashboard" className="flex items-center gap-3 min-w-0">
           <div
             className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center text-white font-black text-xs flex-shrink-0 shadow-sm tracking-wider"
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
@@ -233,7 +246,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
               </div>
             </div>
           )}
-        </Link>
+        </PageLink>
         <button
           onClick={onToggle}
           className="ml-auto text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface2)] transition-colors flex-shrink-0 cursor-pointer p-1.5 rounded-lg"
@@ -273,7 +286,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
             (item.href !== "/dashboard" && pathname.startsWith(item.href));
 
           return (
-            <Link
+            <PageLink
               key={item.id}
               href={item.href}
               onClick={onCloseMobile}
@@ -300,7 +313,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
               {active && !collapsed && (
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] flex-shrink-0" />
               )}
-            </Link>
+            </PageLink>
           );
         })}
       </nav>

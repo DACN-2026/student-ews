@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
-import { displayedCourseOutcome, latestTermWithGpa, courseFailureLabel, completionCoursePresentation } from "../lib/student-academic-display";
+import { displayedCourseOutcome, latestTermWithGpa, courseFailureLabel, completionCoursePresentation, courseResultLabel } from "../lib/student-academic-display";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import StudentTranscript from "../components/students/StudentTranscript";
+import TermHistory, { type TermBlock } from "../components/students/TermHistory";
 import PendingRegistrations from "../components/students/PendingRegistrations";
 import TranscriptContext from "../components/students/TranscriptContext";
 
@@ -73,7 +75,7 @@ test("latest GPA keeps zero and current-program context while excluding later un
 test("failure advice preserves VT and only names F when the source actually supplies F", () => {
   const grade = { specialCode: "VT", letterGrade: "VT", isPassed: false, scoreStatus: "special" };
   const before = JSON.stringify(grade);
-  assert.match(courseFailureLabel(grade), /Vắng thi \(VT\)/);
+  assert.match(courseFailureLabel(grade), /Vắng thi — Trường ghi không đạt/);
   assert.doesNotMatch(courseFailureLabel(grade), /\(F\)/);
   assert.equal(courseFailureLabel({ letterGrade: "F" }), "Chưa đạt (F)");
   assert.equal(courseFailureLabel({ letterGrade: "D", isPassed: false }), "Chưa đạt");
@@ -92,19 +94,74 @@ test("completion distinguishes elective alternatives, pending outcomes, future r
   assert.equal(completionCoursePresentation({ ...course, requirementType: "mandatory" }, true).label, "Chưa hoàn thành yêu cầu");
 });
 
-test("rendered transcript retains a failed attempt before a later pass and labels unknown and exempt source rows explicitly", () => {
-  const grades = [
-    { id: "old", courseCode: "A", courseName: "History", credits: 3, academicYear: "2023-2024", termCode: "HK01", isPassed: false, scoreStatus: "graded", letterGrade: "F" },
-    { id: "retry", courseCode: "A", courseName: "History", credits: 3, academicYear: "2024-2025", termCode: "HK03", isPassed: true, scoreStatus: "graded" },
-    { id: "unknown", courseCode: "B", courseName: "Unknown result", credits: 3, scoreStatus: "unknown" },
-  ];
-  const unscoped = [{ id: "m", courseCode: "QP2101D", courseName: "Miễn theo nguồn", credits: 3, isPassed: true, isRecognized: true, recognitionCode: "M" }];
-  const before = JSON.stringify({ grades, unscoped });
-  const html = renderToStaticMarkup(createElement(StudentTranscript, { grades, summaries: [], unscoped }));
-  assert.equal((html.match(/>A<\/td>/g) ?? []).length, 2);
-  assert.match(html, /Không đạt/);
-  assert.match(html, /Unknown result[\s\S]*?Chưa xác định kết quả/);
+test("course results read plainly, and an absence states what the School recorded", () => {
+  assert.deepEqual((["passed", "failed", "pending", "unknown"] as const).map(outcome => courseResultLabel(outcome, "B")),
+    ["Đạt", "Không đạt", "Chờ điểm", "Chưa rõ kết quả"]);
+  assert.equal(courseResultLabel("failed", "VT"), "Vắng thi — Trường ghi không đạt");
+  assert.equal(courseResultLabel("passed", " vt "), "Vắng thi — Trường ghi đạt");
+  assert.equal(courseResultLabel("unknown", "VT"), "Vắng thi — chưa rõ kết quả");
+  assert.equal(courseResultLabel("pending", "VT"), "Vắng thi — chưa rõ kết quả");
+  assert.equal(courseResultLabel("failed", null), "Không đạt");
+});
+
+test("the latest term with a GPA is a main term", () => {
+  const terms = [{ gpa4: 2.5, isSummer: false }, { gpa4: 4, isSummer: true }];
+  assert.equal(latestTermWithGpa(terms), terms[0]);
+});
+
+const attempt = (offeringId: string, extra: Partial<TermBlock["attempts"][number]> = {}): TermBlock["attempts"][number] => ({
+  offeringId, courseCode: offeringId, courseName: `Course ${offeringId}`, credits: 3, score10: 7, score4: 3, mark: "B", outcome: "passed", attemptNo: 1, ...extra });
+const block = (id: string, termCode: string, extra: Partial<TermBlock> = {}): TermBlock => ({
+  term: { id, academicYear: "2025-2026", termCode, isSummer: termCode === "HK03", isCurrent: false },
+  summary: null, yearLevel: null, warnings: [], decisions: [], attempts: [], summers: [], afterSummer: null, ...extra });
+const history = (blocks: TermBlock[], unscoped: Parameters<typeof TermHistory>[0]["unscoped"] = []) =>
+  renderToStaticMarkup(createElement(TermHistory, { terms: blocks, unscoped }));
+const summerBlock = (debtCredits: number | null) => block("s", "HK03", {
+  attempts: [attempt("CT1", { attemptNo: 2 })], afterSummer: { cumulativeCredits: 72, debtCredits } });
+
+test("term history keeps a summer under its main term with the figures after it", () => {
+  const before = block("m", "HK02", {
+    attempts: [attempt("CT1", { mark: "F", outcome: "failed" }), attempt("CT2", { mark: "VT", outcome: "failed" })],
+    yearLevel: { level: 3, afterSummer: true }, warnings: ["PROVISIONAL"],
+    decisions: [{ id: "q", name: "Quyết định thử", number: "12/QĐ", signedAt: "2026-07-01T00:00:00.000Z" }], summers: [summerBlock(4)] });
+  const current = block("c", "HK01", { term: { id: "c", academicYear: "2026-2027", termCode: "HK01", isSummer: false, isCurrent: true },
+    attempts: [attempt("CT3", { mark: null, outcome: "pending" })] });
+  const html = history([current, before]);
+  for (const text of ["Học kỳ hè", "Sau hè: tích lũy 72 TC, nợ còn lại 4 TC", "lần học thứ 2", "Năm 3 (sau hè)", "Cảnh báo: dự kiến",
+    "Đang học", "Chờ điểm", "Vắng thi — Trường ghi không đạt", "Quyết định trong kỳ", "12/QĐ"]) assert.ok(html.includes(text), text);
+  assert.equal((html.match(/>CT1<\/td>/g) ?? []).length, 2);
+  assert.equal((html.match(/<details[^>]*\bopen\b/g) ?? []).length, 1);
+  assert.ok(html.indexOf("2026–2027 · HK1") < html.indexOf("2025–2026 · HK2"));
+});
+
+test("term history leaves out what the viewer may not see and figures that are unknown", () => {
+  const html = history([block("m", "HK02", { warnings: null, decisions: null, summers: [{ ...summerBlock(null), warnings: null, decisions: null }] })]);
+  assert.doesNotMatch(html, /Cảnh báo|Quyết định trong kỳ|nợ còn lại/);
+  assert.match(html, /Sau hè: tích lũy 72 TC/);
+});
+
+test("a term summary shows only the figures the School recorded", () => {
+  const empty = { registeredCredits: null, creditsEarned: null, gpa10: null, gpa4: null, cumulativeCredits: null,
+    cumulativeGpa10: null, cumulativeGpa4: null, classificationName: null };
+  const partial = history([block("m", "HK02", { summary: { ...empty, registeredCredits: 14, cumulativeGpa4: 2.5 } })]);
+  assert.match(partial, /Tích lũy 2,5 \(hệ 4\) · Tín chỉ đăng ký 14</);
+  assert.doesNotMatch(partial, /GPA kỳ|hệ 10|—\s*\(|đăng ký\/đạt/);
+  const full = history([block("m", "HK02", { summary: { ...empty, gpa4: 0, gpa10: 1.2, cumulativeGpa4: 2, cumulativeGpa10: 6, registeredCredits: 14, creditsEarned: 0 } })]);
+  assert.match(full, /GPA kỳ 0 \(hệ 4\) · 1,2 \(hệ 10\) · Tích lũy 2 \(hệ 4\) · 6 \(hệ 10\) · Tín chỉ đăng ký\/đạt 14\/0</);
+  assert.match(history([block("m", "HK02", { summary: { ...empty, creditsEarned: 12 } })]), />Tín chỉ đạt 12</);
+  assert.match(history([block("m", "HK02", { summary: empty })]), /Trường chưa có tổng kết kỳ này/);
+});
+
+test("recognised courses without a term are listed apart, only when there are any", () => {
+  const html = history([block("m", "HK02")], [{ id: "m", courseCode: "QP2101D", courseName: "Miễn theo nguồn", credits: 3, isPassed: true, isRecognized: true, recognitionCode: "M" }]);
+  assert.match(html, /Công nhận, chưa gắn học kỳ/);
   assert.match(html, /Miễn theo nguồn[\s\S]*?Đạt/);
-  assert.match(html, /Không ghi học kỳ gốc/);
-  assert.equal(JSON.stringify({ grades, unscoped }), before);
+  assert.doesNotMatch(history([block("m", "HK02")]), /Công nhận, chưa gắn học kỳ/);
+  assert.match(history([]), /Chưa có học kỳ nào được ghi nhận/);
+});
+
+test("the profile has no registrations tab, and warnings is the sixth tab", () => {
+  const page = readFileSync(join(__dirname, "../app/(dashboard)/students/[id]/page.tsx"), "utf8");
+  assert.doesNotMatch(page, /registrations/i);
+  assert.match(page, /"6\. Cảnh báo học vụ"/);
 });

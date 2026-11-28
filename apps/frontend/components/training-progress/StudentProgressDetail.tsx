@@ -10,7 +10,7 @@ import { apiFetch } from "@/lib/api-client";
 import { studentProgressEndpoint } from "@/lib/student-progress-context";
 import { academicExplanation } from "@/lib/academic-explanation";
 import { semesterMilestoneCredits, semesterProgressDisplay } from "@/lib/semester-progress-display";
-import { semesterGradeSummary, type StudentTermGradeSummary } from "@/lib/semester-grade-summary";
+import { courseResultLabel } from "@/lib/student-academic-display";
 import type {
   CourseProgressStatus,
   CourseTimelineCategory,
@@ -20,21 +20,21 @@ import type {
 interface Props {
   studentId?: string;
   warningResultId?: string;
+  academicTermId?: string;
   initialData?: StudentTrainingProgressData | null;
   onRefresh?: () => void;
   showStudentHeader?: boolean;
   view?: "progress" | "transcript";
-  termGradeSummaries?: StudentTermGradeSummary[];
 }
 
 export default function StudentProgressDetail({
   studentId,
   warningResultId,
+  academicTermId,
   initialData = null,
   onRefresh,
   showStudentHeader = true,
   view = "progress",
-  termGradeSummaries = [],
 }: Props) {
   const [fetchedData, setFetchedData] = useState<StudentTrainingProgressData | null>(null);
   const data = initialData || fetchedData;
@@ -65,7 +65,7 @@ export default function StudentProgressDetail({
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch(studentProgressEndpoint(studentId, warningResultId), { cache: "reload" });
+      const res = await apiFetch(studentProgressEndpoint(studentId, warningResultId, academicTermId), { cache: "reload" });
       if (!res.ok) {
         const errJson = await res.json().catch(() => null);
         throw new Error(
@@ -97,7 +97,7 @@ export default function StudentProgressDetail({
     } finally {
       setLoading(false);
     }
-  }, [studentId, warningResultId]);
+  }, [studentId, warningResultId, academicTermId]);
 
   useEffect(() => {
     if (initialData || !studentId) return;
@@ -105,7 +105,7 @@ export default function StudentProgressDetail({
 
     async function run() {
       try {
-        const res = await apiFetch(studentProgressEndpoint(studentId!, warningResultId));
+        const res = await apiFetch(studentProgressEndpoint(studentId!, warningResultId, academicTermId));
         if (!res.ok) {
           const errJson = await res.json().catch(() => null);
           throw new Error(
@@ -144,7 +144,7 @@ export default function StudentProgressDetail({
     return () => {
       active = false;
     };
-  }, [initialData, studentId, warningResultId]);
+  }, [initialData, studentId, warningResultId, academicTermId]);
 
   const toggleSemester = (semNo: number) => {
     setExpandedSemesters((prev) => ({
@@ -476,7 +476,6 @@ export default function StudentProgressDetail({
         <div className="space-y-3">
           {semesters.map((sem) => {
             const isExpanded = expandedSemesters[sem.semesterNo] ?? false;
-            const gradeSummary = view === "transcript" ? semesterGradeSummary(sem, data, termGradeSummaries) : undefined;
             const display = semesterProgressDisplay(sem);
             const semPlannedCredits = display.plannedCredits;
             const semCompPercentage =
@@ -718,6 +717,7 @@ export default function StudentProgressDetail({
                                 <td className="py-2.5 px-3 text-center table-cell-center">
                                   <CourseStatusBadge
                                     status={c.status}
+                                    mark={c.latestLetterCode ?? null}
                                     timeline={c.timelineCategory ?? null}
                                     isFutureSemester={isFutureSemester}
                                     isCurrentSemester={Boolean(c.isCurrentlyStudying)}
@@ -750,32 +750,6 @@ export default function StudentProgressDetail({
                             ))
                           )}
                         </tbody>
-                        {view === "transcript" && (
-                          <tfoot>
-                            <tr className="border-t border-slate-200 bg-slate-50/80">
-                              <th scope="row" colSpan={2} className="px-3 py-3 text-left font-semibold text-slate-700">
-                                Tổng kết học kỳ
-                              </th>
-                              <td colSpan={7} className="px-3 py-3">
-                                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
-                                  {[
-                                    { label: "Điểm hệ 10", value: gradeSummary?.gpa10 },
-                                    { label: "Điểm hệ 4", value: gradeSummary?.gpa4 },
-                                    { label: "Điểm hệ 10 tích lũy", value: gradeSummary?.cumulativeGpa10 },
-                                    { label: "Điểm hệ 4 tích lũy", value: gradeSummary?.cumulativeGpa4 },
-                                  ].map(({ label, value }) => (
-                                    <div key={label} className="text-center">
-                                      <dt className="text-xs font-medium text-slate-500">{label}</dt>
-                                      <dd className="mt-1 font-mono text-sm font-bold text-slate-900">
-                                        {value != null && Number.isFinite(value) ? value.toFixed(2) : "—"}
-                                      </dd>
-                                    </div>
-                                  ))}
-                                </dl>
-                              </td>
-                            </tr>
-                          </tfoot>
-                        )}
                       </table>
                     </div>
                   </div>
@@ -796,6 +770,7 @@ export default function StudentProgressDetail({
 
 function CourseStatusBadge({
   status,
+  mark,
   timeline,
   isFutureSemester,
   isCurrentSemester,
@@ -805,6 +780,7 @@ function CourseStatusBadge({
   isUnregistered,
 }: {
   status: CourseProgressStatus;
+  mark?: string | null;
   timeline?: CourseTimelineCategory | null;
   isFutureSemester?: boolean;
   isCurrentSemester?: boolean;
@@ -823,7 +799,7 @@ function CourseStatusBadge({
   if (status === "FAILED") {
     return (
       <TextLabel className="inline-flex items-center gap-1 text-xs font-bold text-rose-800">
-         Chưa đạt (Rớt)
+         {mark?.trim().toUpperCase() === "VT" ? courseResultLabel("failed", mark) : "Chưa đạt (Rớt)"}
       </TextLabel>
     );
   }

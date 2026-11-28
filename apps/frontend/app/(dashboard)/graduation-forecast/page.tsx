@@ -4,7 +4,7 @@ import LoadingState, { LoadingIndicator, TableSkeletonRows } from "@/components/
 
 import TableAction from "@/components/ui/TableAction";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
 import Link from "next/link";
@@ -17,6 +17,10 @@ import dynamic from "next/dynamic";
 const ForecastDetail = dynamic(() => import("@/components/graduation/ForecastDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tốt nghiệp…" /> });
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import TermSelect from "@/components/TermSelect";
+import { useTermChoice } from "@/lib/use-term-choice";
+import { formatTermParam, termTitle, type TermOption } from "@/lib/term-choice";
+import { graduationListUrl, latestRunTerm } from "@/lib/assessment-period-view";
 
 const STATUS_META: Record<
   string,
@@ -102,7 +106,22 @@ function getCohortStudyYearInfo(run: ApiData | null): { yearNumber: number; isFi
 }
 
 export default function GraduationForecastPage() {
+  return (
+    <Suspense fallback={<LoadingState variant="cards" label="Đang tải các đợt xét tốt nghiệp…" />}>
+      <GraduationForecastContent />
+    </Suspense>
+  );
+}
+
+function GraduationForecastContent() {
   const { user, can, status } = useAuthStore();
+  const term = useTermChoice();
+  const chosen = term.selected;
+  // Only needed to name another term, so a page without a choice does not reload when the list arrives.
+  const termOptions = chosen ? term.options : null;
+  const termReady = term.ready;
+  const summerSelected = Boolean(chosen?.isSummer);
+  const summerAnchor = chosen?.isSummer ? chosen.anchor : null;
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
   const isFacultyBoard = user?.role === "FACULTY_BOARD";
 
@@ -121,6 +140,11 @@ export default function GraduationForecastPage() {
   const [runs, setRuns] = useState<ApiData[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  // The term choice the runs on screen were loaded for, and where to look when it has none.
+  const [runsTerm, setRunsTerm] = useState<string | null>(null);
+  const [latestTerm, setLatestTerm] = useState<TermOption | null>(null);
+  const runsRequestRef = useRef(0);
+  const awaitingTerm = !termReady || runsTerm !== (chosen?.id ?? "");
 
   // Category view mode: default is final_year as requested
   const [batchCategory, setBatchCategory] = useState<"final_year" | "ongoing" | "all">("final_year");
@@ -208,14 +232,39 @@ export default function GraduationForecastPage() {
   }, [selectedRun, studentPage, statusFilter, classFilter, keyword, studentsRetry]);
 
   const loadInitial = useCallback(async () => {
+    const request = ++runsRequestRef.current;
     setLoading(true);
     setLoadError("");
+    // Nothing picked under the previous choice carries over.
+    studentRequestRef.current?.abort();
+    setSelectedStudent(null);
+    setStudentLoading(false);
+    setRuns([]);
+    setSelectedRun(null);
+    setLatestTerm(null);
+    setStudents([]);
+    setStudentTotal(0);
+    setStudentsLoading(false);
+    setStudentsError("");
+    setStatisticsError("");
+    setStatisticsScope("");
+    setCohortFilter("all");
     try {
-      const runResponse = await apiFetch("/api/v1/graduation-evaluations?pageSize=100&status=completed&latestPerScope=true");
+      const runResponse = await apiFetch(graduationListUrl(chosen));
       if (!runResponse.ok) throw new Error("Không thể tải danh sách đợt xét tốt nghiệp.");
       const runData = await runResponse.json();
+      if (request !== runsRequestRef.current) return;
       const fetchedRuns: ApiData[] = Array.isArray(runData.items) ? runData.items : [];
       setRuns(fetchedRuns);
+
+      if (fetchedRuns.length === 0 && termOptions) {
+        // Without this list there is simply no other term to offer.
+        const everyRun = await apiFetch(graduationListUrl(null)).catch(() => null);
+        if (everyRun?.ok) {
+          const body = await everyRun.json();
+          if (request === runsRequestRef.current) setLatestTerm(latestRunTerm(body.items ?? [], termOptions));
+        }
+      }
 
       // Mặc định ưu tiên sinh viên năm cuối / đợt tốt nghiệp (K46)
       if (fetchedRuns.length > 0) {
@@ -227,16 +276,21 @@ export default function GraduationForecastPage() {
         setKeyword("");
       }
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Không thể tải dữ liệu.");
+      if (request === runsRequestRef.current) setLoadError(error instanceof Error ? error.message : "Không thể tải dữ liệu.");
     } finally {
-      setLoading(false);
+      if (request === runsRequestRef.current) {
+        setLoading(false);
+        setRunsTerm(chosen?.id ?? "");
+      }
     }
-  }, []);
+  }, [chosen, termOptions]);
 
+  // Summer is never assessed for graduation, so there is no list to ask for.
   useEffect(() => {
+    if (!termReady || summerSelected) return;
     const timer = window.setTimeout(() => void loadInitial(), 0);
     return () => window.clearTimeout(timer);
-  }, [loadInitial]);
+  }, [loadInitial, termReady, summerSelected]);
 
   const selectRun = async (run: ApiData) => {
     setSelectedRun(run);
@@ -313,7 +367,7 @@ export default function GraduationForecastPage() {
   }, [categoryRuns, cohortFilter]);
 
   // A group without runs keeps the earlier selection, whose figures must not appear under it.
-  const shownRun = runOnScreen(selectedRun, filteredRuns);
+  const shownRun = awaitingTerm || summerSelected ? null : runOnScreen(selectedRun, filteredRuns);
   const selectedTotalCreditsThreshold = configuredThreshold(shownRun?.sourceSnapshot, "TOTAL_CREDITS", null);
 
   // Graduation status options, counted within the selected class scope.
@@ -373,9 +427,18 @@ export default function GraduationForecastPage() {
             Đối chiếu điều kiện tốt nghiệp của sinh viên theo từng đợt đánh giá.
           </p>
         </div>
-
+        <TermSelect id="graduation-term" label="Kỳ xét tốt nghiệp" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry} />
       </header>
 
+      {summerSelected ? (
+        <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-700 shadow-xs">
+          <p>Học kỳ hè không xét tốt nghiệp.{summerAnchor ? ` Xét theo kỳ chính ${termTitle(summerAnchor)}.` : ""}</p>
+          {summerAnchor && (
+            <button type="button" onClick={() => term.select(formatTermParam(summerAnchor))} className="mt-3 rounded-lg bg-lime-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Xem {termTitle(summerAnchor)}</button>
+          )}
+        </div>
+      ) : !termReady && term.state === "failed" ? null : (
+        <>
       {studentsError && <div role="alert" className="text-sm text-rose-700">{studentsError} <button type="button" onClick={() => setStudentsRetry((value) => value + 1)} className="font-semibold underline">Thử lại</button></div>}
       {/* 2. KHU VỰC CHỌN ĐỐI TƯỢNG VÀ ĐỢT ĐÁNH GIÁ */}
       <section aria-labelledby="batch-selector-heading" className="space-y-3.5">
@@ -471,7 +534,7 @@ export default function GraduationForecastPage() {
           </div>
         )}
 
-        {loading ? (
+        {loading || awaitingTerm ? (
           <LoadingState variant="cards" label="Đang tải các đợt xét tốt nghiệp…" />
         ) : loadError ? (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-800">
@@ -484,6 +547,14 @@ export default function GraduationForecastPage() {
             >
               Thử lại
             </button>
+          </div>
+        ) : runs.length === 0 && chosen ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
+            <FileCheck2 size={36} className="mx-auto text-slate-400 mb-2" />
+            <p className="font-bold text-slate-800">Chưa có đợt xét tốt nghiệp ở {termTitle(chosen)}.</p>
+            {latestTerm && (
+              <button type="button" onClick={() => term.select(formatTermParam(latestTerm))} className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Xem {termTitle(latestTerm)}</button>
+            )}
           </div>
         ) : filteredRuns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
@@ -947,6 +1018,8 @@ export default function GraduationForecastPage() {
               </div>
             </div>
         </section>
+      )}
+        </>
       )}
 
       {/* 4. MODAL CHI TIẾT ĐIỀU KIỆN TỐT NGHIỆP */}

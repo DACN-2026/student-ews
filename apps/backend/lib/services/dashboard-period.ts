@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { buildAcademicTermLinks } from "../academic-terms";
 import { isBeforeCohortAdmission } from "./academic-standing";
 
@@ -16,6 +17,17 @@ export function classesAdmittedAfter(classes: Array<{ classId: string; cohortId:
   cohorts: Array<{ id: string; sCohortName: string }>, academicYearCode: string) {
   const names = new Map(cohorts.map(cohort => [cohort.id, cohort.sCohortName]));
   return classes.filter(item => isBeforeCohortAdmission(academicYearCode, names.get(item.cohortId || "") || "")).map(item => item.classId);
+}
+
+/** The current term is read as today (before it ends); any other term is read to its end. */
+export function progressAssessmentFor(term: { sTermCode: string; sTermOrder: number; isCurrent: boolean }, academicYear: string) {
+  return term.isCurrent ? undefined
+    : { academicYear, termCode: term.sTermCode, termOrder: term.sTermOrder, boundary: "END_OF_TERM" as const };
+}
+
+/** Narrows a student filter to those admitted by the chosen term; students without a class stay. */
+export function excludeClasses(scope: Prisma.StudentWhereInput, classIds: string[]): Prisma.StudentWhereInput {
+  return classIds.length ? { AND: [scope, { OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: classIds } }] }] } : scope;
 }
 
 /** Warnings and graduation are assessed on main terms; a summer term points at the one before it. */

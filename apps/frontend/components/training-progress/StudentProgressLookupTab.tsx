@@ -11,6 +11,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { loadCatalogs } from "@/lib/catalog-load";
 import { lockedClassName } from "@/lib/class-filter-options";
+import type { TermOption } from "@/lib/term-choice";
 import { useAuthStore } from "@/stores/authStore";
 import dynamic from "next/dynamic";
 const StudentProgressDetail = dynamic(() => import("./StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tiến độ…" /> });
@@ -35,7 +36,8 @@ interface ProgramOption {
   programName: string;
 }
 
-export default function StudentProgressLookupTab() {
+export default function StudentProgressLookupTab({ term: periodTerm }: { term: TermOption | null }) {
+  const academicTermId = periodTerm?.id;
   const { user } = useAuthStore();
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
 
@@ -162,6 +164,7 @@ export default function StudentProgressLookupTab() {
         if (classId) query.set("classStudentId", classId);
         if (program) query.set("studyProgramId", program);
         if (status && status !== "ALL") query.set("status", status);
+        if (academicTermId) query.set("academicTermId", academicTermId);
 
         const scopeQuery = new URLSearchParams(query);
         scopeQuery.delete("page");
@@ -216,15 +219,15 @@ export default function StudentProgressLookupTab() {
         if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [page, pageSize, searchTerm, selectedCohort, selectedClass, selectedProgram, selectedStatus, loadSummary]
+    [page, pageSize, searchTerm, selectedCohort, selectedClass, selectedProgram, selectedStatus, academicTermId, loadSummary]
   );
 
-  // Initial load
+  // Initial load, and again from the first page when the term changes; the applied filters stay.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchOverview(1, pageSize, "", "", "", "", "ALL");
+    const [, ...applied] = lastRequest.current;
+    void fetchOverview(1, ...applied);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [academicTermId]);
 
   useEffect(() => () => {
     pageRequest.current?.abort();
@@ -902,8 +905,9 @@ export default function StudentProgressLookupTab() {
           }
         >
           <StudentProgressDetail
-            key={selectedStudent.id}
+            key={`${selectedStudent.id}:${academicTermId ?? ""}`}
             studentId={selectedStudent.id}
+            academicTermId={academicTermId}
             showStudentHeader={false}
           />
         </Modal>

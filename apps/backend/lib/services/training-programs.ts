@@ -10,6 +10,7 @@ import {
 import { buildAcademicTermLinks, isConfiguredSummerTermCode } from "@/lib/academic-terms";
 import { syncStudentStudySuspensions } from "./student-study-suspension";
 import { loadProgramRows } from "./program-curriculum";
+import { buildTermOptions } from "../academic-timeline/term-options";
 
 const dateOnly = (value: Date | null) => value ? value.toISOString().slice(0, 10) : null;
 
@@ -161,6 +162,14 @@ function importAcademicSource(yearValue: unknown, termValue: unknown, row: numbe
 }
 
 export class TrainingProgramsService {
+  static async getTermOptions() {
+    const [terms, years] = await Promise.all([
+      prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+      prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
+    ]);
+    return buildTermOptions(terms, years);
+  }
+
   static async getCurrentAcademicContext() {
     const activeTerm = await prisma.academicTerm.findFirst({
       where: { isCurrent: true, deletedAt: null },

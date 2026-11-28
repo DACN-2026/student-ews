@@ -22,12 +22,12 @@ import { apiFetch } from "@/lib/api-client";
 import { fetchAllApiItems, loadIssueSummary, readApiJson } from "@/lib/api-data";
 import type { FeePolicyItem } from "@/lib/fee-policy-types";
 import dynamic from "next/dynamic";
-const StudentProgressDetail = dynamic(() => import("@/components/training-progress/StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
+const TranscriptTab = dynamic(() => import("@/components/students/TranscriptTab"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
 const StudentWarningWorkspace = dynamic(() => import("@/components/warnings/StudentWarningWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết cảnh báo…" /> });
 import { isMainConductTerm, studentWarningEndpoint } from "@/lib/student-warning-view";
 import { latestTermWithGpa } from "@/lib/student-academic-display";
 
-type ActiveTab = "overview" | "conduct" | "grades" | "decisions" | "fee_policies" | "registrations" | "warnings";
+type ActiveTab = "overview" | "conduct" | "grades" | "decisions" | "fee_policies" | "warnings";
 
 type ConductClassification = "Xuất sắc" | "Tốt" | "Khá" | "Trung bình" | "Yếu" | "Kém";
 
@@ -111,7 +111,6 @@ export default function StudentDetailPage() {
   const [summariesData, setSummariesData] = useState<ApiData>(null);
   const [decisionsData, setDecisionsData] = useState<ApiData[]>([]);
   const [feePoliciesData, setFeePoliciesData] = useState<FeePolicyItem[]>([]);
-  const [registrationsData, setRegistrationsData] = useState<ApiData[]>([]);
   const [dashboardData, setDashboardData] = useState<ApiData>(null);
   const [conductData, setConductData] = useState<ConductResponse | null>(null);
   const [loadIssues, setLoadIssues] = useState<string[]>([]);
@@ -126,7 +125,7 @@ export default function StudentDetailPage() {
   const canReadDecisions = can("decision.read");
   const canReadFees = can("fee_policy.read");
   const canReadProgress = can("progress.read");
-  const tabPermission: Record<ActiveTab, string> = { overview: "student.read", conduct: "student.read", grades: "grade.read", decisions: "decision.read", fee_policies: "fee_policy.read", registrations: "progress.read", warnings: "academic_warning.read" };
+  const tabPermission: Record<ActiveTab, string> = { overview: "student.read", conduct: "student.read", grades: "grade.read", decisions: "decision.read", fee_policies: "fee_policy.read", warnings: "academic_warning.read" };
 
   const canReadWarnings = can("academic_warning.read");
 
@@ -175,7 +174,6 @@ export default function StudentDetailPage() {
     setSummariesData(null);
     setDecisionsData([]);
     setFeePoliciesData([]);
-    setRegistrationsData([]);
     setConductData(null);
     setLoadIssues([]);
     setFailedResources([]);
@@ -205,7 +203,7 @@ export default function StudentDetailPage() {
       : activeTab === "grades" ? ["grades", "grades/summary", "training-progress"]
       : activeTab === "warnings" ? (canReadWarnings ? ["warnings", "decisions", "grades/summary", "conduct"] : [])
       : [activeTab === "fee_policies" ? "fee-policies" : activeTab];
-    const resourcePermission: Record<string, boolean> = { "grades/summary": canReadGrades, grades: canReadGrades, "training-progress": canReadGrades || canReadProgress, decisions: canReadDecisions, "fee-policies": canReadFees, registrations: canReadProgress, warnings: canReadWarnings };
+    const resourcePermission: Record<string, boolean> = { "grades/summary": canReadGrades, grades: canReadGrades, "training-progress": canReadGrades || canReadProgress, decisions: canReadDecisions, "fee-policies": canReadFees, warnings: canReadWarnings };
     const missing = needed.filter(resource => resourcePermission[resource] !== false && !loadedResources.current.has(resource));
     if (!missing.length) { setTabLoading(false); return; }
     setTabLoading(true);
@@ -215,8 +213,8 @@ export default function StudentDetailPage() {
       try {
         const endpoint = resource === "warnings"
           ? studentWarningEndpoint(studentId)
-          : `/api/v1/students/${studentId}/${resource}${resource === "grades" ? "?view=attempts" : resource === "registrations" ? "?pageSize=100" : ""}`;
-        const data = ["decisions", "fee-policies", "registrations"].includes(resource)
+          : `/api/v1/students/${studentId}/${resource}${resource === "grades" ? "?view=attempts" : ""}`;
+        const data = ["decisions", "fee-policies"].includes(resource)
           ? { items: await fetchAllApiItems<ApiData>(`/api/v1/students/${studentId}/${resource}`, { signal: controller.signal }) }
           : await readApiJson<ApiData>(await apiFetch(endpoint, { signal: controller.signal }));
         if (controller.signal.aborted) return;
@@ -224,7 +222,6 @@ export default function StudentDetailPage() {
         if (resource === "grades/summary") setSummariesData(data);
         if (resource === "decisions") setDecisionsData(data.items || data || []);
         if (resource === "fee-policies") setFeePoliciesData(data.items || data || []);
-        if (resource === "registrations") setRegistrationsData(data.items || data || []);
         if (resource === "conduct") setConductData(data);
         if (resource === "grades") {
           const gJson = data;
@@ -454,10 +451,9 @@ export default function StudentDetailPage() {
           { id: "grades", label: "3. Bảng điểm" },
           { id: "decisions", label: "4. Quyết định" },
           { id: "fee_policies", label: "5. Chính sách học phí" },
-          { id: "registrations", label: "6. Đăng ký học phần" },
           ...(canReadWarnings ? [{
             id: "warnings",
-            label: "7. Cảnh báo học vụ",
+            label: "6. Cảnh báo học vụ",
             badge: ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"].includes(warningData?.presentationState) ? "!" : undefined,
           }] : []),
         ].filter(t => can(tabPermission[t.id as ActiveTab])).map((t) => (
@@ -939,68 +935,10 @@ export default function StudentDetailPage() {
         </div>
       )}
 
-      {/* 5. Registrations Tab */}
-      {activeTab === "registrations" && !tabLoading && (
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs space-y-4">
-          <div>
-            <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              Đăng ký Học phần trong Học kỳ
-            </h3>
-            <p className="text-xs text-slate-500">Danh sách các lớp học phần sinh viên đã đăng ký tham gia</p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-xs">
-                  <th scope="col" className="py-3 px-3 text-left table-cell-left">Mã học phần</th>
-                  <th scope="col" className="py-3 px-3 text-left table-cell-left">Tên môn học</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Số tín chỉ</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Năm học / Học kỳ</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Thời gian ghi nhận</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {registrationsData.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">
-                      {loadIssues.length ? "Chưa tải được đăng ký học phần. Hãy bấm Thử tải lại dữ liệu." : "Chưa có dữ liệu đăng ký học phần cho sinh viên này."}
-                    </td>
-                  </tr>
-                ) : (
-                  registrationsData.map((r: ApiData) => (
-                    <tr key={r.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-3 font-mono font-bold text-slate-800 text-left table-cell-left">{r.courseCode}</td>
-                      <td className="py-3 px-3 font-medium text-slate-900 text-left table-cell-left">{r.courseName}</td>
-                      <td className="py-3 px-3 font-mono text-center table-cell-center">{r.credits} TC</td>
-                      <td className="py-3 px-3 text-slate-500 text-center table-cell-center">
-                        {r.termCode && r.academicYear ? `${r.termCode} • ${r.academicYear}` : "—"}
-                        {r.isSummer && <TextLabel className="ml-2 text-xs font-bold text-amber-800">Kỳ phụ</TextLabel>}
-                      </td>
-                      <td className="py-3 px-3 text-slate-400 text-center table-cell-center">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("vi-VN") : "—"}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {/* Semester transcript tab */}
-      {activeTab === "grades" && !tabLoading && (
-        <div className="space-y-5">
-          {loadedResources.current.has("grades") && loadedResources.current.has("grades/summary") && <StudentProgressDetail
-            key={studentId}
-            studentId={studentId}
-            showStudentHeader={false}
-            view="transcript"
-            termGradeSummaries={summariesData?.terms || []}
-          />}
-        </div>
-      )}
+      {activeTab === "grades" && !tabLoading && <TranscriptTab key={studentId} studentId={studentId} />}
 
-      {/* 7. TAB CẢNH BÁO HỌC VỤ & CAN THIỆP */}
+      {/* 6. TAB CẢNH BÁO HỌC VỤ & CAN THIỆP */}
       {warningWorkspaceOpened && canReadWarnings && (
         <div hidden={activeTab !== "warnings" || tabLoading}>
         <StudentWarningWorkspace
