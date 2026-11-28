@@ -11,6 +11,7 @@ export type WarningHistoryEvent = {
     termCode: string; academicYear: string | null;
     result: { termGpa4: number | null; cumulativeGpa4: number | null; reasonCount: number } | null;
   } | null;
+  repeat?: { count: number; firstAt: string };
 };
 
 const EVENT_LABELS: Record<string, string> = {
@@ -59,6 +60,61 @@ export function interventionHistoryDetails(event: WarningHistoryEvent) {
   };
 }
 
+const newestFirst = (events: WarningHistoryEvent[]) => [...events].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+const episodeDate = (value: string) => new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+export type SupportEpisode = { caseId: string; status: string; openedAt: string; resolvedAt: string | null };
+
+/** The support log split by support case, newest first. A student with one case keeps a single unlabelled log. */
+export function supportEpisodeGroups(events: WarningHistoryEvent[], episodes: SupportEpisode[], currentCaseId?: string) {
+  const sorted = newestFirst(events);
+  if (episodes.length < 2) return [{ caseId: episodes[0]?.caseId || "", label: null as string | null, current: true, events: sorted }];
+  const ordered = [...episodes].sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
+  const currentId = ordered.some(episode => episode.caseId === currentCaseId) ? currentCaseId : ordered[0].caseId;
+  return ordered.map((episode, index) => {
+    const state = episode.status === "RESOLVED" && episode.resolvedAt
+      ? `hoàn tất ${episodeDate(episode.resolvedAt)}` : label(STATUS_LABELS, episode.status);
+    return {
+      caseId: episode.caseId,
+      label: `Đợt hỗ trợ ${ordered.length - index} · mở ${episodeDate(episode.openedAt)} · ${state}` as string | null,
+      current: episode.caseId === currentId,
+      events: sorted.filter(event => event.caseId === episode.caseId),
+    };
+  });
+}
+
+/** The latest recorded support of one case; another case's activity never stands in for it. */
+export function latestEpisodeActivity(events: WarningHistoryEvent[], caseId?: string) {
+  if (!caseId) return undefined;
+  return newestFirst(events.filter(event => event.caseId === caseId && event.eventType === "INTERVENTION_RECORDED"))[0];
+}
+
+/** What makes two system lines say the same thing; null for lines that are never merged. */
+function repeatKey(event: WarningHistoryEvent) {
+  const context = event.warningContext;
+  const content = event.eventType === "WARNING_DETECTED" ? [event.details?.businessStatus]
+    : event.eventType === "RISK_STATUS_CHANGED" ? [event.details?.from, event.details?.to] : null;
+  return context && content ? JSON.stringify([event.caseId, event.eventType, context.termCode, context.academicYear, ...content]) : null;
+}
+
+/** One line per episode, semester and content, newest first: the latest occurrence stays, with how often it was recorded. */
+export function mergeRepeatedWarningEvents(events: WarningHistoryEvent[]) {
+  const lines: WarningHistoryEvent[] = [];
+  const positions = new Map<string, number>();
+  for (const event of newestFirst(events)) {
+    const key = repeatKey(event);
+    const position = key === null ? undefined : positions.get(key);
+    if (position === undefined) {
+      if (key !== null) positions.set(key, lines.length);
+      lines.push(event);
+    } else {
+      const kept = lines[position];
+      lines[position] = { ...kept, repeat: { count: (kept.repeat?.count ?? 1) + 1, firstAt: event.createdAt } };
+    }
+  }
+  return lines;
+}
+
 /** Both timelines use the same event ID, recorded timestamp, actor and text. */
 export function formatWarningHistoryEvent(event: WarningHistoryEvent) {
   const details = event.details || {};
@@ -85,6 +141,7 @@ export function formatWarningHistoryEvent(event: WarningHistoryEvent) {
     title: EVENT_LABELS[event.eventType] || event.eventType,
     actorName: event.systemGenerated ? "Hệ thống" : (event.actor?.displayName || "Người dùng"),
     detail,
+    repeatNote: event.repeat ? `Ghi ${event.repeat.count} lần, lần đầu ${formatHistoryDate(event.repeat.firstAt)}` : "",
     color: warningEvent ? riskColor(details.to || details.businessStatus)
       : event.eventType === "CASE_RESOLVED" ? "bg-emerald-500" : event.systemGenerated ? "bg-slate-300" : "bg-sky-500",
   };

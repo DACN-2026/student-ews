@@ -14,6 +14,7 @@ import {
   isInterventionTriggerStatus,
 } from "../lib/services/intervention-cases";
 import { loadWarningActionHistory } from "../lib/services/warning-action-history";
+import { AcademicWarningsService } from "../lib/services/academic-warnings";
 import { SUPERSEDED_EARLY_WARNING_CASE_TYPE } from "../lib/services/warning-case-types";
 
 const IDS = {
@@ -416,6 +417,50 @@ test("repeated sync is idempotent and a later risk run reuses the active episode
   } finally {
     cleanup();
   }
+});
+
+test("recalculating the same semester at the same level adds no history line", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  try {
+    addRun(state, "same-one", [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("same-one");
+    const before = structuredClone(state.events);
+    for (const id of ["same-two", "same-three"]) {
+      addRun(state, id, [{ studentId: IDS.studentA, status: "HIGH_RISK" }]);
+      assert.equal((await InterventionCasesService.syncInterventionCasesForRun(id)).updatedCases, 1);
+    }
+    assert.deepEqual(state.events, before);
+    assert.equal(state.cases[0].latestWarningRunId, "same-three");
+    assert.equal(state.cases[0].latestWarningResultId, "same-three-result-0");
+    assert.equal(state.cases[0].lastDetectedAt, state.runs.get("same-three").completedAt);
+  } finally { cleanup(); }
+});
+
+test("a new semester, a returning level or a lost previous run is still recorded", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const detections = () => state.events.filter((event) => event.eventType === "WARNING_DETECTED").length;
+  const sync = async (id: string, status: string, termId?: string) => {
+    addRun(state, id, [{ studentId: IDS.studentA, status }]);
+    if (termId) state.runs.get(id).assessmentAcademicTermId = termId;
+    await InterventionCasesService.syncInterventionCasesForRun(id);
+  };
+  try {
+    state.terms.push({ id: "next-term", sTermCode: "HK01", academicYearId: "next-year", sTermOrder: 1, sIsSummer: false });
+    await sync("r1", "HIGH_RISK");
+    await sync("r2", "NORMAL");
+    await sync("r3", "HIGH_RISK");
+    assert.equal(detections(), 2);
+    assert.equal(state.events.filter((event) => event.eventType === "RISK_STATUS_CHANGED").length, 2);
+    await sync("r4", "HIGH_RISK", "next-term");
+    assert.equal(detections(), 3);
+    state.runs.delete("r4");
+    await sync("r5", "HIGH_RISK", "next-term");
+    assert.equal(detections(), 4);
+    await sync("r6", "HIGH_RISK", "next-term");
+    assert.equal(detections(), 4);
+  } finally { cleanup(); }
 });
 
 test("a future risk after resolution creates a new stable episode", async () => {
@@ -1287,4 +1332,27 @@ test("history keeps the student's name when the saved warning result is gone, wi
       assert.equal((await InterventionCasesService.list(filters, advisor)).total, 0);
     } finally { lookup(); }
   } finally { restore(); }
+});
+
+test("the student overview lists each support episode with its dates", async () => {
+  const opened = new Date("2026-10-11T05:00:00Z"), earlier = new Date("2026-09-29T05:00:00Z"), closed = new Date("2026-10-09T05:00:00Z");
+  const cases = [
+    { id: "case-2", status: "OPEN", createdAt: opened, resolvedAt: null },
+    { id: "case-1", status: "RESOLVED", createdAt: earlier, resolvedAt: closed },
+  ];
+  const restore = [
+    mockMethod(prisma.student, "findFirst", async () => ({ id: IDS.studentA })),
+    mockMethod(prisma.academicWarningStudentResult, "findMany", async () => []),
+    mockMethod(prisma.warningAction, "findMany", async ({ where }: any) => where.caseType === "EARLY_WARNING_CASE" ? cases : []),
+    mockMethod(prisma.warningActionEvent, "findMany", async () => []),
+    mockMethod(prisma.academicTerm, "findMany", async () => []),
+    mockMethod(prisma.academicYear, "findMany", async () => []),
+  ];
+  try {
+    const overview = await AcademicWarningsService.getStudentOverview(IDS.studentA);
+    assert.deepEqual(overview?.interventionEpisodes, [
+      { caseId: "case-2", status: "OPEN", openedAt: opened, resolvedAt: null },
+      { caseId: "case-1", status: "RESOLVED", openedAt: earlier, resolvedAt: closed },
+    ]);
+  } finally { restore.reverse().forEach((undo) => undo()); }
 });

@@ -2,7 +2,7 @@
 
 Ngày kiểm: 28/11/2026. Kế hoạch: `docs/superpowers/plans/2026-11-28-dot-k-xet-tot-nghiep.md`.
 Thiết kế: `docs/superpowers/specs/2026-11-28-xet-tot-nghiep-khoa-cuoi-design.md`.
-Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc không bị ghi. Mã đã commit trên nhánh làm việc, chưa gộp; ứng dụng đang chạy chưa đổi.
+Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc không bị ghi. Mã đã commit (34f9418), gộp vào `fix/kiem-thu-he-thong` và đang chạy từ 28/11/2026, chưa push; trên bản đang chạy chỉ kiểm khi chưa đăng nhập.
 
 ## 1. Đã đổi
 

@@ -83,6 +83,8 @@ Trong tab **Cảnh báo học vụ**, chọn **Ghi nhận can thiệp mới**, n
 
 Chi tiết cảnh báo hiển thị gợi ý hỗ trợ theo từng nguyên nhân, người phụ trách nếu đã phân công và thao tác đặt ngày theo dõi tiếp. Ngày theo dõi được lưu trong hồ sơ hỗ trợ.
 
+Sinh viên có từ hai đợt hỗ trợ thì **Nhật ký hỗ trợ** và **lịch sử cập nhật chi tiết** chia theo từng đợt, ghi ngày mở, ngày hoàn tất hoặc trạng thái. Trong **Nhật ký hỗ trợ**, đợt đang xem mở sẵn và đợt khác thu gọn; lịch sử chi tiết hiện mọi đợt, mỗi đợt một tiêu đề. **Hoạt động gần nhất** chỉ lấy của đợt đang xem. Tính lại cảnh báo cùng học kỳ mà mức không đổi thì không thêm dòng "Phát hiện cảnh báo mới". Trong lịch sử chi tiết, các dòng hệ thống cùng đợt, cùng học kỳ và cùng nội dung hiện thành một dòng với số liệu của lần mới nhất, kèm "Ghi N lần, lần đầu …"; dữ liệu đã lưu không bị xoá.
+
 ## 5. Quản trị và vận hành
 
 - Quản trị viên phân role, permission và lớp cố vấn tại **RBAC**.

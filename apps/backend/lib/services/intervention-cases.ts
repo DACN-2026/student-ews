@@ -476,7 +476,10 @@ async function syncPersistedResult(
           },
         });
         const events: Prisma.WarningActionEventCreateManyInput[] = [];
-        if (shouldCreate) {
+        // Recalculating one semester at an unchanged level is not a new detection.
+        const repeatsCurrentState = previousRun?.assessmentAcademicTermId === run.assessmentAcademicTermId
+          && previousBusinessStatus === result.businessStatus;
+        if (shouldCreate && !repeatsCurrentState) {
           events.push({
             id: crypto.randomUUID(),
             warningActionId: activeCase.id,

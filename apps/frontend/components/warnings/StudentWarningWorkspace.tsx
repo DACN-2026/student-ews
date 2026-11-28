@@ -6,7 +6,7 @@ import { AlertCircle, CalendarClock, ChevronDown, ClipboardList, MessageSquarePl
 import { apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/authStore";
 import { INTERVENTION_STATUS_LABELS, INTERVENTION_TYPE_LABELS, TRANSITION_ACTION_LABELS, interventionTransitions, isBackToNormal, type InterventionStatus, type WarningBusinessStatus } from "@/lib/intervention-workflow";
-import { formatHistoryDate, formatWarningHistoryEvent, interventionHistoryDetails, type WarningHistoryEvent } from "@/lib/warning-history";
+import { formatHistoryDate, formatWarningHistoryEvent, interventionHistoryDetails, latestEpisodeActivity, mergeRepeatedWarningEvents, supportEpisodeGroups, type SupportEpisode, type WarningHistoryEvent } from "@/lib/warning-history";
 import { numericWarningValue, studentWarningEndpoint, visibleWarningReasons, warningReasonSummary, warningRuleCode, warningSemesterHistory, warningThresholdLabel, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
 import { getLegalInfo, getHumanUnEvaluatedExplanation, humanRuleName } from "@/lib/warning-rule-details";
 import { LoadingIndicator } from "@/components/ui/LoadingState";
@@ -23,7 +23,7 @@ export type StudentInterventionCase = { caseId: string; interventionStatus: Inte
 export type StudentWarningData = {
   presentationState: string; warningLevel: string; warningReasons: ProfileWarningReason[];
   warningInfo: { id: string; termGpa4: number | null; regulatoryCoverage?: string; ruleResults?: unknown } | null;
-  warningHistory: ProfileWarningScan[]; interventionHistory: WarningHistoryEvent[];
+  warningHistory: ProfileWarningScan[]; interventionHistory: WarningHistoryEvent[]; interventionEpisodes?: SupportEpisode[];
   warningActions?: Array<{ id: string; actionType: string; status: string; note: string | null; actorName?: string; createdAt: string }>;
 };
 export type StudentInterventionDetail = { case: StudentInterventionCase; history: WarningHistoryEvent[] };
@@ -114,11 +114,13 @@ export default function StudentWarningWorkspace({ student, warning, intervention
     assessmentGaps.verification.length ? `${assessmentGaps.verification.length} chỉ số cần xác minh` : "",
   ].filter(Boolean).join(" · ");
   const isUrgent = state === "HIGH_RISK" || state === "VERIFY_REQUIRED";
-  const humanHistory = (warning?.interventionHistory || []).filter(event => !event.systemGenerated)
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const allHistory = warning?.interventionHistory || [];
+  const episodes = warning?.interventionEpisodes || [];
+  const humanHistory = allHistory.filter(event => !event.systemGenerated);
   const recordedActions = humanHistory.filter(event => event.eventType === "INTERVENTION_RECORDED");
-  const latestAction = recordedActions[0];
-  const fullHistory = (warning?.interventionHistory || []).slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const latestAction = latestEpisodeActivity(humanHistory, caseId);
+  const supportGroups = supportEpisodeGroups(humanHistory, episodes, caseId);
+  const historyGroups = supportEpisodeGroups(mergeRepeatedWarningEvents(allHistory), episodes, caseId);
   const debtReasons = reasons.filter(reason => warningRuleCode(reason).includes("ACCUMULATED_DEBT"));
   const progressReasons = reasons.filter(reason => warningRuleCode(reason).includes("PROGRESS"));
   const termGpaGroup = termGpaWarningGroup(reasons, warning?.warningInfo?.ruleResults);
@@ -237,7 +239,7 @@ export default function StudentWarningWorkspace({ student, warning, intervention
         <div className="flex items-center gap-2"><ClipboardList size={17} className="text-slate-500" /><h3 id="profile-intervention-title" className="text-sm font-bold text-slate-900">Can thiệp & theo dõi</h3></div>
         {caseId ? <>
           <div className="mt-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-4"><span className="text-xs text-slate-500">Trạng thái xử lý</span><strong className={`text-xs ${current?.interventionStatus === "RESOLVED" ? "text-emerald-700" : "text-blue-700"}`}>{INTERVENTION_STATUS_LABELS[current?.interventionStatus || "OPEN"]}</strong></div>
-          <dl className="mt-4 space-y-4 text-xs"><div><dt className="text-slate-500">Phụ trách hỗ trợ</dt><dd className="mt-1 font-medium text-slate-800">GVCN/CVHT lớp {student.classCode}</dd></div><div><dt className="flex items-center gap-1.5 text-slate-500"><CalendarClock size={14} />Lịch theo dõi tiếp theo</dt><dd className={`mt-1 font-semibold ${current?.overdue ? "text-red-700" : "text-slate-800"}`}>{current?.nextFollowUpAt ? formatHistoryDate(current.nextFollowUpAt) : "Chưa đặt lịch"}{current?.overdue && " · Quá hạn"}</dd></div><div><dt className="text-slate-500">Hoạt động gần nhất</dt><dd className="mt-1 leading-relaxed text-slate-700">{latestAction ? <>{INTERVENTION_TYPE_LABELS[String(latestAction.details.interventionType)] || "Hỗ trợ sinh viên"}<span className="mt-1 block text-slate-500">{formatHistoryDate(String(latestAction.details.occurredAt || latestAction.createdAt))} · {latestAction.actor?.displayName || "Cán bộ phụ trách"}</span></> : "Chưa ghi nhận hoạt động can thiệp"}</dd></div></dl>
+          <dl className="mt-4 space-y-4 text-xs"><div><dt className="text-slate-500">Phụ trách hỗ trợ</dt><dd className="mt-1 font-medium text-slate-800">GVCN/CVHT lớp {student.classCode}</dd></div><div><dt className="flex items-center gap-1.5 text-slate-500"><CalendarClock size={14} />Lịch theo dõi tiếp theo</dt><dd className={`mt-1 font-semibold ${current?.overdue ? "text-red-700" : "text-slate-800"}`}>{current?.nextFollowUpAt ? formatHistoryDate(current.nextFollowUpAt) : "Chưa đặt lịch"}{current?.overdue && " · Quá hạn"}</dd></div><div><dt className="text-slate-500">Hoạt động gần nhất</dt><dd className="mt-1 leading-relaxed text-slate-700">{latestAction ? <>{INTERVENTION_TYPE_LABELS[String(latestAction.details.interventionType)] || "Hỗ trợ sinh viên"}<span className="mt-1 block text-slate-500">{formatHistoryDate(String(latestAction.details.occurredAt || latestAction.createdAt))} · {latestAction.actor?.displayName || "Cán bộ phụ trách"}</span></> : supportGroups.length > 1 ? "Chưa ghi nhận trong đợt này" : "Chưa ghi nhận hoạt động can thiệp"}</dd></div></dl>
           {!detail && !loadError && <div className="mt-4"><LoadingIndicator label="Đang tải hồ sơ can thiệp…" /></div>}
           {current?.assignedUserName && <p className="mt-3 text-xs text-slate-600">Người được phân công: <strong>{current.assignedUserName}</strong></p>}
           {canChange && current?.interventionStatus !== "RESOLVED" && <div className="mt-3">
@@ -271,10 +273,14 @@ export default function StudentWarningWorkspace({ student, warning, intervention
     </div>
     <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="profile-support-history">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 id="profile-support-history" className="text-sm font-bold text-slate-900">Nhật ký hỗ trợ</h3><span className="text-xs text-slate-500">{recordedActions.length} hoạt động đã ghi nhận</span></div>
-      {humanHistory.length === 0 ? <p className="mt-3 text-xs text-slate-500">Chưa có hoạt động hỗ trợ được ghi nhận. Sau khi trao đổi với sinh viên, lưu nội dung và lịch hẹn ở phần Can thiệp & theo dõi.</p> : <>
-        <SupportEvents events={humanHistory.slice(0, 4)} />
-        {humanHistory.length > 4 && <details className="mt-3 border-t border-slate-100 pt-3"><summary className="cursor-pointer text-xs font-semibold text-slate-600">Xem thêm {humanHistory.length - 4} cập nhật hỗ trợ</summary><SupportEvents events={humanHistory.slice(4)} /></details>}
-      </>}
+      {supportGroups.length < 2 ? (humanHistory.length === 0 ? <p className="mt-3 text-xs text-slate-500">Chưa có hoạt động hỗ trợ được ghi nhận. Sau khi trao đổi với sinh viên, lưu nội dung và lịch hẹn ở phần Can thiệp & theo dõi.</p> : <SupportLog events={supportGroups[0].events} />)
+        : supportGroups.map(group => group.current ? <div key={group.caseId} className="mt-4 border-t border-slate-100 pt-3" data-support-episode={group.caseId}>
+          <h4 className="text-xs font-semibold text-slate-800">{group.label}</h4>
+          {group.events.length ? <SupportLog events={group.events} /> : <p className="mt-2 text-xs text-slate-500">Chưa có hoạt động hỗ trợ trong đợt này.</p>}
+        </div> : <details key={group.caseId} className="mt-4 border-t border-slate-100 pt-3" data-support-episode={group.caseId}>
+          <summary className="cursor-pointer text-xs font-semibold text-slate-600">{group.label} · {group.events.length} cập nhật</summary>
+          {group.events.length ? <div className="mt-3"><SupportEvents events={group.events} /></div> : <p className="mt-2 text-xs text-slate-500">Chưa có hoạt động hỗ trợ trong đợt này.</p>}
+        </details>)}
       {Boolean(warning?.warningActions?.length) && <details className="mt-4 border-t border-slate-100 pt-3"><summary className="cursor-pointer text-xs font-semibold text-slate-600">Nhật ký hỗ trợ trước đây ({warning!.warningActions!.length})</summary><ul className="mt-3 divide-y divide-slate-100">{warning!.warningActions!.map(item => <li key={item.id} className="py-3 text-xs"><p className="font-medium text-slate-800">{item.actorName || "Cán bộ phụ trách"} · {formatHistoryDate(item.createdAt)}</p><p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-600">{item.note || "Chưa có ghi chú"}</p></li>)}</ul></details>}
     </section>
     <details className="group rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -285,7 +291,10 @@ export default function StudentWarningWorkspace({ student, warning, intervention
     </details>
     <details className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><summary className="cursor-pointer text-xs font-semibold text-slate-600">Quyết định học vụ & lịch sử cập nhật chi tiết</summary>
       {decisions.filter(item => item.isAcademicWarning).map(item => <p key={item.id} className="mt-3 text-xs leading-relaxed text-slate-700">{item.decisionName} · Số {item.decisionNumber || "—"}{(item.signDate || item.createdAt) && ` · ${formatHistoryDate((item.signDate || item.createdAt)!)}`}</p>)}
-      {fullHistory.length ? <SupportEvents events={fullHistory} /> : <p className="mt-3 text-xs text-slate-500">Chưa có lịch sử cập nhật.</p>}
+      {allHistory.length ? historyGroups.map(group => <div key={group.caseId} className={group.label ? "mt-4 border-t border-slate-100 pt-3" : undefined}>
+        {group.label && <h4 className="text-xs font-semibold text-slate-800">{group.label}</h4>}
+        {group.events.length ? <SupportEvents events={group.events} /> : <p className="mt-2 text-xs text-slate-500">Chưa có lịch sử cập nhật.</p>}
+      </div>) : <p className="mt-3 text-xs text-slate-500">Chưa có lịch sử cập nhật.</p>}
     </details>
     {layout === "drawer" && (sourceTarget || resolveOpen) ? createPortal(overlays(), overlayContainer?.() || document.body) : overlays()}
   </div>;
@@ -302,6 +311,13 @@ function WarningRuleDetails({ reason }: { reason: ProfileWarningReason }) {
   return <details className="group border-t border-slate-100 pt-2.5 text-xs"><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"><span>Căn cứ: <strong className="font-medium text-slate-700">{reason.details.sourceType === "REGULATORY" ? "Điều 18 – Quyết định 600/QĐ-ĐHĐL" : "Tiêu chí theo dõi của hệ thống"}</strong></span><span className="font-semibold text-lime-600"><span className="group-open:hidden">Xem nội dung quy định</span><span className="hidden group-open:inline">Ẩn nội dung quy định</span></span></summary><div className="mt-2 rounded-lg bg-slate-50 p-3"><p className="font-semibold text-slate-800">{info.title}</p><p className="mt-1.5 leading-relaxed text-slate-600">{info.summary}</p></div></details>;
 }
 
+function SupportLog({ events }: { events: WarningHistoryEvent[] }) {
+  return <>
+    <SupportEvents events={events.slice(0, 4)} />
+    {events.length > 4 && <details className="mt-3 border-t border-slate-100 pt-3"><summary className="cursor-pointer text-xs font-semibold text-slate-600">Xem thêm {events.length - 4} cập nhật hỗ trợ</summary><SupportEvents events={events.slice(4)} /></details>}
+  </>;
+}
+
 function SupportEvents({ events }: { events: WarningHistoryEvent[] }) {
   return <ol className="mt-4 divide-y divide-slate-100">{events.map(event => {
     const item = formatWarningHistoryEvent(event);
@@ -316,6 +332,6 @@ function SupportEvents({ events }: { events: WarningHistoryEvent[] }) {
         </dl>
       </li>;
     }
-    return <li key={event.id} className="py-3 first:pt-0"><div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-800">{item.title} <span className="font-normal text-slate-500">· {item.actorName}</span></span><time dateTime={event.createdAt} className="text-xs text-slate-500">{formatHistoryDate(event.createdAt)}</time></div>{item.detail && <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-600">{item.detail}</p>}</li>;
+    return <li key={event.id} className="py-3 first:pt-0"><div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-800">{item.title} <span className="font-normal text-slate-500">· {item.actorName}</span></span><time dateTime={event.createdAt} className="text-xs text-slate-500">{formatHistoryDate(event.createdAt)}</time></div>{item.detail && <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-600">{item.detail}</p>}{item.repeatNote && <p className="mt-1 text-xs text-slate-500">{item.repeatNote}</p>}</li>;
   })}</ol>;
 }

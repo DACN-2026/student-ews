@@ -1824,7 +1824,8 @@ export class AcademicWarningsService {
       findLatestOfficialWarningResult(student.id),
       prisma.warningAction.findMany({
         where: { studentId: student.id, caseType: EARLY_WARNING_CASE_TYPE },
-        select: { id: true },
+        select: { id: true, status: true, createdAt: true, resolvedAt: true },
+        orderBy: { createdAt: "desc" },
       }),
     ]);
     const interventionHistory = await loadWarningActionHistory(interventionCases.map(item => item.id));
@@ -1942,6 +1943,9 @@ export class AcademicWarningsService {
       })),
       warningActions,
       interventionHistory,
+      interventionEpisodes: interventionCases.map(item => ({
+        caseId: item.id, status: item.status, openedAt: item.createdAt, resolvedAt: item.resolvedAt,
+      })),
     };
   }
 
