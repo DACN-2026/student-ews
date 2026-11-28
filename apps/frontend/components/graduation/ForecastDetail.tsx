@@ -5,6 +5,7 @@ import PendingRegistrations from "@/components/students/PendingRegistrations";
 import styles from "./ForecastDetail.module.css";
 import ElectiveAlternatives, { type ElectiveReplacementGroup } from "./ElectiveAlternatives";
 import { studyTimeline } from "@/lib/academic-timeline";
+import { rankText, type ExpectedRank } from "@/lib/graduation-rank-view";
 import { displayedCourseOutcome, courseFailureLabel } from "@/lib/student-academic-display";
 import { academicExplanation } from "@/lib/academic-explanation";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
@@ -122,6 +123,7 @@ export type StudentInfo = {
   cumulativeGpa4?: number | null;
   totalCredits?: number | null;
   finalStatus?: string | null;
+  expectedRank?: ExpectedRank | null;
 };
 
 const STANDARD_CERTS: Record<
@@ -784,6 +786,17 @@ export default function ForecastDetail({
               <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-slate-700 border border-slate-200">
                 <span className="text-slate-500">GPA:</span>
                 <strong className="font-mono font-bold text-slate-800">{gpa.toFixed(2)}</strong>
+              </div>
+            </>
+          )}
+
+          {student?.expectedRank && (
+            <>
+              <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+              <div className="rounded-lg bg-slate-50 px-2.5 py-1 text-slate-700 border border-slate-200">
+                <span className="text-slate-500">Hạng dự kiến: </span>
+                <strong className="font-bold text-slate-800">{rankText(student.expectedRank).label}</strong>
+                {rankText(student.expectedRank).note && <p className="text-amber-700">{rankText(student.expectedRank).note}</p>}
               </div>
             </>
           )}

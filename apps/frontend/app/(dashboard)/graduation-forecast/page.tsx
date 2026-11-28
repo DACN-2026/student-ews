@@ -21,6 +21,15 @@ import TermSelect from "@/components/TermSelect";
 import { useTermChoice } from "@/lib/use-term-choice";
 import { formatTermParam, termTitle, type TermOption } from "@/lib/term-choice";
 import { graduationListUrl, latestRunTerm } from "@/lib/assessment-period-view";
+import Tabs from "@/components/ui/Tabs";
+import ThesisList from "@/components/graduation/ThesisList";
+import { rankText } from "@/lib/graduation-rank-view";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+const SCREEN_TABS = [
+  { id: "graduation", label: "Điều kiện tốt nghiệp" },
+  { id: "thesis", label: "Làm đồ án" },
+];
 
 const STATUS_META: Record<
   string,
@@ -125,6 +134,16 @@ function GraduationForecastContent() {
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
   const isFacultyBoard = user?.role === "FACULTY_BOARD";
 
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const thesisTab = params.get("tab") === "thesis";
+  const changeTab = (tab: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (tab === "thesis") next.set("tab", tab); else next.delete("tab");
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
+
   const scopeBadgeText = isClassAdvisor
     ? null
     : isFacultyBoard
@@ -162,6 +181,8 @@ function GraduationForecastContent() {
   const [studentsError, setStudentsError] = useState("");
   const [statisticsError, setStatisticsError] = useState("");
   const [statisticsScope, setStatisticsScope] = useState("");
+  // The run and class whose list asked for the rank column.
+  const [rankScope, setRankScope] = useState("");
   const [studentsRetry, setStudentsRetry] = useState(0);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -171,6 +192,8 @@ function GraduationForecastContent() {
   const [classFilter, setClassFilter] = useState("all");
 
   const statisticsReady = statisticsScope === `${selectedRun?.id}:${classFilter}`;
+  const showRank = rankScope === `${selectedRun?.id}:${classFilter}`;
+  const columns = showRank ? 7 : 6;
   // A count not yet known shows as loading; after a failed load nothing is on its way.
   const uncounted = studentsError ? "—" : "…";
 
@@ -210,6 +233,7 @@ function GraduationForecastContent() {
         if (controller.signal.aborted) return;
         setStudents(data.items || []);
         setStudentTotal(data.total ?? 0);
+        setRankScope(data.showRank ? `${selectedRun.id}:${classFilter}` : "");
         if (typeof data.statusCounts?.all === "number") {
           setBatchClasses(data.classes || []);
           setStatusCounts({ all: 0, EXPECTED_ELIGIBLE: 0, PENDING_GRADE: 0, NOT_ELIGIBLE: 0, PENDING_REQUIREMENT: 0, MANUAL_REVIEW: 0, ...data.statusCounts });
@@ -222,6 +246,7 @@ function GraduationForecastContent() {
         if (!controller.signal.aborted) {
           setStudents([]);
           setStudentTotal(0);
+          setRankScope("");
           setStudentsError(error instanceof Error ? error.message : "Không thể tải danh sách sinh viên.");
         }
       } finally {
@@ -248,6 +273,7 @@ function GraduationForecastContent() {
     setStudentsError("");
     setStatisticsError("");
     setStatisticsScope("");
+    setRankScope("");
     setCohortFilter("all");
     try {
       const runResponse = await apiFetch(graduationListUrl(chosen));
@@ -287,10 +313,10 @@ function GraduationForecastContent() {
 
   // Summer is never assessed for graduation, so there is no list to ask for.
   useEffect(() => {
-    if (!termReady || summerSelected) return;
+    if (!termReady || summerSelected || thesisTab) return;
     const timer = window.setTimeout(() => void loadInitial(), 0);
     return () => window.clearTimeout(timer);
-  }, [loadInitial, termReady, summerSelected]);
+  }, [loadInitial, termReady, summerSelected, thesisTab]);
 
   const selectRun = async (run: ApiData) => {
     setSelectedRun(run);
@@ -430,6 +456,8 @@ function GraduationForecastContent() {
         <TermSelect id="graduation-term" label="Kỳ xét tốt nghiệp" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry} />
       </header>
 
+      <Tabs tabs={SCREEN_TABS} activeTab={thesisTab ? "thesis" : "graduation"} onChange={changeTab} />
+
       {summerSelected ? (
         <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-700 shadow-xs">
           <p>Học kỳ hè không xét tốt nghiệp.{summerAnchor ? ` Xét theo kỳ chính ${termTitle(summerAnchor)}.` : ""}</p>
@@ -437,7 +465,9 @@ function GraduationForecastContent() {
             <button type="button" onClick={() => term.select(formatTermParam(summerAnchor))} className="mt-3 rounded-lg bg-lime-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Xem {termTitle(summerAnchor)}</button>
           )}
         </div>
-      ) : !termReady && term.state === "failed" ? null : (
+      ) : !termReady && term.state === "failed" ? null : thesisTab ? (
+        termReady ? <ThesisList key={chosen?.id ?? "latest"} term={chosen} /> : <LoadingState variant="table" label="Đang tải danh sách xét làm đồ án…" />
+      ) : (
         <>
       {studentsError && <div role="alert" className="text-sm text-rose-700">{studentsError} <button type="button" onClick={() => setStudentsRetry((value) => value + 1)} className="font-semibold underline">Thử lại</button></div>}
       {/* 2. KHU VỰC CHỌN ĐỐI TƯỢNG VÀ ĐỢT ĐÁNH GIÁ */}
@@ -890,22 +920,23 @@ function GraduationForecastContent() {
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Khóa / Lớp</th>
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Tích lũy / Tổng CTĐT</th>
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">HP đang học</th>
+                      {showRank && <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Hạng dự kiến</th>}
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Trạng thái</th>
                       <th scope="col" className="px-4 py-3.5 text-center table-cell-center">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {studentsLoading ? (
-                        <TableSkeletonRows columns={6} />
+                        <TableSkeletonRows columns={columns} />
                     ) : studentsError ? (
                       <tr>
-                        <td colSpan={6} className="py-16 text-center text-sm text-slate-500">
+                        <td colSpan={columns} className="py-16 text-center text-sm text-slate-500">
                           Chưa tải được danh sách sinh viên. Bấm &quot;Thử lại&quot; ở đầu trang.
                         </td>
                       </tr>
                     ) : filteredStudents.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-16 text-center text-slate-500">
+                        <td colSpan={columns} className="py-16 text-center text-slate-500">
                           <p className="font-semibold text-slate-700">Không có sinh viên nào phù hợp bộ lọc</p>
                           <p className="text-xs text-slate-400 mt-1">Hãy thử xóa từ khóa tìm kiếm hoặc bấm &quot;Xóa tất cả bộ lọc&quot;.</p>
                           <button
@@ -928,6 +959,7 @@ function GraduationForecastContent() {
                         const credits = student.totalCredits == null ? null : Number(student.totalCredits);
                         const pendingCourses = Number(student.pendingResultCourses || 0);
                         const completionPercent = credits != null && selectedTotalCreditsThreshold != null && selectedTotalCreditsThreshold > 0 ? Math.min(100, Math.round((credits / selectedTotalCreditsThreshold) * 100)) : null;
+                        const rank = rankText(student.expectedRank);
 
                         return (
                           <tr
@@ -982,6 +1014,14 @@ function GraduationForecastContent() {
                                 <span className="text-slate-400 font-mono text-xs">—</span>
                               )}
                             </td>
+
+                            {/* Hạng dự kiến */}
+                            {showRank && (
+                              <td className="px-3 py-3.5 text-center table-cell-center">
+                                <span className="font-bold text-slate-900">{rank.label}</span>
+                                {rank.note && <p className="mx-auto mt-0.5 min-w-44 text-xs text-amber-700">{rank.note}</p>}
+                              </td>
+                            )}
 
                             {/* Trạng thái */}
                             <td className="px-3 py-3.5 text-center table-cell-center">

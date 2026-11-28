@@ -3,6 +3,7 @@ import { GraduationEvaluationsService } from "@/lib/services/graduation-evaluati
 import { graduationEvaluationClassScope, requireGraduationEvaluationPermission } from "@/lib/auth/data-scope";
 import { reportPdfBuffer, safeExportStem, workbookBuffer } from "@/lib/services/export";
 import { graduationExportTable } from "@/lib/services/graduation-export";
+import { listStudentsWithRank } from "@/lib/services/graduation-standing";
 import { recordAudit } from "@/lib/services/audit";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse } from "@/lib/utils/api-response";
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     const [evaluation, students] = await Promise.all([
       GraduationEvaluationsService.getEvaluation(evaluationId, auth.actor),
-      GraduationEvaluationsService.listStudents(
+      listStudentsWithRank(
         evaluationId,
         {},
         1,
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ),
     ]);
     if (!evaluation) return errorResponse("Không tìm thấy đợt đánh giá tốt nghiệp.", "NOT_FOUND", 404);
-    const table = graduationExportTable(evaluation, students.items);
+    const table = graduationExportTable(evaluation, students.items, { showRank: students.showRank });
     const body = format === "xlsx" ? await workbookBuffer(table) : await reportPdfBuffer(table);
     const fileName = `${safeExportStem(`du_kien_tot_nghiep_${evaluation.evaluationCode}`)}.${format}`;
     await recordAudit(request, {

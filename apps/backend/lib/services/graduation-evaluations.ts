@@ -368,6 +368,12 @@ async function fetchGradeSnapshots(studentIds: string[], cutoff: AssessmentCutof
   return result;
 }
 
+/** The classes a student list covers: the chosen one, kept inside the actor's classes. */
+export function evaluationClassFilter(classId?: string, allowedClassIds?: string[] | null) {
+  if (classId) return allowedClassIds && !allowedClassIds.includes(classId) ? { in: [] as string[] } : classId;
+  return allowedClassIds !== undefined && allowedClassIds !== null ? { in: allowedClassIds } : undefined;
+}
+
 export class GraduationEvaluationsService {
   /** Project old results without altering their immutable source snapshots. */
   static async getStatusOverrides(evaluationIds: string[]) {
@@ -1153,9 +1159,7 @@ export class GraduationEvaluationsService {
     allowedClassIds?: string[] | null,
   ) {
     const monitoringScope: { studentId?: { notIn: string[] } } = {};
-    const classScope = filters.classId
-      ? allowedClassIds && !allowedClassIds.includes(filters.classId) ? { in: [] as string[] } : filters.classId
-      : allowedClassIds !== undefined && allowedClassIds !== null ? { in: allowedClassIds } : undefined;
+    const classScope = evaluationClassFilter(filters.classId, allowedClassIds);
     const overrides = (await this.getStatusOverrides([evaluationId])).filter(row =>
       !monitoringScope.studentId?.notIn.includes(row.studentId) && (typeof classScope === "string"
         ? row.classId === classScope : classScope === undefined || classScope.in.includes(row.classId || "")));

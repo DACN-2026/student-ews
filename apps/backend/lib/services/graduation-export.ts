@@ -1,4 +1,5 @@
 import type { ExportTable } from "./export";
+import type { ExpectedRank } from "../graduation-standing";
 
 const finalStatusLabel: Record<string, string> = {
   EXPECTED_ELIGIBLE: "Dự kiến đủ điều kiện",
@@ -44,11 +45,19 @@ type EvaluatedStudent = {
   nationalDefenseStatus: string;
   finalStatus: string;
   reasons: unknown;
+  expectedRank?: ExpectedRank | null;
 };
+
+export function rankSentence(rank: ExpectedRank | null | undefined) {
+  if (!rank) return "";
+  return rank.reducedFrom
+    ? `${rank.rank} (hạ từ ${rank.reducedFrom}: học lại ${rank.retakenCredits} tín chỉ, quá 5% của ${rank.programCredits})`
+    : rank.rank;
+}
 
 const cell = (value: unknown) => value == null ? null : Number(value);
 
-export function graduationExportTable(evaluation: Evaluation, students: EvaluatedStudent[]): ExportTable {
+export function graduationExportTable(evaluation: Evaluation, students: EvaluatedStudent[], options?: { showRank: boolean }): ExportTable {
   return {
     title: "DỰ KIẾN SINH VIÊN TỐT NGHIỆP",
     subtitle: `${evaluation.evaluationCode} | ${evaluation.cohortCode || "Chưa rõ khóa"} | ${evaluation.programCode || "Chưa rõ CTĐT"} | Phiên bản quy tắc ${evaluation.ruleVersion}`,
@@ -59,6 +68,7 @@ export function graduationExportTable(evaluation: Evaluation, students: Evaluate
       { header: "Lớp", key: "className", width: 20 },
       { header: "TC đạt", key: "credits", width: 12 },
       { header: "GPA hệ 4", key: "gpa", width: 12 },
+      ...(options?.showRank ? [{ header: "Hạng dự kiến", key: "rank", width: 28 }] : []),
       { header: "CTĐT", key: "curriculum", width: 16 },
       { header: "GDTC", key: "physical", width: 16 },
       { header: "GDQP", key: "defense", width: 16 },
@@ -71,6 +81,7 @@ export function graduationExportTable(evaluation: Evaluation, students: Evaluate
       className: student.sClassName,
       credits: cell(student.totalCredits),
       gpa: cell(student.cumulativeGpa4),
+      ...(options?.showRank ? { rank: rankSentence(student.expectedRank) } : {}),
       curriculum: requirement(student.curriculumStatus),
       physical: requirement(student.physicalEducationStatus),
       defense: requirement(student.nationalDefenseStatus),

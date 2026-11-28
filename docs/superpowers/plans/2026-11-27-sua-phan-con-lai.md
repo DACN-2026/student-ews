@@ -33,7 +33,7 @@ Giữ nguyên: dữ liệu do hệ thống tạo (tài khoản, phân công, h�
 
 Trước đợt C: chụp kết quả cảnh báo, tiến độ, tốt nghiệp trên bản sao; sau mỗi đợt so lại.
 
-**Tiến độ (27/11):** đợt A và B đã sửa, commit, gộp và chạy (`f0d1da8`; [kết quả](../../reports/KET_QUA_SUA_DOT_A_B_2026-11-27.md)). Đợt C đã sửa và kiểm trên bản sao theo [kế hoạch chi tiết](2026-11-27-dot-c-ky-va-bang-diem.md), đã commit, gộp và chạy (`b900976`; [kết quả](../../reports/KET_QUA_SUA_DOT_C_2026-11-27.md)). Đợt D đã sửa và kiểm trên bản sao theo [kế hoạch chi tiết](2026-11-28-dot-d-tin-hieu-theo-vai.md), đã commit, chưa gộp ([kết quả](../../reports/KET_QUA_SUA_DOT_D_2026-11-28.md)). Đợt E chưa làm.
+**Tiến độ (27/11):** đợt A và B đã sửa, commit, gộp và chạy (`f0d1da8`; [kết quả](../../reports/KET_QUA_SUA_DOT_A_B_2026-11-27.md)). Đợt C đã sửa và kiểm trên bản sao theo [kế hoạch chi tiết](2026-11-27-dot-c-ky-va-bang-diem.md), đã commit, gộp và chạy (`b900976`; [kết quả](../../reports/KET_QUA_SUA_DOT_C_2026-11-27.md)). Đợt D đã sửa và kiểm trên bản sao theo [kế hoạch chi tiết](2026-11-28-dot-d-tin-hieu-theo-vai.md), đã commit, gộp và chạy (`ae49e8c`; [kết quả](../../reports/KET_QUA_SUA_DOT_D_2026-11-28.md)). Đợt E đã sửa và kiểm trên bản sao theo [kế hoạch chi tiết](2026-11-28-dot-e-do-an-va-hang-tot-nghiep.md), chưa commit, gộp và chạy ([kết quả](../../reports/KET_QUA_SUA_DOT_E_2026-11-28.md)).
 
 ## 3. Cách làm
 

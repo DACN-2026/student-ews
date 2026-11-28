@@ -39,6 +39,8 @@
   "GET /fee-policy-types",
   "GET /graduation-evaluations",
   "GET /graduation-evaluations/groups",
+  "GET /graduation-evaluations/thesis",
+  "GET /graduation-evaluations/thesis/export",
   "GET /graduation-evaluations/{param}",
   "GET /graduation-evaluations/{param}/export",
   "GET /graduation-evaluations/{param}/students",

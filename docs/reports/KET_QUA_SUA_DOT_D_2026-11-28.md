@@ -1,6 +1,6 @@
 # Kết quả đợt D: tín hiệu sớm và việc theo vai (28/11/2026)
 
-Theo [kế hoạch đợt D](../superpowers/plans/2026-11-28-dot-d-tin-hieu-theo-vai.md), dùng ba đề xuất đã duyệt (số điện thoại, rèn luyện, nợ chưa đăng ký lại). Đã commit, chưa gộp, chưa chạy bản mới. Không đổi cấu trúc CSDL, không thêm quyền, không ghi vào `cntt-portal`.
+Theo [kế hoạch đợt D](../superpowers/plans/2026-11-28-dot-d-tin-hieu-theo-vai.md), dùng ba đề xuất đã duyệt (số điện thoại, rèn luyện, nợ chưa đăng ký lại). Đã commit (`ae49e8c`), gộp vào nhánh gốc và chạy bản mới; trên bản đang chạy mới kiểm khi chưa đăng nhập. Không đổi cấu trúc CSDL, không thêm quyền, không ghi vào `cntt-portal`.
 
 ## Đã làm
 
@@ -55,7 +55,7 @@ Rà soát cuối do chính người viết mã thực hiện (chưa có người
 
 ## Chưa kiểm, còn lại
 
-- Chưa chạy trên bản đang dùng.
+- Trên bản đang chạy chưa kiểm khi đã đăng nhập.
 - Danh sách tín hiệu được lưu tạm. Danh sách tự tính lại khi cập nhật dữ liệu, chạy cảnh báo chính thức, xác minh quyết định, đổi cấu hình theo dõi sớm hoặc sang ngày mới; sửa dữ liệu bằng đường khác (script, gọi API sửa chương trình đào tạo) thì tới lúc đó mới thấy.
 - Kỳ đang học hiện là kỳ chính, nên quy tắc cho kỳ hè mới kiểm bằng test tự động; tín hiệu nghỉ cũng vậy.
 - Tài khoản cố vấn và Ban chủ nhiệm Khoa là tài khoản thử trên bản sao.

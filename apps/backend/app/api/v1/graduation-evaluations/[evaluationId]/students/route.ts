@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { GraduationEvaluationsService, GRADUATION_STATUSES } from "@/lib/services/graduation-evaluations";
+import { GRADUATION_STATUSES } from "@/lib/services/graduation-evaluations";
+import { listStudentsWithRank } from "@/lib/services/graduation-standing";
 import { graduationEvaluationClassScope, requireGraduationEvaluationPermission } from "@/lib/auth/data-scope";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse, jsonResponse, parsePagination } from "@/lib/utils/api-response";
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return errorResponse("Trạng thái xét tốt nghiệp không hợp lệ.", "INVALID_FILTER", 400);
     }
     const { page, pageSize } = parsePagination(searchParams);
-    return jsonResponse(await GraduationEvaluationsService.listStudents(evaluationId, {
+    return jsonResponse(await listStudentsWithRank(evaluationId, {
       status,
       keyword: searchParams.get("keyword")?.trim() || undefined,
       classId: searchParams.get("classId") || undefined,

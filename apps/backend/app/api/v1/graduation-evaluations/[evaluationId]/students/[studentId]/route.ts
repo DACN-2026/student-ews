@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { GraduationEvaluationsService } from "@/lib/services/graduation-evaluations";
 import { requireGraduationEvaluationPermission, requireStudentPermission } from "@/lib/auth/data-scope";
+import { studentWithRank } from "@/lib/services/graduation-standing";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse, jsonResponse } from "@/lib/utils/api-response";
 
@@ -16,7 +17,7 @@ export async function GET(
     if (!studentAuth.authorized) return studentAuth.response;
     const result = await GraduationEvaluationsService.getStudent(evaluationId, studentId);
     if (!result) return errorResponse("Không tìm thấy kết quả xét của sinh viên.", "NOT_FOUND", 404);
-    return jsonResponse(result);
+    return jsonResponse(await studentWithRank(evaluationId, result));
   } catch (error) {
     return apiErrorResponse(error, "Failed to load graduation student evaluation");
   }
