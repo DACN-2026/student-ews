@@ -5,7 +5,8 @@ import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
 import { buildAcademicTermLinks } from "@/lib/academic-terms";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
-import { classesAdmittedAfter, graduationForecastCounts, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "./dashboard-period";
+import { isFinalCohortTerm } from "../final-cohort";
+import { classesAdmittedAfter, graduationForecastCounts, graduationForecastReason, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "./dashboard-period";
 
 interface DashboardFilters {
   academicYear?: string;
@@ -719,16 +720,24 @@ export class DashboardService {
     }
     const uniqueGradStudents = [...latestGradByStudent.values()];
 
-    const gradForecast = summer ? null : graduationForecastCounts(
-      uniqueGradStudents, new Map(cohorts.map((c) => [c.id, c.sCohortCode])), Boolean(filters.cohortId));
+    // Without a chosen term the rows may come from several terms: each is judged by its own run's term.
+    const gradRunById = new Map(latestGradEvals.map((run) => [run.id, run]));
+    const cohortCodes = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
+    const counted = summer ? null : graduationForecastCounts(uniqueGradStudents, (row) => {
+      const run = gradRunById.get(row.evaluationId);
+      const term = chronologyTerms.find((item) => item.id === run?.assessmentAcademicTermId);
+      return isFinalCohortTerm(cohortCodes.get(run?.cohortId || ""), chronologyYearCodes.get(term?.academicYearId || ""), term?.sTermCode);
+    });
+    const noForecast = graduationForecastReason(counted, summer?.reason);
+    const gradForecast = noForecast ? null : counted;
     const graduationForecastRate = gradForecast
       ? { ...percentage(gradForecast.onTime, gradForecast.total), eligible: gradForecast.eligible, pendingGrade: gradForecast.pendingGrade,
-        ...(gradForecast.scopeLabel ? { scopeLabel: gradForecast.scopeLabel } : {}) }
-      : unavailableMetric(summer?.reason || "Chưa có đợt");
+        incomplete: gradForecast.incomplete, conditional: gradForecast.conditional, cannotDetermine: gradForecast.cannotDetermine }
+      : unavailableMetric(noForecast!);
     // Another term's evaluation is never shown in its place; the page only offers to open it.
     // Prisma ignores an undefined condition, so this matches the evaluations of any term.
     const anyTermEvaluation = { ...gradEvalFilter, assessmentAcademicTermId: undefined };
-    const otherEvaluation = gradForecast || summer ? null : await prisma.graduationEvaluation.findFirst({
+    const otherEvaluation = counted || summer ? null : await prisma.graduationEvaluation.findFirst({
       where: anyTermEvaluation, orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }], select: { assessmentAcademicTermId: true } });
     const latestForecast = otherEvaluation && otherEvaluation.assessmentAcademicTermId !== selectedTerm?.id
       ? termAnchor(otherEvaluation.assessmentAcademicTermId, chronologyTerms, chronologyYears)
@@ -866,10 +875,9 @@ export class DashboardService {
           behindSchedule: gradForecast.incomplete,
           pending: gradForecast.conditional,
           cannotDetermine: gradForecast.cannotDetermine,
-          scopeLabel: gradForecast.scopeLabel,
         } : {
           academicTermId: selectedTerm?.id || null,
-          reason: summer?.reason || "Chưa có đợt",
+          reason: noForecast,
           anchor: summer?.anchor || null,
           latest: latestForecast,
         },

@@ -44,7 +44,7 @@ const matches: Record<ThesisFilter, (item: ThesisCandidate) => boolean> = {
 const fold = (value: string | null) => (value ?? "").normalize("NFC").toLocaleLowerCase("vi");
 
 /** The latest completed run of each scope for the term (or the latest term that has one), inside the actor's scope. */
-async function loadRuns(actor: Actor, termId?: string) {
+export async function loadRuns(actor: Actor, termId?: string) {
   const runs = await prisma.graduationEvaluation.findMany({
     where: { AND: [await graduationEvaluationScopeWhere(actor), { status: "completed" }, termId ? { assessmentAcademicTermId: termId } : {}] },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

@@ -10,11 +10,11 @@
 
 Nếu một sinh viên hoặc báo cáo nằm ngoài phạm vi, hệ thống trả `404` để không làm lộ sự tồn tại của hồ sơ.
 
-Sinh viên có quyết định **thôi học, buộc thôi học hoặc chuyển đi** đã ký và có hiệu lực mang tag **Đã rời lớp**. Hệ thống ngừng đưa sinh viên vào theo dõi, cảnh báo, thống kê vận hành, tiến độ, dự kiến tốt nghiệp và hàng đợi hỗ trợ từ kỳ rời lớp trở đi. Không thể ghi hỗ trợ mới, hẹn theo dõi hay mở lại hồ sơ hỗ trợ cho sinh viên đã rời lớp. Hồ sơ, bảng điểm, quyết định, kết quả đánh giá và nhật ký hỗ trợ trước đây được giữ để tra cứu; chi tiết hỗ trợ ở chế độ chỉ đọc. Tiến độ cá nhân khi mở hiện tại dùng mốc lịch sử trước kỳ rời lớp, không tiếp tục dự báo ở các kỳ sau.
+Sinh viên có quyết định **thôi học, buộc thôi học hoặc chuyển đi** đã ký và có hiệu lực mang tag **Đã rời lớp**. Hệ thống ngừng đưa sinh viên vào theo dõi, cảnh báo, thống kê vận hành, tiến độ, xét tốt nghiệp và hàng đợi hỗ trợ từ kỳ rời lớp trở đi. Không thể ghi hỗ trợ mới, hẹn theo dõi hay mở lại hồ sơ hỗ trợ cho sinh viên đã rời lớp. Hồ sơ, bảng điểm, quyết định, kết quả đánh giá và nhật ký hỗ trợ trước đây được giữ để tra cứu; chi tiết hỗ trợ ở chế độ chỉ đọc. Tiến độ cá nhân khi mở hiện tại dùng mốc lịch sử trước kỳ rời lớp, không tiếp tục dự báo ở các kỳ sau.
 
 Quyết định **tiếp nhận chuyển trường đến** không được hiểu là rời lớp; nghỉ tạm thời/bảo lưu được xử lý theo hiệu lực nghỉ và không mang tag rời lớp. Quyết định rời lớp có kỳ hiệu lực trong tương lai chưa làm sinh viên rời lớp ngay hôm nay. Mốc và tag được đối chiếu từ quyết định, kể cả khi danh sách lớp nguồn vẫn ghi đang trong lớp; cờ nguồn và dữ liệu lịch sử được giữ nguyên. Khi quyết định bị hủy/xóa hoặc có quyết định tiếp nhận trở lại đã hiệu lực, cần đồng bộ lại trạng thái theo quyết định hiện có.
 
-Sinh viên có quyết định **nghỉ học tạm thời / bảo lưu** đã ký, có hiệu lực mang tag **Đang nghỉ học tạm thời** và vẫn thuộc lớp. Từ kỳ bắt đầu nghỉ, hệ thống đóng băng hồ sơ: dừng phân mức cảnh báo, tính tiến độ và dự kiến tốt nghiệp cho các kỳ nghỉ; loại khỏi thống kê vận hành, hàng đợi và tính quá hạn can thiệp. Hồ sơ hỗ trợ cũ giữ nguyên trạng thái, nhật ký và chỉ đọc. Tiến độ cá nhân chỉ trình bày dữ liệu đến kỳ chính trước khi nghỉ, không gán các kỳ nghỉ thành chưa đăng ký hoặc chậm tiến độ. Bảng điểm, quyết định và cảnh báo trước khi nghỉ vẫn được tra cứu, ghi rõ là lịch sử.
+Sinh viên có quyết định **nghỉ học tạm thời / bảo lưu** đã ký, có hiệu lực mang tag **Đang nghỉ học tạm thời** và vẫn thuộc lớp. Từ kỳ bắt đầu nghỉ, hệ thống đóng băng hồ sơ: dừng phân mức cảnh báo, tính tiến độ và xét tốt nghiệp cho các kỳ nghỉ; loại khỏi thống kê vận hành, hàng đợi và tính quá hạn can thiệp. Hồ sơ hỗ trợ cũ giữ nguyên trạng thái, nhật ký và chỉ đọc. Tiến độ cá nhân chỉ trình bày dữ liệu đến kỳ chính trước khi nghỉ, không gán các kỳ nghỉ thành chưa đăng ký hoặc chậm tiến độ. Bảng điểm, quyết định và cảnh báo trước khi nghỉ vẫn được tra cứu, ghi rõ là lịch sử.
 
 Hết thời hạn nghỉ ghi trong văn bản không tự mở lại hồ sơ. Việc theo dõi khôi phục khi có quyết định tiếp nhận học lại hợp lệ và đến kỳ hiệu lực; quyết định học lại cho kỳ tương lai chưa mở lại hôm nay. Thay đổi quyết định và lịch học được đồng bộ tự động. Đây là quy tắc theo dõi của hệ thống; không tự kết luận thời gian nghỉ được trừ khỏi hạn đào tạo tối đa.
 
@@ -36,6 +36,16 @@ Sinh viên đang được theo dõi, thuộc khóa/CTĐT cấu hình nhưng thi�
 Mốc buộc thôi học theo Thông báo 1270/TB-ĐHĐL (06/08/2025) được áp dụng từ học kỳ II 2024–2025 trở đi cho mọi khóa chính quy: cảnh báo học tập từ 2 học kỳ liên tiếp, hoặc 2 học kỳ chính liền nhau không đăng ký học phần. Kỳ xét sớm hơn và hình thức đào tạo khác đối chiếu QĐ600 Điều 18 khoản 2(a), quá 2 lần liên tiếp (từ 3). Hệ thống chỉ ghi **thuộc diện buộc thôi học, cần xét** khi riêng các quyết định của Trường đã đạt mốc; nếu phải tính cả kết quả chưa có quyết định thì ghi **dự kiến**. Hệ thống không tự ra quyết định buộc thôi học.
 
 Phần xét cứu xét của TB1270 vẫn chỉ dành cho đợt HKII 2024–2025, K45–K48 chính quy. Mức nội bộ từ 2 kỳ ưu tiên hỗ trợ, không thay quyết định xử lý học vụ.
+
+### Xét tốt nghiệp
+
+Trang **Xét tốt nghiệp** chỉ hiện khóa năm cuối ở kỳ đang xem (từ học kỳ thứ 9 của khóa, kể cả khóa quá hạn còn trong danh sách). Hệ thống vẫn đánh giá mọi khóa sau mỗi lần cập nhật dữ liệu; sinh viên chưa tới năm cuối xem ở **Tiến độ đào tạo**. Kỳ không có khóa năm cuối, hoặc lớp cố vấn chưa tới năm cuối, trang ghi “Chưa có khóa năm cuối ở kỳ này”. Kết quả là đối chiếu của hệ thống từ dữ liệu hiện có, không thay quyết định công nhận tốt nghiệp của Trường.
+
+- **Danh sách:** số sinh viên đủ yêu cầu, chỉ chờ điểm và còn thiếu theo từng chương trình; cột **Còn vướng gì** nêu tối đa hai mục rồi “và N mục khác” (“chưa tích lũy N tín chỉ tự chọn” khi sinh viên còn học phần chưa có kết quả, vì số đó gồm cả phần đang chờ). Chi tiết một sinh viên gồm điều kiện chưa đạt hoặc đang chờ, tín chỉ tự chọn còn thiếu (phần đã đăng ký nhưng chưa có kết quả ghi là “đang chờ kết quả”), học phần bắt buộc chưa hoàn thành theo học kỳ của CTĐT; **Bảng điểm** để xem toàn bộ học phần, **Xem tiến độ** mở tiến độ của đúng sinh viên đó.
+- **Môn còn vướng:** mỗi học phần bắt buộc một dòng, tách số sinh viên chưa đạt và chưa đăng ký lại với số đang học lại hoặc chờ điểm; học phần tự chọn gộp theo nhóm còn thiếu tín chỉ. Bấm vào dòng để xem danh sách; **Xuất Excel** tải đúng danh sách theo lớp đang chọn. Số liệu tính từ kết quả xét đã lưu, trang không dự đoán lịch mở lớp.
+- **Làm đồ án:** đối chiếu điều kiện làm đồ án, khóa luận của sinh viên năm thứ 4 theo tín chỉ tích lũy.
+
+Thẻ **Xét tốt nghiệp** ở Tổng quan đếm số sinh viên khóa năm cuối đủ yêu cầu, kèm số chỉ chờ điểm và còn thiếu.
 
 ## 3. Hồ sơ sinh viên
 

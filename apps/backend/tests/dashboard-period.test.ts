@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classesAdmittedAfter, excludeClasses, graduationForecastCounts, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "../lib/services/dashboard-period";
+import { classesAdmittedAfter, excludeClasses, graduationForecastCounts, graduationForecastReason, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "../lib/services/dashboard-period";
 import { DashboardService } from "../lib/services/dashboard";
 import { ReportsService } from "../lib/services/reports";
 import { prisma } from "../lib/prisma";
@@ -23,15 +23,18 @@ test("E03: nobody evaluated is not zero warnings", () => {
   assert.equal(warningStudentsMetric({ red: 0, yellow: 0, evaluated: 10, scoped: 10 }).value, 0);
 });
 
-test("E02: no graduation evaluation gives no forecast", () => {
-  const codes = new Map([["a", "K46"], ["b", "K48"]]);
-  const rows = [{ finalStatus: "EXPECTED_ELIGIBLE", cohortId: "a" }, { finalStatus: "NOT_ELIGIBLE", cohortId: "b" }];
-  assert.equal(graduationForecastCounts([], codes, false), null);
-  assert.deepEqual(graduationForecastCounts(rows, codes, false),
-    { total: 1, onTime: 1, eligible: 1, pendingGrade: 0, conditional: 0, incomplete: 0, cannotDetermine: 0, scopeLabel: "Khóa tốt nghiệp" });
-  assert.equal(graduationForecastCounts(rows, codes, true)?.total, 2);
-  const mixed = graduationForecastCounts([...rows, { finalStatus: "PENDING_GRADE", cohortId: "a" }], codes, false);
+test("E02: the graduation card counts only the final cohort", () => {
+  const rows = [{ finalStatus: "EXPECTED_ELIGIBLE", cohort: "a" }, { finalStatus: "NOT_ELIGIBLE", cohort: "b" }];
+  const onlyA = (row: { cohort: string }) => row.cohort === "a";
+  assert.equal(graduationForecastCounts([], onlyA), null);
+  assert.deepEqual(graduationForecastCounts(rows, onlyA),
+    { total: 1, onTime: 1, eligible: 1, pendingGrade: 0, conditional: 0, incomplete: 0, cannotDetermine: 0 });
+  const mixed = graduationForecastCounts([...rows, { finalStatus: "PENDING_GRADE", cohort: "a" }], onlyA);
   assert.deepEqual([mixed?.onTime, mixed?.eligible, mixed?.pendingGrade], [2, 1, 1]);
+  assert.equal(graduationForecastReason(null), "Chưa có đợt");
+  assert.equal(graduationForecastReason(graduationForecastCounts(rows, () => false)), "Chưa có khóa năm cuối ở kỳ này");
+  assert.equal(graduationForecastReason(graduationForecastCounts(rows, onlyA)), null);
+  assert.equal(graduationForecastReason(null, "Xét theo kỳ chính HK02 2024-2025"), "Xét theo kỳ chính HK02 2024-2025");
 });
 
 test("selecting a summer term never asks the warning report for that term", async context => {

@@ -18,13 +18,14 @@ test("unassessed and summer periods show a reason, not zero", () => {
 test("evaluated periods keep their numbers and say how many are missing", () => {
   assert.deepEqual(warningCardView({ metrics: { warningStudents: { status: "available", value: 5, unassessed: 22 } }, counts: { red: 2, yellow: 3 } }),
     { value: "5", caption: "2 Đỏ · 3 Vàng · 22 chưa đánh giá" });
-  assert.deepEqual(forecastCardView({ metrics: { graduationForecastRate: { status: "available", value: 73.0769, numerator: 76, denominator: 104, scopeLabel: "Khóa tốt nghiệp" } } }),
-    { value: "73.1%", caption: "76/104 SV · Khóa tốt nghiệp" });
 });
 
-test("the forecast card does not count students still waiting for grades as eligible", () => {
-  assert.deepEqual(forecastCardView({ metrics: { graduationForecastRate: { status: "available", value: 73.0769, numerator: 76, denominator: 104, eligible: 5, pendingGrade: 71, scopeLabel: "Khóa tốt nghiệp" } } }),
-    { value: "73.1%", caption: "5 đủ yêu cầu · 71 đang hoàn thiện / 104 SV · Khóa tốt nghiệp" });
+const forecast = (extra: object) => forecastCardView({ metrics: { graduationForecastRate:
+  { status: "available", value: 73, eligible: 0, pendingGrade: 76, incomplete: 28, conditional: 0, cannotDetermine: 0, ...extra } } });
+
+test("the forecast card leads with the students who meet every requirement", () => {
+  assert.deepEqual(forecast({}), { value: "0", unit: "đủ yêu cầu", caption: "76 chỉ chờ điểm · 28 còn thiếu" });
+  assert.equal(forecast({ conditional: 2, cannotDetermine: 1 }).caption, "76 chỉ chờ điểm · 28 còn thiếu · 2 chờ bổ sung · 1 cần kiểm tra");
 });
 
 test("one measure has one name wherever it appears", () => {

@@ -347,7 +347,7 @@ export async function requireGraduationEvaluationPermission(
     where: { AND: [{ id: evaluationId }, await graduationEvaluationScopeWhere(auth.actor)] },
     select: { id: true },
   });
-  return evaluation ? auth : scopedNotFound("Không tìm thấy đợt dự kiến tốt nghiệp trong phạm vi bạn phụ trách.");
+  return evaluation ? auth : scopedNotFound("Không tìm thấy đợt xét tốt nghiệp trong phạm vi bạn phụ trách.");
 }
 
 export async function progressRunClassScope(actor: Actor, runId: string) {

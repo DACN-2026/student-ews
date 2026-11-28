@@ -50,17 +50,13 @@ export function warningStudentsMetric({ red, yellow, evaluated, scoped }: { red:
   return { value, numerator: value, denominator: scoped, status: "available", evaluated, unassessed: Math.max(0, scoped - evaluated) };
 }
 
-/** Counts come only from graduation evaluations; progress results never stand in for them. */
-export function graduationForecastCounts(rows: Array<{ finalStatus: string; cohortId: string | null }>, cohortCodes: Map<string, string>, hasCohortFilter: boolean) {
+/**
+ * Counts come only from graduation evaluations; progress results never stand in for them.
+ * Only the final cohort is counted; `null` means nothing was evaluated at all.
+ */
+export function graduationForecastCounts<T extends { finalStatus: string }>(rows: T[], isFinal: (row: T) => boolean) {
   if (!rows.length) return null;
-  const finalYear = rows.filter(row => {
-    const code = (cohortCodes.get(row.cohortId || "") || "").toUpperCase();
-    const match = code.match(/^K(\d+)/);
-    if (match) return parseInt(match[1], 10) <= 46;
-    return code.includes("K46") || code.includes("K45") || code.includes("K44");
-  });
-  const useFinalYear = !hasCohortFilter && finalYear.length > 0;
-  const target = useFinalYear ? finalYear : rows;
+  const target = rows.filter(isFinal);
   const count = (...statuses: string[]) => target.filter(row => statuses.includes(row.finalStatus)).length;
   return {
     total: target.length,
@@ -70,6 +66,12 @@ export function graduationForecastCounts(rows: Array<{ finalStatus: string; coho
     conditional: count("PENDING_REQUIREMENT"),
     incomplete: count("NOT_ELIGIBLE"),
     cannotDetermine: count("MANUAL_REVIEW"),
-    ...(useFinalYear ? { scopeLabel: "Khóa tốt nghiệp" } : {}),
   };
+}
+
+/** Why the graduation card has no figure, or `null` when it has one. */
+export function graduationForecastReason(counts: { total: number } | null, summerReason?: string) {
+  if (summerReason) return summerReason;
+  if (!counts) return "Chưa có đợt";
+  return counts.total ? null : "Chưa có khóa năm cuối ở kỳ này";
 }

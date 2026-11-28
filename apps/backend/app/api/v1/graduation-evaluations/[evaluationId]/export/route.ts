@@ -47,6 +47,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
   } catch (error) {
-    return apiErrorResponse(error, "Không thể xuất tệp dự kiến tốt nghiệp.");
+    return apiErrorResponse(error, "Không thể xuất tệp xét tốt nghiệp.");
   }
 }

@@ -130,7 +130,7 @@ const coreNavItems: NavItem[] = [
   {
     id: "graduation-forecast",
     href: "/graduation-forecast",
-    label: "Dự kiến tốt nghiệp",
+    label: "Xét tốt nghiệp",
     icon: Icons.graduation,
     permission: "graduation.read",
   },

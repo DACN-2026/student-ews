@@ -76,7 +76,7 @@ export class AcademicWarningEvidenceService {
     const summary = reads[2].status === "fulfilled" ? reads[2].value : null;
     const offerings = reads[3].status === "fulfilled" ? reads[3].value : [];
     const graduationRow = reads[4].status === "fulfilled" ? reads[4].value : null;
-    const unavailableSources = reads.flatMap((read, index) => read.status === "rejected" ? [["Tiến độ học tập", "Nợ tín chỉ", "GPA học kỳ", "Bảng điểm học kỳ", "Dự kiến tốt nghiệp"][index]] : []);
+    const unavailableSources = reads.flatMap((read, index) => read.status === "rejected" ? [["Tiến độ học tập", "Nợ tín chỉ", "GPA học kỳ", "Bảng điểm học kỳ", "Xét tốt nghiệp"][index]] : []);
     const grades = offerings.length ? await prisma.studentCourseGrade.findMany({ where: { offeringId: { in: offerings.map((offering) => offering.id) } } }) : [];
     const gradesById = new Map(grades.map((grade) => [grade.offeringId, grade]));
     const failed = calculateAssessmentTermFailedCredits(term.id, offerings.map((offering) => {
@@ -129,9 +129,9 @@ export class AcademicWarningEvidenceService {
         if (output) graduation = { evaluationId: evaluation.id, academicYear: graduationYear.sYearCode, termCode: graduationTerm.sTermCode, capturedAt: evaluation.sourceCapturedAt?.toISOString() ?? graduationRow.evaluatedAt.toISOString(),
           sameAssessment: graduationTerm.id === term.id, summary: output.forecast.summary, electiveMissingCredits: output.forecast.requirements.electives.remainingCredits,
           missingRequiredCourses: output.forecast.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo })) };
-      } catch { unavailableSources.push("Dự kiến tốt nghiệp"); }
+      } catch { unavailableSources.push("Xét tốt nghiệp"); }
     } else if (reads[4].status === "fulfilled") {
-      unavailableSources.push("Dự kiến tốt nghiệp (chưa có đợt đánh giá)");
+      unavailableSources.push("Xét tốt nghiệp (chưa có đợt đánh giá)");
     }
     return {
       context: { resultId: result.id, academicYear: year.sYearCode, termCode: term.sTermCode, programCode: result.sProgramCode, capturedAt: run.sourceCapturedAt?.toISOString() ?? result.createdAt.toISOString(), checkedAt: new Date().toISOString() },

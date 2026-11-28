@@ -138,7 +138,7 @@ export default function DataSyncPanel() {
         <button type="button" className={primaryButton} disabled={busy} onClick={() => start("apply")}>Cập nhật dữ liệu</button>
         <button type="button" className={secondaryButton} disabled={busy} onClick={() => start("preview")}>Kiểm tra thay đổi</button>
       </div>
-      <p className="text-xs leading-5 text-slate-500">“Kiểm tra thay đổi” chỉ liệt kê khác biệt, không ghi dữ liệu. “Cập nhật dữ liệu” luôn tính lại dự kiến tốt nghiệp của kỳ hiện tại. Một lượt thường mất vài phút; có thể rời trang trong lúc chạy.</p>
+      <p className="text-xs leading-5 text-slate-500">“Kiểm tra thay đổi” chỉ liệt kê khác biệt, không ghi dữ liệu. “Cập nhật dữ liệu” luôn tính lại kết quả xét tốt nghiệp của kỳ hiện tại. Một lượt thường mất vài phút; có thể rời trang trong lúc chạy.</p>
       {running && <p role="status" className="rounded-lg bg-sky-50 px-3 py-3 text-sm text-sky-900">{running.mode === "preview" ? "Đang kiểm tra thay đổi" : "Đang cập nhật dữ liệu"}… {running.summary.applied ? "Đã ghi dữ liệu, đang tính lại kết quả." : running.summary.progress || ""}</p>}
       {latest?.status === "needs_confirmation" && <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
         <p className="font-semibold">Chưa ghi gì: nguồn trả thiếu dữ liệu so với hệ thống.</p>

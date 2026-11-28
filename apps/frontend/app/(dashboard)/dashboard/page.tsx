@@ -32,7 +32,6 @@ interface DashboardMetric {
   numerator?: number;
   denominator?: number;
   status: "available" | "unavailable";
-  scopeLabel?: string;
 }
 
 interface FilterOption {
@@ -426,16 +425,17 @@ function DashboardContent() {
             onClick={() => router.push(withTerm("/graduation-forecast", term.value))}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/graduation-forecast", term.value)); }}
             className="group cursor-pointer bg-white border border-cyan-200/80 rounded-2xl p-4 shadow-xs bg-cyan-50/20 hover:border-cyan-400 hover:shadow-md transition-all relative"
-            title="Nhấn để xem chi tiết Dự báo tốt nghiệp"
+            title="Nhấn để xem Xét tốt nghiệp"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-cyan-800 uppercase tracking-wider block">Dự kiến tốt nghiệp</span>
+              <span className="text-xs font-semibold text-cyan-800 uppercase tracking-wider block">Xét tốt nghiệp</span>
               <span className="text-xs text-cyan-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
                 Chi tiết →
               </span>
             </div>
             <div className="text-2xl font-bold text-cyan-700 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
               {forecastCard.value}
+              {forecastCard.unit && <span className="ml-1.5 text-xs font-semibold">{forecastCard.unit}</span>}
             </div>
             <p className="text-xs text-cyan-700/80 mt-1">{forecastCard.caption}</p>
             {anchorButton(forecastCard.anchor)}

@@ -12,7 +12,7 @@ test("only a saved eligible result says the programme is met", () => {
 
 test("a final-year student with credits to come is not told the programme is met", () => {
   assert.deepEqual(forecastHeadline({ ...final, finalStatus: "PENDING_GRADE" }),
-    { text: "Đang hoàn thiện, chờ điểm · còn thiếu 18 tín chỉ", tone: "pending" });
+    { text: "Chỉ chờ điểm · còn 18 tín chỉ chờ kết quả", tone: "pending" });
   assert.equal(forecastHeadline({ ...final, finalStatus: "NOT_ELIGIBLE", remainingCredits: null }).text, "Còn thiếu");
   assert.equal(forecastHeadline({ ...final, finalStatus: "PENDING_REQUIREMENT", remainingCredits: 0 }).text, "Chờ bổ sung điều kiện");
 });

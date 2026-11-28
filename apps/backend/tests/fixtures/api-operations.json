@@ -38,6 +38,8 @@
   "GET /decision-types",
   "GET /fee-policy-types",
   "GET /graduation-evaluations",
+  "GET /graduation-evaluations/blocking-courses",
+  "GET /graduation-evaluations/blocking-courses/export",
   "GET /graduation-evaluations/groups",
   "GET /graduation-evaluations/thesis",
   "GET /graduation-evaluations/thesis/export",

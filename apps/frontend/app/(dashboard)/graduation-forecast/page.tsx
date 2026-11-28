@@ -5,21 +5,26 @@ import LoadingState, { LoadingIndicator, TableSkeletonRows } from "@/components/
 import TableAction from "@/components/ui/TableAction";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, Users, X, FileSpreadsheet, Eye } from "lucide-react";
+import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
 import Link from "next/link";
 import { DATA_TAB_HREF } from "@/lib/settings-tabs";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
-import { runOnScreen } from "@/lib/graduation-run-view";
+import { finalCohortRuns, runForClass, runOnScreen } from "@/lib/graduation-run-view";
+import type { BlockingClass } from "@/lib/graduation-blocking-view";
+import BlockingCourses from "@/components/graduation/BlockingCourses";
+import { blockerSummary } from "@/lib/graduation-blockers";
+import { progressHref } from "@/lib/student-progress-context";
 import Modal from "@/components/ui/Modal";
 import dynamic from "next/dynamic";
-const ForecastDetail = dynamic(() => import("@/components/graduation/ForecastDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tốt nghiệp…" /> });
+const GraduationStudentSummary = dynamic(() => import("@/components/graduation/GraduationStudentSummary"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tốt nghiệp…" /> });
+const GraduationTranscript = dynamic(() => import("@/components/graduation/GraduationTranscript"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import TermSelect from "@/components/TermSelect";
 import { useTermChoice } from "@/lib/use-term-choice";
-import { formatTermParam, termTitle, type TermOption } from "@/lib/term-choice";
+import { formatTermParam, termTitle, withTerm, type TermOption } from "@/lib/term-choice";
 import { graduationListUrl, latestRunTerm } from "@/lib/assessment-period-view";
 import Tabs from "@/components/ui/Tabs";
 import ThesisList from "@/components/graduation/ThesisList";
@@ -27,60 +32,65 @@ import { rankText } from "@/lib/graduation-rank-view";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 const SCREEN_TABS = [
-  { id: "graduation", label: "Điều kiện tốt nghiệp" },
+  { id: "graduation", label: "Danh sách" },
+  { id: "blocking", label: "Môn còn vướng" },
   { id: "thesis", label: "Làm đồ án" },
 ];
 
 const STATUS_META: Record<
   string,
-  { label: string; short: string; tone: string; pillBg: string; textColor: string; dotColor: string; icon: typeof Check }
+  { label: string; short: string; pillBg: string; textColor: string; card: string; cardActive: string; icon: typeof Check }
 > = {
   EXPECTED_ELIGIBLE: {
     label: "Đủ yêu cầu",
     short: "Đủ yêu cầu",
-    tone: "bg-emerald-50 text-emerald-800 border-emerald-200",
     pillBg: "bg-emerald-100 text-emerald-800 border-emerald-300",
     textColor: "text-emerald-700",
-    dotColor: "bg-emerald-500",
+    card: "border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/50",
+    cardActive: "border-emerald-600 bg-emerald-100/60 ring-2 ring-emerald-500",
     icon: Check,
   },
   PENDING_GRADE: {
-    label: "Đang hoàn thiện",
-    short: "Đang hoàn thiện",
-    tone: "bg-sky-50 text-sky-800 border-sky-200",
+    label: "Chỉ chờ điểm",
+    short: "Chỉ chờ điểm",
     pillBg: "bg-sky-100 text-sky-800 border-sky-300",
     textColor: "text-sky-700",
-    dotColor: "bg-sky-500",
+    card: "border-sky-200 bg-sky-50/50 hover:bg-sky-100/50",
+    cardActive: "border-sky-600 bg-sky-100/60 ring-2 ring-sky-500",
     icon: Clock,
   },
   PENDING_REQUIREMENT: {
     label: "Chờ bổ sung điều kiện",
     short: "Chờ bổ sung",
-    tone: "bg-sky-50 text-sky-800 border-sky-200",
     pillBg: "bg-sky-100 text-sky-800 border-sky-300",
     textColor: "text-sky-700",
-    dotColor: "bg-sky-400",
+    card: "border-sky-200 bg-sky-50/50 hover:bg-sky-100/50",
+    cardActive: "border-sky-600 bg-sky-100/60 ring-2 ring-sky-500",
     icon: CircleHelp,
   },
   NOT_ELIGIBLE: {
     label: "Còn thiếu",
     short: "Còn thiếu",
-    tone: "bg-amber-50 text-amber-800 border-amber-200",
     pillBg: "bg-amber-100 text-amber-800 border-amber-300",
     textColor: "text-amber-700",
-    dotColor: "bg-amber-500",
+    card: "border-amber-200 bg-amber-50/50 hover:bg-amber-100/50",
+    cardActive: "border-amber-600 bg-amber-100/60 ring-2 ring-amber-500",
     icon: AlertTriangle,
   },
   MANUAL_REVIEW: {
     label: "Cần kiểm tra điều kiện",
     short: "Cần kiểm tra",
-    tone: "bg-slate-100 text-slate-700 border-slate-200",
     pillBg: "bg-slate-200 text-slate-700 border-slate-300",
     textColor: "text-slate-600",
-    dotColor: "bg-slate-400",
+    card: "border-slate-200 bg-slate-50/70 hover:bg-slate-100",
+    cardActive: "border-slate-600 bg-slate-100 ring-2 ring-slate-400",
     icon: ShieldAlert,
   },
 };
+
+// The last two are rare, so their cards appear only when someone is in them.
+const STATUS_ORDER = ["EXPECTED_ELIGIBLE", "PENDING_GRADE", "NOT_ELIGIBLE", "PENDING_REQUIREMENT", "MANUAL_REVIEW"] as const;
+const ALWAYS_SHOWN_STATUSES = 3;
 
 function statusMeta(status: string) {
   return STATUS_META[status] || STATUS_META.MANUAL_REVIEW;
@@ -97,21 +107,6 @@ function configuredThreshold(sourceSnapshot: ApiData, ruleCode: string, fallback
   const raw = rules.find((rule: ApiData) => rule.code === ruleCode)?.requiredValue;
   const value = raw == null || typeof raw === "string" && !raw.trim() ? NaN : Number(raw);
   return Number.isFinite(value) && value > 0 ? value : fallback;
-}
-
-/**
- * Determine study year and whether cohort is final year
- * Căn cứ Kế hoạch giảng dạy NH 2026-2027 (Mẫu 07/QLĐT - Đại học Đà Lạt):
- * - K46: Năm 5 (Năm cuối - Tốt nghiệp)
- * - K47: Năm 4
- * - K48: Năm 3
- * - K49: Năm 2
- * - K50: Năm 1
- */
-function getCohortStudyYearInfo(run: ApiData | null): { yearNumber: number; isFinalYear: boolean; label: string } {
-  const timeline = studyTimeline(run?.cohortCode, run?.assessmentAcademicYear, run?.assessmentTermCode);
-  if (!timeline) return { yearNumber: 0, isFinalYear: false, label: "Chưa xác định năm học tại mốc đánh giá" };
-  return { yearNumber: timeline.studyYear, isFinalYear: !timeline.isOngoing, label: `Năm ${timeline.studyYear} tại mốc đánh giá` };
 }
 
 export default function GraduationForecastPage() {
@@ -137,10 +132,12 @@ function GraduationForecastContent() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const thesisTab = params.get("tab") === "thesis";
+  const tabParam = params.get("tab");
+  const activeTab = tabParam === "blocking" || tabParam === "thesis" ? tabParam : "graduation";
+  const thesisTab = activeTab === "thesis";
   const changeTab = (tab: string) => {
     const next = new URLSearchParams(params.toString());
-    if (tab === "thesis") next.set("tab", tab); else next.delete("tab");
+    if (tab === "graduation") next.delete("tab"); else next.set("tab", tab);
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
 
@@ -151,10 +148,10 @@ function GraduationForecastContent() {
     : null;
 
   const pageTitle = isClassAdvisor
-    ? advisorPageTitle("Dự kiến tốt nghiệp", user?.className)
+    ? advisorPageTitle("Xét tốt nghiệp", user?.className)
     : isFacultyBoard
-    ? "Dự kiến tốt nghiệp Khoa"
-    : "Dự kiến tốt nghiệp";
+    ? "Xét tốt nghiệp Khoa"
+    : "Xét tốt nghiệp";
 
   const [runs, setRuns] = useState<ApiData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -164,9 +161,6 @@ function GraduationForecastContent() {
   const [latestTerm, setLatestTerm] = useState<TermOption | null>(null);
   const runsRequestRef = useRef(0);
   const awaitingTerm = !termReady || runsTerm !== (chosen?.id ?? "");
-
-  // Category view mode: default is final_year as requested
-  const [batchCategory, setBatchCategory] = useState<"final_year" | "ongoing" | "all">("final_year");
 
   // Selected batch
   const [selectedRun, setSelectedRun] = useState<ApiData | null>(null);
@@ -196,9 +190,6 @@ function GraduationForecastContent() {
   const columns = showRank ? 7 : 6;
   // A count not yet known shows as loading; after a failed load nothing is on its way.
   const uncounted = studentsError ? "—" : "…";
-
-  // Filter batches by cohort
-  const [cohortFilter, setCohortFilter] = useState<string>("all");
 
   // Student Detail Modal
   const [selectedStudent, setSelectedStudent] = useState<ApiData | null>(null);
@@ -274,7 +265,6 @@ function GraduationForecastContent() {
     setStatisticsError("");
     setStatisticsScope("");
     setRankScope("");
-    setCohortFilter("all");
     try {
       const runResponse = await apiFetch(graduationListUrl(chosen));
       if (!runResponse.ok) throw new Error("Không thể tải danh sách đợt xét tốt nghiệp.");
@@ -292,10 +282,10 @@ function GraduationForecastContent() {
         }
       }
 
-      // Mặc định ưu tiên sinh viên năm cuối / đợt tốt nghiệp (K46)
-      if (fetchedRuns.length > 0) {
-        const finalYearRun = fetchedRuns.find((r) => getCohortStudyYearInfo(r).isFinalYear) || fetchedRuns[0];
-        setSelectedRun(finalYearRun);
+      // Only the final cohort and overdue cohorts are reviewed for graduation.
+      const [firstFinalRun] = finalCohortRuns(fetchedRuns);
+      if (firstFinalRun) {
+        setSelectedRun(firstFinalRun);
         setStudentPage(1);
         setStatusFilter("all");
         setClassFilter("all");
@@ -349,76 +339,26 @@ function GraduationForecastContent() {
     }
   };
 
-  // Split runs into categories
-  const finalYearRuns = useMemo(() => runs.filter((r) => getCohortStudyYearInfo(r).isFinalYear), [runs]);
-  const ongoingRuns = useMemo(() => runs.filter((r) => !getCohortStudyYearInfo(r).isFinalYear), [runs]);
+  const finalRuns = useMemo(() => finalCohortRuns(runs), [runs]);
 
-  // Handle switching category tab
-  const handleCategoryChange = (category: "final_year" | "ongoing" | "all") => {
-    setBatchCategory(category);
-    setCohortFilter("all");
+  // Figures belong to a run in the list on screen.
+  const shownRun = awaitingTerm || summerSelected ? null : runOnScreen(selectedRun, finalRuns);
+  const selectedTotalCreditsThreshold = configuredThreshold(shownRun?.sourceSnapshot, "TOTAL_CREDITS", null);
+  const classLabel = batchClasses.find((cls) => cls.classId === classFilter)?.className ?? "đã chọn";
 
-    if (category === "final_year" && finalYearRuns.length > 0) {
-      if (!selectedRun || !getCohortStudyYearInfo(selectedRun).isFinalYear) {
-        void selectRun(finalYearRuns[0]);
-      }
-    } else if (category === "ongoing" && ongoingRuns.length > 0) {
-      if (!selectedRun || getCohortStudyYearInfo(selectedRun).isFinalYear) {
-        void selectRun(ongoingRuns[0]);
-      }
-    }
+  // A class chosen on the blocking tab stays chosen on the list, with the run that holds it.
+  const chooseBlockingClass = (classId: string, classes: BlockingClass[]) => {
+    changeClassFilter(classId);
+    setSelectedRun(runForClass(finalRuns, classes, classId, selectedRun));
   };
 
-  // Category pool runs before cohortFilter
-  const categoryRuns = useMemo(() => {
-    if (isClassAdvisor) return runs;
-    if (batchCategory === "final_year") return finalYearRuns;
-    if (batchCategory === "ongoing") return ongoingRuns;
-    return runs;
-  }, [isClassAdvisor, runs, batchCategory, finalYearRuns, ongoingRuns]);
-
-  // Unique cohort codes in currently selected category (does not shrink when filtered)
-  const uniqueCohortCodes = useMemo(() => {
-    const set = new Set<string>();
-    categoryRuns.forEach((r) => {
-      if (r.cohortCode) set.add(r.cohortCode);
-    });
-    return Array.from(set).sort();
-  }, [categoryRuns]);
-
-  // Filter runs list by category and cohort
-  const filteredRuns = useMemo(() => {
-    if (cohortFilter === "all") return categoryRuns;
-    return categoryRuns.filter((r) => r.cohortCode === cohortFilter);
-  }, [categoryRuns, cohortFilter]);
-
-  // A group without runs keeps the earlier selection, whose figures must not appear under it.
-  const shownRun = awaitingTerm || summerSelected ? null : runOnScreen(selectedRun, filteredRuns);
-  const selectedTotalCreditsThreshold = configuredThreshold(shownRun?.sourceSnapshot, "TOTAL_CREDITS", null);
-
-  // Graduation status options, counted within the selected class scope.
-  const finalYearStatusOptions = useMemo(() => [
-    {
-      key: "all",
-      label: "Tất cả",
-      count: statisticsReady ? statusCounts.all : uncounted,
-    },
-    {
-      key: "EXPECTED_ELIGIBLE",
-      label: "Đủ yêu cầu",
-      count: statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : uncounted,
-    },
-    {
-      key: "PENDING_GRADE",
-      label: "Đang hoàn thiện",
-      count: statisticsReady ? statusCounts.PENDING_GRADE : uncounted,
-    },
-    {
-      key: "NOT_ELIGIBLE",
-      label: "Còn thiếu",
-      count: statisticsReady ? statusCounts.NOT_ELIGIBLE : uncounted,
-    },
-  ], [statusCounts, statisticsReady, uncounted]);
+  // Graduation status cards and options, counted within the selected class scope.
+  const shownStatuses = STATUS_ORDER.filter((key, index) =>
+    index < ALWAYS_SHOWN_STATUSES || statusFilter === key || (statisticsReady && statusCounts[key] > 0));
+  const statusOptions = [
+    { key: "all", label: "Tất cả", count: statisticsReady ? statusCounts.all : uncounted },
+    ...shownStatuses.map((key) => ({ key, label: STATUS_META[key].label, count: statisticsReady ? statusCounts[key] : uncounted })),
+  ];
 
   // ==========================================
   // FILTERED STUDENTS LIST
@@ -450,13 +390,13 @@ function GraduationForecastContent() {
             {pageTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Đối chiếu điều kiện tốt nghiệp của sinh viên theo từng đợt đánh giá.
+            Sinh viên khóa cuối ở kỳ đang xem: ai đủ yêu cầu, ai còn vướng gì.
           </p>
         </div>
         <TermSelect id="graduation-term" label="Kỳ xét tốt nghiệp" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry} />
       </header>
 
-      <Tabs tabs={SCREEN_TABS} activeTab={thesisTab ? "thesis" : "graduation"} onChange={changeTab} />
+      <Tabs tabs={SCREEN_TABS} activeTab={activeTab} onChange={changeTab} />
 
       {summerSelected ? (
         <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-700 shadow-xs">
@@ -467,102 +407,17 @@ function GraduationForecastContent() {
         </div>
       ) : !termReady && term.state === "failed" ? null : thesisTab ? (
         termReady ? <ThesisList key={chosen?.id ?? "latest"} term={chosen} /> : <LoadingState variant="table" label="Đang tải danh sách xét làm đồ án…" />
+      ) : activeTab === "blocking" ? (
+        !termReady || awaitingTerm || loading ? <LoadingState variant="table" label="Đang tải danh sách môn còn vướng…" />
+          : <BlockingCourses key={chosen?.id ?? "latest"} term={chosen} classId={classFilter} onClassChange={chooseBlockingClass} />
       ) : (
         <>
       {studentsError && <div role="alert" className="text-sm text-rose-700">{studentsError} <button type="button" onClick={() => setStudentsRetry((value) => value + 1)} className="font-semibold underline">Thử lại</button></div>}
-      {/* 2. KHU VỰC CHỌN ĐỐI TƯỢNG VÀ ĐỢT ĐÁNH GIÁ */}
+      {/* 2. CHỌN CHƯƠNG TRÌNH CỦA KHÓA CUỐI */}
       <section aria-labelledby="batch-selector-heading" className="space-y-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <h2 id="batch-selector-heading" className="text-base font-bold text-slate-900">
-              1. Chọn đợt đánh giá
-            </h2>
-          </div>
-
-          {/* CHỌN NHÓM ĐỐI TƯỢNG: MẶC ĐỊNH LÀ SINH VIÊN NĂM CUỐI */}
-          {!isClassAdvisor && (
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => handleCategoryChange("final_year")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                batchCategory === "final_year"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>Sinh viên năm cuối (Năm 5)</span>
-              <TextLabel className="text-lime-800 text-xs font-mono">
-                {finalYearRuns.length}
-              </TextLabel>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCategoryChange("ongoing")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                batchCategory === "ongoing"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>Sinh viên năm 2 - 4</span>
-              <TextLabel className="text-blue-800 text-xs font-mono">
-                {ongoingRuns.length}
-              </TextLabel>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCategoryChange("all")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
-                batchCategory === "all"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>Tất cả ({runs.length})</span>
-            </button>
-          </div>
-          )}
-        </div>
-
-        {/* Lọc nhanh theo khóa học nếu có nhiều khóa trong nhóm */}
-        {uniqueCohortCodes.length > 1 && (
-          <div className="flex items-center gap-2 pt-1">
-            <span className="text-xs font-semibold text-slate-500">Khóa sinh viên:</span>
-            <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setCohortFilter("all")}
-                className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                  cohortFilter === "all" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Tất cả ({categoryRuns.length})
-              </button>
-              {uniqueCohortCodes.map((code) => {
-                const count = categoryRuns.filter((r) => r.cohortCode === code).length;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      setCohortFilter(code);
-                      const matchingRun = categoryRuns.find((r) => r.cohortCode === code);
-                      if (matchingRun && selectedRun?.cohortCode !== code) {
-                        void selectRun(matchingRun);
-                      }
-                    }}
-                    className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                      cohortFilter === code ? "bg-white text-slate-900 shadow-xs font-bold" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Khóa {code} {count > 1 ? `(${count})` : ""}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <h2 id="batch-selector-heading" className="text-base font-bold text-slate-900">
+          Chọn chương trình
+        </h2>
 
         {loading || awaitingTerm ? (
           <LoadingState variant="cards" label="Đang tải các đợt xét tốt nghiệp…" />
@@ -578,27 +433,30 @@ function GraduationForecastContent() {
               Thử lại
             </button>
           </div>
-        ) : runs.length === 0 && chosen ? (
+        ) : runs.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
             <FileCheck2 size={36} className="mx-auto text-slate-400 mb-2" />
-            <p className="font-bold text-slate-800">Chưa có đợt xét tốt nghiệp ở {termTitle(chosen)}.</p>
-            {latestTerm && (
+            <p className="font-bold text-slate-800">{chosen ? `Chưa có đợt xét tốt nghiệp ở ${termTitle(chosen)}.` : "Chưa có đợt xét tốt nghiệp."}</p>
+            {latestTerm ? (
               <button type="button" onClick={() => term.select(formatTermParam(latestTerm))} className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Xem {termTitle(latestTerm)}</button>
+            ) : !chosen && (
+              <p className="mt-1 text-xs text-slate-500">
+                Đợt mới được tạo khi dữ liệu được cập nhật.
+                {can("data.sync") && <> <Link href={DATA_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở Cập nhật dữ liệu</Link></>}
+              </p>
             )}
           </div>
-        ) : filteredRuns.length === 0 ? (
+        ) : finalRuns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
             <FileCheck2 size={36} className="mx-auto text-slate-400 mb-2" />
-            <p className="font-bold text-slate-800">Chưa có đợt đánh giá nào trong nhóm này</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Hãy chuyển sang nhóm khác để xem kết quả.
-              {" "}Đợt mới được tạo khi dữ liệu được cập nhật.
-              {can("data.sync") && <> <Link href={DATA_TAB_HREF} className="font-semibold text-lime-800 underline underline-offset-4">Mở Cập nhật dữ liệu</Link></>}
-            </p>
+            <p className="font-bold text-slate-800">Chưa có khóa năm cuối ở kỳ này</p>
+            {can("progress.read") && (
+              <Link href={withTerm("/training-progress", term.value)} className="mt-2 inline-block text-xs font-semibold text-lime-800 underline underline-offset-4">Xem Tiến độ đào tạo</Link>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredRuns.map((run) => {
+            {finalRuns.map((run) => {
               const isSelected = selectedRun?.id === run.id;
 
               return (
@@ -649,22 +507,17 @@ function GraduationForecastContent() {
           {/* Header đợt đang xem & Nút tải xuất file */}
           <div className="border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-lime-100 text-lime-800 text-xs font-bold">
-                  2
-                </span>
-                <h2 id="student-list-heading" className="text-base font-bold text-slate-900">
-                  Dự kiến tốt nghiệp sinh viên: {shownRun.cohortCode} • {shownRun.programName || shownRun.programCode}
-                </h2>
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500 pl-8">
+              <h2 id="student-list-heading" className="text-base font-bold text-slate-900">
+                Danh sách xét: {shownRun.cohortCode} • {shownRun.programName || shownRun.programCode}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
                 Đợt xét: {shownRun.assessmentTermCode} ({shownRun.assessmentAcademicYear}) • Tổng số:{" "}
-                <strong className="text-slate-800">{statisticsReady ? statusCounts.all : uncounted} sinh viên {classFilter !== "all" && `(Lớp ${batchClasses.find((cls) => cls.classId === classFilter)?.className || classFilter})`}</strong>
+                <strong className="text-slate-800">{statisticsReady ? statusCounts.all : uncounted} sinh viên {classFilter !== "all" && `(Lớp ${classLabel})`}</strong>
                 {" • "}Chuẩn CTĐT: <strong className="text-slate-800">{selectedTotalCreditsThreshold == null ? "Chưa có định mức" : `${selectedTotalCreditsThreshold} tín chỉ`}</strong>
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pl-8 lg:pl-0">
+            <div className="flex flex-wrap items-center gap-2">
 
               {can("graduation.export") && (
                 <div className="flex items-center gap-1.5 ml-2">
@@ -701,98 +554,29 @@ function GraduationForecastContent() {
               ) : !statisticsReady && !studentsError && (
                 <LoadingIndicator label="Đang tải thống kê đợt đánh giá…" />
               )}
-              {/* THẺ TỔNG QUAN 4 CHỈ SỐ: TỔNG SV, ĐỦ YÊU CẦU, ĐANG HOÀN THIỆN, CÒN THIẾU (INTERACTIVE: BẤM ĐỂ LỌC) */}
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {/* 1. Tổng sinh viên */}
-                <div
-                  onClick={() => {
-                    changeStatusFilter("all");
-
-                  }}
-                  className={`rounded-xl border p-4 transition cursor-pointer ${
-                    statusFilter === "all"
-                      ? "border-slate-800 bg-slate-100 shadow-xs ring-2 ring-slate-400"
-                      : "border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng sinh viên</span>
-                    <Users size={18} className="text-slate-400" />
-                  </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">{statisticsReady ? statusCounts.all : uncounted}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {classFilter === "all" ? `Khóa ${shownRun.cohortCode}` : `Lớp ${classFilter}`} • Bấm để xem tất cả
-                  </p>
-                </div>
-
-                {/* 2. Đủ yêu cầu (🟢) */}
-                <div
-                  onClick={() => {
-                    changeStatusFilter("EXPECTED_ELIGIBLE");
-
-                  }}
-                  className={`rounded-xl border p-4 transition cursor-pointer ${
-                    statusFilter === "EXPECTED_ELIGIBLE"
-                      ? "border-emerald-600 bg-emerald-100/60 shadow-xs ring-2 ring-emerald-500"
-                      : "border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/50 hover:border-emerald-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                      Đủ yêu cầu
-                    </span>
-                    <Check size={18} className="text-emerald-600" />
-                  </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-emerald-700">{statisticsReady ? statusCounts.EXPECTED_ELIGIBLE : uncounted}</p>
-                  <p className="mt-1 text-xs text-emerald-700">Đạt toàn bộ điều kiện • Bấm để lọc</p>
-                </div>
-
-                {/* 3. Đang hoàn thiện (🔵) */}
-                <div
-                  onClick={() => {
-                    changeStatusFilter("PENDING_GRADE");
-
-                  }}
-                  className={`rounded-xl border p-4 transition cursor-pointer ${
-                    statusFilter === "PENDING_GRADE"
-                      ? "border-sky-600 bg-sky-100/60 shadow-xs ring-2 ring-sky-500"
-                      : "border-sky-200 bg-sky-50/50 hover:bg-sky-100/50 hover:border-sky-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-sky-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-sky-500"></span>
-                      Đang hoàn thiện
-                    </span>
-                    <Clock size={18} className="text-sky-600" />
-                  </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-sky-700">{statisticsReady ? statusCounts.PENDING_GRADE : uncounted}</p>
-                  <p className="mt-1 text-xs text-sky-700">Đang học / chờ điểm • Bấm để lọc</p>
-                </div>
-
-                {/* 4. Còn thiếu (🟠) */}
-                <div
-                  onClick={() => {
-                    changeStatusFilter("NOT_ELIGIBLE");
-
-                  }}
-                  className={`rounded-xl border p-4 transition cursor-pointer ${
-                    statusFilter === "NOT_ELIGIBLE"
-                      ? "border-amber-600 bg-amber-100/60 shadow-xs ring-2 ring-amber-500"
-                      : "border-amber-200 bg-amber-50/50 hover:bg-amber-100/50 hover:border-amber-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-amber-500"></span>
-                      Còn thiếu
-                    </span>
-                    <AlertTriangle size={18} className="text-amber-600" />
-                  </div>
-                  <p className="mt-2 font-mono text-3xl font-extrabold text-amber-700">{statisticsReady ? statusCounts.NOT_ELIGIBLE : uncounted}</p>
-                  <p className="mt-1 text-xs text-amber-700">Chưa đủ điều kiện • Bấm để lọc</p>
-                </div>
+              {/* THẺ ĐẾM THEO TRẠNG THÁI: BẤM ĐỂ LỌC, BẤM LẠI ĐỂ XEM TẤT CẢ */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {shownStatuses.map((key) => {
+                  const meta = STATUS_META[key];
+                  const active = statusFilter === key;
+                  const Icon = meta.icon;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => changeStatusFilter(active ? "all" : key)}
+                      className={`rounded-xl border p-4 text-left transition cursor-pointer ${active ? meta.cardActive : meta.card}`}
+                    >
+                      <span className={`flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider ${meta.textColor}`}>
+                        {meta.label}
+                        <Icon size={18} aria-hidden="true" className="shrink-0" />
+                      </span>
+                      <span className={`mt-2 block font-mono text-3xl font-extrabold ${meta.textColor}`}>{statisticsReady ? statusCounts[key] : uncounted}</span>
+                      <span className={`mt-1 block text-xs ${meta.textColor}`}>{active ? "Bấm để xem tất cả" : "Bấm để lọc"}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* BỘ LỌC TRẠNG THÁI, CHỌN LỚP VÀ Ô TÌM KIẾM */}
@@ -807,7 +591,7 @@ function GraduationForecastContent() {
                     onChange={(e) => changeStatusFilter(e.target.value)}
                     className="h-10 min-w-0 flex-1 sm:flex-none rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-lime-500 focus:ring-2 focus:ring-lime-100 cursor-pointer"
                   >
-                    {finalYearStatusOptions.map((option) => (
+                    {statusOptions.map((option) => (
                       <option key={option.key} value={option.key}>
                         {option.label} ({option.count})
                       </option>
@@ -873,7 +657,7 @@ function GraduationForecastContent() {
                   </span>
                   {classFilter !== "all" && (
                     <TextLabel className="inline-flex items-center gap-1 font-medium text-slate-700">
-                      Lớp: {classFilter}
+                      Lớp: {classLabel}
 
                     </TextLabel>
                   )}
@@ -891,11 +675,6 @@ function GraduationForecastContent() {
                     </TextLabel>
                   )}
                   <span className="text-slate-400">({studentsError ? "—" : studentTotal} sinh viên)</span>
-                  <div className="flex items-center gap-2 text-xs">
-                    <button type="button" disabled={studentsLoading || studentPage <= 1} onClick={() => setStudentPage((value) => value - 1)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Trang trước</button>
-                    <span>{studentPage} / {Math.max(1, Math.ceil(studentTotal / studentPageSize))}</span>
-                    <button type="button" disabled={studentsLoading || studentPage * studentPageSize >= studentTotal} onClick={() => setStudentPage((value) => value + 1)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Trang sau</button>
-                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -919,7 +698,7 @@ function GraduationForecastContent() {
                       <th scope="col" className="px-4 py-3.5 text-left table-cell-left">Họ tên & MSSV</th>
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Khóa / Lớp</th>
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Tích lũy / Tổng CTĐT</th>
-                      <th scope="col" className="px-3 py-3.5 text-center table-cell-center">HP đang học</th>
+                      <th scope="col" className="px-3 py-3.5 text-left table-cell-left">Còn vướng gì</th>
                       {showRank && <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Hạng dự kiến</th>}
                       <th scope="col" className="px-3 py-3.5 text-center table-cell-center">Trạng thái</th>
                       <th scope="col" className="px-4 py-3.5 text-center table-cell-center">Thao tác</th>
@@ -957,7 +736,6 @@ function GraduationForecastContent() {
                       filteredStudents.map((student) => {
                         const meta = statusMeta(student.finalStatus);
                         const credits = student.totalCredits == null ? null : Number(student.totalCredits);
-                        const pendingCourses = Number(student.pendingResultCourses || 0);
                         const completionPercent = credits != null && selectedTotalCreditsThreshold != null && selectedTotalCreditsThreshold > 0 ? Math.min(100, Math.round((credits / selectedTotalCreditsThreshold) * 100)) : null;
                         const rank = rankText(student.expectedRank);
 
@@ -1004,15 +782,9 @@ function GraduationForecastContent() {
                               </div>
                             </td>
 
-                            {/* Học phần đang học */}
-                            <td className="px-3 py-3.5 text-center table-cell-center">
-                              {pendingCourses > 0 ? (
-                                <TextLabel className="inline-flex items-center gap-1 font-mono text-xs font-bold text-sky-700">
-                                   {pendingCourses} môn
-                                </TextLabel>
-                              ) : (
-                                <span className="text-slate-400 font-mono text-xs">—</span>
-                              )}
+                            {/* Còn vướng gì */}
+                            <td className="px-3 py-3.5 text-left table-cell-left">
+                              <p className="min-w-52 text-slate-700">{blockerSummary(student)}</p>
                             </td>
 
                             {/* Hạng dự kiến */}
@@ -1056,6 +828,14 @@ function GraduationForecastContent() {
                   </tbody>
                 </table>
               </div>
+
+              {studentTotal > studentPageSize && (
+                <div className="flex items-center justify-end gap-2 text-xs">
+                  <button type="button" disabled={studentsLoading || studentPage <= 1} onClick={() => setStudentPage((value) => value - 1)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Trang trước</button>
+                  <span>{studentPage} / {Math.ceil(studentTotal / studentPageSize)}</span>
+                  <button type="button" disabled={studentsLoading || studentPage * studentPageSize >= studentTotal} onClick={() => setStudentPage((value) => value + 1)} className="rounded-lg border px-2 py-1 disabled:opacity-40">Trang sau</button>
+                </div>
+              )}
             </div>
         </section>
       )}
@@ -1131,24 +911,32 @@ function GraduationForecastContent() {
 
           const grades = cleanGrades;
 
-          return forecast ? (
-            <ForecastDetail
-              forecast={forecast}
-              programCode={selectedStudent.student?.sProgramCode}
-              finalStatus={selectedStudent.student?.finalStatus}
-              reasons={Array.isArray(selectedStudent.student?.reasons) ? selectedStudent.student.reasons : []}
-              additionalRequirements={Array.isArray(selectedStudent.requirements) ? selectedStudent.requirements : []}
-              student={selectedStudent.student}
-              grades={grades}
-              initialTab={studentModalTab}
-            />
-          ) : (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-slate-600">
-              <Info size={24} className="mx-auto text-slate-400 mb-2" />
-              <p className="font-bold text-slate-800">Chưa có danh mục chương trình đào tạo để đối chiếu</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Vui lòng cấu hình danh mục môn học của CTĐT hoặc liên hệ quản trị viên để cập nhật dữ liệu.
-              </p>
+          return (
+            <div className="space-y-4">
+              <div className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                {([["summary", "Điều kiện"], ["transcript", "Bảng điểm"]] as const).map(([tab, label]) => (
+                  <button key={tab} type="button" aria-pressed={studentModalTab === tab} onClick={() => setStudentModalTab(tab)}
+                    className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${studentModalTab === tab ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {studentModalTab === "transcript" ? <GraduationTranscript grades={grades} /> : forecast ? (
+                <GraduationStudentSummary
+                  forecast={forecast}
+                  student={selectedStudent.student}
+                  requirements={Array.isArray(selectedStudent.requirements) ? selectedStudent.requirements : []}
+                  progressHref={can("progress.read") ? progressHref(selectedStudent.student.studentId, term.value) : null}
+                />
+              ) : (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-slate-600">
+                  <Info size={24} className="mx-auto text-slate-400 mb-2" />
+                  <p className="font-bold text-slate-800">Chưa có danh mục chương trình đào tạo để đối chiếu</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Vui lòng cấu hình danh mục môn học của CTĐT hoặc liên hệ quản trị viên để cập nhật dữ liệu.
+                  </p>
+                </div>
+              )}
             </div>
           );
         })()}

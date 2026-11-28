@@ -53,6 +53,11 @@ const COURSE_DETAILS: Record<string, { courseName: string; credits: number }> = 
   "25BC0001": { courseName: "Trí tuệ nhân tạo, Blockchain và ứng dụng", credits: 3 },
 };
 
+/** The block's name for a saved group code such as "B2:25", when the program follows CTĐT K44. */
+export function k44ElectiveBlockName(group: string, programCode?: string | null): string | undefined {
+  return isK44StandardProgram(programCode) ? BLOCK_NAMES[group.replace(/:\d+$/, "") as K44ElectiveBlock] : undefined;
+}
+
 export function k44ElectiveMembership(courseCode: string, programCode: string): {
   block: K44ElectiveBlock;
   requiredCredits: number;

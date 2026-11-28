@@ -7,6 +7,7 @@ import { progressPeriodLabel } from "@/lib/term-choice";
 import { useTermChoice } from "@/lib/use-term-choice";
 import TextLabel from "@/components/ui/TextLabel";
 import StudentProgressLookupTab from "@/components/training-progress/StudentProgressLookupTab";
+import LinkedStudentProgress from "@/components/training-progress/LinkedStudentProgress";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { advisorPageTitle } from "@/lib/user-role";
@@ -24,6 +25,7 @@ function TermProgress() {
       </div>
       {term.ready ? <StudentProgressLookupTab term={term.selected} />
         : term.state === "loading" && <LoadingState variant="page" label="Đang tải danh sách học kỳ…" />}
+      {term.ready && <LinkedStudentProgress academicTermId={term.selected?.id} />}
     </>
   );
 }

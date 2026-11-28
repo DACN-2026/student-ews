@@ -4,6 +4,8 @@ import TextLabel from "@/components/ui/TextLabel";
 import PendingRegistrations from "@/components/students/PendingRegistrations";
 import styles from "./ForecastDetail.module.css";
 import ElectiveAlternatives, { type ElectiveReplacementGroup } from "./ElectiveAlternatives";
+import GraduationTranscript from "./GraduationTranscript";
+import { electiveGroupName } from "@/lib/graduation-detail-view";
 import { studyTimeline } from "@/lib/academic-timeline";
 import { rankText, type ExpectedRank } from "@/lib/graduation-rank-view";
 import { forecastHeadline } from "@/lib/graduation-headline";
@@ -20,7 +22,7 @@ export type Course = {
   requirementType: string;
   state: "passed" | "failed" | "no_score" | "not_completed";
   semesterNo: number | null;
-  schedule: { academicYear: string; termCode: string } | null;
+  schedule: { academicYear: string; termCode: string; semesterNo?: number | null } | null;
 };
 
 export type StudentGrade = {
@@ -149,14 +151,6 @@ const STANDARD_CERTS: Record<
     desc: "Điểm trung bình tích lũy toàn khóa đạt tối thiểu từ 2.00 / 4.00",
     advice: "Cần duy trì điểm trung bình tích lũy để đủ điều kiện xếp loại tốt nghiệp.",
   },
-};
-
-// Tên khối trong CTĐT K44, cùng nguồn với backend/lib/k44-elective-blocks.ts.
-const K44_ELECTIVE_GROUP_NAMES: Record<string, string> = {
-  A6: "Toán học, Tin học, Khoa học tự nhiên",
-  A7: "Khoa học xã hội và Nhân văn",
-  B2: "Kiến thức chuyên ngành",
-  B3: "Kiến thức bổ trợ",
 };
 
 const HEADLINE_TONES = { action: "text-amber-800", ok: "text-emerald-800", pending: "text-sky-800" };
@@ -574,12 +568,7 @@ export default function ForecastDetail({
   const electiveListHeadingRef = useRef<HTMLHeadingElement>(null);
   const electiveGroupsRef = useRef<HTMLElement>(null);
   const selectedElectiveGroup = forecast.electiveGroups.find((group) => group.code === electiveGroupCode);
-  const electiveGroupName = (group: Forecast["electiveGroups"][number]) => {
-    const blockCode = (group.groupCode || group.code).replace(/:\d+$/, "");
-    return forecast.electiveReplacementGroups?.find((item) => item.block === blockCode)?.blockName
-      || (/^CQ2[2-5]CT(?:-(?:PM|MMT|KHDL))?$/i.test(programCode || "") ? K44_ELECTIVE_GROUP_NAMES[blockCode] : undefined)
-      || `Nhóm tự chọn ${blockCode}`;
-  };
+  const groupName = (group: Forecast["electiveGroups"][number]) => electiveGroupName(group, forecast.electiveReplacementGroups, programCode);
   const groupElectives = useMemo(() => {
     if (!selectedElectiveGroup) return effectiveElectiveCourses;
     const courseIds = new Set(selectedElectiveGroup.courseIds || []);
@@ -631,49 +620,6 @@ export default function ForecastDetail({
     }
     return list;
   }, [electiveFilter, groupElectives, electiveSearch]);
-
-  // Filters inside "Bảng điểm" sub-tab
-  const [transcriptSearch, setTranscriptSearch] = useState("");
-  const [transcriptTermFilter, setTranscriptTermFilter] = useState("all");
-  const [transcriptStatusFilter, setTranscriptStatusFilter] = useState<"all" | "passed" | "failed" | "pending">("all");
-
-  const passedGrades = useMemo(() => (grades || []).filter(g => displayedCourseOutcome(g) === "passed"), [grades]);
-  const failedGrades = useMemo(
-    () =>
-      (grades || []).filter(
-        (g) => displayedCourseOutcome(g) === "failed"
-      ),
-    [grades]
-  );
-  const pendingGrades = useMemo(
-    () => (grades || []).filter(g => displayedCourseOutcome(g) === "pending"),
-    [grades]
-  );
-
-  const uniqueTerms = useMemo(() => {
-    return Array.from(
-      new Set((grades || []).map((g) => `${g.academicYear} • ${g.termCode}`))
-    ).filter(Boolean) as string[];
-  }, [grades]);
-
-  const filteredGrades = useMemo(() => {
-    return (grades || []).filter((g) => {
-      if (transcriptTermFilter !== "all") {
-        const termKey = `${g.academicYear} • ${g.termCode}`;
-        if (termKey !== transcriptTermFilter) return false;
-      }
-      if (transcriptStatusFilter === "passed" && displayedCourseOutcome(g) !== "passed") return false;
-      if (transcriptStatusFilter === "failed" && !failedGrades.includes(g)) return false;
-      if (transcriptStatusFilter === "pending" && !pendingGrades.includes(g)) return false;
-      if (transcriptSearch.trim()) {
-        const q = transcriptSearch.toLowerCase();
-        const matchCode = String(g.courseCode || "").toLowerCase().includes(q);
-        const matchName = String(g.courseName || "").toLowerCase().includes(q);
-        if (!matchCode && !matchName) return false;
-      }
-      return true;
-    });
-  }, [grades, transcriptTermFilter, transcriptStatusFilter, failedGrades, pendingGrades, transcriptSearch]);
 
   return (
     <div className={`${styles.detail} min-w-0 space-y-4 text-xs sm:text-sm text-slate-800`}>
@@ -1481,7 +1427,7 @@ export default function ForecastDetail({
                           key={group.code}
                           type="button"
                           onClick={() => selectElectiveGroup(group.code)}
-                          aria-label={`Xem học phần nhóm ${electiveGroupName(group)}`}
+                          aria-label={`Xem học phần nhóm ${groupName(group)}`}
                           aria-pressed={isSelected}
                           aria-controls={electiveListId}
                           disabled={!group.courseIds}
@@ -1490,7 +1436,7 @@ export default function ForecastDetail({
                           }`}
                         >
                           <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                            <span className="font-semibold text-slate-900">{electiveGroupName(group)}</span>
+                            <span className="font-semibold text-slate-900">{groupName(group)}</span>
                             <TextLabel className={`text-xs font-bold ${isPass ? "text-emerald-800" : isKnown ? "text-rose-700" : "text-slate-600"}`}>
                               {!isKnown ? "Chưa xác định" : isPass ? "Đủ tín chỉ" : `Thiếu ${group.remainingCredits} tín chỉ`}
                             </TextLabel>
@@ -1517,7 +1463,7 @@ export default function ForecastDetail({
                 <div className="flex flex-wrap items-start justify-between gap-2 border-t border-slate-100 pt-3">
                   <div className="min-w-0">
                     <h4 id={`${electiveListId}-heading`} ref={electiveListHeadingRef} tabIndex={-1} className="text-xs font-semibold text-slate-900 focus:outline-none">
-                      {selectedElectiveGroup ? `Học phần nhóm ${electiveGroupName(selectedElectiveGroup)}` : "Học phần của tất cả nhóm tự chọn"}
+                      {selectedElectiveGroup ? `Học phần nhóm ${groupName(selectedElectiveGroup)}` : "Học phần của tất cả nhóm tự chọn"}
                     </h4>
                     <p role="status" className="mt-1 text-xs text-slate-500">Hiển thị {displayedElectives.length} / {groupElectives.length} học phần</p>
                   </div>
@@ -1673,177 +1619,9 @@ export default function ForecastDetail({
           )}
 
           {/* ------------------------------------------------------------ */}
-          {/* SUB-TAB 3: CHỨNG CHỈ & CHUẨN ĐẦU RA (MỤC 9) */}
+          {/* SUB-TAB: BẢNG ĐIỂM */}
           {/* ------------------------------------------------------------ */}
-          {/* ------------------------------------------------------------ */}
-          {/* SUB-TAB 4: BẢNG ĐIỂM (TÍCH HỢP TRỌN VẸN) */}
-          {/* ------------------------------------------------------------ */}
-          {curriculumSubTab === "transcript" && (
-            <div className="space-y-3">
-              {/* Thống kê nhanh bảng điểm */}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs text-slate-700">
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Tổng môn:</span>
-                  <strong className="font-mono font-bold text-slate-900">{grades.length}</strong>
-                </div>
-                <span className="text-slate-300">•</span>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Đã đạt:</span>
-                  <strong className="font-mono font-bold text-emerald-800">{passedGrades.length}</strong>
-                </div>
-                <span className="text-slate-300">•</span>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Môn rớt (F):</span>
-                  <strong className={`font-mono font-bold ${failedGrades.length > 0 ? "text-rose-700" : "text-slate-700"}`}>
-                    {failedGrades.length}
-                  </strong>
-                </div>
-                <span className="text-slate-300">•</span>
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500">Chưa có điểm:</span>
-                  <strong className="font-mono font-bold text-amber-800">{pendingGrades.length}</strong>
-                </div>
-              </div>
-
-              {/* Bộ lọc bảng điểm */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <Search size={13} className="pointer-events-none absolute left-2.5 top-2.5 text-slate-400" />
-                  <input
-                    value={transcriptSearch}
-                    aria-label="Tìm học phần trong bảng điểm"
-                    onChange={(e) => setTranscriptSearch(e.target.value)}
-                    placeholder="Tìm tên môn học hoặc mã môn..."
-                    className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs outline-none focus:border-lime-500 focus:ring-1 focus:ring-lime-100"
-                  />
-                </div>
-                <select
-                  value={transcriptTermFilter}
-                  aria-label="Lọc bảng điểm theo học kỳ"
-                  onChange={(e) => setTranscriptTermFilter(e.target.value)}
-                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-lime-500"
-                >
-                  <option value="all">Tất cả học kỳ</option>
-                  {uniqueTerms.map((term: string) => (
-                    <option key={term} value={term}>
-                      {term}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={transcriptStatusFilter}
-                  aria-label="Lọc bảng điểm theo kết quả"
-                  onChange={(e) => setTranscriptStatusFilter(e.target.value as "all" | "passed" | "failed" | "pending")}
-                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-lime-500"
-                >
-                  <option value="all">Tất cả kết quả</option>
-                  <option value="failed">Chỉ xem môn rớt (F)</option>
-                  <option value="pending">Chỉ xem môn chưa có điểm</option>
-                  <option value="passed">Chỉ xem môn đã đạt</option>
-                </select>
-              </div>
-
-              {/* Bảng điểm chi tiết */}
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <div className="min-w-0">
-                  <table className="forecast-table w-full min-w-[650px] text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold">
-                      <tr>
-                        <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Học kỳ</th>
-                        <th scope="col" className="px-3 py-2.5 text-left table-cell-left">Mã HP</th>
-                        <th scope="col" className="px-3.5 py-2.5 text-left table-cell-left">Tên môn học</th>
-                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Số TC</th>
-                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm 10</th>
-                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm 4</th>
-                        <th scope="col" className="px-2 py-2.5 text-center table-cell-center">Điểm chữ</th>
-                        <th scope="col" className="px-3.5 py-2.5 text-center table-cell-center">Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredGrades.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} className="py-8 text-center text-slate-400">
-                            Không tìm thấy môn học nào phù hợp bộ lọc.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredGrades.map((g) => {
-                          const isFail = failedGrades.includes(g);
-                          const isPendingGrade = pendingGrades.includes(g);
-
-                          return (
-                            <tr
-                              key={g.id || `${g.courseCode}-${g.academicYear}-${g.termCode}`}
-                              className={
-                                isFail
-                                  ? "bg-rose-50/30 hover:bg-rose-50/50"
-                                  : isPendingGrade
-                                    ? "bg-amber-50/20 hover:bg-amber-50/40"
-                                    : "hover:bg-slate-50/70"
-                              }
-                            >
-                              <td data-label="Học kỳ" className="px-3.5 py-2 text-slate-500 font-mono text-xs whitespace-nowrap text-center table-cell-center">
-                                {g.academicYear} • {g.termCode}
-                              </td>
-                              <td data-label="Mã HP" className="px-3 py-2 font-mono font-bold text-slate-900 whitespace-nowrap text-left table-cell-left">
-                                {g.courseCode}
-                              </td>
-                              <td data-label="Tên môn học" className="px-3.5 py-2 font-medium text-slate-800 text-left table-cell-left">
-                                {g.courseName}
-                              </td>
-                              <td data-label="Số TC" className="px-2 py-2 text-center font-mono text-slate-700 table-cell-center">
-                                {g.credits}
-                              </td>
-                              <td data-label="Điểm 10" className="px-2 py-2 text-center font-mono font-bold table-cell-center">
-                                {g.score10 != null ? Number(g.score10).toFixed(1) : "—"}
-                              </td>
-                              <td data-label="Điểm 4" className="px-2 py-2 text-center font-mono font-bold table-cell-center">
-                                {g.score4 != null ? Number(g.score4).toFixed(1) : "—"}
-                              </td>
-                              <td data-label="Điểm chữ" className="px-2 py-2 text-center font-mono font-extrabold table-cell-center">
-                                {g.letterGrade ? (
-                                  <span
-                                    className={
-                                      g.letterGrade === "F"
-                                        ? "text-rose-700"
-                                        : g.letterGrade.startsWith("A")
-                                          ? "text-emerald-700"
-                                          : "text-slate-800"
-                                    }
-                                  >
-                                    {g.letterGrade}
-                                  </span>
-                                ) : (
-                                  "—"
-                                )}
-                              </td>
-                              <td data-label="Trạng thái" className="px-3.5 py-2 text-center whitespace-nowrap table-cell-center">
-                                {isFail ? (
-                                  <TextLabel className="inline-flex text-xs font-bold text-rose-700">
-                                    Không đạt
-                                  </TextLabel>
-                                ) : isPendingGrade ? (
-                                  <TextLabel className="inline-flex text-xs font-bold text-amber-800">
-                                    Chưa có điểm
-                                  </TextLabel>
-                                ) : displayedCourseOutcome(g) === "passed" ? (
-                                  <TextLabel className="inline-flex text-xs font-bold text-emerald-800">
-                                    Đạt
-                                  </TextLabel>
-                                ) : (
-                                  <TextLabel className="inline-flex text-xs font-bold text-slate-600">Chưa xác định kết quả</TextLabel>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
+          {curriculumSubTab === "transcript" && <GraduationTranscript grades={grades} />}
         </div>
       )}
 

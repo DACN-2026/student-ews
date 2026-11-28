@@ -31,7 +31,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 
 test("the graduation screen keeps both tabs in the address and loads runs only for its own tab", () => {
   const page = read("app/(dashboard)/graduation-forecast/page.tsx");
-  assert.match(page, /\{ id: "graduation", label: "Điều kiện tốt nghiệp" \}/);
+  assert.match(page, /\{ id: "graduation", label: "Danh sách" \}/);
   assert.match(page, /\{ id: "thesis", label: "Làm đồ án" \}/);
   assert.match(page, /if \(!termReady \|\| summerSelected \|\| thesisTab\) return;/);
   assert.match(page, /<ThesisList key=\{chosen\?\.id \?\? "latest"\} term=\{chosen\} \/>/);

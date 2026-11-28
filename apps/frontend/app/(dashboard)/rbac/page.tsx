@@ -238,9 +238,9 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
   },
   {
     id: "graduation",
-    name: "Dự kiến tốt nghiệp",
+    name: "Xét tốt nghiệp",
     hintCode: "graduation",
-    description: "Tra cứu kết quả dự kiến tốt nghiệp, chạy đánh giá điều kiện tốt nghiệp & xuất danh sách",
+    description: "Tra cứu kết quả xét tốt nghiệp, chạy đánh giá điều kiện tốt nghiệp & xuất danh sách",
     icon: "M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z",
     permissionCodes: [
       "graduation.read",
@@ -375,9 +375,9 @@ const PERMISSION_LABEL_MAP: Record<string, {
     badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
   },
 
-  // 4. Dự kiến tốt nghiệp (3)
+  // 4. Xét tốt nghiệp (3)
   "graduation.read": {
-    name: "Xem danh sách dự kiến tốt nghiệp",
+    name: "Xem danh sách xét tốt nghiệp",
     moduleId: "graduation",
     action: "READ",
     actionLabel: "Xem",
@@ -391,7 +391,7 @@ const PERMISSION_LABEL_MAP: Record<string, {
     badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
   },
   "graduation.export": {
-    name: "Xuất danh sách dự kiến tốt nghiệp",
+    name: "Xuất danh sách xét tốt nghiệp",
     moduleId: "graduation",
     action: "EXPORT",
     actionLabel: "Xuất file",

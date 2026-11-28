@@ -1063,6 +1063,10 @@ test("API permission policy follows the Phase 2 contract", () => {
   assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis"), false);
   assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis/export"), false);
   assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesisx"), true);
+  assert.equal(requiredPermission("/api/v1/graduation-evaluations/blocking-courses", "GET"), "graduation.read");
+  assert.equal(requiredPermission("/api/v1/graduation-evaluations/blocking-courses/export", "GET"), "graduation.export");
+  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/blocking-courses"), false);
+  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/blocking-courses/export"), false);
 });
 
 test("graduation status uses the documented conservative priority", () => {

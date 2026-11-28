@@ -2,7 +2,7 @@ export type ForecastHeadline = { text: string; tone: "action" | "ok" | "pending"
 
 // Same wording as the status labels of the graduation list.
 const STATUS_HEADLINES: Record<string, ForecastHeadline> = {
-  PENDING_GRADE: { text: "Đang hoàn thiện, chờ điểm", tone: "pending" },
+  PENDING_GRADE: { text: "Chỉ chờ điểm", tone: "pending" },
   PENDING_REQUIREMENT: { text: "Chờ bổ sung điều kiện", tone: "pending" },
   NOT_ELIGIBLE: { text: "Còn thiếu", tone: "action" },
 };
@@ -16,5 +16,8 @@ export function forecastHeadline(input: {
   if (input.finalStatus === "EXPECTED_ELIGIBLE") return { text: "Đạt yêu cầu chương trình", tone: "ok" };
   const status = STATUS_HEADLINES[input.finalStatus || ""] || { text: "Cần kiểm tra điều kiện", tone: "action" };
   const missing = input.remainingCredits ?? 0;
-  return missing > 0 ? { text: `${status.text} · còn thiếu ${missing} tín chỉ`, tone: status.tone } : status;
+  if (missing <= 0) return status;
+  // Waiting for grades means every credit left already has a registration without a result.
+  const credits = input.finalStatus === "PENDING_GRADE" ? `còn ${missing} tín chỉ chờ kết quả` : `còn thiếu ${missing} tín chỉ`;
+  return { text: `${status.text} · ${credits}`, tone: status.tone };
 }
