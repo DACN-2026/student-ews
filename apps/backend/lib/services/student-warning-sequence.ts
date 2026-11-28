@@ -53,33 +53,57 @@ export function buildStudentWarningSequence(input: {
 
 /** Computed on read from the synced records and the saved runs; writes nothing. */
 export async function loadStudentWarningSequence(studentId: string): Promise<StudentWarningSequenceView> {
-  const [terms, years, decisions, warningDecisions, graded] = await Promise.all([
+  return (await loadStudentWarningSequences([studentId])).views.get(studentId)!;
+}
+
+/** The same view for many students. Runs and their results are read once per end term, not once per student. */
+export async function loadStudentWarningSequences(studentIds: string[]) {
+  const timeline: Array<StandingTerm & { isCurrent: boolean }> = [];
+  const views = new Map<string, StudentWarningSequenceView>(), decisions = new Map<string, StandingDecision[]>();
+  if (!studentIds.length) return { timeline, views, decisions };
+  const [terms, years, storedDecisions, warningDecisions, graded] = await Promise.all([
     prisma.academicTerm.findMany({ where: { deletedAt: null } }),
     prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
-    prisma.studentDecision.findMany({ where: { studentId, deletedAt: null } }),
+    prisma.studentDecision.findMany({ where: { studentId: { in: studentIds }, deletedAt: null } }),
     prisma.studentDecision.findMany({ where: WARNING_DECISION_WHERE }),
     prisma.studentTermSummary.findMany({ where: { gpa4: { not: null } }, distinct: ["academicTermId"], select: { academicTermId: true } }),
   ]);
   const yearCodes = new Map(years.map(year => [year.id, year.sYearCode]));
-  const timeline = terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, academicYearCode: yearCodes.get(term.academicYearId) || "",
+  timeline.push(...terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, academicYearCode: yearCodes.get(term.academicYearId) || "",
     termOrder: term.sTermOrder, isSummer: term.sIsSummer, startDate: term.startDate, endDate: term.endDate, isCurrent: term.isCurrent,
-    label: `${term.sTermCode} ${yearCodes.get(term.academicYearId) || ""}` }));
-  const toStanding = await standingDecisionRecords([...decisions, ...warningDecisions]);
-  const studentDecisions = decisions.map(toStanding);
+    label: `${term.sTermCode} ${yearCodes.get(term.academicYearId) || ""}` })));
+  const toStanding = await standingDecisionRecords([...storedDecisions, ...warningDecisions]);
+  for (const studentId of studentIds) decisions.set(studentId, []);
+  for (const decision of storedDecisions) decisions.get(decision.studentId)?.push(toStanding(decision));
   const issuedTermIds = studentWarningTermSets(warningDecisions.map(toStanding), timeline).official;
   const closedTermId = latestClosedMainTermId(timeline, new Set(graded.map(row => row.academicTermId)));
-  const issued = new Set([...issuedTermIds, ...studentWarningTermSets(studentDecisions, timeline).official]);
-  const end = sequenceEndTerm(timeline, issued, closedTermId);
 
-  let systemResult: Parameters<typeof buildStudentWarningSequence>[0]["systemResult"] = null;
-  if (end && !issued.has(end.id)) {
-    const runs = await prisma.academicWarningRun.findMany({ where: { assessmentAcademicTermId: end.id, status: "completed", runMode: "OFFICIAL" },
-      orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }], select: { id: true, completedAt: true } });
-    const results = runs.length ? await prisma.academicWarningStudentResult.findMany({
-      where: { studentId, runId: { in: runs.map(run => run.id) } }, select: { runId: true, ruleResults: true } }) : [];
-    const run = runs.find(item => results.some(result => result.runId === item.id));
-    if (run) systemResult = { runId: run.id, completedAt: run.completedAt?.toISOString() ?? null,
-      outcome: regulatoryAssessment(results.find(result => result.runId === run.id)!.ruleResults) };
+  // Students whose latest term has no warning decision yet take the saved system result of that term.
+  const waiting = new Map<string, string[]>();
+  for (const [studentId, own] of decisions) {
+    const issued = new Set([...issuedTermIds, ...studentWarningTermSets(own, timeline).official]);
+    const end = sequenceEndTerm(timeline, issued, closedTermId);
+    if (end && !issued.has(end.id)) waiting.set(end.id, [...(waiting.get(end.id) || []), studentId]);
   }
-  return buildStudentWarningSequence({ terms: timeline, studentDecisions, issuedTermIds, closedTermId, systemResult });
+  const systemResults = new Map<string, NonNullable<Parameters<typeof buildStudentWarningSequence>[0]["systemResult"]>>();
+  for (const [termId, ids] of waiting) {
+    const runs = await prisma.academicWarningRun.findMany({ where: { assessmentAcademicTermId: termId, status: "completed", runMode: "OFFICIAL" },
+      orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }], select: { id: true, completedAt: true } });
+    if (!runs.length) continue;
+    const results = await prisma.academicWarningStudentResult.findMany({
+      where: { studentId: { in: ids }, runId: { in: runs.map(run => run.id) } }, select: { studentId: true, runId: true, ruleResults: true } });
+    const byStudent = new Map<string, Map<string, unknown>>();
+    for (const result of results) {
+      const own = byStudent.get(result.studentId) || new Map<string, unknown>();
+      byStudent.set(result.studentId, own.set(result.runId, result.ruleResults));
+    }
+    for (const [studentId, own] of byStudent) {
+      const run = runs.find(item => own.has(item.id));
+      if (run) systemResults.set(studentId, { runId: run.id, completedAt: run.completedAt?.toISOString() ?? null, outcome: regulatoryAssessment(own.get(run.id)) });
+    }
+  }
+  for (const [studentId, studentDecisions] of decisions) {
+    views.set(studentId, buildStudentWarningSequence({ terms: timeline, studentDecisions, issuedTermIds, closedTermId, systemResult: systemResults.get(studentId) ?? null }));
+  }
+  return { timeline, views, decisions };
 }

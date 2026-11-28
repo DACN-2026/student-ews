@@ -1,7 +1,7 @@
 "use client";
 
 import TableAction from "@/components/ui/TableAction";
-import { ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react";
+import { BellRing, ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, hasApiData, peekApiData, invalidateApiCache } from "@/lib/api-client";
@@ -27,6 +27,10 @@ import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import type { WarningHistoryEvent } from "@/lib/warning-history";
 import TermSelect from "@/components/TermSelect";
+import EarlySignals from "@/components/warnings/EarlySignals";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { advisorGapText, advisorText, closeResultText } from "@/lib/intervention-queue";
+import Link from "next/link";
 import { useTermChoice } from "@/lib/use-term-choice";
 import { formatTermParam, termTitle } from "@/lib/term-choice";
 import { warningPeriodView, warningsExportable } from "@/lib/assessment-period-view";
@@ -36,7 +40,7 @@ import { INTERVENTION_STATUS_LABELS, type WarningBusinessStatus } from "@/lib/in
 // TYPES
 // ────────────────────────────────────────────────────────────────────────────
 
-type ReportTab = "overview" | "queue" | "history";
+type ReportTab = "overview" | "queue" | "signals" | "history";
 
 type InterventionStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "ESCALATED" | "REOPENED";
 
@@ -65,9 +69,14 @@ interface InterventionCaseItem {
   resolvedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  reasons?: string[];
+  advisorName?: string | null;
+  afterSummer?: string | null;
+  phone?: string;
 }
 
 interface InterventionListResponse {
+  canViewPhone?: boolean;
   items: InterventionCaseItem[];
   total: number;
   page: number;
@@ -82,6 +91,7 @@ interface InterventionSummary {
   allPeriods: { total: number; studentCount: number; otherPeriodCases: number; otherPeriodStudents: number; unlinkedCases: number };
   history: { total: number; studentCount: number; resolved: number; unlinkedCases: number };
   closable: number;
+  classesWithoutAdvisor?: Array<{ classCode: string; studentCount: number }>;
   open: number;
   inProgress: number;
   resolved: number;
@@ -447,6 +457,10 @@ function ReportsContent() {
   }>({ view: "", status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
   const [queueSearch, setQueueSearch] = useState("");
   const queueSearchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [picked, setPicked] = useState<{ source: InterventionListResponse | null; ids: string[] }>({ source: null, ids: [] });
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [closeResult, setCloseResult] = useState<{ text: string; failed: boolean } | null>(null);
 
   // ─── HISTORY STATE ───────────────────────────────────────────────────────
   const [historyData, setHistoryData] = useState<InterventionListResponse | null>(() => peekApiData("/api/v1/academic-warnings/interventions?page=1&pageSize=20&status=RESOLVED&view=history"));
@@ -636,7 +650,7 @@ function ReportsContent() {
     const requestedTab = params.get("tab");
     const requestedCaseId = params.get("caseId");
     queueMicrotask(() => {
-      if (requestedTab === "overview" || requestedTab === "queue" || requestedTab === "history") {
+      if (requestedTab === "overview" || requestedTab === "queue" || requestedTab === "signals" || requestedTab === "history") {
         setActiveTab(requestedTab);
       }
       if (requestedCaseId && /^[0-9a-f-]{36}$/i.test(requestedCaseId)) {
@@ -740,6 +754,11 @@ function ReportsContent() {
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>,
       },
       {
+        id: "signals",
+        label: "Tín hiệu sớm",
+        icon: <BellRing size={14} aria-hidden="true" />,
+      },
+      {
         id: "history",
         label: "Lịch sử can thiệp",
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>,
@@ -818,9 +837,38 @@ function ReportsContent() {
     if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
     setQueueSearch("");
     setQueuePage(1);
+    setCloseResult(null);
     setQueueData(null);
     setQueueLoading(true);
     setQueueFilters({ view, status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
+  };
+
+  // A selection belongs to the list it was made on; a reloaded or filtered list starts empty.
+  const pickedCases = picked.source === queueData ? picked.ids : [];
+  const pickCases = (ids: string[]) => setPicked({ source: queueData, ids });
+  const pageCases = queueData?.items.map((item) => item.caseId) ?? [];
+  const pagePicked = pageCases.length > 0 && pageCases.every((caseId) => pickedCases.includes(caseId));
+  const canBulkClose = queueFilters.view === "closable" && (isSystemAdmin || isClassAdvisor) && can("academic_warning.action.update");
+  const advisorGap = advisorGapText(summary?.classesWithoutAdvisor ?? []);
+  const closeCases = async () => {
+    setClosing(true);
+    try {
+      const response = await apiFetch("/api/v1/academic-warnings/interventions/close", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseIds: pickedCases }),
+      });
+      const result = await readApiJson<{ closed: string[]; skipped: Array<{ reason: string }> }>(response);
+      setCloseResult({ text: closeResultText(result), failed: false });
+    } catch (error) {
+      setCloseResult({ text: error instanceof Error ? error.message : "Không thể đóng các hồ sơ đã chọn.", failed: true });
+    } finally {
+      setClosing(false);
+      setConfirmingClose(false);
+      // Some cases may be closed even when the request failed part way, so both are read again.
+      setPicked({ source: null, ids: [] });
+      void loadSummary();
+      if (queuePage !== 1) setQueuePage(1);
+      else void loadQueue(1, queueFilters);
+    }
   };
 
   const distributionChartData = (() => {
@@ -848,7 +896,7 @@ function ReportsContent() {
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)]" />
             <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
-              {!summerSelected && !awaitingTerm && report?.latestPeriod && !otherTermShown ? `Kỳ đánh giá: ${report.latestPeriod.label}` : "Hệ thống cảnh báo sớm"}
+              {activeTab !== "signals" && !summerSelected && !awaitingTerm && report?.latestPeriod && !otherTermShown ? `Kỳ đánh giá: ${report.latestPeriod.label}` : "Hệ thống cảnh báo sớm"}
             </span>
             {scopeBadgeText && (
               <>
@@ -865,6 +913,8 @@ function ReportsContent() {
 
       {/* Tabs */}
       <Tabs tabs={tabItems} activeTab={activeTab} onChange={(id) => setActiveTab(id as ReportTab)} />
+
+      {activeTab === "signals" && <EarlySignals />}
 
       {/* ═══════════════════════════════════════════════════════════════════
           TAB 1: TỔNG QUAN
@@ -1271,12 +1321,24 @@ function ReportsContent() {
       ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === "queue" && (
         <div className="space-y-4">
+          {summaryError && (
+            <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              {summaryError}
+              <button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
+            </p>
+          )}
+          {advisorGap && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+              <span className="min-w-0 flex-1">{advisorGap}</span>
+              {can(["user.manage", "role.manage", "advisor_assignment.manage"]) && <Link href="/rbac?tab=advisors" className="font-semibold underline underline-offset-2">Phân công</Link>}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Danh sách hồ sơ">
             {([["", "Cần can thiệp"], ["closable", summary ? `Chờ đóng (${summary.closable})` : "Chờ đóng"]] as const).map(([view, label]) => (
               <button key={view} type="button" aria-pressed={queueFilters.view === view} onClick={() => showQueueView(view)} className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${queueFilters.view === view ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}</button>
             ))}
           </div>
-          {queueFilters.view === "closable" && <p className="text-xs leading-5 text-slate-600">Kết quả mới nhất không còn cảnh báo các sinh viên này nhưng hồ sơ vẫn mở. Mở từng hồ sơ để đánh dấu hoàn tất.</p>}
+          {queueFilters.view === "closable" && <p className="text-xs leading-5 text-slate-600">Kết quả mới nhất không còn cảnh báo các sinh viên này nhưng hồ sơ vẫn mở.{canBulkClose ? " Chọn nhiều hồ sơ để đóng cùng lúc, hoặc mở từng hồ sơ." : ""}</p>}
           <p className="text-xs leading-5 text-slate-600">Hồ sơ hiện hành · {queueFilters.academicTermId ? academicTermOptions.find((term) => term.value === queueFilters.academicTermId)?.label || "Học kỳ đã chọn" : "Toàn bộ học kỳ"}{!queueLoading && queueData ? ` · ${queueData.total} hồ sơ phù hợp bộ lọc` : ""}. Mỗi sinh viên được tính một hồ sơ; các đợt hỗ trợ trước được lưu trong Lịch sử can thiệp.</p>
           {/* Filter Bar */}
           <FilterBar
@@ -1360,6 +1422,15 @@ function ReportsContent() {
             </div>
           </FilterBar>
 
+          {queueFilters.view === "closable" && closeResult && (
+            <p role={closeResult.failed ? "alert" : "status"} className={`rounded-xl border p-3 text-xs ${closeResult.failed ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>{closeResult.text}</p>
+          )}
+          {canBulkClose && !queueLoading && !queueError && pageCases.length > 0 && (
+            <button type="button" disabled={!pickedCases.length || closing} onClick={() => setConfirmingClose(true)} className="cursor-pointer rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
+              Đóng {pickedCases.length} hồ sơ
+            </button>
+          )}
+
           {/* Queue Table */}
           {queueLoading || !authReady ? (
             <LoadingSkeleton rows={5} />
@@ -1370,6 +1441,18 @@ function ReportsContent() {
           ) : (
             <DataTable<InterventionCaseItem & Record<string, ApiData>>
               columns={[
+                ...(canBulkClose ? [{
+                  key: "select",
+                  title: <input type="checkbox" aria-label="Chọn cả trang" className="h-4 w-4 cursor-pointer align-middle" checked={pagePicked} onChange={() => pickCases(pagePicked ? [] : pageCases)} /> as React.ReactNode,
+                  render: (_: ApiData, record: InterventionCaseItem) => (
+                    // Ticking a row must not open its case.
+                    <label className="flex cursor-pointer justify-center p-1" onClick={(event) => event.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Chọn hồ sơ của ${record.student?.fullName || record.student?.studentCode || "sinh viên"}`} className="h-4 w-4 cursor-pointer"
+                        checked={pickedCases.includes(record.caseId)}
+                        onChange={(event) => pickCases(event.target.checked ? [...pickedCases, record.caseId] : pickedCases.filter((caseId) => caseId !== record.caseId))} />
+                    </label>
+                  ),
+                }] : []),
                 {
                   key: "student",
                   title: "Sinh viên",
@@ -1393,6 +1476,17 @@ function ReportsContent() {
                   render: (_, record) => <BusinessStatusBadge status={record.latestBusinessStatus} />,
                 },
                 {
+                  key: "reasons",
+                  title: "Lý do",
+                  align: "left",
+                  render: (_, record) => (
+                    <div className="min-w-[200px] space-y-0.5 leading-5">
+                      {record.reasons?.length ? record.reasons.map((reason: string) => <div key={reason}>{reason}</div>) : <span className="text-slate-400">—</span>}
+                      {record.afterSummer && <div className="font-medium text-emerald-700">{record.afterSummer}</div>}
+                    </div>
+                  ),
+                },
+                {
                   key: "regulatoryAssessment",
                   title: "Đối chiếu học vụ",
                   render: (_, record) => <RegulatoryStatus record={record} />,
@@ -1408,12 +1502,19 @@ function ReportsContent() {
                   ),
                 },
                 {
-                  key: "classResponsibility",
-                  title: "Phạm vi phụ trách",
+                  key: "advisorName",
+                  title: "Cố vấn",
                   render: (_, record) => (
-                    <span className="text-slate-700">GVCN/CVHT lớp {record.student?.classCode || "—"}</span>
+                    <span className={record.advisorName ? "text-slate-700" : "text-amber-700"}>{advisorText(record.advisorName ?? null)}</span>
                   ),
                 },
+                ...(queueData.canViewPhone ? [{
+                  key: "phone",
+                  title: "Số điện thoại" as React.ReactNode,
+                  render: (_: ApiData, record: InterventionCaseItem) => record.phone
+                    ? <a href={`tel:${record.phone}`} onClick={(event) => event.stopPropagation()} className="whitespace-nowrap font-mono underline-offset-2 hover:underline">{record.phone}</a>
+                    : "—",
+                }] : []),
                 {
                   key: "nextFollowUpAt",
                   title: "Theo dõi tiếp",
@@ -1653,6 +1754,10 @@ function ReportsContent() {
         ) : null}
       </SlideOverDrawer>
       <div ref={drawerOverlayRef} />
+
+      <ConfirmDialog isOpen={confirmingClose} onClose={() => setConfirmingClose(false)} onConfirm={() => void closeCases()} loading={closing}
+        title="Đóng hồ sơ" confirmText="Đóng hồ sơ"
+        message={`Đánh dấu hoàn tất ${pickedCases.length} hồ sơ đã chọn? Hồ sơ nào có cảnh báo mới sẽ được giữ lại.`} />
 
       {assessmentListOpen && report?.latestPeriod && <WarningAssessmentListModal academicTermId={report.latestPeriod.academicTermId} periodLabel={report.latestPeriod.label} onClose={() => setAssessmentListOpen(false)} />}
     </div>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildStudentWarningSequence, latestClosedMainTermId } from "../lib/services/student-warning-sequence";
+import { prisma } from "../lib/prisma";
+import { buildStudentWarningSequence, latestClosedMainTermId, loadStudentWarningSequence, loadStudentWarningSequences } from "../lib/services/student-warning-sequence";
 
 const terms = ["2024-2025:2", "2025-2026:1", "2025-2026:2", "2026-2027:1"].map(id => { const [year, order] = id.split(":");
   return { id, label: id, academicYearId: year, academicYearCode: year, termOrder: Number(order), isSummer: false, isCurrent: id === "2026-2027:1" }; });
@@ -37,4 +38,56 @@ test("an issued latest term shows no system result and labels appeals", () => {
   assert.equal(view.systemResult, null);
   assert.deepEqual([view.sequence?.official, view.sequence?.provisional], [2, 0]);
   assert.deepEqual(view.appealedTermLabels, ["2025-2026:1"]);
+});
+
+/** Two made-up students: one with a signed warning, one only breached in the saved official run. */
+function fakeDatabase(t: { after: (fn: () => void) => void }) {
+  const calls = new Map<string, number>();
+  const mock = (name: string, target: object, key: string, replacement: (query: never) => Promise<unknown>) => {
+    const record = target as Record<string, unknown>, old = record[key];
+    record[key] = async (query: never) => { calls.set(name, (calls.get(name) || 0) + 1); return replacement(query); };
+    t.after(() => { record[key] = old; });
+  };
+  const years = [...new Set(terms.map(term => term.academicYearCode))].map(code => ({ id: code, sYearCode: code }));
+  const row = (id: string, studentId: string, fullText: string) => ({ id, studentId, academicTermId: "2025-2026:2", decisionTypeId: 1, sDecisionNumber: id,
+    sSignDate: new Date("2026-02-01"), sDecisionName: "Quyết định khác", sFullText: fullText, sourcePayload: {} });
+  const stored = [row("a", "warned", "Cảnh báo học vụ(HK 2, 2024-2025)"), row("b", "warned", "Cảnh báo học vụ(HK1, 2025-2026)")];
+  const breached = { rules: [{ sourceType: "REGULATORY", evaluationStatus: "EVALUATED", isThresholdBreached: true }] };
+  mock("terms", prisma.academicTerm, "findMany", async () => terms.map(term => ({ id: term.id, academicYearId: term.academicYearId,
+    sTermCode: `HK0${term.termOrder}`, sTermOrder: term.termOrder, sIsSummer: false, startDate: null, endDate: null, isCurrent: term.isCurrent })));
+  mock("years", prisma.academicYear, "findMany", async () => years);
+  mock("decisions", prisma.studentDecision, "findMany", async (query: { where: { studentId?: { in: string[] } } }) =>
+    query.where.studentId ? stored.filter(item => query.where.studentId!.in.includes(item.studentId)) : stored);
+  mock("types", prisma.decisionType, "findMany", async () => [{ decisionTypeId: 1, decisionName: "Quyết định khác" }]);
+  mock("graded", prisma.studentTermSummary, "findMany", async () => [{ academicTermId: "2025-2026:2" }]);
+  mock("runs", prisma.academicWarningRun, "findMany", async () => [{ id: "run", completedAt: new Date("2026-07-01T00:00:00Z") }]);
+  mock("results", prisma.academicWarningStudentResult, "findMany", async (query: { where: { studentId: { in: string[] } } }) =>
+    query.where.studentId.in.map(studentId => ({ studentId, runId: "run", ruleResults: breached })));
+  return calls;
+}
+
+test("the batch loader matches the single loader and does not query per student", async t => {
+  const calls = fakeDatabase(t);
+  const warned = await loadStudentWarningSequence("warned");
+  const alone = new Map(calls);
+  const flagged = await loadStudentWarningSequence("flagged");
+
+  calls.clear();
+  const batch = await loadStudentWarningSequences(["warned", "flagged"]);
+  assert.deepEqual(batch.views.get("warned"), warned);
+  assert.deepEqual(batch.views.get("flagged"), flagged);
+  assert.deepEqual([warned.sequence?.official, warned.sequence?.provisional], [2, 1]);
+  assert.deepEqual([flagged.sequence?.official, flagged.sequence?.provisional], [0, 1]);
+  assert.deepEqual(flagged.systemResult, { runId: "run", completedAt: "2026-07-01T00:00:00.000Z" });
+  for (const name of ["decisions", "runs", "results"]) assert.equal(calls.get(name), alone.get(name), name);
+  assert.deepEqual(batch.decisions.get("warned")?.map(decision => decision.id), ["a", "b"]);
+  assert.deepEqual(batch.decisions.get("flagged"), []);
+  assert.equal(batch.timeline.length, terms.length);
+});
+
+test("no students means no queries", async t => {
+  const calls = fakeDatabase(t);
+  const batch = await loadStudentWarningSequences([]);
+  assert.equal(batch.views.size, 0);
+  assert.equal(calls.size, 0);
 });

@@ -44,6 +44,7 @@ function createMemoryState() {
     roles: [{ id: "advisor-role", code: "class_advisor", isActive: true, deletedAt: null }] as any[],
     userRoles: [] as any[],
     reasons: [] as any[],
+    summaries: [] as any[],
     terms: [
       { id: IDS.term, sTermCode: "HK02", academicYearId: "year", sTermOrder: 2, sIsSummer: false },
       { id: "previous-term", sTermCode: "HK01", academicYearId: "year", sTermOrder: 1, sIsSummer: false },
@@ -140,6 +141,7 @@ function installMemoryDatabase(state: MemoryState) {
     ) ?? null,
     findMany: async ({ where }: any) => state.assignments.filter((row) =>
       (!where.userId || row.userId === where.userId) &&
+      (!where.classId?.in || where.classId.in.includes(row.classId)) &&
       (!where.status || row.status === where.status) &&
       (where.revokedAt !== null || row.revokedAt === null),
     ),
@@ -201,8 +203,10 @@ function installMemoryDatabase(state: MemoryState) {
   ));
   cleanups.push(mockMethod(prisma.warningActionEvent, "findMany", warningActionEvent.findMany));
   cleanups.push(mockMethod(prisma.academicWarningReason, "findMany", async ({ where }: any) =>
-    state.reasons.filter((row) => row.studentResultId === where.studentResultId),
+    state.reasons.filter((row) => where.studentResultId.in ? where.studentResultId.in.includes(row.studentResultId) : row.studentResultId === where.studentResultId),
   ));
+  cleanups.push(mockMethod(prisma.studentTermSummary, "findMany", async ({ where }: any) =>
+    state.summaries.filter((row) => where.studentId.in.includes(row.studentId) && where.academicTermId.in.includes(row.academicTermId))));
   cleanups.push(mockMethod(prisma.role, "findUnique", async ({ where }: any) =>
     state.roles.find((row) => row.code === where.code && (where.isActive === undefined || row.isActive === where.isActive)
       && (where.deletedAt === undefined || row.deletedAt === where.deletedAt)) ?? null,
@@ -836,7 +840,8 @@ test("work queue enforces advisor, faculty, and admin scopes before filtering an
     assert.deepEqual(advisorList.items.map((item) => item.student.studentCode), ["SV001"]);
     assert.deepEqual(facultyList.items.map((item) => item.student.studentCode), ["SV001"]);
     assert.equal(adminList.total, 2);
-    assert.equal(adminList.items[0].latestBusinessStatus, "VERIFY_REQUIRED");
+    // The current view puts the most serious level first.
+    assert.equal(adminList.items[0].latestBusinessStatus, "HIGH_RISK");
 
     assert.equal((await InterventionCasesService.list({ ...base, status: "OPEN" }, adminActor)).total, 2);
     assert.equal((await InterventionCasesService.list({ ...base, businessStatus: "HIGH_RISK" }, adminActor)).total, 1);
@@ -1156,4 +1161,107 @@ test("an activity cannot be dated in the future", async () => {
     await InterventionCasesService.recordIntervention(caseId, { interventionType: "CONTACT", occurredAt: at(2) }, adminActor);
     assert.equal(state.cases[0].status, "IN_PROGRESS");
   } finally { cleanup(); }
+});
+
+test("the current queue orders by level and explains each page row", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const studentC = "77777777-7777-4777-8777-777777777777";
+  try {
+    state.terms.push({ id: "summer", sTermCode: "HK03", academicYearId: "year", sTermOrder: 3, sIsSummer: true });
+    state.users.push({ id: IDS.advisor, fullName: "Advisor A", isActive: true, deletedAt: null });
+    state.assignments.push({ id: "assignment-b", userId: IDS.advisor, classId: IDS.classB, academicTermId: "t", status: "active", revokedAt: null, assignedAt: new Date() });
+    addRun(state, "ordered", [
+      { studentId: IDS.studentA, status: "MONITORING", code: "SV001" },
+      { studentId: IDS.studentB, status: "VERIFY_REQUIRED", code: "SV002", classId: IDS.classB },
+      { studentId: studentC, status: "HIGH_RISK", code: "SV003" },
+    ]);
+    await InterventionCasesService.syncInterventionCasesForRun("ordered");
+    const reason = (index: number, reasonCode: string, severity: string, title: string, details: object) =>
+      state.reasons.push({ studentResultId: `ordered-result-${index}`, reasonCode, severity, title, details });
+    reason(2, "B_NEAR", "medium", "Gần ngưỡng GPA", { isNearThreshold: true });
+    reason(2, "A_QUIET", "high", "Không chạm ngưỡng", { isThresholdBreached: false, isNearThreshold: false });
+    reason(2, "Z_BREACH", "high", "Nợ trên 24 tín chỉ", { isThresholdBreached: true });
+    reason(2, "C_REPEAT", "medium", "Gần ngưỡng GPA", { isNearThreshold: true });
+    const summary = (studentId: string, academicTermId: string, cumulativeGpa4: number) =>
+      state.summaries.push({ studentId, academicTermId, cumulativeGpa4, sProgramCode: "program-a" });
+    summary(studentC, IDS.term, 1.52); summary(studentC, "summer", 1.71);
+    summary(IDS.studentB, IDS.term, 1.8); summary(IDS.studentB, "summer", 1.7);
+    summary(IDS.studentA, IDS.term, 1.9);
+
+    const first = await InterventionCasesService.list({ page: 1, pageSize: 2 }, adminActor);
+    assert.deepEqual(first.items.map(item => item.latestBusinessStatus), ["HIGH_RISK", "VERIFY_REQUIRED"]);
+    assert.deepEqual(first.items[0].reasons, ["Nợ trên 24 tín chỉ", "Gần ngưỡng GPA"]);
+    assert.deepEqual(first.items.map(item => item.advisorName), [null, "Advisor A"]);
+    assert.deepEqual(first.items.map(item => item.afterSummer), ["Sau hè: GPA tích lũy 1,52 → 1,71", null]);
+    const second = await InterventionCasesService.list({ page: 2, pageSize: 2 }, adminActor);
+    assert.deepEqual([second.items[0].latestBusinessStatus, second.items[0].reasons, second.items[0].afterSummer], ["MONITORING", [], null]);
+    // Other views keep the class and name order.
+    const all = await InterventionCasesService.list({ page: 1, pageSize: 20, view: "all" }, adminActor);
+    assert.deepEqual(all.items.map(item => item.student.studentCode), ["SV001", "SV003", "SV002"]);
+  } finally { cleanup(); }
+});
+
+const STUCK = "Sinh viên còn cảnh báo hoặc hồ sơ đã hoàn tất.";
+
+test("closing several cases closes only those whose student is back to normal", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  try {
+    const { back, warned } = await twoStudentsOneBackToNormal(state);
+    warned.status = "IN_PROGRESS";
+    const result = await InterventionCasesService.closeBackToNormal([back.id, warned.id, back.id], adminActor);
+    assert.deepEqual(result, { closed: [back.id], skipped: [{ caseId: warned.id, reason: STUCK }] });
+    assert.deepEqual([back.status, warned.status], ["RESOLVED", "IN_PROGRESS"]);
+    assert.equal(state.events.filter(event => event.warningActionId === back.id && event.eventType === "CASE_RESOLVED").length, 1);
+    assert.deepEqual(await InterventionCasesService.closeBackToNormal([back.id], adminActor), { closed: [], skipped: [{ caseId: back.id, reason: STUCK }] });
+  } finally { cleanup(); }
+});
+
+test("a case that changes while closing, or belongs to another class, is skipped", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const outsider: Actor = { userId: "other-advisor", username: "other", fullName: "Other", grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.update" }] };
+  try {
+    const { back } = await twoStudentsOneBackToNormal(state);
+    const foreign = await InterventionCasesService.closeBackToNormal([back.id], outsider);
+    assert.deepEqual([foreign.closed, foreign.skipped[0].reason, back.status], [[], "Không tìm thấy hồ sơ can thiệp.", "OPEN"]);
+
+    const restore = mockMethod(prisma, "$transaction", async (callback: any) => callback({ warningAction: { updateMany: async () => ({ count: 0 }) } }));
+    const changed = await InterventionCasesService.closeBackToNormal([back.id], adminActor);
+    assert.match(changed.skipped[0].reason, /vừa được người khác thay đổi/);
+    restore();
+
+    // A fault that is not about this case is not hidden among the skipped ones.
+    const broken = mockMethod(prisma, "$transaction", async () => { throw new Error("database unavailable"); });
+    await assert.rejects(InterventionCasesService.closeBackToNormal([back.id], adminActor), /database unavailable/);
+    broken();
+  } finally { cleanup(); }
+});
+
+test("a new warning that arrives after the list was shown keeps the case open", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  try {
+    const { back } = await twoStudentsOneBackToNormal(state);
+    back.status = "IN_PROGRESS";
+    back.latestBusinessStatus = "HIGH_RISK";
+    const result = await InterventionCasesService.closeBackToNormal([back.id], adminActor);
+    assert.deepEqual([result.closed, back.status], [[], "IN_PROGRESS"]);
+  } finally { cleanup(); }
+});
+
+test("the summary names classes without an advisor to those who can appoint one", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const students = mockMethod(prisma.student, "findMany", async ({ where }: any) =>
+    JSON.stringify(where).includes("studySuspensions") ? [{ sClassStudentId: "CLASS-A" }, { sClassStudentId: "CLASS-B" }, { sClassStudentId: "CLASS-B" }] : []);
+  try {
+    state.users.push({ id: IDS.advisor, fullName: "Advisor A", isActive: true, deletedAt: null });
+    state.assignments.push({ id: "active", userId: IDS.advisor, classId: IDS.classA, academicTermId: "t", status: "active", revokedAt: null },
+      { id: "revoked", userId: "someone", classId: IDS.classB, academicTermId: "t", status: "revoked", revokedAt: new Date() });
+    assert.deepEqual((await InterventionCasesService.summary(adminActor)).classesWithoutAdvisor, [{ classCode: "CLASS-B", studentCount: 2 }]);
+    const advisor: Actor = { userId: IDS.advisor, username: "advisor", fullName: "Advisor", grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" }] };
+    assert.equal("classesWithoutAdvisor" in await InterventionCasesService.summary(advisor), false);
+  } finally { students(); cleanup(); }
 });

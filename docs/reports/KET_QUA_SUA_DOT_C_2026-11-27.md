@@ -1,6 +1,6 @@
 # Kết quả đợt C: bộ chọn học kỳ dùng chung và bảng điểm theo học kỳ đã học (27–28/11/2026)
 
-Theo [kế hoạch đợt C](../superpowers/plans/2026-11-27-dot-c-ky-va-bang-diem.md). Đã commit trên nhánh làm việc; chưa gộp, chưa đưa lên bản đang chạy. Không đổi cấu trúc CSDL, không ghi vào `cntt-portal`.
+Theo [kế hoạch đợt C](../superpowers/plans/2026-11-27-dot-c-ky-va-bang-diem.md). Đã commit, gộp và chạy ở `b900976`; bản đang chạy mới kiểm khi chưa đăng nhập. Không đổi cấu trúc CSDL, không ghi vào `cntt-portal`.
 
 ## Đã làm
 

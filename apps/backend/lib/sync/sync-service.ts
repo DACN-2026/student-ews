@@ -178,10 +178,19 @@ export async function retryRecalculation(runId: string, actorId: string | null, 
   return { runId, done };
 }
 
+/** The latest update that stored School data. */
+const latestAppliedRun = () => prisma.syncRun.findFirst({ where: { mode: "apply", status: { in: ["completed", "recalculation_failed"] } },
+  orderBy: { completedAt: "desc" }, select: { status: true, completedAt: true } });
+
+/** When the stored School data last changed. Read only: unlike `syncStatus`, it never touches runs. */
+export async function lastDataUpdateAt() {
+  return (await latestAppliedRun())?.completedAt?.toISOString() ?? null;
+}
+
 export async function syncStatus() {
   await markStaleRuns();
   const [applied, running] = await Promise.all([
-    prisma.syncRun.findFirst({ where: { mode: "apply", status: { in: ["completed", "recalculation_failed"] } }, orderBy: { completedAt: "desc" }, select: { status: true, completedAt: true } }),
+    latestAppliedRun(),
     prisma.syncRun.count({ where: { status: "running" } }),
   ]);
   return { lastCompletedAt: applied?.completedAt?.toISOString() ?? null, running: running > 0, recalculationPending: applied?.status === "recalculation_failed" };

@@ -26,6 +26,7 @@ import { PATCH as patchInterventionFollowUp } from "../app/api/v1/academic-warni
 import { PATCH as patchInterventionAssignment } from "../app/api/v1/academic-warnings/interventions/[caseId]/assignment/route";
 import { POST as postWarningTermRetry } from "../app/api/v1/academic-warnings/terms/[termId]/retry/route";
 import { POST as postWarningReconcile } from "../app/api/v1/academic-warnings/reconcile/route";
+import { POST as closeInterventions } from "../app/api/v1/academic-warnings/interventions/close/route";
 import { hasInvalidUuidSegment, requiredPermission } from "../proxy";
 
 const CASE_ID = "11111111-1111-4111-8111-111111111111";
@@ -311,6 +312,30 @@ test("work queue list and summary require academic_warning.read and pass scoped 
   }
 });
 
+test("the queue route attaches phone numbers only for people who contact students", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "intervention-api-phone-secret-32-characters";
+  const actor: Actor = { userId: ADVISOR_ID, username: "faculty.api", fullName: "Faculty API", grants: [{ role: "faculty_manager", scope: "faculty", permission: "academic_warning.read" }] };
+  const cleanups: Array<() => void> = [installActor(actor),
+    mockMethod(InterventionCasesService, "list", async () => ({ items: [{ caseId: CASE_ID, student: { id: "student", classId: "class" } }], total: 1, page: 1, pageSize: 20, totalPages: 1 })),
+    mockMethod(prisma.studentTermSummary, "findMany", async () => [{ studentId: "student", academicTermId: "term", sourcePayload: { MobilePhone: "0900000009" } }]),
+    mockMethod(prisma.academicTerm, "findMany", async () => [{ id: "term", academicYearId: "year", sTermOrder: 1, sIsSummer: false }]),
+    mockMethod(prisma.academicYear, "findMany", async () => [{ id: "year", sYearCode: "2025-2026" }]),
+  ];
+  const url = "http://backend:3001/api/v1/academic-warnings/interventions";
+  try {
+    const hidden = await (await listInterventions(await requestFor(actor, url))).json();
+    assert.deepEqual([hidden.canViewPhone, "phone" in hidden.items[0]], [false, false]);
+    actor.grants = [{ role: "admin", scope: "system", permission: "academic_warning.read" }];
+    const shown = await (await listInterventions(await requestFor(actor, url))).json();
+    assert.deepEqual([shown.canViewPhone, shown.items[0].phone], [true, "0900000009"]);
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
 test("report coverage and intervention summary validate filters and retain warning permission", async () => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "warning-counts-api-secret-32-characters";
@@ -514,6 +539,33 @@ test("invalid transitions preserve 409 and assignment requires the dedicated per
       { params: Promise.resolve({ caseId: CASE_ID }) },
     );
     assert.equal(assigned.status, 200);
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("closing several cases needs the update permission and at most 200 case ids", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "intervention-api-close-secret-32-characters";
+  const actor: Actor = { userId: ADVISOR_ID, username: "advisor.close", fullName: "Advisor", grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.update" }] };
+  const calls: string[][] = [];
+  const cleanups: Array<() => void> = [installActor(actor),
+    mockMethod(InterventionCasesService, "closeBackToNormal", async (caseIds: string[]) => { calls.push(caseIds); return { closed: caseIds, skipped: [] }; }),
+  ];
+  const url = "http://backend:3001/api/v1/academic-warnings/interventions/close";
+  const post = async (body: unknown) => closeInterventions(await requestFor(actor, url, { method: "POST", body: JSON.stringify(body) }));
+  try {
+    assert.equal(requiredPermission("/api/v1/academic-warnings/interventions/close", "POST"), "academic_warning.action.update");
+    assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/interventions/close"), false);
+    assert.equal((await post({ caseIds: [CASE_ID] })).status, 200);
+    for (const body of [{}, { caseIds: [] }, { caseIds: ["not-a-uuid"] }, { caseIds: Array(201).fill(CASE_ID) }]) {
+      assert.equal((await post(body)).status, 400);
+    }
+    assert.deepEqual(calls, [[CASE_ID]]);
+    actor.grants = [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" }];
+    assert.equal((await post({ caseIds: [CASE_ID] })).status, 403);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;

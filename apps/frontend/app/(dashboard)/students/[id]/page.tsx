@@ -7,6 +7,7 @@ import { FileText } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
 import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
+import StudentTermSignalsCard from "@/components/warnings/StudentTermSignalsCard";
 import { decisionKindLabel, decisionTermLabel } from "@/lib/decision-label";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -435,6 +436,7 @@ export default function StudentDetailPage() {
       </div>
 
       {canReadWarnings && <StudentWarningSequenceCard studentId={studentId} />}
+      {canReadWarnings && <StudentTermSignalsCard studentId={studentId} />}
 
       {loadIssues.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">

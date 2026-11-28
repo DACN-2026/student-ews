@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth/authorize";
 import { InterventionCasesService, type InterventionQueueFilters } from "@/lib/services/intervention-cases";
+import { canViewStudentPhones, loadStudentPhones } from "@/lib/services/student-contact";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse, jsonResponse, parsePagination } from "@/lib/utils/api-response";
 
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
       return errorResponse(error instanceof Error ? error.message : "Bộ lọc không hợp lệ.", "INVALID_FILTER", 400);
     }
     const { page, pageSize } = parsePagination(searchParams, 100);
-    return jsonResponse(await InterventionCasesService.list({
+    const queue = await InterventionCasesService.list({
       view: (searchParams.get("view") || "current") as InterventionQueueFilters["view"],
       status: searchParams.get("status") || undefined,
       businessStatus: searchParams.get("businessStatus") || undefined,
@@ -33,7 +34,11 @@ export async function GET(req: NextRequest) {
       search: searchParams.get("search") || searchParams.get("q") || undefined,
       page,
       pageSize,
-    }, auth.actor));
+    }, auth.actor);
+    // Phone numbers are added here only, so exports and other callers of the list never carry them.
+    const phones = await loadStudentPhones(auth.actor, queue.items.map(item => ({ studentId: item.student.id, classId: item.student.classId })));
+    return jsonResponse({ ...queue, canViewPhone: canViewStudentPhones(auth.actor),
+      items: queue.items.map(item => phones.has(item.student.id) ? { ...item, phone: phones.get(item.student.id) } : item) });
   } catch (error) {
     return apiErrorResponse(error, "Failed to list intervention cases");
   }

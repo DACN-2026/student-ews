@@ -9,6 +9,7 @@ import { hasPermission, type Actor } from "@/lib/auth/types";
 import { normalizeWarningBusinessStatus } from "./academic-warning-rules";
 import { ApiError } from "@/lib/utils/api-error";
 import { loadWarningActionHistory } from "./warning-action-history";
+import { loadClassAdvisorNames, loadClassesWithoutAdvisor } from "./class-advisors";
 import {
   assertWarningActionTransition,
   parseWarningActionStatus,
@@ -512,6 +513,74 @@ function currentInterventionRows(rows: InterventionRow[]) {
   return [...current.values()];
 }
 
+/** The most serious level first in the queue that asks for action. */
+const QUEUE_LEVEL_ORDER = ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"];
+const queueLevel = (status: string | null) => { const index = QUEUE_LEVEL_ORDER.indexOf(status ?? ""); return index < 0 ? QUEUE_LEVEL_ORDER.length : index; };
+const REASON_SEVERITY: Record<string, number> = { high: 3, medium: 2, low: 1 };
+
+/** Titles of the latest result's rules that are breached or close to it. */
+async function loadQueueReasons(resultIds: string[]) {
+  const reasons = resultIds.length ? await prisma.academicWarningReason.findMany({ where: { studentResultId: { in: resultIds } },
+    select: { studentResultId: true, reasonCode: true, severity: true, title: true, details: true } }) : [];
+  const rank = (severity: string) => REASON_SEVERITY[severity.toLowerCase()] ?? 0;
+  reasons.sort((a, b) => rank(b.severity) - rank(a.severity) || a.reasonCode.localeCompare(b.reasonCode));
+  const titles = new Map<string, string[]>();
+  for (const reason of reasons) {
+    const details = jsonObject(reason.details);
+    if (!details.isThresholdBreached && !details.isNearThreshold) continue;
+    const own = titles.get(reason.studentResultId) || [];
+    if (!own.includes(reason.title)) titles.set(reason.studentResultId, [...own, reason.title]);
+  }
+  return titles;
+}
+
+/** Students whose cumulative GPA rose in the summer term right after the assessed term. */
+async function loadSummerGains(rows: InterventionRow[]) {
+  const gains = new Map<string, string>();
+  if (!rows.some(row => row.assessmentAcademicTermId)) return gains;
+  const [terms, years] = await Promise.all([
+    prisma.academicTerm.findMany({ where: { deletedAt: null }, select: { id: true, academicYearId: true, sTermOrder: true, sIsSummer: true } }),
+    prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
+  ]);
+  const yearCodes = new Map(years.map(year => [year.id, year.sYearCode]));
+  const ordered = terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, academicYearCode: yearCodes.get(term.academicYearId) || "",
+    termOrder: term.sTermOrder, isSummer: term.sIsSummer })).sort(compareAcademicTerms);
+  const summerAfter = new Map(ordered.flatMap((term, index) => ordered[index + 1]?.isSummer ? [[term.id, ordered[index + 1].id] as const] : []));
+  const asked = rows.flatMap(row => {
+    const summer = row.assessmentAcademicTermId ? summerAfter.get(row.assessmentAcademicTermId) : undefined;
+    return summer ? [{ row, summer }] : [];
+  });
+  if (!asked.length) return gains;
+  const summaries = await prisma.studentTermSummary.findMany({ where: {
+    studentId: { in: asked.map(item => item.row.student.id) },
+    academicTermId: { in: [...new Set(asked.flatMap(item => [item.row.assessmentAcademicTermId!, item.summer]))] },
+  }, select: { studentId: true, academicTermId: true, sProgramCode: true, cumulativeGpa4: true } });
+  for (const { row, summer } of asked) {
+    const gpa = (termId: string) => {
+      const found = summaries.find(item => item.studentId === row.student.id && item.academicTermId === termId && item.sProgramCode === row.student.programCode);
+      return found?.cumulativeGpa4 == null ? null : Number(found.cumulativeGpa4);
+    };
+    const before = gpa(row.assessmentAcademicTermId!), after = gpa(summer);
+    const text = (value: number) => value.toFixed(2).replace(".", ",");
+    if (before !== null && after !== null && after > before) gains.set(row.caseId, `Sau hè: GPA tích lũy ${text(before)} → ${text(after)}`);
+  }
+  return gains;
+}
+
+/** Added to the rows of one page only. */
+async function explainQueueRows(rows: InterventionRow[]) {
+  const [reasons, advisors, gains] = await Promise.all([
+    loadQueueReasons(rows.flatMap(row => row.latestWarningResultId ? [row.latestWarningResultId] : [])),
+    loadClassAdvisorNames([...new Set(rows.flatMap(row => row.student.classId ? [row.student.classId] : []))]),
+    loadSummerGains(rows),
+  ]);
+  return rows.map(row => ({ ...row,
+    reasons: (row.latestWarningResultId && reasons.get(row.latestWarningResultId)) || [],
+    advisorName: (row.student.classId && advisors.get(row.student.classId)) || null,
+    afterSummer: gains.get(row.caseId) ?? null,
+  }));
+}
+
 export class InterventionCasesService {
   static async list(filters: InterventionQueueFilters, actor: Actor) {
     validateQueueFilters(filters);
@@ -538,14 +607,14 @@ export class InterventionCasesService {
       } else if (view === "current" && filters.status !== "RESOLVED" && !isInterventionTriggerStatus(row.latestBusinessStatus)) return false;
       return filters.overdue === undefined || row.overdue === filters.overdue;
     });
-    rows.sort((left, right) => compareStudentOrder(
+    rows.sort((left, right) => (view === "current" ? queueLevel(left.latestBusinessStatus) - queueLevel(right.latestBusinessStatus) : 0) || compareStudentOrder(
       { id: left.caseId, classCode: left.student.classCode, fullName: left.student.fullName, studentCode: left.student.studentCode },
       { id: right.caseId, classCode: right.student.classCode, fullName: right.student.fullName, studentCode: right.student.studentCode },
     ));
     const total = rows.length;
     const skip = (filters.page - 1) * filters.pageSize;
     return {
-      items: rows.slice(skip, skip + filters.pageSize),
+      items: await explainQueueRows(rows.slice(skip, skip + filters.pageSize)),
       total,
       page: filters.page,
       pageSize: filters.pageSize,
@@ -630,6 +699,9 @@ export class InterventionCasesService {
         otherPeriodStudents: new Set(otherPeriodRows.map((row) => row.student.id)).size,
         unlinkedCases: allRows.filter((row) => !row.assessmentAcademicTermId).length,
       },
+      // Only those who can see the whole School or faculty can have an advisor appointed.
+      ...(actorHasRole(actor, "admin") || actorHasScope(actor, "system") || actorHasRole(actor, "faculty_manager")
+        ? { classesWithoutAdvisor: await loadClassesWithoutAdvisor(actor) } : {}),
       ...(actorHasRole(actor, "faculty_manager") ? {
         byClass: [...byClass.values()].sort((left, right) => (left.classCode || "").localeCompare(right.classCode || "")),
       } : {}),
@@ -777,12 +849,29 @@ export class InterventionCasesService {
     return summary;
   }
 
-  static async transitionStatus(caseId: string, nextStatus: string, actor: Actor) {
+  /** Closes each case that is still back to normal at the moment of writing; the rest are reported. */
+  static async closeBackToNormal(caseIds: string[], actor: Actor) {
+    const closed: string[] = [], skipped: Array<{ caseId: string; reason: string }> = [];
+    for (const caseId of new Set(caseIds)) {
+      try {
+        await InterventionCasesService.transitionStatus(caseId, "RESOLVED", actor, { onlyBackToNormal: true });
+        closed.push(caseId);
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        skipped.push({ caseId, reason: error.message });
+      }
+    }
+    return { closed, skipped };
+  }
+
+  static async transitionStatus(caseId: string, nextStatus: string, actor: Actor, options: { onlyBackToNormal?: boolean } = {}) {
     const scopedCase = await assertCanMutateInterventionCase(caseId, actor);
     const currentStatus = parseWarningActionStatus(scopedCase.status);
     const status = parseWarningActionStatus(nextStatus);
     // Nothing is left to follow up once the warning is gone, so any open case may be closed directly.
     const closing = status === "RESOLVED" && isBackToNormal({ status: currentStatus, latestBusinessStatus: scopedCase.latestBusinessStatus });
+    // A bulk close was chosen from a list; a case warned again since then keeps waiting.
+    if (options.onlyBackToNormal && !closing) throw new ApiError("Sinh viên còn cảnh báo hoặc hồ sơ đã hoàn tất.", "NOT_BACK_TO_NORMAL", 409);
     if (!closing) assertWarningActionTransition(currentStatus, status);
     if (status === currentStatus) return prisma.warningAction.findUniqueOrThrow({ where: { id: caseId } });
     const now = new Date();

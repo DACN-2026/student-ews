@@ -571,6 +571,11 @@ export default function RbacPage() {
   const [revokeTarget, setRevokeTarget] = useState<ApiData | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested === "users" || requested === "roles" || requested === "advisors") queueMicrotask(() => setActiveTab(requested));
+  }, []);
+
   // Load all RBAC data
   const loadData = async () => {
     setLoading(true);
