@@ -22,6 +22,15 @@ export function comparableStandingSources(recorded: Record<string, unknown>, liv
   return comparable;
 }
 
+/** A term's printed name is wording, not a source figure; runs saved under older wording still match. */
+function withoutTermLabels(sources: object): object {
+  const terms = (sources as { terms?: unknown }).terms;
+  return Array.isArray(terms) ? { ...sources, terms: terms.map(term => ({ ...object(term), label: undefined })) } : sources;
+}
+export function sameStandingSources(recorded: Record<string, unknown>, live: object): boolean {
+  return canonical(withoutTermLabels(recorded)) === canonical(withoutTermLabels(comparableStandingSources(recorded, live)));
+}
+
 export function evidenceNumber(value: unknown): number | null {
   if (value == null || (typeof value === "string" && value.trim() === "") || typeof value === "boolean" || Array.isArray(value)) return null;
   const number = Number(value);
@@ -111,7 +120,7 @@ export class AcademicWarningEvidenceService {
       try {
         const live = (await loadAcademicStandingSources([result.studentId], result.sProgramCode || "", term.id, run.cohortId)).get(result.studentId);
         checks.push({ key: "standing", label: "Đăng ký, dữ liệu kỳ học và hiệu lực quyết định", recorded: null, current: null,
-          status: !Object.keys(recorded).length || !live ? "UNAVAILABLE" : canonical(recorded) === canonical(comparableStandingSources(recorded, live)) ? "MATCHED" : "CHANGED" });
+          status: !Object.keys(recorded).length || !live ? "UNAVAILABLE" : sameStandingSources(recorded, live) ? "MATCHED" : "CHANGED" });
       } catch {
         checks.push({ key: "standing", label: "Đăng ký, dữ liệu kỳ học và hiệu lực quyết định", recorded: null, current: null, status: "UNAVAILABLE" });
         unavailableSources.push("Đăng ký và quyết định học vụ");

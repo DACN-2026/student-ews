@@ -582,10 +582,12 @@ async function loadSummerGains(rows: InterventionRow[]) {
   return gains;
 }
 
-/** Added to the rows of one page only. */
-async function explainQueueRows(rows: InterventionRow[]) {
+const resultIdsOf = (rows: InterventionRow[]) => rows.flatMap(row => row.latestWarningResultId ? [row.latestWarningResultId] : []);
+
+/** Added to the rows of one page only. `titles` is passed when the queue already read them to order by. */
+async function explainQueueRows(rows: InterventionRow[], titles?: Map<string, string[]>) {
   const [reasons, advisors, gains] = await Promise.all([
-    loadQueueReasons(rows.flatMap(row => row.latestWarningResultId ? [row.latestWarningResultId] : [])),
+    titles ?? loadQueueReasons(resultIdsOf(rows)),
     loadClassAdvisorNames([...new Set(rows.flatMap(row => row.student.classId ? [row.student.classId] : []))]),
     loadSummerGains(rows),
   ]);
@@ -622,14 +624,19 @@ export class InterventionCasesService {
       } else if (view === "current" && filters.status !== "RESOLVED" && !isInterventionTriggerStatus(row.latestBusinessStatus)) return false;
       return filters.overdue === undefined || row.overdue === filters.overdue;
     });
-    rows.sort((left, right) => (view === "current" ? queueLevel(left.latestBusinessStatus) - queueLevel(right.latestBusinessStatus) : 0) || compareStudentOrder(
+    // Within one level the queue that asks for action puts more shown reasons first, so it reads them for every row.
+    const titles = view === "current" ? await loadQueueReasons(resultIdsOf(rows)) : undefined;
+    const reasonCount = (row: InterventionRow) => titles?.get(row.latestWarningResultId ?? "")?.length ?? 0;
+    rows.sort((left, right) => (view === "current"
+      ? queueLevel(left.latestBusinessStatus) - queueLevel(right.latestBusinessStatus) || reasonCount(right) - reasonCount(left)
+      : 0) || compareStudentOrder(
       { id: left.caseId, classCode: left.student.classCode, fullName: left.student.fullName, studentCode: left.student.studentCode },
       { id: right.caseId, classCode: right.student.classCode, fullName: right.student.fullName, studentCode: right.student.studentCode },
     ));
     const total = rows.length;
     const skip = (filters.page - 1) * filters.pageSize;
     return {
-      items: await explainQueueRows(rows.slice(skip, skip + filters.pageSize)),
+      items: await explainQueueRows(rows.slice(skip, skip + filters.pageSize), titles),
       total,
       page: filters.page,
       pageSize: filters.pageSize,

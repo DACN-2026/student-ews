@@ -12,8 +12,11 @@ export function graduationReasonsWithoutConduct(reasons: unknown) {
   return Array.isArray(reasons) ? reasons.filter(reason => {
     if (!reason || typeof reason !== "object") return true;
     return isGraduationCriterionEnabled(String(reason.code || "")) && !/rèn luyện|whole.course.training/i.test(String(reason.message || ""));
-  }) : [];
+  }).map(reason => typeof reason?.message === "string" ? { ...reason, message: commaGpa(reason.message) } : reason) : [];
 }
+
+/** Saved sentences write "GPA 1.80 ... ngưỡng 2.00"; Vietnamese decimals take a comma. */
+const commaGpa = (message: string) => message.replace(/(GPA|ngưỡng) (\d+)\.(\d+)/g, "$1 $2,$3");
 
 /** Runs saved before settled electives were left out still ask to retake them;
  * keep only the elective failures the forecast lists today. */

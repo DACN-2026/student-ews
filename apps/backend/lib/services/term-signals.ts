@@ -5,8 +5,12 @@ import { isConditionalCourse, normalizeProgramCourseCode } from "../academic-cou
 import { compareAcademicTerms } from "../academic-terms";
 import {
   admissionYear, buildTermSignals, leaveEndOrdinal, mainTermLabel, mainTermOrdinal, programTermNumber, signalLevel,
-  SIGNAL_LEVELS, termForecast, weakConductStreak, type SignalCode, type SignalLevel, type TermSignal, type TermSignalInput,
+  SIGNAL_CODES, SIGNAL_LEVELS, termForecast, weakConductStreak, type SignalCode, type SignalLevel, type TermSignal, type TermSignalInput,
 } from "../academic-timeline/term-signals";
+import { studentScopeWhere } from "../auth/data-scope";
+import type { Actor } from "../auth/types";
+import { loadClassAdvisorNames } from "./class-advisors";
+import type { ExportTable } from "./export";
 import { classMembershipWhere, monitoredStudentWhere, studentSuspension, suspensionWhere } from "../student-monitoring-scope";
 import { compareStudentOrder } from "../student-list-order";
 import { studentProgressCohort } from "../student-progress-cohort";
@@ -29,6 +33,49 @@ export type SignalSnapshot = {
 };
 
 type StudentDebt = NonNullable<TermSignalInput["debt"]>;
+
+/** The list filters of the request, shared by the screen and the file. */
+export function parseSignalFilters(params: URLSearchParams) {
+  const level = params.get("level") || undefined, code = params.get("code") || undefined;
+  if (level && level !== "ALL" && !SIGNAL_LEVELS.includes(level as SignalLevel) || code && code !== "CHAIN" && !SIGNAL_CODES.includes(code as SignalCode)) {
+    throw new ApiError("Bộ lọc tín hiệu không hợp lệ.", "INVALID_FILTER", 400);
+  }
+  return { level: level as SignalLevel | "ALL" | undefined, code: code as SignalCode | "CHAIN" | undefined,
+    classId: params.get("classId") || undefined, search: params.get("search") || undefined };
+}
+
+/** One page of the signals the actor may see, each row naming its class advisor. */
+export async function listSignals(actor: Actor, filters: ReturnType<typeof parseSignalFilters>, page: number, pageSize: number) {
+  // The snapshot covers the whole School; the actor's scope is applied to every request.
+  const [snapshot, scope] = await Promise.all([loadSignalSnapshot(), studentScopeWhere(actor)]);
+  const visible = await prisma.student.findMany({ where: { AND: [{ deletedAt: null }, signalStudentWhere(), scope] }, select: { id: true } });
+  const selected = selectSignalPage(visible.flatMap(student => snapshot.students.get(student.id) ?? []), { ...filters, page, pageSize });
+  const advisors = await loadClassAdvisorNames([...new Set(selected.items.flatMap(item => item.classId ?? []))]);
+  return { term: snapshot.term, dataUpdatedAt: snapshot.dataUpdatedAt, ...selected,
+    items: selected.items.map(item => ({ ...item, advisorName: (item.classId && advisors.get(item.classId)) || null })) };
+}
+
+const SIGNAL_LEVEL_NAMES: Record<SignalLevel, string> = { URGENT: "Khẩn", ATTENTION: "Cần chú ý", NOTE: "Lưu ý" };
+
+/** The filtered signals as a file. No phone numbers leave the screen. */
+export function signalExportTable(header: { label: string; dataUpdatedAt: string | null },
+  rows: Array<StudentSignals & { advisorName: string | null }>): ExportTable {
+  const updated = header.dataUpdatedAt
+    ? ` · dữ liệu cập nhật lúc ${new Date(header.dataUpdatedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : "";
+  return {
+    title: "TÍN HIỆU CẦN CHÚ Ý",
+    subtitle: `Học kỳ đang học ${header.label} · ${rows.length} sinh viên theo bộ lọc${updated}`,
+    sheetName: "Tín hiệu",
+    columns: [
+      { header: "MSSV", key: "studentCode", width: 14 }, { header: "Họ và tên", key: "studentName", width: 28 },
+      { header: "Lớp", key: "classCode", width: 12 }, { header: "Cố vấn", key: "advisor", width: 24 },
+      { header: "Mức", key: "level", width: 13 }, { header: "Tín hiệu", key: "signals", width: 70 },
+    ],
+    rows: rows.map(row => ({ studentCode: row.studentCode, studentName: row.fullName, classCode: row.classCode ?? "—",
+      advisor: row.advisorName ?? "Chưa phân công", level: SIGNAL_LEVEL_NAMES[row.level!],
+      signals: row.signals.map(signal => signal.text).join("\n") })),
+  };
+}
 
 /** Filters and pages rows already limited to what the actor may see. */
 export function selectSignalPage(rows: StudentSignals[], filters: {

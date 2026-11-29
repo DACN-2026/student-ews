@@ -1,6 +1,5 @@
 "use client";
 
-import TextLabel from "@/components/ui/TextLabel";
 import Link from "next/link";
 import { SETTINGS_PERMISSIONS } from "@/lib/settings-tabs";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -321,14 +320,11 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
       {/* Access context footer */}
       <div className="p-3 border-t border-[var(--color-border)] bg-[var(--color-surface)]">
         {!collapsed ? (
-          <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)] bg-[var(--color-surface2)]/60 px-3 py-2 rounded-xl">
+          <div className="flex items-center text-xs text-[var(--color-text-secondary)] bg-[var(--color-surface2)]/60 px-3 py-2 rounded-xl">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[var(--color-green)] animate-pulse flex-shrink-0" />
               <span className="font-medium text-xs">Dữ liệu theo quyền được cấp</span>
             </div>
-            <TextLabel className="text-xs font-mono">
-              Phân quyền
-            </TextLabel>
           </div>
         ) : (
           <div className="flex justify-center" title="Dữ liệu theo quyền được cấp">

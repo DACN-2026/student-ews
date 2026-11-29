@@ -3,6 +3,7 @@ import { isUUID, studentIdWhere } from "@/lib/utils/is-uuid";
 import { ApiError } from "@/lib/utils/api-error";
 import { Prisma, type DecisionType as DecisionTypeRecord } from "@prisma/client";
 import { syncStudentClassDepartures } from "./student-class-departure";
+import { decisionTitle } from "./decision-title";
 
 function mapDecisionType(type: DecisionTypeRecord) {
   return {
@@ -156,6 +157,7 @@ export class DecisionsService {
       category: typeMap[d.decisionTypeId]?.category,
       decisionNumber: d.sDecisionNumber,
       decisionName: d.sDecisionName,
+      title: decisionTitle(d.sDecisionName, d.sFullText),
       signDate: d.sSignDate ? new Date(d.sSignDate).toISOString().split("T")[0] : null,
       reason: d.sReason,
       fullText: d.sFullText,
@@ -193,6 +195,7 @@ export class DecisionsService {
       category: type?.category,
       decisionNumber: decision.sDecisionNumber,
       decisionName: decision.sDecisionName,
+      title: decisionTitle(decision.sDecisionName, decision.sFullText),
       signDate: decision.sSignDate ? new Date(decision.sSignDate).toISOString().split("T")[0] : null,
       reason: decision.sReason,
       fullText: decision.sFullText,

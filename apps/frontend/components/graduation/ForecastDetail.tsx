@@ -1,11 +1,12 @@
 "use client";
 
+import { shortTerm } from "@/lib/term-choice";
 import TextLabel from "@/components/ui/TextLabel";
 import PendingRegistrations from "@/components/students/PendingRegistrations";
 import styles from "./ForecastDetail.module.css";
 import ElectiveAlternatives, { type ElectiveReplacementGroup } from "./ElectiveAlternatives";
 import GraduationTranscript from "./GraduationTranscript";
-import { electiveGroupName } from "@/lib/graduation-detail-view";
+import { electiveGroupName, electiveGroupStatus } from "@/lib/graduation-detail-view";
 import { studyTimeline } from "@/lib/academic-timeline";
 import { rankText, type ExpectedRank } from "@/lib/graduation-rank-view";
 import { forecastHeadline } from "@/lib/graduation-headline";
@@ -13,6 +14,7 @@ import { displayedCourseOutcome, courseFailureLabel } from "@/lib/student-academ
 import { academicExplanation } from "@/lib/academic-explanation";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Award, BookOpen, CheckCircle2, ChevronDown, ChevronUp, Clock, GraduationCap, Info, Search, Shield, Sparkles, TrendingUp } from "lucide-react";
+import { decimal } from "@/lib/format-number";
 
 export type Course = {
   courseId: string;
@@ -312,7 +314,7 @@ export default function ForecastDetail({
         score10: g?.score10,
         statusLabel: courseFailureLabel(g),
         statusType: "fail",
-        termInfo: g?.academicYear && g?.termCode ? `${g.academicYear} • ${g.termCode}` : undefined,
+        termInfo: g?.academicYear && g?.termCode ? shortTerm(g.termCode, g.academicYear) : undefined,
         advice: g?.specialCode === "VT" || g?.letterGrade === "VT" ? "Liên hệ xác nhận phương án thi lại hoặc thi bù" : "Cần hoàn thành học phần",
       });
     }
@@ -330,7 +332,7 @@ export default function ForecastDetail({
         score10: g?.score10,
         statusLabel: courseFailureLabel(g),
         statusType: "fail",
-        termInfo: g?.academicYear && g?.termCode ? `${g.academicYear} • ${g.termCode}` : undefined,
+        termInfo: g?.academicYear && g?.termCode ? shortTerm(g.termCode, g.academicYear) : undefined,
         advice: g?.specialCode === "VT" || g?.letterGrade === "VT" ? "Liên hệ xác nhận phương án thi lại/thi bù hoặc chọn phương án phù hợp trong nhóm" : "Hoàn thành học phần hoặc chọn phương án phù hợp trong nhóm",
       });
     }
@@ -568,7 +570,7 @@ export default function ForecastDetail({
   const electiveListHeadingRef = useRef<HTMLHeadingElement>(null);
   const electiveGroupsRef = useRef<HTMLElement>(null);
   const selectedElectiveGroup = forecast.electiveGroups.find((group) => group.code === electiveGroupCode);
-  const groupName = (group: Forecast["electiveGroups"][number]) => electiveGroupName(group, forecast.electiveReplacementGroups, programCode);
+  const groupName = (group: Forecast["electiveGroups"][number]) => electiveGroupName(group, forecast.electiveReplacementGroups, programCode, forecast.electiveGroups);
   const groupElectives = useMemo(() => {
     if (!selectedElectiveGroup) return effectiveElectiveCourses;
     const courseIds = new Set(selectedElectiveGroup.courseIds || []);
@@ -640,7 +642,7 @@ export default function ForecastDetail({
           </div>
 
           <div className="text-xs text-slate-500 font-mono">
-            CTĐT: <span className="font-semibold text-slate-700">{programCode || "Chính quy"}</span>
+            CTĐT: <span className="font-semibold text-slate-700">{programCode || "—"}</span>
             {cohortNumber && (
               <span> • K{cohortNumber} {isOngoingStudent ? `(Năm ${studyYear})` : "(Năm cuối)"}</span>
             )}
@@ -728,7 +730,7 @@ export default function ForecastDetail({
               <div className="h-4 w-px bg-slate-200 hidden sm:block" />
               <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-slate-700 border border-slate-200">
                 <span className="text-slate-500">GPA:</span>
-                <strong className="font-mono font-bold text-slate-800">{gpa.toFixed(2)}</strong>
+                <strong className="font-mono font-bold text-slate-800">{decimal(gpa)}</strong>
               </div>
             </>
           )}
@@ -1418,8 +1420,8 @@ export default function ForecastDetail({
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {forecast.electiveGroups.map((group) => {
-                      const isKnown = group.requiredCredits != null && group.remainingCredits != null;
-                      const isPass = isKnown && group.status === "PASS";
+                      const state = electiveGroupStatus(group);
+                      const isPass = state.tone === "pass";
                       const isSelected = electiveGroupCode === group.code;
                       const blockCode = (group.groupCode || group.code).replace(/:\d+$/, "");
                       return (
@@ -1437,8 +1439,8 @@ export default function ForecastDetail({
                         >
                           <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                             <span className="font-semibold text-slate-900">{groupName(group)}</span>
-                            <TextLabel className={`text-xs font-bold ${isPass ? "text-emerald-800" : isKnown ? "text-rose-700" : "text-slate-600"}`}>
-                              {!isKnown ? "Chưa xác định" : isPass ? "Đủ tín chỉ" : `Thiếu ${group.remainingCredits} tín chỉ`}
+                            <TextLabel className={`text-xs font-bold ${isPass ? "text-emerald-800" : state.tone === "missing" ? "text-rose-700" : state.tone === "waiting" ? "text-amber-800" : "text-slate-600"}`}>
+                              {state.label}
                             </TextLabel>
                           </span>
                           <span className="mt-1 block text-xs text-slate-500">
@@ -1573,7 +1575,7 @@ export default function ForecastDetail({
                               <td data-label="Số TC" className="px-2 py-2 text-center font-mono text-slate-700 table-cell-center">{course.credits}</td>
                               <td data-label="Kỳ học / Đợt" className="px-3 py-2 text-slate-500 whitespace-nowrap text-center table-cell-center">
                                 {grade?.academicYear && grade?.termCode ? (
-                                  <span className="font-mono text-slate-700">{grade.academicYear} • {grade.termCode}</span>
+                                  <span className="font-mono text-slate-700">{shortTerm(grade.termCode, grade.academicYear)}</span>
                                 ) : (
                                   "Theo CTĐT"
                                 )}

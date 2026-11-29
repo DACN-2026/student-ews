@@ -2,7 +2,7 @@ export type WarningLevel = "red" | "yellow" | "green" | "insufficient";
 
 const config = {
   red: { label: "Nguy cơ cao", text: "text-red-700" },
-  yellow: { label: "Cần lưu ý", text: "text-yellow-700" },
+  yellow: { label: "Cần chú ý", text: "text-yellow-700" },
   green: { label: "Bình thường", text: "text-green-700" },
   insufficient: { label: "Chưa đủ dữ liệu", text: "text-slate-700" },
 };

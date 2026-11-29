@@ -8,7 +8,7 @@ import { createQd600PolicyDefinition } from "../lib/services/academic-warning-po
 import { createAcademicWarningCapabilitySnapshot, createQd600StudentCapabilityData } from "../lib/services/academic-warning-capabilities";
 import { regulatoryAssessment } from "../lib/services/warning-regulatory-assessment";
 import { prisma } from "../lib/prisma";
-import { comparableStandingSources } from "../lib/services/academic-warning-evidence";
+import { comparableStandingSources, sameStandingSources } from "../lib/services/academic-warning-evidence";
 
 const terms = ["2023-2024", "2024-2025", "2025-2026"].flatMap(year => [1, 2].map(order => ({
   id: `${year}:${order}`, academicYearId: year, academicYearCode: year, termOrder: order, isSummer: false, label: `${year}:${order}`,
@@ -244,6 +244,15 @@ test("a saved run is not reported as changed only because issued terms were adde
   const live = { assessmentTermId: "t", issuedWarningTermIds: ["a"] };
   assert.deepEqual(comparableStandingSources({ assessmentTermId: "t" }, live), { assessmentTermId: "t" });
   assert.deepEqual(comparableStandingSources({ assessmentTermId: "t", issuedWarningTermIds: [] }, live), live);
+});
+
+test("a saved run is not reported as changed because a term is now written differently", () => {
+  const term = (label: string) => ({ id: "t", termOrder: 2, label });
+  const recorded = { assessmentTermId: "t", registeredOfferings: 3, terms: [term("HK02 (2025-2026)")] };
+  assert.equal(sameStandingSources(recorded, { ...recorded, terms: [term("HK02 2025-2026")] }), true);
+  // A figure that moved, or a term that appeared, is still a change.
+  assert.equal(sameStandingSources(recorded, { ...recorded, registeredOfferings: 4 }), false);
+  assert.equal(sameStandingSources(recorded, { ...recorded, terms: [term("HK02 2025-2026"), { id: "u", termOrder: 1, label: "HK01 2026-2027" }] }), false);
 });
 
 test("a run records only terms issued up to its assessment term", async context => {

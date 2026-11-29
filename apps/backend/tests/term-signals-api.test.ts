@@ -103,7 +103,8 @@ function fakeSignalDatabase(t: Cleanup, actor: Actor) {
     const asked = JSON.stringify(query).includes("other") ? "other" : "own";
     return visible(query).find(item => item.id === asked) ?? null;
   });
-  mock(prisma.classAdvisorAssignment, "findMany", () => [{ classId: "class-own" }]);
+  mock(prisma.classAdvisorAssignment, "findMany", () => [{ classId: "class-own", userId: actor.userId }]);
+  mock(prisma.user, "findMany", () => [{ id: actor.userId, fullName: "Cố vấn A" }]);
   mock(prisma.class, "findMany", (query: { where: { id?: unknown } }) => query.where.id ? classes.slice(0, 1) : classes);
   mock(prisma.academicTerm, "findMany", () => [{ id: "t", academicYearId: "y", sTermCode: "HK01", sTermOrder: 1, sIsSummer: false, startDate: null, endDate: null, isCurrent: true }]);
   mock(prisma.academicTerm, "findFirst", () => ({ id: "t" }));
@@ -146,6 +147,7 @@ test("signal routes require sign-in, keep the advisor inside the assigned class 
   const data = body.data ?? body;
   assert.deepEqual(data.items.map((item: StudentSignals & { phone?: string }) => [item.studentId, item.phone]), [["own", "0900000002"]]);
   assert.deepEqual([data.total, data.canViewPhone, data.term.label], [1, true, "HK01 2026-2027"]);
+  assert.equal(data.items[0].advisorName, "Cố vấn A");
 
   const one = await studentSignals(await request(advisor, studentPath("own")), params("own"));
   const detail = await one.json();

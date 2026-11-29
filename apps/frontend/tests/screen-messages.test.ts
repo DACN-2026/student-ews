@@ -51,6 +51,15 @@ test("screens name the scope being viewed and offer no editing that does not exi
   assert.doesNotMatch(students, /cập nhật thông tin nhân thân|Quản trị Hồ sơ/);
 });
 
+test("support records and progress lists show the server's own reason when they fail", () => {
+  const page = read("app/(dashboard)/reports/page.tsx");
+  const tab = read("components/training-progress/StudentProgressLookupTab.tsx");
+  assert.doesNotMatch(page, /!res\.ok\) throw new Error\(/);
+  assert.equal(page.match(/await readApiJson<(InterventionListResponse|InterventionCaseDetail)>\(res\)/g)?.length, 3);
+  assert.match(tab, /await readApiJson<DepartmentProgressOverviewResult>\(res\)/);
+  assert.doesNotMatch(tab, /setOverviewError\("[^"]/);
+});
+
 test("each warning level filter says which cases it holds", () => {
   const page = read("app/(dashboard)/reports/page.tsx");
   assert.match(page, /HIGH_RISK_OR_VERIFY">Nguy cơ cao \(gồm cần xác minh\)<[\s\S]{0,80}HIGH_RISK">Nguy cơ cao đã xác định<[\s\S]{0,80}VERIFY_REQUIRED">Chỉ cần xác minh</);

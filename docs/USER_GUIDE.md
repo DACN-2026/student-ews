@@ -10,6 +10,12 @@
 
 Nếu một sinh viên hoặc báo cáo nằm ngoài phạm vi, hệ thống trả `404` để không làm lộ sự tồn tại của hồ sơ.
 
+Trên điện thoại, các bảng chính hiện mỗi dòng thành một thẻ, mỗi số liệu đứng cạnh tên cột, không cần kéo ngang.
+
+### Danh sách sinh viên
+
+Mỗi dòng gồm họ tên, mã, ngày sinh; lớp và cố vấn (cố vấn không thấy lặp tên mình); trạng thái. Tài khoản được xem cảnh báo có thêm mức cảnh báo, GPA tích lũy và tín chỉ nợ; cả ba lấy theo học kỳ ghi ở đầu cột. Ô **Trạng thái trong lớp** lọc riêng người đang trong lớp, đang nghỉ tạm thời và đã rời lớp. **Xuất Excel (theo bộ lọc)** tải đúng danh sách đang lọc.
+
 Sinh viên có quyết định **thôi học, buộc thôi học hoặc chuyển đi** đã ký và có hiệu lực mang tag **Đã rời lớp**. Hệ thống ngừng đưa sinh viên vào theo dõi, cảnh báo, thống kê vận hành, tiến độ, xét tốt nghiệp và hàng đợi hỗ trợ từ kỳ rời lớp trở đi. Không thể ghi hỗ trợ mới, hẹn theo dõi hay mở lại hồ sơ hỗ trợ cho sinh viên đã rời lớp. Hồ sơ, bảng điểm, quyết định, kết quả đánh giá và nhật ký hỗ trợ trước đây được giữ để tra cứu; chi tiết hỗ trợ ở chế độ chỉ đọc. Tiến độ cá nhân khi mở hiện tại dùng mốc lịch sử trước kỳ rời lớp, không tiếp tục dự báo ở các kỳ sau.
 
 Quyết định **tiếp nhận chuyển trường đến** không được hiểu là rời lớp; nghỉ tạm thời/bảo lưu được xử lý theo hiệu lực nghỉ và không mang tag rời lớp. Quyết định rời lớp có kỳ hiệu lực trong tương lai chưa làm sinh viên rời lớp ngay hôm nay. Mốc và tag được đối chiếu từ quyết định, kể cả khi danh sách lớp nguồn vẫn ghi đang trong lớp; cờ nguồn và dữ liệu lịch sử được giữ nguyên. Khi quyết định bị hủy/xóa hoặc có quyết định tiếp nhận trở lại đã hiệu lực, cần đồng bộ lại trạng thái theo quyết định hiện có.
@@ -20,14 +26,18 @@ Hết thời hạn nghỉ ghi trong văn bản không tự mở lại hồ sơ. 
 
 ## 2. Theo dõi dashboard và báo cáo
 
-Tại **Tổng quan**, chọn năm học, học kỳ, chương trình, lớp, mức cảnh báo hoặc trạng thái hỗ trợ. Mỗi chỉ số ghi rõ kỳ/cutoff và hiển thị “chưa có dữ liệu” thay vì suy diễn thành 0%.
+Tại **Tổng quan**, chọn kỳ, chương trình đào tạo và lớp. Mỗi chỉ số ghi rõ kỳ/cutoff và hiển thị “chưa có dữ liệu” thay vì suy diễn thành 0%.
 
-Tại **Báo cáo**:
+Quản trị viên và cố vấn học tập thấy khối **Cần liên hệ** ở đầu trang: hồ sơ quá hạn theo dõi và tín hiệu khẩn trong kỳ đang học, tính theo hiện tại chứ không theo bộ lọc bên dưới. Bấm tên để mở hồ sơ; số điện thoại (khi tài khoản được xem) bấm để gọi.
 
-1. Chọn loại dữ liệu: cảnh báo, tiến độ CTĐT, rèn luyện hoặc nhật ký hỗ trợ.
-2. Chọn **Xuất Excel (.xlsx)** để tải workbook.
-3. Chọn **Xuất PDF tổng hợp** để tải báo cáo cảnh báo dành cho ban chủ nhiệm khoa.
-4. Trong biểu đồ/lớp, bấm vào nhóm để mở danh sách sinh viên chi tiết.
+Ô chọn kỳ ở Tổng quan, Tiến độ đào tạo, Cảnh báo học tập và Xét tốt nghiệp ghi ngay ở mục đầu kỳ đang hiện, ví dụ "Mới nhất · Học kỳ 2 · 2025–2026". Mỗi trang có kỳ mới nhất riêng: Tổng quan và Cảnh báo lấy kỳ đã có số liệu, Xét tốt nghiệp lấy đợt xét mới nhất. Tiến độ đào tạo ghi "Mới nhất · trước Học kỳ 1 · 2026–2027": yêu cầu tính đến trước kỳ đang học, kết quả lấy theo dữ liệu đến hôm nay, nên số có thể khác thẻ Tiến độ ở Tổng quan. Bấm thẻ đó để mở trang Tiến độ đúng kỳ thẻ đang đếm. Đang tải hoặc tải lỗi thì ô chọn chỉ ghi "Mới nhất".
+
+Danh sách **Cần can thiệp** xếp theo mức; trong cùng mức, hồ sơ nhiều lý do (cột "Lý do", gồm cả gần ngưỡng) đứng trước, rồi theo lớp và tên. Ngày theo dõi tiếp, nếu có, ghi dưới "Trạng thái xử lý" và in đỏ khi quá hạn. Ô lọc kỳ chỉ liệt kê kỳ đã có kết quả đánh giá.
+
+Trang **Cảnh báo học tập** gồm bốn tab: **Tổng quan**, **Cần can thiệp**, **Tín hiệu sớm** và **Lịch sử can thiệp**. Trong biểu đồ hoặc bảng theo lớp, bấm vào nhóm để mở danh sách sinh viên chi tiết.
+
+- **Xuất Excel** và **Xuất PDF** ở đầu trang tải báo cáo cảnh báo của kỳ đang chọn.
+- **Tín hiệu sớm** liệt kê sinh viên cần chú ý trong kỳ đang học (khẩn hoặc cần chú ý), lọc theo mức, loại tín hiệu, lớp và tên. Danh sách có nút xuất Excel và PDF riêng. Tín hiệu là việc cần xác minh, không phải quyết định cảnh báo học vụ.
 
 Mức Bình thường / Cần chú ý / Nguy cơ cao là phân mức theo dõi nội bộ. Xem riêng **Đối chiếu học vụ** để biết có tiêu chí đã chạm ngưỡng QĐ600, chưa chạm ngưỡng hay chưa đủ dữ liệu đối chiếu. Mức Bình thường chỉ phản ánh những tiêu chí đã đánh giá được; không bảo đảm mọi nguồn dữ liệu đều đầy đủ. Hệ thống không thay thế quyết định chính thức của trường.
 
@@ -39,11 +49,11 @@ Phần xét cứu xét của TB1270 vẫn chỉ dành cho đợt HKII 2024–202
 
 ### Xét tốt nghiệp
 
-Trang **Xét tốt nghiệp** chỉ hiện khóa năm cuối ở kỳ đang xem (từ học kỳ thứ 9 của khóa, kể cả khóa quá hạn còn trong danh sách). Hệ thống vẫn đánh giá mọi khóa sau mỗi lần cập nhật dữ liệu; sinh viên chưa tới năm cuối xem ở **Tiến độ đào tạo**. Kỳ không có khóa năm cuối, hoặc lớp cố vấn chưa tới năm cuối, trang ghi “Chưa có khóa năm cuối ở kỳ này”. Kết quả là đối chiếu của hệ thống từ dữ liệu hiện có, không thay quyết định công nhận tốt nghiệp của Trường.
+Hai tab **Danh sách** và **Môn còn vướng** chỉ hiện khóa năm cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học của khóa, kể cả khóa quá hạn còn trong danh sách). Tab **Làm đồ án** tính năm theo tín chỉ tích lũy của từng sinh viên, nên số người ở hai cách tính có thể khác nhau. Hệ thống vẫn đánh giá mọi khóa sau mỗi lần cập nhật dữ liệu; sinh viên chưa tới năm cuối xem ở **Tiến độ đào tạo**. Kỳ không có khóa năm cuối, hoặc lớp cố vấn chưa tới năm cuối, trang ghi “Chưa có khóa năm cuối ở kỳ này”. Kết quả là đối chiếu của hệ thống từ dữ liệu hiện có, không thay quyết định công nhận tốt nghiệp của Trường.
 
 - **Danh sách:** số sinh viên đủ yêu cầu, chỉ chờ điểm và còn thiếu theo từng chương trình; cột **Còn vướng gì** nêu tối đa hai mục rồi “và N mục khác” (“chưa tích lũy N tín chỉ tự chọn” khi sinh viên còn học phần chưa có kết quả, vì số đó gồm cả phần đang chờ). Chi tiết một sinh viên gồm điều kiện chưa đạt hoặc đang chờ, tín chỉ tự chọn còn thiếu (phần đã đăng ký nhưng chưa có kết quả ghi là “đang chờ kết quả”), học phần bắt buộc chưa hoàn thành theo học kỳ của CTĐT; **Bảng điểm** để xem toàn bộ học phần, **Xem tiến độ** mở tiến độ của đúng sinh viên đó.
 - **Môn còn vướng:** mỗi học phần bắt buộc một dòng, tách số sinh viên chưa đạt và chưa đăng ký lại với số đang học lại hoặc chờ điểm; học phần tự chọn gộp theo nhóm còn thiếu tín chỉ. Bấm vào dòng để xem danh sách; **Xuất Excel** tải đúng danh sách theo lớp đang chọn. Số liệu tính từ kết quả xét đã lưu, trang không dự đoán lịch mở lớp.
-- **Làm đồ án:** đối chiếu điều kiện làm đồ án, khóa luận của sinh viên năm thứ 4 theo tín chỉ tích lũy.
+- **Làm đồ án:** đối chiếu điều kiện làm đồ án, khóa luận của sinh viên năm thứ 4 theo tín chỉ tích lũy (từ 105 tín chỉ).
 
 Thẻ **Xét tốt nghiệp** ở Tổng quan đếm số sinh viên khóa năm cuối đủ yêu cầu, kèm số chỉ chờ điểm và còn thiếu.
 
@@ -57,7 +67,7 @@ Từ danh sách sinh viên, mở một hồ sơ để xem:
 - tiến độ CTĐT, nguyên nhân cảnh báo và nhật ký hỗ trợ;
 - timeline hợp nhất cảnh báo, quyết định và hỗ trợ.
 
-Chọn **Xuất PDF hồ sơ** để tạo bản tổng hợp đầy đủ. File luôn được tạo ở backend theo đúng data scope của tài khoản.
+Chọn **Xuất PDF hồ sơ** để tạo bản tổng hợp đầy đủ. Mục quyết định và mục chính sách học phí có nút **Xuất Excel** riêng. File luôn được tạo ở backend theo đúng data scope của tài khoản. Nếu không tải được, trang hiện lý do ngay cạnh nút.
 
 Chức năng **Cảnh báo học tập** chỉ xét học kỳ chính trước đã có kết quả; kỳ đang học không được đưa vào phân mức này. Chi tiết hiển thị rõ học kỳ của kết quả đã lưu. Không có khối theo dõi kỳ hiện tại hoặc khối đối chiếu đăng ký/quyết định riêng trong màn hình cảnh báo. **Thời gian đào tạo tối đa** không thuộc bộ tiêu chí cảnh báo và không tính vào số tiêu chí thiếu dữ liệu.
 
@@ -87,7 +97,10 @@ Sinh viên có từ hai đợt hỗ trợ thì **Nhật ký hỗ trợ** và **l
 
 ## 5. Quản trị và vận hành
 
-- Quản trị viên phân role, permission và lớp cố vấn tại **RBAC**.
+- Quản trị viên phân role, permission và lớp cố vấn tại **Phân quyền**.
+- Không ai tự khóa được tài khoản đang đăng nhập hoặc tự gỡ vai trò quản trị của chính mình.
+- Khóa tài khoản hoặc đặt mật khẩu mới sẽ đăng xuất các phiên của tài khoản đó; người tự đổi mật khẩu vẫn giữ phiên đang dùng.
+- Cập nhật dữ liệu từ nguồn của Trường tại **Cấu hình**, tab **Dữ liệu từ nguồn**: **Kiểm tra thay đổi** chỉ liệt kê khác biệt, không ghi; **Cập nhật dữ liệu** ghi dữ liệu và tính lại kết quả, thường mất vài phút. Nếu nguồn trả thiếu so với hệ thống, chưa ghi gì cho đến khi bạn xem và bấm **Xác nhận cập nhật**. Nếu tính lại chưa xong, bấm **Chạy lại tính toán**.
 - Quyền `report.export` cho phép tải báo cáo nhưng vẫn chịu giới hạn phạm vi dữ liệu.
 - Thay đổi quyền, phân công, xóa dữ liệu, ghi hỗ trợ và xuất file đều được ghi audit.
 - Khi dữ liệu nguồn thay đổi, tạo đợt đánh giá mới; không sửa lịch sử run đã hoàn tất.
@@ -114,7 +127,7 @@ Theo dõi rèn luyện chỉ dùng nguồn điểm đã được xác nhận là
 
 ## 6. Xử lý sự cố thường gặp
 
-- **Không thấy nút xuất:** tài khoản chưa có `report.export`; nhờ quản trị cấp quyền rồi đăng nhập lại để nhận token mới.
+- **Không thấy nút xuất:** tài khoản chưa có quyền xuất của mục đó; nhờ quản trị cấp quyền rồi đăng nhập lại.
 - **File trống:** kiểm tra kỳ, lớp/CTĐT và data scope; dữ liệu có thể chưa có run hoàn tất.
 - **Không chuyển được trạng thái hỗ trợ:** tải lại hồ sơ và chọn đúng bước chuyển hợp lệ.
 - **Xám/chưa đủ dữ liệu:** kiểm tra tổng hợp GPA của kỳ; không được coi trạng thái này là an toàn.

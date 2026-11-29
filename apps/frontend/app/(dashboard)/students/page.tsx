@@ -4,40 +4,35 @@ import TableAction from "@/components/ui/TableAction";
 import { UserRound } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { downloadFile } from "@/lib/download-file";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
 import { formatDate, localDateStamp } from "@/lib/dates";
-import { readApiJson } from "@/lib/api-data";
 import { loadCatalogs } from "@/lib/catalog-load";
 import { lockedClassName } from "@/lib/class-filter-options";
+import { classLabel } from "@/lib/academic-labels";
 import { useRouter } from "next/navigation";
 import FilterBar from "@/components/ui/FilterBar";
 import DataTable, { Column } from "@/components/ui/DataTable";
 import WarningBadge, { type WarningLevel } from "@/components/WarningBadge";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
-import { readStudentList, rememberStudentList, studentListQuery } from "@/lib/student-list-query";
+import { readStudentList, rememberStudentList, studentListParams, studentListQuery, studentRowView } from "@/lib/student-list-query";
 
 interface StudentItem {
   id: string;
   studentId: string;
   studentCode: string;
   fullName: string;
-  firstName?: string;
-  lastName?: string;
   birthDate?: string;
-  gender?: string;
-  classId?: string;
   className?: string;
   classRoleId?: number;
-  cohortCode?: string;
-  programCode?: string;
-  studyProgramId?: string;
+  advisorName?: string | null;
   isInClass?: boolean;
   isSuspended?: boolean;
-  birthPlace?: string;
-  permanentResidence?: string;
   warningLevel?: WarningLevel;
+  cumulativeGpa4?: number | null;
+  debtCredits?: number | null;
 }
 export default function StudentsPage() {
   const router = useRouter();
@@ -67,6 +62,7 @@ export default function StudentsPage() {
 
   // Student list & pagination
   const [students, setStudents] = useState<StudentItem[]>([]);
+  const [warningTermLabel, setWarningTermLabel] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -124,15 +120,9 @@ export default function StudentsPage() {
     try {
       setLoading(true);
       setLoadError(null);
-      const params = new URLSearchParams({
-        page: page.toString(),
-        pageSize: pageSize.toString(),
-      });
-      if (search.trim()) params.set("search", search.trim());
-      if (filterClass !== "all") params.set("classStudentId", filterClass);
-      if (filterGender !== "all") params.set("gender", filterGender);
-      if (filterInClass !== "all") params.set("isInClass", filterInClass === "true" ? "true" : "false");
-      if (canReadWarnings && filterWarning !== "all") params.set("warningLevel", filterWarning);
+      const params = studentListParams({ search, filterClass, filterGender, filterInClass, filterWarning }, canReadWarnings);
+      params.set("page", String(page));
+      params.set("pageSize", String(pageSize));
 
       const res = await apiFetch(`/api/v1/students?${params.toString()}`, { signal });
       if (!res.ok) {
@@ -146,23 +136,18 @@ export default function StudentsPage() {
           studentId: s.studentId || s.studentCode || s.sStudentId || s.id,
           studentCode: s.studentCode || s.studentId || s.sStudentId || s.id,
           fullName: s.sFullName || s.fullName || `${s.sFirstName || ""} ${s.sLastName || ""}`.trim() || "Sinh viên",
-          firstName: s.sFirstName || s.firstName || "",
-          lastName: s.sLastName || s.lastName || "",
           birthDate: s.birthDate ? formatDate(s.birthDate) : "",
-          gender: s.sGender || s.gender || "Nam",
-          classId: s.sClassStudentId || s.classId || "",
           className: s.sClassStudentId || s.className || "Chưa xếp lớp",
           classRoleId: s.nClassRoleId ?? s.classRoleId ?? 0,
-          cohortCode: s.cohortCode || s.sCohortCode || "",
-          programCode: s.studyProgramId || s.sStudyProgramId || "",
-          studyProgramId: s.studyProgramId || s.sStudyProgramId || "",
+          advisorName: s.advisorName ?? null,
           isInClass: s.bIsInClass !== undefined ? s.bIsInClass : s.isInClass !== undefined ? s.isInClass : true,
           isSuspended: s.isSuspended === true,
-          birthPlace: s.birthPlace || s.sBirthPlace || "",
-          permanentResidence: s.permanentResidence || s.sPermanentResidence || "",
           warningLevel: (s.warningLevel || "insufficient") as WarningLevel,
+          cumulativeGpa4: s.cumulativeGpa4 ?? null,
+          debtCredits: s.debtCredits ?? null,
         }));
         setStudents(items);
+        setWarningTermLabel(json.warningTermLabel ?? null);
         setTotal(json.total ?? items.length);
       }
     } catch (err) {
@@ -189,104 +174,68 @@ export default function StudentsPage() {
   // Handle Export
   const handleExport = async () => {
     try {
-      const params = new URLSearchParams({ format: "xlsx" });
-      if (search.trim()) params.set("search", search.trim());
-      if (filterClass !== "all") params.set("classStudentId", filterClass);
-      if (filterGender !== "all") params.set("gender", filterGender);
-      if (filterInClass !== "all") params.set("isInClass", filterInClass);
-      if (canReadWarnings && filterWarning !== "all") params.set("warningLevel", filterWarning);
-      const res = await apiFetch(`/api/v1/students/export?${params}`);
-      if (!res.ok) await readApiJson(res);
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `Danh_sach_sinh_vien_${localDateStamp(new Date())}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      }
+      const params = studentListParams({ search, filterClass, filterGender, filterInClass, filterWarning }, canReadWarnings);
+      params.set("format", "xlsx");
+      await downloadFile(`/api/v1/students/export?${params}`, `Danh_sach_sinh_vien_${localDateStamp(new Date())}.xlsx`);
     } catch (error) {
       alert(error instanceof Error ? error.message : "Lỗi khi xuất danh sách sinh viên");
     }
   };
 
+  // Warning level, GPA and debt come from one assessed term, so each heading names it.
+  const termTitle = (name: string) => <>{name}{warningTermLabel && <span className="block normal-case tracking-normal text-slate-500">{warningTermLabel}</span>}</>;
+
   // Table Columns
   const columns: Column<StudentItem>[] = [
     {
-      key: "studentCode",
-      title: "Mã sinh viên",
-      width: 140,
-      render: (_, r) => (
-        <span className="font-mono font-bold text-slate-900 hover:text-[var(--color-primary)] transition-colors">
-          {r.studentCode}
-        </span>
-      ),
-    },
-    {
-      key: "fullName",
-      title: "Họ và tên",
+      key: "student",
+      title: "Sinh viên",
       render: (_, r) => (
         <div>
-          <div className="font-semibold text-slate-800">{r.fullName}</div>
-          {r.classRoleId === 1 && (
-            <span className="block text-xs font-medium text-blue-700 mt-0.5">
-              Lớp trưởng
-            </span>
-          )}
+          <div className="font-semibold text-slate-900">{r.fullName}</div>
+          <div className="mt-0.5 text-slate-500"><span className="font-mono">{r.studentCode}</span>{r.birthDate && ` · ${r.birthDate}`}</div>
+          {r.classRoleId === 1 && <span className="mt-0.5 block font-medium text-blue-700">Lớp trưởng</span>}
         </div>
-      ),
-    },
-    {
-      key: "birthDate",
-      title: "Ngày sinh",
-      width: 120,
-      render: (v) => <span className="text-slate-600">{v || "—"}</span>,
-    },
-    {
-      key: "gender",
-      title: "Giới tính",
-      width: 100,
-      render: (v) => (
-        <span className="text-xs text-slate-700">
-          {v || "—"}
-        </span>
       ),
     },
     {
       key: "className",
       title: "Lớp",
-      width: 130,
-      render: (v) => (
-        <span className="text-xs font-medium text-slate-800">
-          {v || "Chưa xếp lớp"}
-        </span>
+      render: (_, r) => (
+        <div>
+          <div className="font-medium text-slate-800">{r.className}</div>
+          {/* An advisor would read their own name on every row. */}
+          {!isClassAdvisor && <div className="mt-0.5 text-slate-500">{r.advisorName ? `CV: ${r.advisorName}` : "Chưa phân công cố vấn"}</div>}
+        </div>
       ),
     },
     {
       key: "isInClass",
       title: "Trạng thái",
-      width: 120,
-      render: (v, row) => (
-        <span
-          className={`text-xs font-medium ${v && !row.isSuspended ? "text-emerald-800" : "text-slate-500"}`}
-        >
-          {v ? row.isSuspended ? "Đang nghỉ tạm thời" : "Trong lớp" : "Đã rời lớp"}
-        </span>
+      render: (_, r) => (
+        <span className={`font-medium ${r.isInClass && !r.isSuspended ? "text-emerald-800" : "text-slate-500"}`}>{studentRowView(r).status}</span>
       ),
     },
     ...(canReadWarnings ? [{
       key: "warningLevel",
-      title: "Mức cảnh báo",
-      width: 140,
-      render: (v: WarningLevel, row: StudentItem) => row.isInClass === false ? <span className="text-xs text-slate-500">Đã ngừng theo dõi</span> : row.isSuspended ? <span className="text-xs text-slate-500">Tạm dừng đánh giá</span> : <WarningBadge level={v || "insufficient"} />,
-    } as Column<StudentItem>] : []),
+      title: termTitle("Mức cảnh báo"),
+      render: (_: ApiData, r: StudentItem) => {
+        const { followed } = studentRowView(r);
+        return followed ? <span className="text-slate-500">{followed}</span> : <WarningBadge level={r.warningLevel || "insufficient"} />;
+      },
+    }, {
+      key: "cumulativeGpa4",
+      title: termTitle("GPA tích lũy"),
+      render: (_: ApiData, r: StudentItem) => <span className="font-mono">{studentRowView(r).gpa}</span>,
+    }, {
+      key: "debtCredits",
+      title: termTitle("Tín chỉ nợ"),
+      render: (_: ApiData, r: StudentItem) => <span className={`font-mono ${Number(studentRowView(r).debt) > 0 ? "font-semibold text-red-700" : ""}`}>{studentRowView(r).debt}</span>,
+    }] as Column<StudentItem>[] : []),
     {
       key: "actions",
       title: "Thao tác",
-      width: 180,
+      width: 96,
       align: "center",
       render: (_, r) => (
         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -408,7 +357,7 @@ export default function StudentsPage() {
             <option value="all">Tất cả lớp</option>
             {classList.map((c) => (
               <option key={c.id} value={c.classId}>
-                {c.classId} - {c.className}
+                {classLabel(c.classId, c.className)}
               </option>
             ))}
           </select>
@@ -439,6 +388,7 @@ export default function StudentsPage() {
         >
           <option value="all">Tất cả trạng thái</option>
           <option value="true">Đang trong lớp</option>
+          <option value="suspended">Đang nghỉ tạm thời</option>
           <option value="false">Đã rời lớp</option>
         </select>
 
@@ -453,7 +403,7 @@ export default function StudentsPage() {
         >
           <option value="all">Tất cả mức cảnh báo</option>
           <option value="red">Nguy cơ cao</option>
-          <option value="yellow">Cần lưu ý</option>
+          <option value="yellow">Cần chú ý</option>
           <option value="green">Bình thường</option>
           <option value="insufficient">Chưa đủ dữ liệu</option>
         </select>}
@@ -481,6 +431,7 @@ export default function StudentsPage() {
         data={students}
         rowKey={(st) => st.id}
         loading={loading}
+        cards
         onRowClick={(st) => router.push(`/students/${st.id}`)}
         pagination={{
           currentPage: page,

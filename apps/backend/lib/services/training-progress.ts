@@ -4,7 +4,7 @@ import { loadProgramCurriculum, loadProgramRows } from "./program-curriculum";
 import { loadEquivalentCourseIds } from "./course-equivalence";
 import { loadSourceCreditRecognitions } from "./source-credit-recognition";
 import { creditsSettle } from "../course-recognition";
-import { canonicalPlanCourseSnapshots } from "./plan-course-snapshot";
+import { assertPlanSemester, canonicalPlanCourseSnapshots } from "./plan-course-snapshot";
 import { isConditionalCourse, normalizeProgramCourseCode } from "../academic-course-rules";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -1020,6 +1020,7 @@ export class TrainingProgressService {
     isProgramFinal?: boolean;
     courseIds?: { courseId: string; courseCode?: string; courseName?: string; requirementType?: string; credits?: number; choiceGroupCode?: string; isRegistrationRequired?: boolean }[];
   }, heldCourseIds: string[] = []) {
+    assertPlanSemester(data.curriculumSemesterNo);
     const plan = await prisma.$transaction(async (tx) => {
       const term = await tx.academicTerm.findUnique({ where: { id: data.academicTermId } });
       if (!term) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
@@ -1254,6 +1255,7 @@ export class TrainingProgressService {
     const plan = await prisma.trainingProgressPlan.findUnique({ where: { id } });
     if (!plan) throw new ApiError("Không tìm thấy kế hoạch.", "NOT_FOUND", 404);
     if (plan.status !== "draft") throw new ApiError("Chỉ sửa được kế hoạch ở trạng thái bản nháp.", "INVALID_STATE", 422);
+    if (data.curriculumSemesterNo !== undefined) assertPlanSemester(data.curriculumSemesterNo);
 
     await prisma.$transaction(async (tx) => {
       const updated = await tx.trainingProgressPlan.updateMany({

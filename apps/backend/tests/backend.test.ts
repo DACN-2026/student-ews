@@ -3241,6 +3241,7 @@ test("Data Scope: ClassesService and GET /classes enforce scope and query param 
     cleanups.push(mockDelegateMethod(prisma.cohort, "findMany", async () => []));
     cleanups.push(mockDelegateMethod(prisma.student, "count", async () => 0));
     cleanups.push(mockDelegateMethod(prisma.student, "groupBy", async () => []));
+    cleanups.push(mockDelegateMethod(prisma.user, "findMany", async () => []));
 
     // Request with query parameter searching for an unassigned class "ITK45B"
     const req = new NextRequest("http://backend:3001/api/v1/classes?q=ITK45B", {

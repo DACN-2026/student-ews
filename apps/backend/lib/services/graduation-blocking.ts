@@ -92,11 +92,11 @@ export async function listBlocking(actor: Actor, filters: { termId?: string; cla
   const { termId, runs } = await loadRuns(actor, filters.termId);
   const terms = termId ? await loadStandingTerms(termId) : null;
   const termLabel = termId ? terms?.labels.get(termId) ?? null : null;
-  const [termCode, yearCode] = (termLabel ?? "").split(" ");
+  const code = termId ? terms?.codes.get(termId) : undefined;
   const cohorts = runs.length ? await prisma.cohort.findMany({
     where: { id: { in: runs.map(run => run.cohortId) } }, select: { id: true, sCohortCode: true } }) : [];
   const cohortCodes = new Map(cohorts.map(cohort => [cohort.id, cohort.sCohortCode]));
-  const finalRuns = runs.filter(run => isFinalCohortTerm(cohortCodes.get(run.cohortId), yearCode, termCode));
+  const finalRuns = runs.filter(run => isFinalCohortTerm(cohortCodes.get(run.cohortId), code?.yearCode, code?.termCode));
   const scopes = await runClassScopes(actor, finalRuns.map(run => ({ ...run, academicTermId: run.assessmentAcademicTermId })));
   const saved = finalRuns.length ? await prisma.graduationEvaluationStudent.findMany({
     where: { OR: finalRuns.map(run => {
@@ -124,6 +124,12 @@ export async function listBlocking(actor: Actor, filters: { termId?: string; cla
     classes: [...classes.values()].sort((a, b) => byName.compare(a.className ?? "", b.className ?? "")),
     rows: blockingRows(inClass),
   };
+}
+
+/** Why a graduation file cannot be made for the chosen term, or `null` when it can. */
+export function graduationExportRefusal(result: { hasRuns: boolean; hasFinalCohort: boolean; termLabel: string | null }) {
+  if (!result.hasRuns || !result.termLabel) return "Chưa có đợt xét tốt nghiệp ở học kỳ này.";
+  return result.hasFinalCohort ? null : "Chưa có khóa năm cuối ở học kỳ này.";
 }
 
 export function blockingExportTable(termLabel: string, rows: BlockingRow[]): ExportTable {

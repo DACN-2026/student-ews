@@ -1,3 +1,4 @@
+import { decimal } from "./format-number";
 export type StudentListState = {
   page: number; search: string; filterClass: string; filterGender: string; filterInClass: string; filterWarning: string;
 };
@@ -24,6 +25,31 @@ export function studentListQuery(state: StudentListState) {
   for (const [name, key] of FILTERS) if (state[key] !== "all") params.set(name, state[key]);
   const query = params.toString();
   return query ? `?${query}` : "";
+}
+
+/** The request for the list and for the file: both must describe the same students. */
+export function studentListParams(state: Omit<StudentListState, "page">, canReadWarnings: boolean) {
+  const params = new URLSearchParams();
+  if (state.search.trim()) params.set("search", state.search.trim());
+  if (state.filterClass !== "all") params.set("classStudentId", state.filterClass);
+  if (state.filterGender !== "all") params.set("gender", state.filterGender);
+  if (state.filterInClass === "suspended") params.set("status", "suspended");
+  else if (state.filterInClass !== "all") params.set("isInClass", state.filterInClass);
+  if (canReadWarnings && state.filterWarning !== "all") params.set("warningLevel", state.filterWarning);
+  return params;
+}
+
+/** A student who left or is paused has no current figures, even if an old result remains. */
+export function studentRowView(student: { isInClass?: boolean; isSuspended?: boolean; cumulativeGpa4?: number | null; debtCredits?: number | null }) {
+  const left = student.isInClass === false;
+  const current = !left && !student.isSuspended;
+  return {
+    status: left ? "Đã rời lớp" : student.isSuspended ? "Đang nghỉ tạm thời" : "Trong lớp",
+    gpa: current && student.cumulativeGpa4 != null ? decimal(student.cumulativeGpa4) : "—",
+    debt: current && student.debtCredits != null ? String(student.debtCredits) : "—",
+    /** Replaces the warning level of a student the system no longer assesses. */
+    followed: left ? "Đã ngừng theo dõi" : student.isSuspended ? "Tạm dừng đánh giá" : null,
+  };
 }
 
 /** Kept for this browser tab, so a profile can lead back to the list as it was left. */

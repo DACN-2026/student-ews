@@ -50,11 +50,23 @@ export function electiveShortfall<Group extends ElectiveCredits>(electives: Elec
   const missing = electives.remainingCredits
     ? Math.min(total, Math.max(total - (electives.pendingCredits ?? 0), inGroups.missing)) : inGroups.missing;
   const waiting = total - missing;
-  const heading = !total ? null
+  const heading = !total ? (electives.remainingCredits == null ? "Chưa xác định được số tín chỉ tự chọn còn thiếu" : null)
     : !waiting ? `Còn thiếu ${missing} tín chỉ tự chọn`
     : !missing ? `Đang chờ kết quả ${waiting} tín chỉ tự chọn`
     : `Còn thiếu ${missing} tín chỉ tự chọn · đang chờ kết quả ${waiting} tín chỉ`;
   return { heading, groups: open.map(item => ({ group: item.group, text: shortfallText(item.missing, item.waiting) })) };
+}
+
+type ElectiveGroup = { status: string; requiredCredits: number | null; remainingCredits: number | null; pendingCredits?: number | null };
+
+/** The one line on an elective group's card: credits only awaiting a result are not called missing. */
+export function electiveGroupStatus(group: ElectiveGroup): { label: string; tone: "pass" | "missing" | "waiting" | "unknown" } {
+  if (group.requiredCredits == null || group.remainingCredits == null) return { label: "Chưa xác định", tone: "unknown" };
+  if (group.status === "PASS") return { label: "Đủ tín chỉ", tone: "pass" };
+  const waiting = Math.min(group.pendingCredits ?? 0, group.remainingCredits);
+  const missing = group.remainingCredits - waiting;
+  const text = shortfallText(missing, waiting);
+  return { label: text[0].toLocaleUpperCase("vi") + text.slice(1), tone: missing ? "missing" : "waiting" };
 }
 
 // Tên khối trong CTĐT K44, cùng nguồn với backend/lib/k44-elective-blocks.ts.
@@ -66,9 +78,14 @@ const K44_ELECTIVE_GROUP_NAMES: Record<string, string> = {
 };
 
 export function electiveGroupName(group: { code: string; groupCode?: string },
-  replacementGroups: Array<{ block: string; blockName: string }> | undefined, programCode: string | null | undefined): string {
-  const blockCode = (group.groupCode || group.code).replace(/:\d+$/, "");
-  return replacementGroups?.find(item => item.block === blockCode)?.blockName
+  replacementGroups: Array<{ block: string; blockName: string }> | undefined, programCode: string | null | undefined,
+  groups: Array<{ code: string; groupCode?: string }> = []): string {
+  const blockOf = (item: { code: string; groupCode?: string }) => (item.groupCode || item.code).replace(/:\d+$/, "");
+  const blockCode = blockOf(group);
+  const name = replacementGroups?.find(item => item.block === blockCode)?.blockName
     || (/^CQ2[2-5]CT(?:-(?:PM|MMT|KHDL))?$/i.test(programCode || "") ? K44_ELECTIVE_GROUP_NAMES[blockCode] : undefined)
     || `Nhóm tự chọn ${blockCode}`;
+  // One block can hold several groups, which are only told apart by what each asks for.
+  const minimum = (group.groupCode || group.code).match(/:(\d+)$/)?.[1];
+  return minimum && groups.filter(item => blockOf(item) === blockCode).length > 1 ? `${name} · nhóm tối thiểu ${minimum} TC` : name;
 }

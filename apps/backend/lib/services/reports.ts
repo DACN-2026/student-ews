@@ -34,6 +34,7 @@ type WarningStudent = {
   programCode: string;
   termGpa4: number | null;
   cumulativeGpa4: number | null;
+  debtCredits: number | null;
   severity: WarningLevel;
   reasonCodes: string[];
   /** The sentence saved with each reason, for files and other readers who should not see codes. */
@@ -135,7 +136,34 @@ function latestRunsPerScope<TRun extends {
   return [...latest.values()];
 }
 
+/** The debt the warning rules measured; `null` when they could not, which is not zero. */
+export function observedDebtCredits(ruleResults: unknown): number | null {
+  const rules = (Array.isArray(ruleResults) ? ruleResults : []) as Array<{ ruleCode?: string; evaluationStatus?: string; observedValue?: unknown } | null>;
+  const rule = rules.find(item => item?.ruleCode === "QD600_ACCUMULATED_DEBT_CREDITS");
+  return rule?.evaluationStatus === "EVALUATED" && typeof rule.observedValue === "number" ? rule.observedValue : null;
+}
+
 export class ReportsService {
+  /** The newest main term holding an official result for anyone in the scope. */
+  static async latestAssessedTerm(studentScope: Prisma.StudentWhereInput = {}) {
+    const students = await prisma.student.findMany({ where: { AND: [classMembershipWhere(), studentScope] }, select: { id: true } });
+    const results = students.length ? await prisma.academicWarningStudentResult.findMany({
+      where: { studentId: { in: students.map(student => student.id) } }, select: { runId: true }, distinct: ["runId"] }) : [];
+    if (!results.length) return null;
+    const runs = await prisma.academicWarningRun.findMany({
+      where: { id: { in: results.map(result => result.runId) }, status: "completed", runMode: "OFFICIAL" },
+      select: { assessmentAcademicTermId: true }, distinct: ["assessmentAcademicTermId"] });
+    const [terms, years] = await Promise.all([
+      prisma.academicTerm.findMany({ where: { id: { in: runs.map(run => run.assessmentAcademicTermId) }, deletedAt: null, sIsSummer: false } }),
+      prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
+    ]);
+    const yearCodes = new Map(years.map(year => [year.id, year.sYearCode]));
+    const latest = terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, academicYearCode: yearCodes.get(term.academicYearId) || "",
+      termOrder: term.sTermOrder, isSummer: term.sIsSummer, startDate: term.startDate, endDate: term.endDate, termCode: term.sTermCode }))
+      .sort(compareAcademicTerms).at(-1);
+    return latest ? { id: latest.id, label: `${latest.termCode} ${latest.academicYearCode}` } : null;
+  }
+
   static async academicWarningStudents(
     filters: {
       severity?: string;
@@ -257,7 +285,7 @@ export class ReportsService {
         academicYear: yearMap.get(term.academicYearId)?.sYearCode || "",
         termCode: term.sTermCode,
         termOrder: term.sTermOrder,
-        label: `${term.sTermCode} (${yearMap.get(term.academicYearId)?.sYearCode || ""})`,
+        label: `${term.sTermCode} ${yearMap.get(term.academicYearId)?.sYearCode || ""}`.trim(),
         isSummer: term.sIsSummer,
         ...summarizePersistedWarningResults(rows),
       }];
@@ -268,7 +296,7 @@ export class ReportsService {
           academicYear: yearMap.get(requestedTerm.academicYearId)?.sYearCode || "",
           termCode: requestedTerm.sTermCode,
           termOrder: requestedTerm.sTermOrder,
-          label: `${requestedTerm.sTermCode} (${yearMap.get(requestedTerm.academicYearId)?.sYearCode || ""})`,
+          label: `${requestedTerm.sTermCode} ${yearMap.get(requestedTerm.academicYearId)?.sYearCode || ""}`.trim(),
           isSummer: requestedTerm.sIsSummer,
           high: 0, medium: 0, evaluated: 0, available: 0,
           termGpaAvailable: 0, cumulativeGpaAvailable: 0, insufficient: 0,
@@ -370,7 +398,7 @@ export class ReportsService {
       const pause = studentSuspension(student, { yearCode: selectedYear.sYearCode, termOrder: selectedTerm.sTermOrder });
       if (pause) exclusions.set(student.id, {
         category: "APPROVED_LEAVE",
-        issue: `Đang nghỉ học tạm thời / bảo lưu từ HK${pause.fromTerm} (${pause.fromYear}), theo quyết định ${pause.decisionNumber}.`,
+        issue: `Đang nghỉ học tạm thời / bảo lưu từ HK0${pause.fromTerm} ${pause.fromYear}, theo quyết định ${pause.decisionNumber}.`,
         followUp: "Hồ sơ được đóng băng; không tính cảnh báo hoặc tiến độ mới trong kỳ nghỉ. Chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực; sinh viên vẫn thuộc lớp.",
       });
       else if (Array.isArray(student.studySuspensions) && exclusions.get(student.id)?.category === "APPROVED_LEAVE") exclusions.delete(student.id);
@@ -413,9 +441,10 @@ export class ReportsService {
         presentationState,
         hasPersistedResult: Boolean(result),
         regulatoryAssessment: regulatoryAssessment(result ? rulesByResult.get(result.id) : undefined),
+        debtCredits: observedDebtCredits(result ? rulesByResult.get(result.id) : undefined),
         regulatoryCoverage: result?.regulatoryCoverage || null,
         assessmentIssue: result
-          ? presentationState === "INSUFFICIENT_DATA" ? "Kết quả đã lưu nhưng chưa đủ dữ liệu để phân loại nguy cơ." : null
+          ? presentationState === "INSUFFICIENT_DATA" ? "Đã đánh giá nhưng chưa đủ dữ liệu để xếp mức nguy cơ." : null
           : exclusion?.issue || (filters.assessmentStatus === "unassessed" && selectedTerm &&
               !missingResultSummaries.some((summary) => summary.studentId === student.id && summary.sProgramCode === student.sStudyProgramId)
             ? "Chưa có bảng tổng hợp điểm của học kỳ này theo chương trình đào tạo."
@@ -489,6 +518,16 @@ export class ReportsService {
         503,
       );
     }
+    // The term filters list every term that has results for these students, whichever term the overview shows.
+    const ownRunIds = studentIds.length ? (await prisma.academicWarningStudentResult.findMany({
+      where: { studentId: { in: studentIds } }, select: { runId: true }, distinct: ["runId"],
+    })).map((result) => result.runId) : [];
+    const resultTerms = await prisma.academicWarningRun.findMany({
+      where: { id: { in: ownRunIds }, status: "completed", runMode: "OFFICIAL", assessmentAcademicTermId: { in: reportTermIds } },
+      select: { assessmentAcademicTermId: true },
+      distinct: ["assessmentAcademicTermId"],
+    });
+    const evaluatedTermIds = new Set(resultTerms.map((run) => run.assessmentAcademicTermId));
 
     return {
       hasCompletedOfficialRun: evaluationState.hasCompletedOfficialRun,
@@ -523,8 +562,8 @@ export class ReportsService {
             ? "QĐ 600/QĐ-ĐHĐL — Điều 18"
             : policy.name,
           evaluationScope: sourceRun?.executionProfile === "QD600_PARTIAL_REGULATORY" || policy.id === qd600Policy?.id
-            ? "Đánh giá một phần"
-            : "Legacy",
+            ? "Chỉ xét tiêu chí có đủ dữ liệu"
+            : "Chính sách cũ",
       },
       mode: {
         configuredPolicy: qd600Policy ? { name: qd600Policy.name, version: qd600Policy.version } : null,
@@ -552,9 +591,9 @@ export class ReportsService {
         note: sourceRun ? null : "Chưa có AcademicWarningRun chính thức hoàn tất cho phạm vi đã chọn.",
       },
       filterOptions: {
-        terms: orderedTerms.slice().reverse().map((term) => ({
+        terms: orderedTerms.filter((term) => evaluatedTermIds.has(term.id)).reverse().map((term) => ({
           value: term.id,
-          label: `${term.sTermCode} (${yearMap.get(term.academicYearId)?.sYearCode || ""})`,
+          label: `${term.sTermCode} ${yearMap.get(term.academicYearId)?.sYearCode || ""}`.trim(),
           isSummer: term.sIsSummer,
           gradesFinalizedAt: term.gradesFinalizedAt,
         })),

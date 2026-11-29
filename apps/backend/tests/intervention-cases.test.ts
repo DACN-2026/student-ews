@@ -1247,6 +1247,29 @@ test("the current queue orders by level and explains each page row", async () =>
   } finally { cleanup(); }
 });
 
+test("within one level the queue puts more reasons first, then class and name", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const studentC = "77777777-7777-4777-8777-777777777777";
+  try {
+    addRun(state, "weight", [
+      { studentId: IDS.studentA, status: "HIGH_RISK", code: "SV001" },
+      { studentId: IDS.studentB, status: "HIGH_RISK", code: "SV002" },
+      { studentId: studentC, status: "HIGH_RISK", code: "SV003" },
+    ]);
+    await InterventionCasesService.syncInterventionCasesForRun("weight");
+    const reason = (index: number, title: string, details: object = { isThresholdBreached: true }) =>
+      state.reasons.push({ studentResultId: `weight-result-${index}`, reasonCode: title, severity: "high", title, details });
+    reason(0, "A");
+    reason(1, "A"); reason(1, "B", { isNearThreshold: true });
+    // A rule that is neither breached nor close is not shown, so it does not count.
+    reason(2, "A"); reason(2, "Quiet", { isThresholdBreached: false });
+    const codes = [];
+    for (const page of [1, 2, 3]) codes.push((await InterventionCasesService.list({ page, pageSize: 1 }, adminActor)).items[0].student.studentCode);
+    assert.deepEqual(codes, ["SV002", "SV001", "SV003"]);
+  } finally { cleanup(); }
+});
+
 const STUCK = "Sinh viên còn cảnh báo hoặc hồ sơ đã hoàn tất.";
 
 test("closing several cases closes only those whose student is back to normal", async () => {

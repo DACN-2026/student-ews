@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import LoadingState from "@/components/ui/LoadingState";
 import TermSelect from "@/components/TermSelect";
-import { progressPeriodLabel } from "@/lib/term-choice";
+import { latestOptionLabel, progressPeriodLabel } from "@/lib/term-choice";
 import { useTermChoice } from "@/lib/use-term-choice";
 import TextLabel from "@/components/ui/TextLabel";
 import StudentProgressLookupTab from "@/components/training-progress/StudentProgressLookupTab";
@@ -16,11 +16,12 @@ import { advisorPageTitle } from "@/lib/user-role";
 function TermProgress() {
   const term = useTermChoice();
   const label = progressPeriodLabel(term.selected, term.options);
+  const current = term.options.find(option => option.isCurrent);
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <TermSelect id="progress-term" label="Học kỳ" options={term.options} value={term.value} state={term.state}
-          onChange={term.select} onRetry={term.retry} />
+          onChange={term.select} onRetry={term.retry} latestLabel={latestOptionLabel(term.value ? null : current, true)} />
         {label && <p className="text-xs font-medium text-slate-600">{label}</p>}
       </div>
       {term.ready ? <StudentProgressLookupTab term={term.selected} />

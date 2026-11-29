@@ -140,7 +140,7 @@ function registrationText({ state, term }: ThesisRegistration) {
 export function thesisExportTable(termLabel: string, items: ThesisCandidate[], counts: ThesisCounts): ExportTable {
   return {
     title: "DANH SÁCH XÉT LÀM ĐỒ ÁN TỐT NGHIỆP",
-    subtitle: `${termLabel} | Điều 12.3a Quy chế 600: năm thứ 4, GPA tích lũy từ 2,00`,
+    subtitle: `${termLabel} | Điều 12.3a Quy chế 600: năm thứ 4 theo tín chỉ tích lũy (từ 105 tín chỉ), GPA tích lũy từ 2,00`,
     sheetName: "Làm đồ án",
     columns: [
       { header: "MSSV", key: "studentCode", width: 16 },
@@ -153,7 +153,7 @@ export function thesisExportTable(termLabel: string, items: ThesisCandidate[], c
     ],
     rows: items.map(item => ({ studentCode: item.studentCode, studentName: item.studentName, className: item.className,
       credits: item.cumulativeCredits, gpa: item.cumulativeGpa4, registration: registrationText(item.registration), status: STATUS_TEXT[item.status] })),
-    summary: [["Sinh viên năm thứ 4", counts.all], ["Đủ điều kiện", counts.eligible],
+    summary: [["Sinh viên năm thứ 4 theo tín chỉ tích lũy", counts.all],["Đủ điều kiện", counts.eligible],
       ["Đủ điều kiện, chưa đăng ký", counts.unregistered], ["Chưa đủ", counts.notEligible]],
   };
 }

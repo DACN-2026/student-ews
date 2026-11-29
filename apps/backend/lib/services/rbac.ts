@@ -21,6 +21,11 @@ const publicUser = (user: {
   roleCodes,
 });
 
+/** Losing this role, or these permissions on it, can leave nobody able to manage accounts. */
+const ADMIN_ROLE = "admin";
+const ADMIN_PERMISSIONS = ["user.manage", "role.manage"];
+const selfDemotion = () => new ApiError("Bạn không thể tự gỡ vai trò quản trị của chính mình.", "SELF_LOCKOUT", 409);
+
 export class RbacService {
   static async listUsers() {
     const users = await prisma.user.findMany({
@@ -68,6 +73,9 @@ export class RbacService {
     if (password.length < 8) throw new ApiError("Mật khẩu phải có ít nhất 8 ký tự.", "INVALID_PASSWORD", 400);
     const passwordHash = await hashPassword(password);
     return prisma.$transaction(async (tx) => {
+      if (await tx.user.findFirst({ where: { username: data.username.trim() }, select: { id: true } })) {
+        throw new ApiError("Tên đăng nhập đã được sử dụng.", "USERNAME_TAKEN", 409);
+      }
       const roles = await tx.role.findMany({
         where: { code: { in: data.roleCodes || [] }, isActive: true, deletedAt: null },
       });
@@ -100,7 +108,8 @@ export class RbacService {
       isActive?: boolean;
       roleCodes?: string[];
       password?: string;
-    }
+    },
+    by?: { userId: string; sessionId?: string }
   ) {
     const updatePayload: {
       fullName?: string;
@@ -111,6 +120,10 @@ export class RbacService {
     if (data.fullName !== undefined) updatePayload.fullName = data.fullName.trim();
     if (data.email !== undefined) updatePayload.email = data.email?.trim() || null;
     if (data.isActive !== undefined) updatePayload.isActive = Boolean(data.isActive);
+    const own = by?.userId === userId;
+    if (own && updatePayload.isActive === false) {
+      throw new ApiError("Bạn không thể tự khóa tài khoản đang đăng nhập.", "SELF_LOCKOUT", 409);
+    }
     if (data.password) {
       if (data.password.trim().length < 8) {
         throw new ApiError("Mật khẩu phải có ít nhất 8 ký tự.", "INVALID_PASSWORD", 400);
@@ -118,10 +131,18 @@ export class RbacService {
       updatePayload.passwordHash = await hashPassword(data.password.trim());
     }
     return prisma.$transaction(async (tx) => {
+      if (own && Array.isArray(data.roleCodes) && !data.roleCodes.includes(ADMIN_ROLE)) {
+        const held = await tx.userRole.findMany({ where: { userId } });
+        const admin = await tx.role.findMany({ where: { id: { in: held.map((link) => link.roleId) } } });
+        if (admin.some((role) => role.code === ADMIN_ROLE)) throw selfDemotion();
+      }
       const updated = await tx.user.update({ where: { id: userId }, data: updatePayload });
-      // Otherwise unlocking the account would bring the old sessions back to life.
-      if (updatePayload.isActive === false) {
-        await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      // Locking: otherwise unlocking the account would bring the old sessions back to life.
+      // A new password: whoever signed in with the old one is signed out, except the person changing their own.
+      if (updatePayload.isActive === false || updatePayload.passwordHash) {
+        const kept = updatePayload.isActive !== false && by?.userId === userId ? by.sessionId : undefined;
+        await tx.refreshToken.updateMany({ where: { userId, revokedAt: null, ...(kept ? { id: { not: kept } } : {}) },
+          data: { revokedAt: new Date() } });
       }
       if (Array.isArray(data.roleCodes)) {
         const roles = await tx.role.findMany({
@@ -171,7 +192,8 @@ export class RbacService {
     });
   }
 
-  static async removeUserRole(userId: string, roleCode: string) {
+  static async removeUserRole(userId: string, roleCode: string, by?: { userId: string }) {
+    if (roleCode === ADMIN_ROLE && by?.userId === userId) throw selfDemotion();
     const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!user) throw new ApiError("Không tìm thấy người dùng.", "NOT_FOUND", 404);
     const role = await prisma.role.findFirst({ where: { code: roleCode, deletedAt: null } });
@@ -232,6 +254,9 @@ export class RbacService {
       const permissions = await tx.permission.findMany({ where: { code: { in: uniqueCodes }, isAssignable: true } });
       if (permissions.length !== uniqueCodes.length) {
         throw new ApiError("Có quyền không hợp lệ hoặc không được phép gán.", "INVALID_PERMISSION", 400);
+      }
+      if (role.code === ADMIN_ROLE && !ADMIN_PERMISSIONS.every((code) => uniqueCodes.includes(code))) {
+        throw new ApiError("Vai trò Quản trị hệ thống phải giữ quyền quản lý tài khoản và phân quyền.", "SELF_LOCKOUT", 409);
       }
       await tx.rolePermission.deleteMany({ where: { roleId } });
       if (permissions.length) {

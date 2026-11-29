@@ -17,6 +17,8 @@ import Modal from "@/components/ui/Modal";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { academicsTab, type AcademicsTab } from "@/lib/page-links";
+import { academicsTitle, classLabel, planStatusLabel } from "@/lib/academic-labels";
+import { shortTerm } from "@/lib/term-choice";
 
 export default function AcademicsPage() {
   const { user, can, status } = useAuthStore();
@@ -150,7 +152,8 @@ export default function AcademicsPage() {
 
   const handleFinalizeTermGrades = async (term: ApiData) => {
     if (!selectedYearId || !term.id || term.isSummer || term.bIsSummer) return;
-    const label = `${term.sTermCode || term.termCode} - ${term.sTermName || term.termName}`;
+    const year = years.find((item) => String(item.id) === String(selectedYearId));
+    const label = shortTerm(term.sTermCode || term.termCode, year?.sYearCode || year?.yearCode);
     if (!window.confirm(`Xác nhận đã chốt điểm ${label}? Hệ thống sẽ tự động chạy cảnh báo học tập cho toàn bộ phạm vi áp dụng.`)) return;
     try {
       setFinalizingTermId(String(term.id));
@@ -398,7 +401,7 @@ export default function AcademicsPage() {
               className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight"
               style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
             >
-              Quản trị Đào tạo & Khung Chương trình
+              {academicsTitle(can(["progress.plan.manage", "academic_term.manage"]))}
             </h1>
             {scopeBadgeText && (
               <TextLabel className="inline-flex items-center text-xs font-medium text-emerald-700">
@@ -439,7 +442,6 @@ export default function AcademicsPage() {
                   <thead>
                     <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                       <th scope="col" className="py-3 px-4 text-center table-cell-center">Mã năm học</th>
-                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
                       <th scope="col" className="py-3 px-4 text-center table-cell-center">Năm hiện tại</th>
                     </tr>
                   </thead>
@@ -447,12 +449,6 @@ export default function AcademicsPage() {
                     {years.map((y) => (
                       <tr key={y.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4 font-bold font-mono text-slate-900 text-center table-cell-center">{y.sYearCode || y.yearCode}</td>
-                        <td className="py-3.5 px-4 text-center table-cell-center">
-                          <TextLabel className={`inline-flex items-center    text-xs font-semibold ${y.status === "open" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
-                            }`}>
-                            {y.status === "open" ? "Đang mở" : "Đã đóng"}
-                          </TextLabel>
-                        </td>
                         <td className="py-3.5 px-4 text-center table-cell-center">
                           {y.isCurrent ? (
                             <TextLabel className="inline-flex items-center text-xs font-bold text-blue-700">
@@ -501,10 +497,7 @@ export default function AcademicsPage() {
                       <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Mã kỳ</th>
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Tên học kỳ</th>
-                        <th scope="col" className="py-3 px-4 text-center table-cell-center">Thứ tự</th>
-                        <th scope="col" className="py-3 px-4 text-center table-cell-center">Kỳ hè</th>
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Hiện tại</th>
-                        <th scope="col" className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Chốt điểm</th>
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
@@ -512,7 +505,7 @@ export default function AcademicsPage() {
                     <tbody className="divide-y divide-slate-100">
                       {terms.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="py-8 text-center text-slate-400">
+                          <td colSpan={5} className="py-8 text-center text-slate-400">
                             {loadFailures.terms !== undefined ? "Chưa tải được học kỳ của năm này. Bấm \"Thử lại\" ở trên." : "Năm học này chưa có học kỳ nào được thiết lập."}
                           </td>
                         </tr>
@@ -521,7 +514,7 @@ export default function AcademicsPage() {
                           <Fragment key={t.id}>
                             {(index === 0 || Boolean(terms[index - 1]?.isSummer) !== Boolean(t.isSummer)) && (
                               <tr className={t.isSummer ? "bg-amber-50/70" : "bg-slate-50/70"}>
-                                <td colSpan={8} className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${t.isSummer ? "text-amber-800" : "text-slate-500"}`}>
+                                <td colSpan={5} className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${t.isSummer ? "text-amber-800" : "text-slate-500"}`}>
                                   {t.isSummer ? "Kỳ phụ" : "Học kỳ chính"}
                                 </td>
                               </tr>
@@ -529,16 +522,6 @@ export default function AcademicsPage() {
                             <tr className="hover:bg-slate-50/70 transition-colors">
                               <td className="py-3.5 px-4 font-bold font-mono text-slate-900 text-center table-cell-center">{t.sTermCode || t.termCode}</td>
                               <td className="py-3.5 px-4 font-semibold text-slate-800 text-center table-cell-center">{t.sTermName || t.termName}</td>
-                              <td className="py-3.5 px-4 text-slate-600 text-center table-cell-center">{t.sTermOrder || t.termOrder}</td>
-                              <td className="py-3.5 px-4 text-center table-cell-center">
-                                {t.bIsSummer || t.isSummer ? (
-                                  <TextLabel className="text-xs font-bold text-amber-700">
-                                    Học kỳ hè
-                                  </TextLabel>
-                                ) : (
-                                  <span className="text-slate-400">Chính</span>
-                                )}
-                              </td>
                               <td className="py-3.5 px-4 text-center table-cell-center">
                                 {t.isCurrent ? (
                                   <TextLabel className="text-xs font-bold text-blue-700">
@@ -547,11 +530,6 @@ export default function AcademicsPage() {
                                 ) : (
                                   <span className="text-slate-400">—</span>
                                 )}
-                              </td>
-                              <td className="py-3.5 px-4 text-center table-cell-center">
-                                <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
-                                  {t.status || "Đang mở"}
-                                </TextLabel>
                               </td>
                               <td className="py-3.5 px-4 text-center table-cell-center">
                                 {t.isSummer || t.bIsSummer ? (
@@ -610,7 +588,7 @@ export default function AcademicsPage() {
 
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="table-cards w-full text-left text-xs">
                     <thead>
                       <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                         <th scope="col" className="py-3 px-4 text-left table-cell-left">Mã HP</th>
@@ -634,10 +612,10 @@ export default function AcademicsPage() {
                             <td className="py-3.5 px-4 font-semibold text-slate-800 text-left table-cell-left">
                               {c.sCourseName || c.courseName}
                             </td>
-                            <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 text-center table-cell-center">
+                            <td data-label="Số tín chỉ" className="py-3.5 px-4 font-mono font-bold text-emerald-600 text-center table-cell-center">
                               {formatCatalogCredits(c.creditValues)}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-600 text-center table-cell-center">
+                            <td data-label="Lý thuyết / Thực hành" className="py-3.5 px-4 text-slate-600 text-center table-cell-center">
                               {formatCourseHours(c.theoryHours, c.practiceHours)}
                             </td>
                           </tr>
@@ -659,7 +637,7 @@ export default function AcademicsPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="table-cards w-full text-left text-xs">
                   <thead>
                     <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                       <th scope="col" className="py-3 px-4 text-center table-cell-center">Mã CTĐT</th>
@@ -675,11 +653,11 @@ export default function AcademicsPage() {
                       <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4 font-mono font-bold text-slate-900 text-center table-cell-center">{p.programCode}</td>
                         <td className="py-3.5 px-4 font-semibold text-slate-800 text-center table-cell-center">{p.programName}</td>
-                        <td className="py-3.5 px-4 text-slate-600 text-center table-cell-center">{p.majorName || "Công nghệ Thông tin"}</td>
-                        <td className="py-3.5 px-4 text-slate-600 text-center table-cell-center">
-                          {p.degreeLevel || "Đại học"} • {p.studyType || "Chính quy"}
+                        <td data-label="Ngành đào tạo" className="py-3.5 px-4 text-slate-600 text-center table-cell-center">{p.majorName || "—"}</td>
+                        <td data-label="Bậc / Hệ đào tạo" className="py-3.5 px-4 text-slate-600 text-center table-cell-center">
+                          {[p.degreeLevel, p.studyType].filter(Boolean).join(" • ") || "—"}
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-blue-600 text-center table-cell-center">{p.courseCount || 42} học phần</td>
+                        <td data-label="Số học phần" className="py-3.5 px-4 font-mono font-bold text-blue-600 text-center table-cell-center">{p.courseCount ?? "—"} học phần</td>
                         <td className="py-3.5 px-4 text-center table-cell-center">
                           <TableAction
                             icon={BookOpen}
@@ -711,7 +689,6 @@ export default function AcademicsPage() {
                     <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                       <th scope="col" className="py-3 px-4 text-center table-cell-center">Mã khóa</th>
                       <th scope="col" className="py-3 px-4 text-center table-cell-center">Tên khóa</th>
-                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Thời gian tạo</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -719,9 +696,6 @@ export default function AcademicsPage() {
                       <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3.5 px-4 font-mono font-bold text-slate-900 text-center table-cell-center">{c.cohortCode}</td>
                         <td className="py-3.5 px-4 font-semibold text-slate-800 text-center table-cell-center">{c.cohortName}</td>
-                        <td className="py-3.5 px-4 text-slate-400 text-center table-cell-center">
-                          {c.createdAt ? new Date(c.createdAt).toLocaleDateString("vi-VN") : "—"}
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -743,21 +717,23 @@ export default function AcademicsPage() {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
-                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Mã lớp</th>
-                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Tên lớp</th>
-                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Khóa trực thuộc</th>
+                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Lớp</th>
+                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Khóa</th>
+                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Sĩ số</th>
+                      <th scope="col" className="py-3 px-4 text-center table-cell-center">Cố vấn học tập</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {classes.map((c) => (
                       <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900 text-center table-cell-center">{c.classId}</td>
-                        <td className="py-3.5 px-4 font-semibold text-slate-800 text-center table-cell-center">{c.className}</td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-slate-900 text-center table-cell-center">{classLabel(c.classId, c.className)}</td>
                         <td className="py-3.5 px-4 text-center table-cell-center">
                           <TextLabel className="font-mono font-semibold text-slate-700">
                             {cohorts.find((co) => co.id === c.cohortId)?.cohortCode || (loadFailures.cohorts !== undefined ? "Chưa tải được" : "Chưa gán")}
                           </TextLabel>
                         </td>
+                        <td className="py-3.5 px-4 font-mono text-slate-800 text-center table-cell-center">{c.studentCount ?? "—"}</td>
+                        <td className="py-3.5 px-4 text-slate-800 text-center table-cell-center">{c.advisorName || "Chưa phân công"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -800,21 +776,21 @@ export default function AcademicsPage() {
                   { key: 'draft', title: 'Bản nháp', data: plans.filter((p: ApiData) => p.status === 'draft') },
                   { key: 'archived', title: 'Lưu trữ', data: plans.filter((p: ApiData) => p.status === 'archived') }
                 ].map(group => (
-                  <div key={group.key} className="border-t border-slate-100 first:border-0">
-                    <div className="px-4 py-2.5 bg-slate-50/50 flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">{group.title} ({group.data.length})</span>
-                    </div>
+                  <details key={group.key} open={group.key !== "archived"} className="border-t border-slate-100 first:border-0">
+                    <summary className="px-4 py-2.5 bg-slate-50/50 cursor-pointer text-xs font-bold text-slate-700 uppercase tracking-wide">
+                      {group.title} ({group.data.length})
+                    </summary>
                     {group.data.length === 0 ? (
                       <div className="py-6 text-center text-slate-400 text-xs">
                         Không có kế hoạch nào.
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
+                        <table className="table-cards w-full text-left text-xs">
                           <thead>
                             <tr className="bg-slate-50/30 border-y border-slate-100 text-slate-500 font-semibold uppercase text-xs">
                               <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Khóa / CTĐT</th>
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Học kỳ / Năm học</th>
+                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Học kỳ</th>
                               <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Lộ trình</th>
                               <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Phiên bản</th>
                               <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Trạng thái</th>
@@ -833,20 +809,19 @@ export default function AcademicsPage() {
                             }).map((pl: ApiData) => (
                               <tr key={pl.id} className="hover:bg-slate-50/70 transition-colors">
                                 <td className="py-3 px-4 font-bold text-slate-900 text-center table-cell-center">
-                                  <div>{pl.cohortCode || "Khóa"}</div>
-                                  <div className="text-xs text-slate-400 font-mono">{pl.programCode || "CTĐT"}</div>
+                                  <div>{pl.cohortCode || "—"}</div>
+                                  <div className="text-xs text-slate-400 font-mono">{pl.programCode || "—"}</div>
                                 </td>
-                                <td className="py-3 px-4 text-slate-700 font-medium text-center table-cell-center">
-                                  <div>{pl.termCode || "HK01"}</div>
-                                  <div className="text-xs text-slate-400">{pl.academicYearCode || ""}</div>
+                                <td data-label="Học kỳ" className="py-3 px-4 text-slate-700 font-medium text-center table-cell-center">
+                                  <div>{shortTerm(pl.termCode, pl.academicYearCode)}</div>
                                 </td>
-                                <td className="py-3 px-4 text-center font-mono font-bold text-slate-800 table-cell-center">
+                                <td data-label="Lộ trình" className="py-3 px-4 text-center font-mono font-bold text-slate-800 table-cell-center">
                                   HK {pl.curriculumSemesterNo}
                                 </td>
-                                <td className="py-3 px-4 text-center font-mono table-cell-center">
+                                <td data-label="Phiên bản" className="py-3 px-4 text-center font-mono table-cell-center">
                                   v{pl.version || 1}
                                 </td>
-                                <td className="py-3 px-4 text-center table-cell-center">
+                                <td data-label="Trạng thái" className="py-3 px-4 text-center table-cell-center">
                                   <div className="flex flex-wrap items-center gap-1.5 justify-center">
                                     <TextLabel
                                       className={`inline-flex items-center    text-xs font-bold ${pl.status === "locked"
@@ -856,7 +831,7 @@ export default function AcademicsPage() {
                                           : "bg-amber-50 text-amber-700  "
                                         }`}
                                     >
-                                      {pl.status === "locked" ? "Đã khóa" : pl.status === "archived" ? "Lưu trữ" : "Bản nháp"}
+                                      {planStatusLabel(pl.status)}
                                     </TextLabel>
                                     {pl.isCurrent && (
                                       <TextLabel className="inline-flex items-center text-xs font-bold text-emerald-700">
@@ -902,7 +877,7 @@ export default function AcademicsPage() {
                         </table>
                       </div>
                     )}
-                  </div>
+                  </details>
                 ))}
               </div>
             </div>
@@ -945,7 +920,7 @@ export default function AcademicsPage() {
               <div>
                 <span className="text-slate-400 block text-xs uppercase font-bold">Trạng thái</span>
                 <span className="font-bold text-emerald-700">
-                  {selectedPlanDetail.status === "locked" ? "Đã khóa" : selectedPlanDetail.status}
+                  {planStatusLabel(selectedPlanDetail.status)}
                 </span>
               </div>
             </div>
@@ -980,7 +955,7 @@ export default function AcademicsPage() {
 
             {/* Courses Table */}
             <div className="border border-slate-200 rounded-xl overflow-hidden max-h-72 overflow-y-auto">
-              <table className="w-full text-left text-xs">
+              <table className="table-cards w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs uppercase">
                     <th scope="col" className="py-2.5 px-3 text-left table-cell-left">Mã HP</th>
@@ -995,10 +970,10 @@ export default function AcademicsPage() {
                     <tr key={c.id || c.courseId} className="hover:bg-slate-50/60">
                       <td className="py-2 px-3 font-mono font-bold text-slate-800 text-left table-cell-left">{c.courseCode}</td>
                       <td className="py-2 px-3 font-medium text-slate-800 text-left table-cell-left">{c.courseName}</td>
-                      <td className="py-2 px-3 text-center font-mono font-bold text-emerald-600 table-cell-center">
+                      <td data-label="Số TC" className="py-2 px-3 text-center font-mono font-bold text-emerald-600 table-cell-center">
                         {c.credits} TC
                       </td>
-                      <td className="py-2 px-3 text-center table-cell-center">
+                      <td data-label="Nhóm môn" className="py-2 px-3 text-center table-cell-center">
                         <TextLabel
                           className={`inline-flex items-center    text-xs font-bold ${c.requirementType === "mandatory"
                             ? "bg-blue-50 text-blue-700"
@@ -1008,7 +983,7 @@ export default function AcademicsPage() {
                           {c.requirementType === "mandatory" ? "Bắt buộc" : "Tự chọn"}
                         </TextLabel>
                       </td>
-                      <td className="py-2 px-3 text-center table-cell-center">
+                      <td data-label="Đăng ký" className="py-2 px-3 text-center table-cell-center">
                         {c.isRegistrationRequired ? (
                           <TextLabel className="text-xs font-bold text-blue-600">
                             Bắt buộc
@@ -1096,7 +1071,7 @@ export default function AcademicsPage() {
               >
                 {terms.filter((t) => !t.isSummer).map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.termCode} - {t.termName}
+                    {t.termName || t.termCode}
                   </option>
                 ))}
               </select>
@@ -1111,7 +1086,7 @@ export default function AcademicsPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Học kỳ lộ trình (1 - 8) <span className="text-red-500">*</span>
+                Học kỳ lộ trình (1 - 12) <span className="text-red-500">*</span>
               </label>
               <input aria-label="Học kỳ lộ trình"
                 type="number"

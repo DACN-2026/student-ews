@@ -54,6 +54,7 @@ test("departed directory records without a current assessment do not default to 
   replace(context, prisma.student, "findMany", async () => [student]);
   replace(context, prisma, "$queryRaw", async () => [{ id: "s" }]);
   replace(context, ReportsService, "academicWarningStudents", async () => ({ items: [] }));
+  replace(context, ReportsService, "latestAssessedTerm", async () => null);
   const result = await StudentsService.list({ isInClass: false }, 1, 20, {}, true);
   assert.equal(result.items[0].isInClass, false);
   assert.equal(result.items[0].warningInfo, null);

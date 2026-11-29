@@ -33,9 +33,33 @@ export function withTerm(href: string, value: string | null) {
 
 export const termTitle = (term: Pick<TermOption, "academicYear" | "termCode">) => `${term.termCode} ${term.academicYear}`;
 
-/** Progress at a past term counts that whole term; without one it stops before the current term. */
+/** "HK02 2025-2026", the one short form of a term. A bare number is the term's order in its year. */
+export function shortTerm(term?: string | number | null, year?: string | null, missing = "—") {
+  const code = /^\d$/.test(String(term ?? "")) ? `HK0${term}` : term;
+  return [code, year].filter(Boolean).join(" ") || missing;
+}
+
+/** "Học kỳ 2 · 2025–2026"; HK03 is the summer term. */
+export const termName = (term: Pick<TermOption, "academicYear" | "termCode">) =>
+  `${term.termCode === "HK03" ? "Học kỳ hè" : `Học kỳ ${Number(term.termCode.slice(-1))}`} · ${term.academicYear.replace("-", "–")}`;
+
+/** The selector's first option names the term behind the figures on screen, when it is known. */
+export function latestOptionLabel(shown: Pick<TermOption, "academicYear" | "termCode"> | null | undefined, before = false) {
+  return shown ? `Mới nhất · ${before ? "trước " : ""}${termName(shown)}` : "Mới nhất";
+}
+
+/**
+ * Progress at a past term counts that whole term. Otherwise the courses asked for stop before the
+ * current term while every result recorded so far counts, which the dashboard card does not do.
+ */
 export function progressPeriodLabel(selected: TermOption | null, options: TermOption[]) {
   if (selected && !selected.isCurrent) return `Tính đến hết ${termTitle(selected)}`;
   const current = options.find(option => option.isCurrent);
-  return current ? `Trước ${termTitle(current)} (kỳ đang học)` : "";
+  return current ? `Yêu cầu học phần đến trước ${termTitle(current)} (kỳ đang học); kết quả tính đến hôm nay.` : "";
+}
+
+/** What the selector holds: a term from the address keeps its name even when the list fails to load. */
+export function shownTermValue(raw: string | null, selected: TermOption | null, state: TermState) {
+  if (selected) return formatTermParam(selected);
+  return state === "failed" && parseTermParam(raw) ? raw! : "";
 }

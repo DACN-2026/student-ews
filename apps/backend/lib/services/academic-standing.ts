@@ -49,7 +49,7 @@ export async function loadAcademicStandingSources(studentIds: string[], programC
   const yearsById = new Map(years.map(year => [year.id, year.sYearCode]));
   const timeline = terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, academicYearCode: yearsById.get(term.academicYearId) || "",
     termOrder: term.sTermOrder, isSummer: term.sIsSummer, startDate: term.startDate, endDate: term.endDate,
-    label: `${term.sTermCode} (${yearsById.get(term.academicYearId) || ""})`,
+    label: `${term.sTermCode} ${yearsById.get(term.academicYearId) || ""}`.trim(),
     beforeAdmission: isBeforeCohortAdmission(yearsById.get(term.academicYearId) || "", cohort?.sCohortName || "") }));
   const assessment = terms.find(term => term.id === assessmentTermId);
   if (!assessment) throw new ApiError("Không tìm thấy kỳ xét học vụ.", "NOT_FOUND", 404);

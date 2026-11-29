@@ -18,6 +18,7 @@
   "GET /academic-warnings/runs/{param}/students",
   "GET /academic-warnings/runs/{param}/students/{param}",
   "GET /academic-warnings/signals",
+  "GET /academic-warnings/signals/export",
   "GET /academic-warnings/students/{param}",
   "GET /academic-warnings/students/{param}/monitoring",
   "GET /academic-warnings/students/{param}/sequence",

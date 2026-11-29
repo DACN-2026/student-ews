@@ -40,7 +40,7 @@ test("the list, the profile and the breadcrumb use the kept filters", () => {
 
 test("the filtered list downloads as an Excel file", () => {
   const list = read("app/(dashboard)/students/page.tsx");
-  assert.match(list, /format: "xlsx"/);
+  assert.match(list, /params\.set\("format", "xlsx"\)/);
   assert.match(list, /\.xlsx`/);
   assert.doesNotMatch(list, /JSON\)|\.json`/);
 });

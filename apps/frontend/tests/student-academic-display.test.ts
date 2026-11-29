@@ -1,3 +1,4 @@
+import { profileTabs } from "../lib/student-profile";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,7 @@ test("transcript context keeps cross-cohort registrations separate from recogniz
   const before = JSON.stringify(props);
   const html = renderToStaticMarkup(createElement(TranscriptContext, props));
   assert.match(html, /Mốc tính tiến độ/);
-  assert.match(html, /Trước HK01 \(2026-2027\)/);
+  assert.match(html, /Trước HK01 2026-2027/);
   assert.match(html, /CQ23CT-PM/);
   assert.match(html, /TN1001D/);
   assert.match(html, /Toán cao cấp B1/);
@@ -33,7 +34,7 @@ test("transcript context keeps cross-cohort registrations separate from recogniz
   assert.equal(JSON.stringify(props), before);
   assert.equal(renderToStaticMarkup(createElement(TranscriptContext, {})), "");
   const current = renderToStaticMarkup(createElement(TranscriptContext, { context: { ...props.context, boundary: "END_OF_TERM" } }));
-  assert.match(current, /Hết HK01 \(2026-2027\)/);
+  assert.match(current, /Hết HK01 2026-2027/);
   assert.doesNotMatch(current, /Kết quả học lại hoặc bù môn|Xem chi tiết|đang chờ kết quả/);
 });
 
@@ -60,7 +61,7 @@ test("cross-cohort pending registration shows the actual source code and period 
   const html = renderToStaticMarkup(createElement(PendingRegistrations, { items }));
   assert.match(html, /TN1001D/);
   assert.match(html, /Toán cao cấp B1/);
-  assert.match(html, /HK01 \(2026-2027\)/);
+  assert.match(html, /HK01 2026-2027/);
   assert.match(html, /Chờ kết quả/);
   assert.doesNotMatch(html, /20TN1201|Cần đối soát|Không đạt/);
   assert.equal(renderToStaticMarkup(createElement(PendingRegistrations, { items: [] })), "");
@@ -131,7 +132,22 @@ test("term history keeps a summer under its main term with the figures after it"
     "Đang học", "Chờ điểm", "Vắng thi — Trường ghi không đạt", "Quyết định trong kỳ", "12/QĐ"]) assert.ok(html.includes(text), text);
   assert.equal((html.match(/>CT1<\/td>/g) ?? []).length, 2);
   assert.equal((html.match(/<details[^>]*\bopen\b/g) ?? []).length, 1);
-  assert.ok(html.indexOf("2026–2027 · HK1") < html.indexOf("2025–2026 · HK2"));
+  assert.ok(html.indexOf("HK01 2026-2027") >= 0 && html.indexOf("HK01 2026-2027") < html.indexOf("HK02 2025-2026"));
+});
+
+test("a term that only carries decisions does not add two empty notes", () => {
+  const decisions = [{ id: "q", name: "Quyết định thử", number: "12/QĐ", signedAt: null }];
+  const only = history([block("m", "HK02", { summers: [block("s", "HK03", { decisions })] })]);
+  assert.equal((only.match(/Trường chưa có tổng kết kỳ này/g) ?? []).length, 1);
+  assert.equal((only.match(/Không có lượt học nào trong kỳ này/g) ?? []).length, 1);
+  assert.match(only, /12\/QĐ/);
+});
+
+test("on a narrow screen the transcript keeps the result in view and moves the rest under the course name", () => {
+  const html = history([block("m", "HK02", { attempts: [attempt("CT1", { credits: 3, score10: 7.5, score4: 3 })] })]);
+  assert.match(html, /<th scope="col" class="[^"]*hidden sm:table-cell[^"]*">Mã HP<\/th>/);
+  assert.match(html, /<th scope="col" class="(?![^"]*hidden)[^"]*">Kết quả<\/th>/);
+  assert.match(html, /class="[^"]*sm:hidden[^"]*">CT1 · 3 TC · Điểm 10: 7,5 · Điểm 4: 3</);
 });
 
 test("term history leaves out what the viewer may not see and figures that are unknown", () => {
@@ -163,5 +179,5 @@ test("recognised courses without a term are listed apart, only when there are an
 test("the profile has no registrations tab, and warnings is the sixth tab", () => {
   const page = readFileSync(join(__dirname, "../app/(dashboard)/students/[id]/page.tsx"), "utf8");
   assert.doesNotMatch(page, /registrations/i);
-  assert.match(page, /"6\. Cảnh báo học vụ"/);
+  assert.equal(profileTabs({ can: () => true, feeCount: 1, feeFailed: false, activeTab: "overview", warningFlag: false })[5].label, "Cảnh báo học vụ");
 });

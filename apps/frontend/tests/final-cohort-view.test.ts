@@ -25,7 +25,7 @@ test("the graduation screen is the final-cohort screen", () => {
   const page = read("app/(dashboard)/graduation-forecast/page.tsx");
   assert.match(page, /\{ id: "graduation", label: "Danh sách" \},\s*\{ id: "blocking", label: "Môn còn vướng" \},\s*\{ id: "thesis", label: "Làm đồ án" \}/);
   assert.match(page, /finalCohortRuns\(runs\)/);
-  assert.match(page, /Chưa có khóa năm cuối ở kỳ này/);
+  assert.match(page, /Chưa có khóa năm cuối ở \$\{termTitle\(chosen\)\}/);
   assert.match(page, /Còn vướng gì/);
   assert.match(page, /blockerSummary\(student\)/);
   assert.doesNotMatch(page, /Sinh viên năm 2 - 4|HP đang học|Đang hoàn thiện|Tổng sinh viên|handleCategoryChange/);

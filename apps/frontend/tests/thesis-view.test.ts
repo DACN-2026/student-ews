@@ -34,7 +34,7 @@ test("the graduation screen keeps both tabs in the address and loads runs only f
   assert.match(page, /\{ id: "graduation", label: "Danh sách" \}/);
   assert.match(page, /\{ id: "thesis", label: "Làm đồ án" \}/);
   assert.match(page, /if \(!termReady \|\| summerSelected \|\| thesisTab\) return;/);
-  assert.match(page, /<ThesisList key=\{chosen\?\.id \?\? "latest"\} term=\{chosen\} \/>/);
+  assert.match(page, /<ThesisList key=\{chosen\?\.id \?\? "latest"\} term=\{chosen\} onLatestTerm=\{setThesisLatest\}\s+view=/);
 });
 
 test("a thesis list that failed or is still loading shows no earlier figures", () => {
@@ -43,11 +43,21 @@ test("a thesis list that failed or is still loading shows no earlier figures", (
   assert.match(list, /const current = loaded\?\.key === requestKey \? loaded : null;/);
   assert.match(list, /controller\.abort\(\)/);
   assert.match(list, /Thử lại/);
-  for (const message of ["Chưa có đợt xét tốt nghiệp ở", "Không có sinh viên năm thứ 4 trong học kỳ này.", "Không có sinh viên nào phù hợp bộ lọc."]) {
+  for (const message of ["Chưa có đợt xét tốt nghiệp ở", "Không có sinh viên năm thứ 4 theo tín chỉ tích lũy trong học kỳ này.", "Không có sinh viên nào phù hợp bộ lọc."]) {
     assert.ok(list.includes(message), message);
   }
 });
 
-test("on a narrow screen the table scrolls instead of breaking each value into a column of words", () => {
-  assert.match(read("components/graduation/ThesisList.tsx"), /<table className="w-full whitespace-nowrap text-left text-xs">/);
+test("the two ways of counting a study year are each named", () => {
+  const list = read("components/graduation/ThesisList.tsx");
+  assert.ok(list.includes("Sinh viên năm thứ 4 theo tín chỉ tích lũy (từ 105 tín chỉ) • Điều kiện: GPA tích lũy từ 2,00 (Điều 12.3a Quy chế 600)"));
+  const page = read("app/(dashboard)/graduation-forecast/page.tsx");
+  for (const text of ["Ai được làm đồ án tốt nghiệp ở kỳ đang xem, ai chưa đăng ký.",
+    "Sinh viên khóa cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học): ai đủ yêu cầu, ai còn vướng gì."]) {
+    assert.ok(page.includes(text), text);
+  }
+});
+
+test("a wide screen keeps each value on one line; a phone stacks them into cards", () => {
+  assert.match(read("components/graduation/ThesisList.tsx"), /<table className="table-cards w-full whitespace-nowrap text-left text-xs">/);
 });

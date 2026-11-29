@@ -1,9 +1,11 @@
 "use client";
 
+import { shortTerm } from "@/lib/term-choice";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, CalendarClock, ChevronDown, ClipboardList, MessageSquarePlus } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { SUPPORT_BY_OTHERS_TEXT } from "@/lib/intervention-queue";
 import { useAuthStore } from "@/stores/authStore";
 import { INTERVENTION_STATUS_LABELS, INTERVENTION_TYPE_LABELS, TRANSITION_ACTION_LABELS, interventionTransitions, isBackToNormal, type InterventionStatus, type WarningBusinessStatus } from "@/lib/intervention-workflow";
 import { formatHistoryDate, formatWarningHistoryEvent, interventionHistoryDetails, latestEpisodeActivity, mergeRepeatedWarningEvents, supportEpisodeGroups, type SupportEpisode, type WarningHistoryEvent } from "@/lib/warning-history";
@@ -18,6 +20,7 @@ import { warningPendingDebtCourses, warningPendingProgressCourses, warningCurric
 import { termGpaWarningGroup } from "@/lib/student-warning-view";
 import WarningTermGpaCard from "./WarningTermGpaCard";
 import { warningAssessmentGaps } from "@/lib/warning-assessment-gaps";
+import { decimal } from "@/lib/format-number";
 
 export type StudentInterventionCase = { caseId: string; interventionStatus: InterventionStatus; nextFollowUpAt: string | null; overdue?: boolean; latestWarningResultId?: string | null; latestBusinessStatus?: WarningBusinessStatus | null; assignedUserName?: string | null; readOnly?: boolean };
 export type StudentWarningData = {
@@ -28,7 +31,7 @@ export type StudentWarningData = {
 };
 export type StudentInterventionDetail = { case: StudentInterventionCase; history: WarningHistoryEvent[] };
 export type WarningWorkspaceStudent = { id: string; fullName: string; studentCode: string; classCode: string; programCode: string; isInClass?: boolean; isSuspended?: boolean; suspension?: { decisionNumber: string; fromYear: string; fromTerm: number } | null };
-export type WarningWorkspaceDecision = { id: string; decisionName?: string; decisionNumber?: string; signDate?: string; createdAt?: string; isAcademicWarning?: boolean };
+export type WarningWorkspaceDecision = { title?: string; id: string; decisionName?: string; decisionNumber?: string; signDate?: string; createdAt?: string; isAcademicWarning?: boolean };
 type Props = {
   student: WarningWorkspaceStudent; warning: StudentWarningData | null; interventionCase: StudentInterventionCase | null;
   decisions: WarningWorkspaceDecision[]; onUpdated: (warning: StudentWarningData, interventionCase: StudentInterventionCase) => void;
@@ -52,7 +55,7 @@ function formatMetric(reason: ProfileWarningReason) {
   if (code === "ACADEMIC_REPRIEVE_FOLLOWUP") return "Cần rà soát hồ sơ";
   if (code.includes("CONDUCT")) return `${number} điểm`;
   if (code.includes("REPEATED")) return `${number} lần`;
-  return code.includes("CREDIT_RATIO") ? `${Math.round(number * 100)}%` : code.includes("GPA") ? number.toFixed(2) : `${number} TC`;
+  return code.includes("CREDIT_RATIO") ? `${Math.round(number * 100)}%` : code.includes("GPA") ? decimal(number) : `${number} TC`;
 }
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor: string }) {
   return <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold text-slate-700">{children}</label>;
@@ -182,7 +185,7 @@ export default function StudentWarningWorkspace({ student, warning, intervention
       <p className="mt-2 leading-5 text-slate-600">Các môn này có trong danh mục đào tạo chung. Cần giáo vụ xác nhận môn thuộc yêu cầu của sinh viên hoặc được phép thay thế trước khi tính vào tín chỉ còn nợ và tiến độ.</p>
       <ul className="mt-3 space-y-2">{curriculumReviewCourses.map((course, index) => <li key={`${course.courseCode}-${course.academicYear}-${course.termCode}-${index}`}>
         <span className="font-mono">{course.courseCode}</span> · {course.courseName} · {course.credits} TC
-        {course.academicYear && <> · {course.termCode} ({course.academicYear})</>}
+        {course.academicYear && <> · {shortTerm(course.termCode, course.academicYear)}</>}
         <span className="block mt-1 text-slate-600">Danh mục: {course.catalogProgramCode} · {course.outcome === "pending" ? "Chờ điểm; chưa tính là học phần không đạt" : course.outcome === "passed" ? "Đã đạt; chờ xác nhận được tính vào chương trình" : course.outcome === "VT" ? "Vắng thi (VT); chờ xác nhận học phần tương ứng trong chương trình" : course.outcome === "failed" ? "Chưa đạt; chờ xác nhận đây là môn sinh viên phải hoàn thành" : "Chưa xác định kết quả"}</span>
       </li>)}</ul>
     </details>}
@@ -212,7 +215,7 @@ export default function StudentWarningWorkspace({ student, warning, intervention
           </article>;
         })}
       </div>}
-      {(debtReasons.length > 0 || progressReasons.length > 0) && <WarningCreditOverview debtReasons={debtReasons.map(creditCriterion)} progressReasons={progressReasons.map(creditCriterion)} onOpenGraduation={evaluationId => setSourceTarget({ kind: "graduation", evaluationId })} onOpenProgress={() => setSourceTarget({ kind: "progress", warningResultId: warning?.warningInfo?.id, periodLabel: selected ? `${selected.termCode} (${selected.academicYear})` : undefined })} />}
+      {(debtReasons.length > 0 || progressReasons.length > 0) && <WarningCreditOverview debtReasons={debtReasons.map(creditCriterion)} progressReasons={progressReasons.map(creditCriterion)} onOpenGraduation={evaluationId => setSourceTarget({ kind: "graduation", evaluationId })} onOpenProgress={() => setSourceTarget({ kind: "progress", warningResultId: warning?.warningInfo?.id, periodLabel: selected ? shortTerm(selected.termCode, selected.academicYear) : undefined })} />}
     </div>}
     {assessmentGaps.verification.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50 p-3"><summary className="cursor-pointer text-xs font-semibold text-amber-900">Thông tin cần xác minh trước khi kết luận ({assessmentGaps.verification.length})</summary><p className="mt-2 text-xs leading-5 text-slate-600">Đã có dữ liệu ghi nhận, nhưng cần xác minh kết quả thi hoặc phạm vi CTĐT. Các tiêu chí có đủ dữ liệu vẫn được đánh giá; chưa kết luận học vụ đối với phần cần xác minh.</p><ul className="mt-3 space-y-3">{assessmentGaps.verification.map(group => <li key={group.key} className="rounded-lg border border-amber-200 bg-white p-3 text-xs"><p className="font-semibold text-slate-800">{humanRuleName(group.rules[0].ruleCode)}</p><p className="mt-1.5 leading-relaxed text-slate-600">{getHumanUnEvaluatedExplanation(group.rules[0])}</p></li>)}</ul></details>}
     {assessmentGaps.missingData.length > 0 && <details className="rounded-xl border border-slate-200 bg-slate-50 p-3"><summary className="cursor-pointer text-xs font-semibold text-slate-700">Chỉ tiêu chưa hoàn tất đối chiếu ({assessmentGaps.missingData.length})</summary><p className="mt-2 text-xs leading-5 text-slate-600">Liệt kê phần hệ thống chưa hoàn tất xử lý hoặc đối chiếu trên dữ liệu Trường. Một chỉ số dùng chung cho ngưỡng theo dõi sớm và ngưỡng học vụ được hiển thị một lần. GDQP, GDTC không tham gia phép tính GPA, nợ tín chỉ học thuật và tỷ lệ tín chỉ không đạt.</p><ul className="mt-3 space-y-3">{assessmentGaps.missingData.map(group => <li key={group.key} className="rounded-lg border border-slate-200 bg-white p-3 text-xs"><p className="font-semibold text-slate-800">{humanRuleName(group.rules[0].ruleCode)}</p><p className="mt-1.5 leading-relaxed text-slate-600">{getHumanUnEvaluatedExplanation(group.rules[0])}</p></li>)}</ul></details>}
@@ -224,12 +227,12 @@ export default function StudentWarningWorkspace({ student, warning, intervention
       <h2 className={student.isSuspended ? "font-medium text-slate-700" : isUrgent ? "font-medium text-red-600" : state === "MONITORING" ? "font-medium text-amber-700" : state === "INSUFFICIENT_DATA" ? "font-medium text-slate-600" : "font-medium text-emerald-700"}>{student.isSuspended ? "Đang nghỉ học tạm thời · Cảnh báo lịch sử" : WARNING_STATE_LABELS[state]}</h2>
       {current && <span className={"text-xs font-semibold " + (current.interventionStatus === "RESOLVED" ? "text-emerald-700" : "text-blue-600")}>{INTERVENTION_STATUS_LABELS[current.interventionStatus]}</span>}
       {!student.isSuspended && current?.overdue && <span className="text-xs font-semibold text-red-600">Quá hạn theo dõi</span>}
-      {!verification && <span className="text-xs text-slate-500">{selected ? selected.termCode + " · " + selected.academicYear : "Chưa có kỳ đánh giá chính thức"}</span>}
+      {!verification && <span className="text-xs text-slate-500">{selected ? shortTerm(selected.termCode, selected.academicYear) : "Chưa có kỳ đánh giá chính thức"}</span>}
     </header>
     <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2"><div><dt className="text-slate-500">Đối chiếu học vụ</dt><dd className="mt-1 font-semibold text-slate-800">{warningRegulatoryAssessment(warning?.warningInfo?.ruleResults)}</dd><p className="mt-1 leading-5 text-slate-500">Thông tin đối chiếu ngưỡng, không phải quyết định cảnh báo học vụ.</p></div><div><dt className="text-slate-500">Dữ liệu và xác minh</dt><dd className="mt-1 font-semibold text-slate-800">{!warning?.warningInfo ? "Chưa có đánh giá của kỳ" : assessmentGapSummary || "Đã đánh giá các tiêu chí trong kết quả lưu"}</dd>{(state === "NORMAL" || state === "PARTIAL_NO_RISK") && assessmentGapSummary && <p className="mt-1 leading-5 text-slate-500">Mức hiện tại phản ánh phần đã đánh giá; phần còn thiếu hoặc cần xác minh chưa được kết luận.</p>}</div></dl>
-    {historicalCase && <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-800">{caseAssessment ? `Hồ sơ can thiệp đang xem gắn với ${caseAssessment.termCode} · ${caseAssessment.academicYear}. ` : "Hồ sơ can thiệp đang xem chưa liên kết với kết quả đánh giá mới nhất. "}Số liệu học vụ bên dưới là kết quả chính thức mới nhất, cùng nguồn với hồ sơ sinh viên. Các cập nhật can thiệp được lưu vào hồ sơ đang mở.</p>}
+    {historicalCase && <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-800">{caseAssessment ? `Hồ sơ can thiệp đang xem gắn với ${shortTerm(caseAssessment.termCode, caseAssessment.academicYear)}. ` : "Hồ sơ can thiệp đang xem chưa liên kết với kết quả đánh giá mới nhất. "}Số liệu học vụ bên dưới là kết quả chính thức mới nhất, cùng nguồn với hồ sơ sinh viên. Các cập nhật can thiệp được lưu vào hồ sơ đang mở.</p>}
     {student.isInClass === false ? <p className="rounded-lg bg-slate-100 p-3 text-xs leading-5 text-slate-700">Đã rời lớp. Hồ sơ cảnh báo và hỗ trợ trước đây được giữ để tra cứu; không tiếp tục theo dõi hoặc tạo hỗ trợ mới.</p>
-      : student.isSuspended ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700">Hồ sơ được đóng băng từ HK{student.suspension?.fromTerm} ({student.suspension?.fromYear}) theo quyết định {student.suspension?.decisionNumber}. Sinh viên vẫn thuộc lớp. Các kết quả bên dưới là lịch sử trước kỳ nghỉ; dừng tính cảnh báo, nhắc việc và hỗ trợ mới đến khi quyết định tiếp nhận học lại có hiệu lực.</p>
+      : student.isSuspended ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700">Hồ sơ được đóng băng từ {shortTerm(student.suspension?.fromTerm, student.suspension?.fromYear)} theo quyết định {student.suspension?.decisionNumber}. Sinh viên vẫn thuộc lớp. Các kết quả bên dưới là lịch sử trước kỳ nghỉ; dừng tính cảnh báo, nhắc việc và hỗ trợ mới đến khi quyết định tiếp nhận học lại có hiệu lực.</p>
       : null}
     <div className="space-y-5">
       <section className="min-w-0" aria-labelledby="profile-warning-reasons">
@@ -244,7 +247,7 @@ export default function StudentWarningWorkspace({ student, warning, intervention
           {current?.assignedUserName && <p className="mt-3 text-xs text-slate-600">Người được phân công: <strong>{current.assignedUserName}</strong></p>}
           {canChange && current?.interventionStatus !== "RESOLVED" && <div className="mt-3">
             {!followUpOpen ? <button type="button" onClick={() => { setFollowUpDate(current?.nextFollowUpAt ? new Date(new Date(current.nextFollowUpAt).getTime() - new Date(current.nextFollowUpAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ""); setFollowUpOpen(true); }} className={`${action} border border-slate-200 text-slate-700`}>Đặt lịch theo dõi</button> : <form onSubmit={event => { event.preventDefault(); void mutate("follow-up", "PATCH", { nextFollowUpAt: followUpDate ? new Date(followUpDate).toISOString() : null }, "Đã cập nhật lịch theo dõi.").then(saved => { if (saved) setFollowUpOpen(false); }); }} className="space-y-2">
-              <Label htmlFor="profile-follow-up">Lịch theo dõi tiếp theo</Label><input id="profile-follow-up" type="datetime-local" value={followUpDate} onChange={event => setFollowUpDate(event.target.value)} className={control} disabled={busy} />
+              <Label htmlFor="profile-follow-up">Lịch theo dõi tiếp theo</Label><input id="profile-follow-up" type="datetime-local" min={localDateTime()} value={followUpDate} onChange={event => setFollowUpDate(event.target.value)} className={control} disabled={busy} />
               <p className="text-xs text-slate-500">Để trống để bỏ lịch. Hệ thống lưu hạn theo dõi, không tự gửi lời mời lịch.</p><div className="flex gap-2"><button type="submit" disabled={busy} className={`${action} bg-slate-900 text-white`}>Lưu lịch</button><button type="button" disabled={busy} onClick={() => setFollowUpOpen(false)} className={`${action} text-slate-600`}>Hủy</button></div>
             </form>}
           </div>}
@@ -266,7 +269,7 @@ export default function StudentWarningWorkspace({ student, warning, intervention
               <div className="flex justify-end gap-2"><button type="button" onClick={() => { setFormOpen(false); requestAnimationFrame(() => formTriggerRef.current?.focus()); }} className={`${action} text-slate-600 hover:bg-slate-50`}>Hủy</button><button type="submit" className={`${action} bg-slate-900 text-white hover:bg-slate-800`}>{busy ? "Đang lưu…" : "Lưu can thiệp"}</button></div>
             </fieldset>
           </form>}
-          {detail && !canRecord && !canChange && <p className="mt-4 text-xs leading-relaxed text-slate-500">Bạn có thể xem thông tin hỗ trợ. GVCN/CVHT phụ trách hoặc quản trị viên sẽ cập nhật hoạt động can thiệp.</p>}
+          {detail && !canRecord && !canChange && <p className="mt-4 text-xs leading-relaxed text-slate-500">{advisor && can(["academic_warning.action.create", "academic_warning.action.update"]) ? "Hồ sơ này chỉ để xem." : SUPPORT_BY_OTHERS_TEXT}</p>}
         </> : <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">Chưa có hồ sơ can thiệp để cập nhật. {reasons.length ? "Cần kiểm tra kết quả cảnh báo và hồ sơ can thiệp của sinh viên." : "Tiếp tục theo dõi các kỳ đánh giá tiếp theo."}</p>}
         {feedback && <p role={feedback.error ? "alert" : "status"} className={`mt-4 rounded-lg p-3 text-xs leading-relaxed ${feedback.error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{feedback.text}</p>}
       </section>
@@ -286,11 +289,11 @@ export default function StudentWarningWorkspace({ student, warning, intervention
     <details className="group rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-800"><span>Lịch sử đánh giá theo học kỳ</span><span className="flex items-center gap-2 text-xs font-normal text-slate-500">{history.length} học kỳ<ChevronDown size={16} className="group-open:rotate-180" /></span></summary>
       <p className="mt-3 text-xs text-slate-500">Mỗi học kỳ hiển thị kết quả chính thức gần nhất. Các lần tính lại cùng kỳ không được tính thành cảnh báo mới.</p>
-      <ul className="mt-3 divide-y divide-slate-100">{history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span className="font-medium text-slate-800">{item.termCode} · {item.academicYear}{item.id === warning?.warningInfo?.id && <span className="ml-2 text-xs text-slate-500">Hiện tại</span>}</span><span className="flex flex-wrap gap-x-4 gap-y-1"><span className="text-slate-500">GPA kỳ: <strong className="font-mono text-slate-800">{item.termGpa4 == null ? "—" : Number(item.termGpa4).toFixed(2)}</strong></span><span className={item.businessStatus === "HIGH_RISK" || item.businessStatus === "VERIFY_REQUIRED" ? "text-red-700" : item.businessStatus === "MONITORING" ? "text-amber-700" : "text-slate-600"}>{WARNING_STATE_LABELS[item.businessStatus]} · {item.reasonCount} nguyên nhân</span></span></li>)}</ul>
+      <ul className="mt-3 divide-y divide-slate-100">{history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span className="font-medium text-slate-800">{shortTerm(item.termCode, item.academicYear)}{item.id === warning?.warningInfo?.id && <span className="ml-2 text-xs text-slate-500">Hiện tại</span>}</span><span className="flex flex-wrap gap-x-4 gap-y-1"><span className="text-slate-500">GPA kỳ: <strong className="font-mono text-slate-800">{item.termGpa4 == null ? "—" : decimal(Number(item.termGpa4))}</strong></span><span className={item.businessStatus === "HIGH_RISK" || item.businessStatus === "VERIFY_REQUIRED" ? "text-red-700" : item.businessStatus === "MONITORING" ? "text-amber-700" : "text-slate-600"}>{WARNING_STATE_LABELS[item.businessStatus]} · {item.reasonCount} nguyên nhân</span></span></li>)}</ul>
       {!history.length && <p className="mt-3 text-xs text-slate-500">Chưa có kết quả đánh giá chính thức.</p>}
     </details>
     <details className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><summary className="cursor-pointer text-xs font-semibold text-slate-600">Quyết định học vụ & lịch sử cập nhật chi tiết</summary>
-      {decisions.filter(item => item.isAcademicWarning).map(item => <p key={item.id} className="mt-3 text-xs leading-relaxed text-slate-700">{item.decisionName} · Số {item.decisionNumber || "—"}{(item.signDate || item.createdAt) && ` · ${formatHistoryDate((item.signDate || item.createdAt)!)}`}</p>)}
+      {decisions.filter(item => item.isAcademicWarning).map(item => <p key={item.id} className="mt-3 text-xs leading-relaxed text-slate-700">{item.title || item.decisionName} · Số {item.decisionNumber || "—"}{(item.signDate || item.createdAt) && ` · ${formatHistoryDate((item.signDate || item.createdAt)!)}`}</p>)}
       {allHistory.length ? historyGroups.map(group => <div key={group.caseId} className={group.label ? "mt-4 border-t border-slate-100 pt-3" : undefined}>
         {group.label && <h4 className="text-xs font-semibold text-slate-800">{group.label}</h4>}
         {group.events.length ? <SupportEvents events={group.events} /> : <p className="mt-2 text-xs text-slate-500">Chưa có lịch sử cập nhật.</p>}

@@ -30,7 +30,7 @@ const done: NonNullable<WarningRecalculation> = { termId: "term", termLabel: "HK
 
 test("saving says which warnings were recalculated", () => {
   assert.deepEqual(savedNotice(5, done), {
-    message: "Đã lưu phiên bản 5 và tính lại cảnh báo HK02 (2025-2026) cho 7 nhóm. Các học kỳ trước giữ kết quả đã lưu.",
+    message: "Đã lưu phiên bản 5 và tính lại cảnh báo HK02 (2025-2026) cho 7 nhóm. Kết quả các học kỳ trước không đổi.",
     problem: false, retryTermId: null,
   });
   // A retry finds the groups that already succeeded and skips them.

@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Download, FileCheck2, Search } from "lucide-react";
+import { AlertTriangle, FileCheck2, Search } from "lucide-react";
 import { TableSkeletonRows } from "@/components/ui/LoadingState";
 import TextLabel from "@/components/ui/TextLabel";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import DownloadButton from "@/components/ui/DownloadButton";
 import { termTitle, type TermOption } from "@/lib/term-choice";
-import { registrationText, thesisStatusText, thesisUrl, THESIS_PAGE_SIZE, type ThesisRegistration, type ThesisStatus } from "@/lib/thesis-view";
+import { registrationText, thesisStatusText, thesisUrl, THESIS_PAGE_SIZE, type ThesisRegistration, type ThesisStatus, type ThesisView } from "@/lib/thesis-view";
 import { useAuthStore } from "@/stores/authStore";
 
 type ThesisClass = { classId: string | null; className: string | null; count: number };
@@ -26,13 +27,12 @@ const selectClass = "h-10 min-w-0 flex-1 sm:flex-none rounded-xl border border-s
 const exportClass = "inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 cursor-pointer";
 const pageClass = "rounded-lg border border-slate-200 px-2 py-1 disabled:opacity-40 cursor-pointer";
 
-/** Mounted per term, so filters, classes and figures never carry over to another term. */
-export default function ThesisList({ term }: { term: TermOption | null }) {
+type Props = { term: TermOption | null; view: ThesisView; onViewChange: (view: ThesisView) => void; onLatestTerm?: (termId: string | null) => void };
+
+/** Mounted per term, so classes and figures never carry over to another term. The filters are the page's. */
+export default function ThesisList({ term, view, onViewChange, onLatestTerm }: Props) {
   const { can } = useAuthStore();
-  const [status, setStatus] = useState("all");
-  const [classId, setClassId] = useState("all");
-  const [keyword, setKeyword] = useState("");
-  const [page, setPage] = useState(1);
+  const { status, classId, keyword, page } = view;
   const [retry, setRetry] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; data: ThesisResult | null; error: string } | null>(null);
   // The class list is the same for every filter of the term, so it stays while the rows reload.
@@ -62,10 +62,17 @@ export default function ThesisList({ term }: { term: TermOption | null }) {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [url, requestKey, keyword]);
 
-  const filterBy = (apply: (value: string) => void) => (value: string) => { apply(value); setPage(1); };
-  const changeStatus = filterBy(setStatus);
-  const changeClass = filterBy(setClassId);
-  const changeKeyword = filterBy(setKeyword);
+  // Without a chosen term the server picks one; the page names it in the selector.
+  const failed = Boolean(current?.error);
+  useEffect(() => {
+    if (!term && (data || failed)) onLatestTerm?.(data?.termId ?? null);
+  }, [term, data, failed, onLatestTerm]);
+
+  const filterBy = (name: "status" | "classId" | "keyword") => (value: string) => onViewChange({ status, classId, keyword, [name]: value, page: 1 });
+  const changeStatus = filterBy("status");
+  const changeClass = filterBy("classId");
+  const changeKeyword = filterBy("keyword");
+  const showPage = (next: number) => onViewChange({ status, classId, keyword, page: next });
 
   if (current?.error) {
     return (
@@ -100,13 +107,13 @@ export default function ThesisList({ term }: { term: TermOption | null }) {
             {data ? `${data.counts.eligible} đủ điều kiện, ${data.counts.unregistered} chưa đăng ký đồ án, ${data.counts.notEligible} chưa đủ` : "Đang tải danh sách…"}
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {data?.termLabel ? `${data.termLabel} • ` : ""}Sinh viên năm thứ 4 • Điều kiện: GPA tích lũy từ 2,00 (Điều 12.3a Quy chế 600)
+            {data?.termLabel ? `${data.termLabel} • ` : ""}Sinh viên năm thứ 4 theo tín chỉ tích lũy (từ 105 tín chỉ) • Điều kiện: GPA tích lũy từ 2,00 (Điều 12.3a Quy chế 600)
           </p>
         </div>
         {exportable && (
           <div className="flex items-center gap-1.5">
-            <a href={thesisUrl(data.termId, filters, undefined, "xlsx")} className={exportClass}><Download size={13} />Xuất Excel</a>
-            <a href={thesisUrl(data.termId, filters, undefined, "pdf")} className={exportClass}><Download size={13} />Xuất PDF</a>
+            <DownloadButton path={thesisUrl(data.termId, filters, undefined, "xlsx")} fileName="xet_lam_do_an.xlsx" className={exportClass}>Xuất Excel</DownloadButton>
+            <DownloadButton path={thesisUrl(data.termId, filters, undefined, "pdf")} fileName="xet_lam_do_an.pdf" className={exportClass}>Xuất PDF</DownloadButton>
           </div>
         )}
       </div>
@@ -141,7 +148,7 @@ export default function ThesisList({ term }: { term: TermOption | null }) {
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full whitespace-nowrap text-left text-xs">
+          <table className="table-cards w-full whitespace-nowrap text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th scope="col" className="px-4 py-3.5 text-left table-cell-left">Họ tên & MSSV</th>
@@ -154,7 +161,7 @@ export default function ThesisList({ term }: { term: TermOption | null }) {
               {!data ? <TableSkeletonRows columns={6} /> : data.items.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center font-semibold text-slate-700">
-                    {data.classes.length === 0 ? "Không có sinh viên năm thứ 4 trong học kỳ này." : "Không có sinh viên nào phù hợp bộ lọc."}
+                    {data.classes.length === 0 ? "Không có sinh viên năm thứ 4 theo tín chỉ tích lũy trong học kỳ này." : "Không có sinh viên nào phù hợp bộ lọc."}
                   </td>
                 </tr>
               ) : data.items.map(item => (
@@ -163,15 +170,15 @@ export default function ThesisList({ term }: { term: TermOption | null }) {
                     <Link href={`/students/${item.studentId}`} className="text-sm font-bold text-slate-900 hover:text-lime-700">{item.studentName}</Link>
                     <p className="font-mono text-xs text-slate-500 mt-0.5">MSSV: {item.studentCode}</p>
                   </td>
-                  <td className="px-3 py-3.5 text-center table-cell-center font-mono font-semibold text-slate-700">{item.className || "—"}</td>
-                  <td className="px-3 py-3.5 text-center table-cell-center font-mono text-sm font-bold text-slate-900">{item.cumulativeCredits.toLocaleString("vi-VN")}</td>
-                  <td className="px-3 py-3.5 text-center table-cell-center font-mono text-sm font-bold text-slate-900">
+                  <td className="px-3 py-3.5 text-center table-cell-center font-mono font-semibold text-slate-700" data-label="Lớp">{item.className || "—"}</td>
+                  <td className="px-3 py-3.5 text-center table-cell-center font-mono text-sm font-bold text-slate-900" data-label="TC tích lũy">{item.cumulativeCredits.toLocaleString("vi-VN")}</td>
+                  <td className="px-3 py-3.5 text-center table-cell-center font-mono text-sm font-bold text-slate-900" data-label="GPA tích lũy">
                     {item.cumulativeGpa4 === null ? "—" : item.cumulativeGpa4.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className={`px-3 py-3.5 text-center table-cell-center font-semibold ${item.status === "ELIGIBLE" && (item.registration.state === "NONE" || item.registration.state === "FAILED") ? "text-amber-700" : "text-slate-700"}`}>
+                  <td className={`px-3 py-3.5 text-center table-cell-center font-semibold ${item.status === "ELIGIBLE" && (item.registration.state === "NONE" || item.registration.state === "FAILED") ? "text-amber-700" : "text-slate-700"}`} data-label="Đồ án">
                     {registrationText(item.registration)}
                   </td>
-                  <td className="px-3 py-3.5 text-center table-cell-center">
+                  <td className="px-3 py-3.5 text-center table-cell-center" data-label="Điều kiện">
                     <TextLabel className={`inline-flex text-xs font-bold ${item.status === "ELIGIBLE" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
                       {thesisStatusText(item.status)}
                     </TextLabel>
@@ -185,9 +192,9 @@ export default function ThesisList({ term }: { term: TermOption | null }) {
         {data && data.total > 0 && (
           <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-slate-600">
             <span>{data.total} sinh viên</span>
-            <button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)} className={pageClass}>Trang trước</button>
+            <button type="button" disabled={page <= 1} onClick={() => showPage(page - 1)} className={pageClass}>Trang trước</button>
             <span>{page} / {pages}</span>
-            <button type="button" disabled={page >= pages} onClick={() => setPage(value => value + 1)} className={pageClass}>Trang sau</button>
+            <button type="button" disabled={page >= pages} onClick={() => showPage(page + 1)} className={pageClass}>Trang sau</button>
           </div>
         )}
       </div>

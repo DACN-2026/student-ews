@@ -32,9 +32,13 @@ test("E02: the graduation card counts only the final cohort", () => {
   const mixed = graduationForecastCounts([...rows, { finalStatus: "PENDING_GRADE", cohort: "a" }], onlyA);
   assert.deepEqual([mixed?.onTime, mixed?.eligible, mixed?.pendingGrade], [2, 1, 1]);
   assert.equal(graduationForecastReason(null), "Chưa có đợt");
-  assert.equal(graduationForecastReason(graduationForecastCounts(rows, () => false)), "Chưa có khóa năm cuối ở kỳ này");
+  assert.equal(graduationForecastReason(graduationForecastCounts(rows, () => false)), "Các đợt xét hiện có chưa có khóa năm cuối");
   assert.equal(graduationForecastReason(graduationForecastCounts(rows, onlyA)), null);
   assert.equal(graduationForecastReason(null, "Xét theo kỳ chính HK02 2024-2025"), "Xét theo kỳ chính HK02 2024-2025");
+  // A card without a run names the term it looked at.
+  assert.equal(graduationForecastReason(null, undefined, "HK02 2025-2026"), "Chưa có đợt xét ở HK02 2025-2026");
+  assert.equal(graduationForecastReason(null, "Xét theo kỳ chính HK02 2024-2025", "HK03 2024-2025"), "Xét theo kỳ chính HK02 2024-2025");
+  assert.equal(graduationForecastReason(graduationForecastCounts(rows, () => false), undefined, "HK02 2025-2026"), "Chưa có khóa năm cuối ở HK02 2025-2026");
 });
 
 test("selecting a summer term never asks the warning report for that term", async context => {

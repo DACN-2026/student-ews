@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { creditsText, electiveGroupName, electiveShortfall, missingCourseRows, openConditions } from "../lib/graduation-detail-view";
+import { creditsText, electiveGroupName, electiveGroupStatus, electiveShortfall, missingCourseRows, openConditions } from "../lib/graduation-detail-view";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = (courseCode: string, semesterNo: number | null, state: string) =>
@@ -38,6 +38,12 @@ test("an elective group is called by the curriculum's name when it has one", () 
   assert.equal(electiveGroupName(group, undefined, "KHAC"), "Nhóm tự chọn B2");
 });
 
+test("two groups of one curriculum block are told apart", () => {
+  const groups = [{ code: "B2:6" }, { code: "B2:25" }, { code: "B3:4" }];
+  assert.deepEqual(groups.map(group => electiveGroupName(group, undefined, "CQ24CT", groups)),
+    ["Kiến thức chuyên ngành · nhóm tối thiểu 6 TC", "Kiến thức chuyên ngành · nhóm tối thiểu 25 TC", "Kiến thức bổ trợ"]);
+});
+
 const short = (code: string, remainingCredits: number | null, pendingCredits = 0) => ({ code, remainingCredits, pendingCredits });
 const shortfall = (remainingCredits: number | null, pendingCredits: number, groups: ReturnType<typeof short>[]) => {
   const result = electiveShortfall({ remainingCredits, pendingCredits }, groups);
@@ -67,7 +73,8 @@ test("a result awaited in a finished group does not hide a missing one", () => {
 
 test("the elective section is dropped only when nothing is open", () => {
   assert.equal(shortfall(0, 3, [short("B2:25", 0, 3)]).heading, null);
-  assert.equal(shortfall(null, 0, []).heading, null);
+  // A programme without a stated elective minimum is unknown, not complete.
+  assert.equal(shortfall(null, 0, []).heading, "Chưa xác định được số tín chỉ tự chọn còn thiếu");
   assert.equal(shortfall(null, 0, [short("A6:6", 3)]).heading, "Còn thiếu 3 tín chỉ tự chọn");
   assert.equal(shortfall(0, 0, [short("A6:6", 3)]).heading, "Còn thiếu 3 tín chỉ tự chọn");
 });
@@ -89,4 +96,18 @@ test("the detail is short and leads to the progress screen", () => {
   assert.doesNotMatch(page, /<ForecastDetail/);
   assert.match(page, /can\("progress\.read"\) \? progressHref\(/);
   assert.match(read("components/graduation/ForecastDetail.tsx"), /<GraduationTranscript grades=\{grades\}/);
+});
+
+test("an elective group waiting for results is not called short of credits", () => {
+  const group = (remainingCredits: number | null, pendingCredits: number, status = "FAIL", requiredCredits: number | null = 12) =>
+    electiveGroupStatus({ status, requiredCredits, remainingCredits, pendingCredits });
+  assert.deepEqual(group(null, 0, "UNKNOWN", null), { label: "Chưa xác định", tone: "unknown" });
+  assert.deepEqual(group(0, 0, "PASS"), { label: "Đủ tín chỉ", tone: "pass" });
+  assert.deepEqual(group(6, 0), { label: "Thiếu 6 tín chỉ", tone: "missing" });
+  assert.deepEqual(group(6, 6), { label: "Đang chờ kết quả 6 tín chỉ", tone: "waiting" });
+  assert.deepEqual(group(3, 9), { label: "Đang chờ kết quả 3 tín chỉ", tone: "waiting" });
+  assert.deepEqual(group(6, 3), { label: "Thiếu 3 tín chỉ, đang chờ kết quả 3 tín chỉ", tone: "missing" });
+  const detail = readFileSync("components/graduation/ForecastDetail.tsx", "utf8");
+  assert.match(detail, /electiveGroupStatus\(group\)/);
+  assert.doesNotMatch(detail, /`Thiếu \$\{group\.remainingCredits\} tín chỉ`/);
 });

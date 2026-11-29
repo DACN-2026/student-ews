@@ -5,6 +5,10 @@ export type ThesisFilters = { classId: string; status: string; keyword: string }
 
 export const THESIS_PAGE_SIZE = 20;
 
+/** What the reader has chosen on the list; the page keeps it while another tab is open. */
+export type ThesisView = ThesisFilters & { page: number };
+export const THESIS_VIEW: ThesisView = { status: "all", classId: "all", keyword: "", page: 1 };
+
 export function thesisUrl(termId: string | null, filters: ThesisFilters, page?: number, format?: "xlsx" | "pdf") {
   const params = new URLSearchParams();
   const entries = { assessmentAcademicTermId: termId ?? "", classId: filters.classId, status: filters.status, keyword: filters.keyword.trim() };

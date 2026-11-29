@@ -22,7 +22,7 @@ export async function previewCurrentTermMonitoring(studentId: string) {
   const term = terms[0];
   const year = await prisma.academicYear.findUnique({ where: { id: term.academicYearId } });
   const offerings = await prisma.studentCourseOffering.findMany({ where: { studentId: student.id, sProgramCode: student.sStudyProgramId, academicTermId: term.id } });
-  const period = { id: term.id, label: `${term.sTermCode} (${year?.sYearCode || ""})` };
+  const period = { id: term.id, label: `${term.sTermCode} ${year?.sYearCode || ""}`.trim() };
   const [{ policy, definition }, studentClass, program, summaries, cumulatives, grades] = await Promise.all([
     findEarlyWarningPolicy(),
     prisma.class.findFirst({ where: { classId: student.sClassStudentId || "", deletedAt: null } }),

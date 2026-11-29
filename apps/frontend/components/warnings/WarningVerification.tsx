@@ -1,5 +1,7 @@
 "use client";
 
+import { formatHistoryDate } from "@/lib/warning-history";
+import { shortTerm } from "@/lib/term-choice";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -51,19 +53,14 @@ export function WarningVerificationProvider({ caseId, resultId, children }: { ca
   return <VerificationContext.Provider value={{ data, error, retry }}>{children}</VerificationContext.Provider>;
 }
 
-function period(year: string, term: string) {
-  const termNo = Number(term.match(/\d+/)?.[0]);
-  return `${termNo === 1 || termNo === 2 ? `HK${termNo}` : term} · ${year}`;
-}
-function date(value: string) {
-  return new Date(value).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-function numeric(value: number | null | undefined) { return value == null || !Number.isFinite(value) ? "—" : String(value); }
+const period = (year: string, term: string) => shortTerm(term, year);
+const date = (value: string) => formatHistoryDate(value);
+function numeric(value: number | null | undefined) { return value == null || !Number.isFinite(value) ? "—" : String(value).replace(".", ","); }
 function CheckStatus({ check }: { check?: EvidenceCheck }) {
   if (!check) return null;
   return <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium ${check.status === "MATCHED" ? "text-emerald-700" : check.status === "CHANGED" ? "text-red-700" : "text-slate-500"}`}>
     {check.status === "MATCHED" ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-    {check.status === "MATCHED" ? "Khớp dữ liệu kỳ xét" : check.status === "CHANGED" ? "Khác kết quả đã lưu" : "Chưa hoàn tất kiểm tra"}
+    {check.status === "MATCHED" ? "Đúng với số liệu kỳ xét" : check.status === "CHANGED" ? "Số liệu đã thay đổi sau khi đánh giá" : "Chưa kiểm tra xong"}
   </span>;
 }
 
@@ -78,7 +75,7 @@ export function WarningVerificationOverview() {
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-slate-900">Cảnh báo tại {period(data.context.academicYear, data.context.termCode)}</h3><span className="text-slate-500">CTĐT: {data.context.programCode || "Chưa xác định"}</span></div>
     <p className="text-xs text-slate-500">Ghi nhận {date(data.context.capturedAt)} · Đối chiếu {date(data.context.checkedAt)}</p>
     {(changed.length > 0 || matched.length === 0 || unavailable.length > 0 || data.unavailableSources.length > 0) && <div className="border-t border-slate-200 pt-2.5 space-y-1.5">
-      {changed.length > 0 ? <p className="font-semibold text-red-700">Có {changed.length} chỉ số khác giữa kết quả cảnh báo đã lưu và dữ liệu hiện tại của kỳ xét. Cần kiểm tra thay đổi trước khi kết luận.</p> : matched.length === 0 ? <p className="font-medium text-slate-600">Chưa hoàn tất kiểm tra số liệu của lần cảnh báo này. Hãy thử đối chiếu lại.</p> : null}
+      {changed.length > 0 ? <p className="font-semibold text-red-700">Có {changed.length} chỉ số đã thay đổi sau khi đánh giá. Hãy kiểm tra và đánh giá lại cảnh báo trước khi kết luận.</p> : matched.length === 0 ? <p className="font-medium text-slate-600">Chưa hoàn tất kiểm tra số liệu của lần cảnh báo này. Hãy thử đối chiếu lại.</p> : null}
       {(unavailable.length > 0 || data.unavailableSources.length > 0) && <p className="text-amber-800">Chưa đối chiếu đủ: {[...new Set([...unavailable.map((check) => check.label), ...data.unavailableSources])].join(", ")}.</p>}
     </div>}
   </section>;
@@ -184,7 +181,7 @@ export function WarningCreditOverview({ debtReasons, progressReasons, onOpenGrad
     </div>
     {missingRequiredCount > 0 && <p className="rounded-lg border border-red-100 bg-red-50/30 p-2.5 text-xs font-medium text-red-700">Còn {missingRequiredCount} môn bắt buộc đến hạn chưa hoàn thành ({numeric(missingRequiredCredits)} TC). Tín chỉ tự chọn dư không thay thế các môn này.</p>}
     {debtReason && progressReason && <p className="text-xs leading-relaxed text-slate-500">Hai chỉ số được đối chiếu chung danh sách học phần. Nợ phản ánh nghĩa vụ học phần chưa được giải quyết; tiến độ so sánh với lộ trình đến mốc đánh giá. Không cộng hai số này thành tổng nợ.</p>}
-    {changed.map((check) => <p key={check.key} role="alert" className="rounded-lg bg-amber-50 p-2.5 text-amber-900">{check.label}: kết quả cảnh báo đã lưu {numeric(check.recorded)}, dữ liệu hiện tại của cùng kỳ xét {numeric(check.current)}. Cần kiểm tra thay đổi trước khi kết luận.</p>)}
+    {changed.map((check) => <p key={check.key} role="alert" className="rounded-lg bg-amber-50 p-2.5 text-amber-900">{check.label}: lúc đánh giá {numeric(check.recorded)}, số liệu hiện tại của cùng kỳ {numeric(check.current)}. Hãy đánh giá lại cảnh báo trước khi kết luận.</p>)}
     <details className="border-t border-slate-100 pt-2.5"><summary className="cursor-pointer font-medium text-xs text-slate-500">Căn cứ và ngưỡng đánh giá ({reasons.length} tiêu chí)</summary><ul className="mt-2 space-y-3 text-xs text-slate-600">{reasons.map((reason) => <li key={reason.reasonCode}><p className="font-semibold text-slate-700">{reason.ruleTitle}</p><p className="mt-1 leading-relaxed">{reason.ruleSummary}</p><p className="mt-1">Căn cứ: {reason.basis}</p></li>)}</ul></details>
   </section>;
 }
@@ -203,8 +200,8 @@ export function WarningReasonEvidence({ ruleCode }: { ruleCode: string }) {
   return <details className="group rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs">
     <summary className="flex flex-wrap cursor-pointer list-none items-center gap-2 font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"><ChevronDown size={14} className="shrink-0 transition-transform group-open:rotate-180" /><span>{kind === "debt" ? "Xem học phần và cách tính nợ" : kind === "progress" ? "Kiểm chứng tiến độ và học phần còn thiếu" : `Xem bảng điểm ${period(data.context.academicYear, data.context.termCode)}`}</span><span className="ml-auto"><CheckStatus check={check} /></span></summary>
     <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
-      {check?.status === "CHANGED" && <p role="alert" className="rounded-lg bg-amber-50 p-2.5 text-amber-900">Kết quả cảnh báo đã lưu: {numeric(check.recorded)}. Dữ liệu hiện tại của cùng kỳ xét: {numeric(check.current)}. {check.recorded === check.current && "Tổng số không đổi nhưng học phần hoặc cách phân bổ đã thay đổi. "}Kiểm tra thay đổi rồi đánh giá lại cảnh báo. Chi tiết bên dưới chưa thay thế kết quả đã lưu.</p>}
-      <p className="text-xs text-slate-500">{kind === "debt" ? "Cách tính nợ được lưu cùng lần đánh giá cảnh báo. Tên học phần được đối chiếu theo CTĐT." : "Chi tiết học phần được kiểm tra theo đúng học kỳ của lần cảnh báo này."}</p>
+      {check?.status === "CHANGED" && <p role="alert" className="rounded-lg bg-amber-50 p-2.5 text-amber-900">Lúc đánh giá: {numeric(check.recorded)}. Số liệu hiện tại của cùng kỳ: {numeric(check.current)}. {check.recorded === check.current && "Tổng số không đổi nhưng học phần hoặc cách phân bổ đã thay đổi. "}Cảnh báo vẫn theo lần đánh giá cũ cho đến khi được đánh giá lại.</p>}
+      <p className="text-xs text-slate-500">{kind === "debt" ? "Cách tính nợ theo đúng lần đánh giá cảnh báo. Tên học phần được đối chiếu theo CTĐT." : "Chi tiết học phần được kiểm tra theo đúng học kỳ của lần cảnh báo này."}</p>
       {kind === "debt" ? <DebtEvidence data={data} /> : kind === "progress" ? <ProgressEvidence data={data} /> : <GradeEvidence data={data} cumulative={kind === "cumulativeGpa"} ratio={kind === "failedRatio"} />}
     </div>
   </details>;

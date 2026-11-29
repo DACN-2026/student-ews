@@ -78,3 +78,30 @@ for (const isActive of [false, true]) {
   if (!isActive) { assert.deepEqual(calls[0].where, { userId: USER, revokedAt: null }); assert.ok(calls[0].data.revokedAt instanceof Date); }
  });
 }
+
+for (const own of [false, true]) {
+ test(own ? 'changing your own password keeps only the session you are using' : 'changing a password ends every session of that account', async (context) => {
+  const calls: Array<{ where: unknown }> = [];
+  stub(context, prisma, '$transaction', async (run: (tx: unknown) => unknown) => run({
+   user: { update: async () => ({ id: USER, username: 'TEST', fullName: 'TEST', email: null, isActive: true }) },
+   userRole: { findMany: async () => [] },
+   role: { findMany: async () => [] },
+   refreshToken: { updateMany: async (query: { where: unknown }) => { calls.push(query); return { count: 1 }; } },
+  }));
+  const session = '33333333-3333-4333-8333-333333333333';
+  const other = '44444444-4444-4444-8444-444444444444';
+  await RbacService.updateUser(USER, { password: 'TEST-new-password' }, { userId: own ? USER : other, sessionId: session });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].where, { userId: USER, revokedAt: null, ...(own ? { id: { not: session } } : {}) });
+ });
+}
+
+test('the signed-in actor carries the session it came from', async (context) => {
+ const prior = process.env.JWT_SECRET; process.env.JWT_SECRET = 'TEST-only-session-revocation-signing-secret';
+ context.after(() => { if (prior === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = prior; });
+ const session = '55555555-5555-4555-8555-555555555555';
+ stub(context, prisma, '$queryRaw', async () => [{ id: USER, username: 'TEST', full_name: 'TEST', role_code: null, data_scope: null, permission_code: null }]);
+ const signed = await signAccessToken(USER, 'TEST', { userId: USER, username: 'TEST', fullName: 'TEST', grants: [] }, '15m', session);
+ const request = new Request('http://localhost/api/v1/auth/me', { headers: { authorization: 'Bearer ' + signed.token } });
+ assert.equal((await getActorFromHeaders(request))?.sessionId, session);
+});

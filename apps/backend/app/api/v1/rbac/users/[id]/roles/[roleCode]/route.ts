@@ -14,7 +14,7 @@ export async function DELETE(
     if (!access.authorized) return access.response;
     const { id, roleCode } = await params;
     const decodedRoleCode = decodeURIComponent(roleCode);
-    const result = await RbacService.removeUserRole(id, decodedRoleCode);
+    const result = await RbacService.removeUserRole(id, decodedRoleCode, access.actor);
     await recordAudit(request, {
       action: "user.role.remove",
       resourceType: "User",

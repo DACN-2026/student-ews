@@ -1,4 +1,5 @@
 import { academicExplanation } from "./academic-explanation";
+import { decimal } from "./format-number";
 
 export type ProfileWarningReason = {
   id?: string; reasonCode: string; severity: string; title: string | null;
@@ -10,7 +11,7 @@ export type ProfileWarningScan = {
   runMode?: string; isSummer?: boolean;
 };
 export const WARNING_STATE_LABELS: Record<string, string> = {
-  HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Cần xác minh", MONITORING: "Cần theo dõi",
+  HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Cần xác minh", MONITORING: "Cần chú ý",
   INSUFFICIENT_DATA: "Chưa đủ dữ liệu", NORMAL: "Chưa ghi nhận nguy cơ", PARTIAL_NO_RISK: "Chưa ghi nhận nguy cơ",
   NOT_APPLICABLE: "Không thuộc phạm vi đánh giá kỳ này",
 };
@@ -101,10 +102,10 @@ export function warningThresholdLabel(reason: ProfileWarningReason) {
   if (code === "EARLY_NO_REGISTRATION") return "Chưa ghi nhận đăng ký";
   if (code.includes("NO_REGISTRATION_CONSECUTIVE") || code === "ACADEMIC_WARNING_SEQUENCE_REVIEW") return `từ ${value} kỳ liên tiếp`;
   if (code.includes("CREDIT_RATIO")) return `${code.startsWith("EARLY_") ? "từ" : ">"} ${Math.round(value * 100)}%`;
-  if (code.includes("DROP")) return `giảm từ ${value}${code.includes("CONDUCT") ? " điểm" : " GPA"}`;
+  if (code.includes("DROP")) return `giảm từ ${String(value).replace(".", ",")}${code.includes("CONDUCT") ? " điểm" : " GPA"}`;
   if (code.includes("CONDUCT")) return `< ${value} điểm`;
   if (code.includes("REPEATED")) return `từ ${value} lần`;
-  if (code.includes("GPA")) return `< ${value.toFixed(2)}`;
+  if (code.includes("GPA")) return `< ${decimal(value)}`;
   if (code.includes("PROGRESS") || code === "ACCUMULATED_DEBT_CREDIT_RISK") return `từ ${value} tín chỉ`;
   return `> ${value} tín chỉ`;
 }

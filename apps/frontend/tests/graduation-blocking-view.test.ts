@@ -24,7 +24,7 @@ test("a failed or stale blocking list shows no earlier figures", () => {
   const list = read("components/graduation/BlockingCourses.tsx");
   assert.match(list, /const current = loaded\?\.key === requestKey \? loaded : null;/);
   assert.match(list, /controller\.abort\(\)/);
-  for (const message of ["Thử lại", "Chưa có đợt xét tốt nghiệp ở", "Chưa có khóa năm cuối ở kỳ này", "Không còn học phần hay nhóm tự chọn nào bị vướng.",
+  for (const message of ["Thử lại", "Chưa có đợt xét tốt nghiệp ở", "Chưa có khóa năm cuối ở", "Không còn học phần hay nhóm tự chọn nào bị vướng.",
     "Chưa đạt, chưa đăng ký lại", "Đang học lại hoặc chờ điểm"]) assert.ok(list.includes(message), message);
   assert.match(list, /aria-expanded=/);
   assert.match(list, /can\("graduation\.export"\)/);

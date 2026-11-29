@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import ExcelJS from "exceljs";
 import { buildExportFileName, ExportService } from "../lib/services/export";
-import { graduationExportTable } from "../lib/services/graduation-export";
+import { graduationExportName, graduationExportTable } from "../lib/services/graduation-export";
+import { graduationReasonsWithoutConduct } from "../lib/services/graduation-criteria";
 import { ReportsService } from "../lib/services/reports";
 import { vietnamDate } from "../lib/utils/local-date";
 
@@ -46,7 +48,7 @@ test("the graduation file spells out every requirement status", () => {
     ["Chưa thể đánh giá", "Chờ xác nhận", "Chưa đạt"],
     ["Chưa thể đánh giá", "Đã đạt", "Đã đạt"],
   ]);
-  assert.equal(table.rows[0].status, "Chưa đủ điều kiện");
+  assert.equal(table.rows[0].status, "Còn thiếu");
   assert.equal(table.rows[0].reasons, "Chưa có GPA.; Chưa có quy tắc.");
   assert.doesNotMatch(table.subtitle ?? "", /Rule /);
 });
@@ -55,4 +57,40 @@ test("file names carry the date in Vietnam, also in the first seven hours of a d
   assert.equal(vietnamDate(new Date("2026-09-19T18:00:00Z")), "2026-09-20");
   assert.equal(vietnamDate(new Date("2026-09-19T16:59:00Z")), "2026-09-19");
   assert.equal(buildExportFileName("warnings", "xlsx", new Date("2026-09-19T18:00:00Z")), "bao_cao_canh_bao_2026-09-20.xlsx");
+});
+
+test("GPA figures in saved graduation reasons are read with a comma", () => {
+  const read = graduationReasonsWithoutConduct([
+    { code: "CUMULATIVE_GPA", message: "GPA 1.80 thấp hơn ngưỡng 2.00." },
+    { code: "FAILED_COURSE", message: "Học phần CT1.1 chưa đạt (cần trả nợ)." },
+  ]) as Array<{ message: string }>;
+  assert.deepEqual(read.map(reason => reason.message), [
+    "GPA 1,80 thấp hơn ngưỡng 2,00.",
+    "Học phần CT1.1 chưa đạt (cần trả nợ).",
+  ]);
+});
+
+test("the graduation file is named and worded like the screen", () => {
+  const evaluation = { evaluationCode: "GE-1", cohortCode: "K46", programCode: "TEST", ruleVersion: "v1",
+    totalStudents: 3, expectedEligibleStudents: 1, pendingGradeStudents: 1, notEligibleStudents: 1 };
+  const student = (finalStatus: string) => ({ sStudentId: "TEST", sStudentName: "Thử", sClassName: "TEST", totalCredits: 1, cumulativeGpa4: 2,
+    curriculumStatus: "PASSED", physicalEducationStatus: "PASSED", nationalDefenseStatus: "PASSED", finalStatus, reasons: [] });
+  const table = graduationExportTable(evaluation,
+    ["EXPECTED_ELIGIBLE", "PENDING_GRADE", "NOT_ELIGIBLE", "PENDING_REQUIREMENT", "MANUAL_REVIEW"].map(student),
+    { showRank: false, termLabel: "HK01 2026-2027" });
+  assert.equal(table.title, "XÉT TỐT NGHIỆP");
+  assert.equal(table.sheetName, "Xét tốt nghiệp");
+  assert.equal(table.subtitle, "HK01 2026-2027 | K46 | TEST | Phiên bản quy tắc v1 | Mã đợt GE-1");
+  assert.deepEqual(table.rows.map(row => row.status),
+    ["Đủ yêu cầu", "Chỉ chờ điểm", "Còn thiếu", "Chờ bổ sung điều kiện", "Cần kiểm tra điều kiện"]);
+  assert.deepEqual(table.summary?.map(([label]) => label), ["Tổng sinh viên", "Đủ yêu cầu", "Chỉ chờ điểm", "Còn thiếu"]);
+  assert.equal(graduationExportName(evaluation, "HK01 2026-2027"), "xet_tot_nghiep_K46_HK01 2026-2027");
+  assert.equal(graduationExportName({ ...evaluation, cohortCode: null }, null), "xet_tot_nghiep_GE-1");
+});
+
+test("the graduation download route puts the term in the file and its name", () => {
+  const route = readFileSync(new URL("../app/api/v1/graduation-evaluations/[evaluationId]/export/route.ts", import.meta.url), "utf8");
+  assert.match(route, /loadStandingTerms\(evaluation\.assessmentAcademicTermId\)/);
+  assert.match(route, /graduationExportName\(evaluation, termLabel\)/);
+  assert.match(route, /termLabel \}\)/);
 });

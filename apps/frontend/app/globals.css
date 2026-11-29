@@ -129,6 +129,46 @@ td.table-cell-left {
   margin-inline: auto;
 }
 
+/* A hand-written list that opts in becomes one card per row on a phone, each figure beside its column name. */
+@media (max-width: 767px) {
+  table.table-cards,
+  table.table-cards tbody,
+  table.table-cards tr,
+  table.table-cards td { display: block; }
+  table.table-cards thead { display: none; }
+  table.table-cards tbody tr { padding: 0.75rem 1rem; }
+  table.table-cards tbody td { padding: 0.25rem 0; text-align: left; white-space: normal; }
+  table.table-cards tbody td[data-label] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    text-align: right;
+  }
+  table.table-cards tbody td[data-label]::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    text-align: left;
+    color: #64748b;
+    font-family: "Be Vietnam Pro", sans-serif;
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  table.table-cards tbody td[data-label] > * { grid-column: 2; justify-self: end; min-width: 0; margin-inline: auto 0; }
+  /* Sentences read better across the card, under their name. */
+  table.table-cards tbody td[data-wide] { display: block; text-align: left; }
+  table.table-cards tbody td[data-wide]::before { display: block; }
+  table.table-cards tbody td[data-wide] > * { min-width: 0; margin-inline: 0; }
+  /* The heading cell reads from the left even where the wide screen centres it. */
+  table.table-cards tbody td:not([data-label]) > div { margin-inline: 0; justify-content: flex-start; }
+  /* Many short figures sit side by side, each after its column name. */
+  table.table-cards.table-compact tbody tr { display: flex; flex-wrap: wrap; column-gap: 1rem; }
+  table.table-cards.table-compact tbody td { padding: 0.125rem 0; }
+  table.table-cards.table-compact tbody td:not([data-label]) { flex-basis: 100%; }
+  table.table-cards.table-compact tbody td[data-label] { display: flex; align-items: baseline; gap: 0.25rem; }
+  table.table-cards.table-compact tbody td[data-label] > * { margin-inline: 0; }
+}
+
 /* Unsaved thresholds: what cannot be used until they are saved or discarded. */
 [data-unsaved-locked] {
   opacity: 0.4;

@@ -10,16 +10,19 @@ import {
   ResponsiveContainer, Line, PieChart, Pie, Cell, ComposedChart, Scatter,
 } from "recharts";
 import FilterBar from "@/components/ui/FilterBar";
+import ContactToday from "@/components/dashboard/ContactToday";
 import TermSelect from "@/components/TermSelect";
-import { formatTermParam, termTitle, withTerm } from "@/lib/term-choice";
+import { formatTermParam, latestOptionLabel, shortTerm, termTitle, withTerm } from "@/lib/term-choice";
 import { useTermChoice } from "@/lib/use-term-choice";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { dashboardHeading } from "@/lib/user-role";
 import { readApiJson } from "@/lib/api-data";
 import { lockedClassName } from "@/lib/class-filter-options";
-import { forecastCardView, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
+import { classLabel } from "@/lib/academic-labels";
+import { dashboardLatestTerm, forecastCardView, progressCardTerm, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
 import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/dashboard-charts";
 import { useAuthStore } from "@/stores/authStore";
+import { decimal } from "@/lib/format-number";
 
 interface FilterState {
   programCode?: string;
@@ -104,6 +107,8 @@ function DashboardContent() {
   const [programs, setPrograms] = useState<ApiData[]>([]);
   const [classes, setClasses] = useState<ApiData[]>([]);
   const [summaryData, setSummaryData] = useState<ApiData>(null);
+  // The term choice the figures on screen were loaded for.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [summaryReload, setSummaryReload] = useState(0);
@@ -134,6 +139,7 @@ function DashboardContent() {
         const response = await apiFetch(`/api/v1/dashboard/summary?${params.toString()}`, { signal: controller.signal });
         const data = await readApiJson<ApiData>(response);
         setSummaryData(data);
+        setLoadedFor(selectedTerm ? formatTermParam(selectedTerm) : "");
         const options = data.filterOptions || {};
         setPrograms((options.programs || []).map((item: FilterOption) => ({
           id: item.value,
@@ -148,6 +154,7 @@ function DashboardContent() {
       } catch (err) {
         if (!(err instanceof Error && err.name === "AbortError")) {
           // Figures of another filter must not stay on screen as if they answered this one.
+          setLoadedFor(null);
           setSummaryData(null);
           setSummaryError(err instanceof Error ? err.message : "Không thể tải dữ liệu tổng quan");
         }
@@ -163,13 +170,15 @@ function DashboardContent() {
   const totalStudents = summaryData?.totalStudents ?? 0;
   const warningCard = warningCardView(summaryData);
   const forecastCard = forecastCardView(summaryData);
+  const latestTerm = dashboardLatestTerm(summaryData, loadedFor, term.value);
+  const progressTerm = progressCardTerm(term.value, latestTerm);
   const gpaMetric = summaryData?.metrics?.averageGpa as DashboardMetric | undefined;
   const completionMetric = summaryData?.metrics?.completionRate as DashboardMetric | undefined;
   const conductMetric = summaryData?.metrics?.averageConductScore as DashboardMetric | undefined;
   const selectedClass = classes.find((item) => item.id === filters.classId);
   const lockedClass = lockedClassName(isClassAdvisor, classes, user?.className);
   const metricPercent = (metric?: DashboardMetric) => metric?.status === "available" && typeof metric.value === "number"
-    ? `${metric.value.toFixed(1)}%`
+    ? `${decimal(metric.value, 1)}%`
     : "—";
   const metricRatio = (metric: DashboardMetric | undefined, unavailableLabel: string, suffix?: string) => metric?.status === "available"
     ? `${metric.numerator ?? 0}/${metric.denominator ?? 0} SV${suffix ? ` · ${suffix}` : ""}`
@@ -217,7 +226,7 @@ function DashboardContent() {
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
             <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
               {summaryData?.currentTerm
-                ? `${summaryData.currentTerm.academicYear} • ${summaryData.currentTerm.termName}`
+                ? shortTerm(summaryData.currentTerm.termCode, summaryData.currentTerm.academicYear)
                 : summaryData ? "TOÀN BỘ DỮ LIỆU HIỆN CÓ" : "CHƯA TẢI ĐƯỢC DỮ LIỆU"}
             </span>
             {scopeBadgeText && (
@@ -243,6 +252,8 @@ function DashboardContent() {
       </div>
 
       {/* 1. Filter Bar */}
+      <ContactToday />
+
       <FilterBar
         onReset={() => {
           setFilters({
@@ -258,7 +269,7 @@ function DashboardContent() {
             <span>Dữ liệu:</span>
             <span className="font-semibold text-slate-800">
               {summaryData?.currentTerm
-                ? `${summaryData.currentTerm.academicYear} · ${summaryData.currentTerm.termName}`
+                ? shortTerm(summaryData.currentTerm.termCode, summaryData.currentTerm.academicYear)
                 : selectedTerm ? termTitle(selectedTerm) : "Tất cả dữ liệu hiện có"}
               {filters.programCode ? ` · ${filters.programCode}` : ""}
               {isClassAdvisor ? ` · ${user?.className || classes[0]?.className || "Lớp phụ trách"}` : (filters.classId ? ` · ${selectedClass?.classId || selectedClass?.className || filters.classId}` : "")}
@@ -267,11 +278,11 @@ function DashboardContent() {
         }
       >
         <TermSelect id="dashboard-term" label="Học kỳ" options={term.options} value={term.value} state={term.state}
-          onChange={term.select} onRetry={term.retry} />
+          onChange={term.select} onRetry={term.retry} latestLabel={latestOptionLabel(latestTerm)} />
 
         {isClassAdvisor && programs.length <= 1 ? (
           <TextLabel className="inline-flex items-center text-xs font-semibold text-slate-700">
-            CTĐT: {programs[0]?.programName || programs[0]?.programCode || "Chính quy"}
+            CTĐT: {programs[0]?.programName || programs[0]?.programCode || "—"}
           </TextLabel>
         ) : (
           <select aria-label="Chương trình đào tạo"
@@ -302,7 +313,7 @@ function DashboardContent() {
             <option value="">Tất cả lớp học</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.classId} - {c.className}
+                {classLabel(c.classId, c.className)}
               </option>
             ))}
           </select>
@@ -332,7 +343,7 @@ function DashboardContent() {
             <div>
               <h2 className="text-sm font-bold text-amber-950">Bạn đang xem dữ liệu học kỳ hè (kỳ phụ)</h2>
               <p className="mt-0.5 text-xs leading-5 text-amber-800">
-                Có <strong>{summerContext.participantStudents}/{summerContext.scopedStudents} sinh viên</strong> trong phạm vi tham gia ({(Number(summerContext.coverage || 0) * 100).toFixed(1)}%).
+                Có <strong>{summerContext.participantStudents}/{summerContext.scopedStudents} sinh viên</strong> trong phạm vi tham gia ({decimal(Number(summerContext.coverage || 0) * 100, 1)}%).
                 Các chỉ số là số liệu mô tả và có thể không đại diện cho cả phạm vi đang xem.
                 {summerContext.anchor && <> Cảnh báo và tốt nghiệp xét theo kỳ chính {summerContext.anchor.label}.</>}
               </p>
@@ -350,10 +361,10 @@ function DashboardContent() {
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
             Tổng quan chỉ số chính
           </h2>
-          <p className="text-xs text-slate-500">Các chỉ số đo lường học vụ và tiến độ đào tạo thời gian thực</p>
+          <p className="text-xs text-slate-500">Các chỉ số học vụ và tiến độ đào tạo trong phạm vi đang chọn</p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-none xl:grid-flow-col xl:auto-cols-fr gap-3">
           {/* Card 1: Sinh viên */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs hover:border-[var(--color-primary)] transition-all">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Sinh viên</span>
@@ -367,7 +378,7 @@ function DashboardContent() {
           <div className="bg-violet-50/20 border border-violet-200/90 rounded-2xl p-4 shadow-xs hover:border-violet-400 transition-all">
             <span className="text-xs font-semibold text-violet-800 uppercase tracking-wider block">Điểm rèn luyện TB</span>
             <div className="text-2xl font-bold text-violet-700 mt-1 font-mono">
-              {conductMetric?.status === "available" && typeof conductMetric.value === "number" ? conductMetric.value.toFixed(1) : "—"}
+              {conductMetric?.status === "available" && typeof conductMetric.value === "number" ? decimal(conductMetric.value, 1) : "—"}
             </div>
             <p className="text-xs text-violet-700/80 mt-1">{conductMetric?.numerator ?? 0}/{totalStudents} SV đã công nhận</p>
           </div>
@@ -378,7 +389,7 @@ function DashboardContent() {
               GPA {filters.gpaScope === "term" ? "học kỳ" : "tích lũy"} {filters.gpaAggregation === "average" ? "TB" : "trung vị"}
             </span>
             <div className="text-2xl font-bold text-blue-600 mt-1" style={{ fontFamily: "JetBrains Mono, monospace" }}>
-              {gpaMetric?.status === "available" && typeof gpaMetric.value === "number" ? gpaMetric.value.toFixed(2) : "—"}
+              {gpaMetric?.status === "available" && typeof gpaMetric.value === "number" ? decimal(gpaMetric.value) : "—"}
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {gpaMetric?.status === "available" ? `${gpaMetric.denominator}/${totalStudents} SV · Hệ 4` : "Chưa có dữ liệu GPA"}
@@ -389,8 +400,8 @@ function DashboardContent() {
           <div
             role="button"
             tabIndex={0}
-            onClick={() => router.push(withTerm("/training-progress", term.value))}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/training-progress", term.value)); }}
+            onClick={() => router.push(withTerm("/training-progress", progressTerm))}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/training-progress", progressTerm)); }}
             className="group cursor-pointer bg-white border border-emerald-200/80 rounded-2xl p-4 shadow-xs bg-emerald-50/20 hover:border-emerald-400 hover:shadow-md transition-all relative"
             title="Nhấn để xem chi tiết Tiến độ CTĐT"
           >
@@ -419,7 +430,7 @@ function DashboardContent() {
           </div>}
 
           {/* Card 6: Graduation forecast */}
-          <div
+          {can("graduation.read") && <div
             role="button"
             tabIndex={0}
             onClick={() => router.push(withTerm("/graduation-forecast", term.value))}
@@ -439,7 +450,7 @@ function DashboardContent() {
             </div>
             <p className="text-xs text-cyan-700/80 mt-1">{forecastCard.caption}</p>
             {anchorButton(forecastCard.anchor)}
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -482,7 +493,7 @@ function DashboardContent() {
                   <Tooltip
                     formatter={(value: unknown, name: unknown) => {
                       const item = gradeDistributionData.find((group: { name: string }) => group.name === name);
-                      return [`${value} SV (${Number(item?.rate || 0).toFixed(1)}%)`, String(name)];
+                      return [`${value} SV (${decimal(Number(item?.rate || 0), 1)}%)`, String(name)];
                     }}
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
@@ -491,14 +502,14 @@ function DashboardContent() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-slate-100 text-xs text-slate-600">
+          <div className="grid grid-cols-1 gap-2 mt-2 pt-3 border-t border-slate-100 text-xs text-slate-600 sm:grid-cols-2">
             {gradeDistributionData.map((item: { name: string; count: number; rate: number }) => (
               <div key={item.name} className="flex items-center gap-2">
                 <span
                   className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                   style={{ backgroundColor: academicBandColor(item.name) }}
                 />
-                <span className="truncate">{item.name}: {item.count} SV ({Number(item.rate || 0).toFixed(1)}%)</span>
+                <span>{item.name}: {item.count} SV ({decimal(Number(item.rate || 0), 1)}%)</span>
               </div>
             ))}
           </div>
@@ -533,9 +544,9 @@ function DashboardContent() {
                     formatter={(val: ApiData, name: ApiData, item: ApiData) => {
                       const point = item?.payload;
                       const suffix = point?.isSummer
-                        ? `Số liệu mô tả, ${point.studentCount} SV (${(Number(point.coverage || 0) * 100).toFixed(1)}%)`
+                        ? `Số liệu mô tả, ${point.studentCount} SV (${decimal(Number(point.coverage || 0) * 100, 1)}%)`
                         : `${point?.studentCount || 0} SV`;
-                      return [`${Number(val).toFixed(2)} · ${suffix}`, String(name)];
+                      return [`${decimal(Number(val))} · ${suffix}`, String(name)];
                     }}
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
@@ -637,7 +648,7 @@ function DashboardContent() {
                 {isClassAdvisor ? "Tình hình Cảnh báo Lớp phụ trách" : "Phân bố Sinh viên Cảnh báo theo Lớp"}
               </h3>
               <p className="text-xs text-slate-500">
-                {isClassAdvisor ? "Số lượng sinh viên diện Đỏ và Vàng trong lớp cần theo dõi hỗ trợ" : "Số lượng sinh viên diện Đỏ và Vàng cần theo dõi"}
+                {isClassAdvisor ? "Số sinh viên nguy cơ cao và cần chú ý trong lớp" : "Số sinh viên nguy cơ cao và cần chú ý theo từng lớp"}
               </p>
             </div>
           </div>
@@ -657,8 +668,8 @@ function DashboardContent() {
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="red" name="Nguy cơ cao (Đỏ)" fill={THEME_COLORS.red} stackId="a" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="yellow" name="Cần lưu ý (Vàng)" fill={THEME_COLORS.yellow} stackId="a" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="red" name="Nguy cơ cao" fill={THEME_COLORS.red} stackId="a" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="yellow" name="Cần chú ý" fill={THEME_COLORS.yellow} stackId="a" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

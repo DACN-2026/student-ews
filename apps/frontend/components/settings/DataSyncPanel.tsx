@@ -58,12 +58,12 @@ function RunChanges({ run }: { run: SyncRun }) {
       <button type="button" onClick={() => { setFailure(null); setAttempt(value => value + 1); }} className="ml-2 min-h-9 font-semibold underline underline-offset-4">Thử lại</button></p>}
     {!current && !error ? <LoadingIndicator label="Đang tải thay đổi…" /> : current && <>
       <div className="overflow-x-auto rounded-lg border border-slate-200">
-        <table className="w-full min-w-[36rem] text-left text-xs">
+        <table className="table-cards w-full md:min-w-[36rem] text-left text-xs">
           <thead className="bg-slate-50 text-slate-600"><tr><th scope="col" className="px-3 py-2 font-semibold">Thao tác</th><th scope="col" className="px-3 py-2 font-semibold">Dòng dữ liệu</th><th scope="col" className="px-3 py-2 font-semibold">Giá trị thay đổi</th></tr></thead>
           <tbody className="divide-y divide-slate-100">{current.data.map(change => <tr key={change.id} className="align-top">
             <td className="whitespace-nowrap px-3 py-2 font-semibold text-slate-800">{SYNC_ACTION_LABELS[change.action]}</td>
-            <td className="break-all px-3 py-2 text-slate-700">{change.naturalKey.split("|").join(" · ")}</td>
-            <td className="px-3 py-2 text-slate-600">{changedFields(change).map(item => <p key={item.field} className="break-all">{item.label}: {item.before.slice(0, 120)} → {item.after.slice(0, 120)}</p>)}</td>
+            <td data-label="Dòng dữ liệu" data-wide className="break-all px-3 py-2 text-slate-700">{change.naturalKey.split("|").join(" · ")}</td>
+            <td data-label="Giá trị thay đổi" data-wide className="px-3 py-2 text-slate-600">{changedFields(change).map(item => <p key={item.field} className="break-all">{item.label}: {item.before.slice(0, 120)} → {item.after.slice(0, 120)}</p>)}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -159,13 +159,13 @@ export default function DataSyncPanel() {
     <section className={`${sectionClass} space-y-3 p-5 sm:p-6`} aria-labelledby="sync-history-title">
       <h2 id="sync-history-title" className="font-semibold text-slate-900">Lịch sử cập nhật</h2>
       {runs === null ? (error ? null : <LoadingIndicator label="Đang tải lịch sử…" />) : !runs.length ? <p className="text-sm text-slate-600">Chưa có lượt cập nhật nào.</p> : <div className="overflow-x-auto rounded-lg border border-slate-200">
-        <table className="w-full min-w-[40rem] text-left text-xs">
+        <table className="table-cards w-full md:min-w-[40rem] text-left text-xs">
           <thead className="bg-slate-50 text-slate-600"><tr>{["Bắt đầu", "Người chạy", "Trạng thái", "Số thay đổi", ""].map((label, index) => <th scope="col" key={index} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">{runs.map(run => <tr key={run.id} className={open?.id === run.id ? "bg-lime-50/40" : undefined}>
             <td className="whitespace-nowrap px-3 py-2 text-slate-800">{formatSyncTime(run.startedAt)}</td>
-            <td className="px-3 py-2 text-slate-700">{run.actorName || "Lệnh trên máy chủ"}</td>
-            <td className="px-3 py-2"><StatusBadge run={run} />{run.error && <p className="mt-1 max-w-sm break-words text-red-700">{run.error}</p>}</td>
-            <td className="px-3 py-2 tabular-nums text-slate-700">{run.summary.changes ?? "—"}</td>
+            <td data-label="Người chạy" className="px-3 py-2 text-slate-700">{run.actorName || "Lệnh trên máy chủ"}</td>
+            <td data-label="Trạng thái" className="px-3 py-2"><StatusBadge run={run} />{run.error && <p className="mt-1 max-w-sm break-words text-red-700">{run.error}</p>}</td>
+            <td data-label="Số thay đổi" className="px-3 py-2 tabular-nums text-slate-700">{run.summary.changes ?? "—"}</td>
             <td className="px-3 py-2 text-right"><button type="button" aria-pressed={open?.id === run.id} onClick={() => setOpenId(run.id)} className="min-h-9 font-semibold text-lime-800 underline-offset-4 hover:underline">Xem thay đổi</button></td>
           </tr>)}</tbody>
         </table>

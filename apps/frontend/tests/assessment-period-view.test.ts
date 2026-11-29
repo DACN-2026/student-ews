@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { graduationListUrl, latestRunTerm, warningPeriodView, warningsExportable } from "../lib/assessment-period-view";
+import { graduationListUrl, graduationShownTerm, latestRunTerm, warningPeriodView, warningsExportable } from "../lib/assessment-period-view";
 import type { TermOption } from "../lib/term-choice";
 
 const anchor = { academicTermId: "b", academicYear: "2025-2026", termCode: "HK02", label: "HK02 2025-2026" };
@@ -27,6 +27,14 @@ test("the graduation list is narrowed to the chosen term", () => {
   const base = "/api/v1/graduation-evaluations?pageSize=100&status=completed&latestPerScope=true";
   assert.equal(graduationListUrl(null), base);
   assert.equal(graduationListUrl(options[1]), `${base}&assessmentAcademicTermId=b`);
+});
+
+test("the graduation page names the run on screen, else the newest run", () => {
+  const run = (assessmentAcademicYear: string, assessmentTermCode: string) => ({ assessmentAcademicYear, assessmentTermCode });
+  const runs = [run("2025-2026", "HK02"), run("2026-2027", "HK01")];
+  assert.equal(graduationShownTerm(runs[0], runs, options), options[1]);
+  assert.equal(graduationShownTerm(null, runs, options), options[0]);
+  assert.equal(graduationShownTerm(null, [], options), null);
 });
 
 test("the latest term with a graduation run is offered", () => {

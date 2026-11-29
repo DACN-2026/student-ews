@@ -23,6 +23,7 @@ import type {
 } from "./types";
 import { responseError } from "./types";
 import { completionCoursePresentation } from "@/lib/student-academic-display";
+import { decimal } from "@/lib/format-number";
 
 interface CompletionStudentDetail extends CompletionStudentResult {
   studentUuid: string;
@@ -739,11 +740,11 @@ export default function CompletionProgressTab() {
                                         : "text-amber-700"
                                   }
                                 >
-                                  {student.cumulativeGpa4 == null ? "Chưa có" : student.cumulativeGpa4.toFixed(2)}
+                                  {student.cumulativeGpa4 == null ? "Chưa có" : decimal(student.cumulativeGpa4)}
                                 </span>
                               </p>
                               <p className="text-xs text-slate-400">
-                                Hệ 10: {student.cumulativeGpa10 == null ? "Chưa có" : student.cumulativeGpa10.toFixed(2)}
+                                Hệ 10: {student.cumulativeGpa10 == null ? "Chưa có" : decimal(student.cumulativeGpa10)}
                               </p>
                             </td>
 
@@ -1076,7 +1077,7 @@ function RequirementTree({ student }: { student: CompletionStudentDetail }) {
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
           <span className="text-xs font-medium text-slate-500">Điểm GPA tích lũy</span>
           <div className="mt-1 font-mono text-xl font-bold text-slate-900">
-            {student.cumulativeGpa4 != null ? student.cumulativeGpa4.toFixed(2) : "—"}{" "}
+            {student.cumulativeGpa4 != null ? decimal(student.cumulativeGpa4) : "—"}{" "}
             <span className="text-xs font-normal text-slate-400">/ 4.0</span>
           </div>
         </div>

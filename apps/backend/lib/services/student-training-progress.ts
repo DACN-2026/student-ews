@@ -1378,12 +1378,12 @@ export class StudentTrainingProgressService {
     result.student.isInClass = studentIsInClass(student);
     result.student.historicalOnly = historicalOnly;
     result.student.historicalReason = historicalReason;
-    result.student.historyCutoff = historicalOnly ? `${currentTermCode} (${currentYearCode})` : undefined;
+    result.student.historyCutoff = historicalOnly ? `${currentTermCode} ${currentYearCode}` : undefined;
     result.student.isSuspended = studentIsInClass(student) && Boolean(studentSuspension(student));
     result.student.suspension = studentIsInClass(student) ? suspensionInfo(student) : null;
     if (historicalOnly) result.warnings.push(historicalReason === "STUDY_SUSPENSION"
-      ? `Đang nghỉ học tạm thời / bảo lưu từ HK${pause!.fromTerm} ${pause!.fromYear}, theo quyết định ${pause!.decisionNumber}. Tiến độ được đóng băng tại ${currentTermCode} ${currentYearCode}; chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực.`
-      : `Sinh viên đã rời lớp từ HK${student.leftClassFromTerm} ${student.leftClassFromYear}. Chỉ đối chiếu lịch sử đến ${currentTermCode} ${currentYearCode}; không tiếp tục theo dõi ở các kỳ sau.`);
+      ? `Đang nghỉ học tạm thời / bảo lưu từ HK0${pause!.fromTerm} ${pause!.fromYear}, theo quyết định ${pause!.decisionNumber}. Tiến độ được đóng băng tại ${currentTermCode} ${currentYearCode}; chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực.`
+      : `Sinh viên đã rời lớp từ HK0${student.leftClassFromTerm} ${student.leftClassFromYear}. Chỉ đối chiếu lịch sử đến ${currentTermCode} ${currentYearCode}; không tiếp tục theo dõi ở các kỳ sau.`);
     if (!grades.length) result.warnings.push("API chưa có bảng điểm trong phạm vi CTĐT của sinh viên; chưa đủ dữ liệu để xác nhận các học phần đã hoàn thành.");
     if (recognition.attempts.length) result.warnings.push(`Đã tính ${recognition.attempts.length} học phần chuyển/miễn theo kết quả đạt. R dùng mốc quyết định tiếp nhận; M không gắn kỳ gốc chỉ xác nhận trong góc nhìn hiện tại. Không tạo lượt đăng ký hoặc tính lại GPA.`);
 

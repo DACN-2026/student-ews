@@ -8,6 +8,7 @@ import { creditsText, electiveGroupName, electiveShortfall, missingCourseRows, o
 import { forecastHeadline } from "@/lib/graduation-headline";
 import { rankText } from "@/lib/graduation-rank-view";
 import type { AdditionalRequirement, Forecast, StudentInfo } from "./ForecastDetail";
+import { decimal } from "@/lib/format-number";
 
 const HEADLINE_TONES = { action: "border-amber-200 bg-amber-50 text-amber-900", ok: "border-emerald-200 bg-emerald-50 text-emerald-900", pending: "border-sky-200 bg-sky-50 text-sky-900" };
 const STATE_TONES: Record<string, string> = { "Chưa đạt": "text-amber-700", "Đang chờ": "text-sky-700", "Đang học hoặc chờ điểm": "text-sky-700" };
@@ -39,7 +40,7 @@ export default function GraduationStudentSummary({ forecast, student, requiremen
 
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Figure label="Tín chỉ tích lũy" value={creditsText(forecast.summary.completedCredits, forecast.summary.requiredCredits)} />
-        <Figure label="GPA tích lũy" value={student.cumulativeGpa4 == null ? "Chưa xác định" : student.cumulativeGpa4.toFixed(2)} />
+        <Figure label="GPA tích lũy" value={student.cumulativeGpa4 == null ? "Chưa xác định" : decimal(student.cumulativeGpa4)} />
         {rank && <Figure label="Hạng dự kiến" value={rank.label} note={rank.note} />}
       </dl>
 
@@ -65,7 +66,7 @@ export default function GraduationStudentSummary({ forecast, student, requiremen
           <h3 className="font-bold text-slate-900">{electives.heading}</h3>
           {electives.groups.length > 0 && (
             <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs text-slate-600">
-              {electives.groups.map(({ group, text }) => <li key={group.code}>{electiveGroupName(group, forecast.electiveReplacementGroups, student.sProgramCode)}: {text}</li>)}
+              {electives.groups.map(({ group, text }) => <li key={group.code}>{electiveGroupName(group, forecast.electiveReplacementGroups, student.sProgramCode, forecast.electiveGroups)}: {text}</li>)}
             </ul>
           )}
         </section>
@@ -75,7 +76,7 @@ export default function GraduationStudentSummary({ forecast, student, requiremen
         <section>
           <h3 className="font-bold text-slate-900">Học phần bắt buộc chưa hoàn thành ({courses.length})</h3>
           <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full whitespace-nowrap text-left text-xs">
+            <table className="table-cards w-full whitespace-nowrap text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-center table-cell-center">Học kỳ CTĐT</th>
@@ -87,10 +88,10 @@ export default function GraduationStudentSummary({ forecast, student, requiremen
               <tbody className="divide-y divide-slate-100">
                 {courses.map(course => (
                   <tr key={course.courseCode}>
-                    <td className="px-3 py-2 text-center font-mono table-cell-center">{course.semesterNo || "—"}</td>
+                    <td data-label="Học kỳ CTĐT" className="px-3 py-2 text-center font-mono table-cell-center">{course.semesterNo || "—"}</td>
                     <td className="px-3 py-2 text-left table-cell-left"><span className="font-semibold text-slate-900">{course.courseName}</span> <span className="font-mono text-slate-500">{course.courseCode}</span></td>
-                    <td className="px-3 py-2 text-center font-mono table-cell-center">{course.credits}</td>
-                    <td className={`px-3 py-2 text-left font-semibold table-cell-left ${STATE_TONES[course.state] ?? "text-slate-600"}`}>{course.state}</td>
+                    <td data-label="Số TC" className="px-3 py-2 text-center font-mono table-cell-center">{course.credits}</td>
+                    <td data-label="Tình trạng" className={`px-3 py-2 text-left font-semibold table-cell-left ${STATE_TONES[course.state] ?? "text-slate-600"}`}>{course.state}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,5 +1,7 @@
 "use client";
 
+import { planStatusLabel } from "@/lib/academic-labels";
+import { shortTerm } from "@/lib/term-choice";
 import LoadingState from "@/components/ui/LoadingState";
 
 import TextLabel from "@/components/ui/TextLabel";
@@ -209,15 +211,15 @@ export default function TrainingProgramDetailPage({
       <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Trình độ đào tạo</div>
-          <div className="text-sm font-bold text-slate-800 mt-1">{program.degreeLevel || "Đại học chính quy"}</div>
+          <div className="text-sm font-bold text-slate-800 mt-1">{program.degreeLevel || "—"}</div>
         </div>
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Chuyên ngành</div>
-          <div className="text-sm font-bold text-slate-800 mt-1">{program.majorName || "Công nghệ Thông tin"}</div>
+          <div className="text-sm font-bold text-slate-800 mt-1">{program.majorName || "—"}</div>
         </div>
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Hình thức đào tạo</div>
-          <div className="text-sm font-bold text-slate-800 mt-1">{program.studyType || "Tập trung tín chỉ"}</div>
+          <div className="text-sm font-bold text-slate-800 mt-1">{program.studyType || "—"}</div>
         </div>
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Đơn vị quản lý</div>
@@ -447,7 +449,7 @@ export default function TrainingProgramDetailPage({
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Khóa áp dụng</th>
-                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Học kỳ / Năm học</th>
+                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Học kỳ</th>
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Lộ trình</th>
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Phiên bản</th>
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
@@ -469,8 +471,8 @@ export default function TrainingProgramDetailPage({
                     return (a.curriculumSemesterNo || 0) - (b.curriculumSemesterNo || 0);
                   }).map((pl) => (
                     <tr key={pl.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-slate-900 text-center table-cell-center">{pl.cohortCode || "Khóa"}</td>
-                      <td className="py-3.5 px-4 text-slate-700 text-center table-cell-center">{pl.termCode || "HK01"}</td>
+                      <td className="py-3.5 px-4 font-bold text-slate-900 text-center table-cell-center">{pl.cohortCode || "—"}</td>
+                      <td className="py-3.5 px-4 text-slate-700 text-center table-cell-center">{shortTerm(pl.termCode, pl.academicYearCode)}</td>
                       <td className="py-3.5 px-4 text-slate-600 font-medium text-center table-cell-center">HK {pl.curriculumSemesterNo}</td>
                       <td className="py-3.5 px-4 font-mono text-center table-cell-center">v{pl.version}</td>
                       <td className="py-3.5 px-4 text-center table-cell-center">
@@ -482,7 +484,7 @@ export default function TrainingProgramDetailPage({
                               : "bg-amber-100 text-amber-800"
                             }`}
                         >
-                          {pl.status === "locked" ? "Đã khóa" : pl.status === "archived" ? "Lưu trữ" : "Bản nháp"}
+                          {planStatusLabel(pl.status)}
                         </TextLabel>
                       </td>
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-800 text-center table-cell-center">

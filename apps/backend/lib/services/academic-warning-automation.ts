@@ -337,7 +337,7 @@ export class AcademicWarningAutomationService {
       termOrder: item.sTermOrder,
       isSummer: item.sIsSummer,
     })));
-    return term ? { id: term.id, label: `${term.sTermCode} (${term.academicYearCode})` } : null;
+    return term ? { id: term.id, label: `${term.sTermCode} ${term.academicYearCode}`.trim() } : null;
   }
 
   /**

@@ -19,7 +19,8 @@ export async function getActorFromHeaders(request?: Request): Promise<Actor | nu
   const payload = await verifyAccessToken(token);
   if (!payload || !isUUID(payload.sub) || !isUUID(payload.jti)) return null;
 
-  return getActorById(payload.sub, payload.jti);
+  const actor = await getActorById(payload.sub, payload.jti);
+  return actor && { ...actor, sessionId: payload.jti };
 }
 
 function readCookieHeader(cookieHeader: string | null, name: string): string | null {

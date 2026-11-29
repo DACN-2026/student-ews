@@ -17,7 +17,8 @@ export async function loadStandingTerms(assessmentTermId: string) {
     academicYearCode: yearCodes.get(term.academicYearId) || "", termOrder: term.sTermOrder, isSummer: term.sIsSummer,
     startDate: term.startDate, endDate: term.endDate }));
   const labels = new Map(terms.map(term => [term.id, `${term.sTermCode} ${yearCodes.get(term.academicYearId) || ""}`]));
-  return { ids: standingTermIds(timeline, assessmentTermId), labels, timeline };
+  const codes = new Map(terms.map(term => [term.id, { termCode: term.sTermCode, yearCode: yearCodes.get(term.academicYearId) || "" }]));
+  return { ids: standingTermIds(timeline, assessmentTermId), labels, codes, timeline };
 }
 
 /** The School's cumulative credits and GPA as of the assessed term, read in one batch. */

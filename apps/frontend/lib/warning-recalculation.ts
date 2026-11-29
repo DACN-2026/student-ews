@@ -14,7 +14,7 @@ export function savedNotice(version: number, result: WarningRecalculation) {
     return { message: `${saved}. ${what}${groups}: ${result.error}`, problem: true, retryTermId: result.termId };
   }
   if (!result.scopeCount) return fine(`${saved}. ${result.termLabel} không có nhóm nào để tính cảnh báo.`);
-  return fine(`${saved} và tính lại cảnh báo ${result.termLabel} cho ${result.completed + result.skipped} nhóm. Các học kỳ trước giữ kết quả đã lưu.`);
+  return fine(`${saved} và tính lại cảnh báo ${result.termLabel} cho ${result.completed + result.skipped} nhóm. Kết quả các học kỳ trước không đổi.`);
 }
 
 type RetryBody = {

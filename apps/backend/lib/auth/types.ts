@@ -9,6 +9,8 @@ export interface Actor {
   username: string;
   fullName: string;
   grants: Grant[];
+  /** The login session the request came from; absent while signing in. */
+  sessionId?: string;
 }
 
 export function hasScope(actor: Actor, scope: string): boolean {

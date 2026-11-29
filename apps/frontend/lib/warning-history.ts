@@ -1,3 +1,6 @@
+import { decimal } from "./format-number";
+const gpa = (value: number | null | undefined) => value == null ? "—" : decimal(Number(value));
+
 export type WarningHistoryEvent = {
   id: string;
   caseId?: string;
@@ -41,9 +44,12 @@ const riskColor = (status: unknown) => status === "HIGH_RISK" || status === "VER
 
 export function formatHistoryDate(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("vi-VN", {
-    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-  });
+  if (Number.isNaN(date.getTime())) return value;
+  // A value stored without a time of day arrives as midnight UTC, which would read as 07:00 here.
+  const dayOnly = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/.test(value);
+  return dayOnly
+    ? date.toLocaleDateString("vi-VN", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })
+    : date.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Keep older activity fields readable while new activities use one optional note. */
@@ -131,7 +137,7 @@ export function formatWarningHistoryEvent(event: WarningHistoryEvent) {
   if (event.warningContext) {
     const context = event.warningContext;
     const score = warningEvent && context.result
-      ? `${context.result.reasonCount} nguyên nhân · GPA kỳ ${context.result.termGpa4 ?? "—"} · GPA tích lũy ${context.result.cumulativeGpa4 ?? "—"}` : "";
+      ? `${context.result.reasonCount} nguyên nhân · GPA kỳ ${gpa(context.result.termGpa4)} · GPA tích lũy ${gpa(context.result.cumulativeGpa4)}` : "";
     detail = [detail, [context.termCode, context.academicYear].filter(Boolean).join(" "), score].filter(Boolean).join(" · ");
   }
   return {
@@ -162,7 +168,7 @@ export function buildStudentWarningTimeline(events: WarningHistoryEvent[], scans
       return {
         id: `warning-${scan.id}`, date: scan.createdAt, kind: "Đánh giá học vụ",
         title: `Kết quả đánh giá: ${label(RISK_LABELS, status)}`, actorName: "Hệ thống",
-        detail: `${scan.termCode || "Học kỳ"}${scan.academicYear ? ` ${scan.academicYear}` : ""} · ${scan.reasonCount || 0} nguyên nhân · GPA kỳ ${scan.termGpa4 ?? "—"} · GPA tích lũy ${scan.cumulativeGpa4 ?? "—"}`,
+        detail: `${scan.termCode || "Học kỳ"}${scan.academicYear ? ` ${scan.academicYear}` : ""} · ${scan.reasonCount || 0} nguyên nhân · GPA kỳ ${gpa(scan.termGpa4)} · GPA tích lũy ${gpa(scan.cumulativeGpa4)}`,
         color: riskColor(status),
       };
     }),

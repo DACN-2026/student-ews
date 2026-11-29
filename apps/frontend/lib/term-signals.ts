@@ -13,7 +13,7 @@ type SignalHeader = { term: { id: string; label: string; isSummer: boolean } | n
 
 export type SignalRow = {
   studentId: string; studentCode: string; fullName: string; classId: string | null; classCode: string | null;
-  level: SignalLevel; signals: TermSignal[]; phone?: string;
+  level: SignalLevel; signals: TermSignal[]; advisorName?: string | null; phone?: string;
 };
 
 export type SignalListResponse = SignalHeader & {
@@ -50,7 +50,29 @@ export function signalCount(codeCounts: Record<string, number | undefined>, valu
   return codes.reduce((sum, code) => sum + (codeCounts[code] || 0), 0);
 }
 
-export function signalsPath(filters: { level?: string; code?: string; classId?: string; search?: string; page?: number }) {
+type SignalQuery = { level?: string; code?: string; classId?: string; search?: string; page?: number };
+
+/** The level a link asked for, so another screen can open this list already narrowed. */
+export function readSignalLevel(query: string): "" | SignalLevel {
+  const level = new URLSearchParams(query).get("level");
+  return level && level in SIGNAL_LEVEL_LABELS ? level as SignalLevel : "";
+}
+
+/** An advisor with one class would read their own name and class on every row. */
+export function signalColumnKeys({ isAdvisor, classCount, canViewPhone }: { isAdvisor: boolean; classCount: number; canViewPhone: boolean }) {
+  return ["student", ...(classCount === 1 ? [] : ["class"]), ...(isAdvisor ? [] : ["advisor"]), "level", "signals",
+    ...(canViewPhone ? ["phone"] : []), "actions"];
+}
+
+/** The file holds every row of the filters, so the page number is left out. */
+export function signalsExportPath(query: SignalQuery, format: "xlsx" | "pdf") {
+  const [path, params] = signalsPath({ ...query, page: undefined }).split("?");
+  const search = new URLSearchParams(params);
+  search.set("format", format);
+  return `${path}/export?${search}`;
+}
+
+export function signalsPath(filters: SignalQuery) {
   const params = new URLSearchParams();
   for (const key of ["level", "code", "classId", "search", "page"] as const) {
     const value = String(filters[key] ?? "").trim();

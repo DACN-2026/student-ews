@@ -12,6 +12,10 @@ import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { AcademicWarningsService } from "./academic-warnings";
 import { StudentTrainingProgressService } from "./student-training-progress";
 import type { Prisma } from "@prisma/client";
+import { ApiError } from "../utils/api-error";
+import { decisionTitle } from "./decision-title";
+import { supportLog, supportStatusName, supportTypeName } from "./support-log";
+import { EARLY_WARNING_CASE_TYPE, SUPERSEDED_EARLY_WARNING_CASE_TYPE } from "./warning-case-types";
 
 export const EXPORT_FORMATS = ["xlsx", "pdf"] as const;
 export const EXPORT_TYPES = ["warnings", "progress", "conduct", "support", "student-profile"] as const;
@@ -184,6 +188,12 @@ function renderPdfHeading(document: PDFKit.PDFDocument, title: string, subtitle?
   document.moveDown(1);
 }
 
+/** Numbers as the screens write them: a decimal comma, no thousands mark (years are numbers too). */
+function pdfValue(value: unknown, isGpa: boolean) {
+  if (typeof value !== "number") return value ?? "—";
+  return value.toLocaleString("vi-VN", { useGrouping: false, minimumFractionDigits: isGpa ? 2 : 0, maximumFractionDigits: 2 });
+}
+
 function renderPdfTable(document: PDFKit.PDFDocument, table: ExportTable) {
   renderPdfHeading(document, table.title, table.subtitle);
   if (table.summary?.length) {
@@ -197,7 +207,7 @@ function renderPdfTable(document: PDFKit.PDFDocument, table: ExportTable) {
     const primary = [row.studentCode, row.studentName].filter(Boolean).join(" · ") || `Dòng ${index + 1}`;
     const secondary = table.columns
       .filter((column) => !["studentCode", "studentName"].includes(column.key))
-      .map((column) => `${column.header}: ${row[column.key] ?? "—"}`)
+      .map((column) => `${column.header}: ${pdfValue(row[column.key], column.header.includes("GPA"))}`)
       .join("\n");
     const primaryHeight = document.font("NotoBold").fontSize(9).heightOfString(primary, { width: 495 });
     const secondaryHeight = document.font("Noto").fontSize(8).heightOfString(secondary, { width: 495 });
@@ -220,12 +230,20 @@ export function reportPdfBuffer(table: ExportTable) {
 
 async function warningTable(filters: ReportExportFilters, studentScope: Prisma.StudentWhereInput): Promise<ExportTable> {
   const report = await ReportsService.academicWarningStudents({ ...filters, page: 1, pageSize: 1000 }, studentScope);
+  // A term nobody has been assessed in is not a term without warnings.
+  if (!report.latestPeriod) {
+    throw new ApiError("Chưa có học kỳ nào được đánh giá cảnh báo, nên chưa có danh sách để xuất.", "NOT_FOUND", 404);
+  }
+  // Results that are only short of data count as an assessment: the file reports those students as unassessed.
+  if (!report.reportContext.isSummer && report.latestPeriod.evaluated === 0 && !report.reportContext.persistedResultCount) {
+    throw new ApiError("Học kỳ này chưa được đánh giá cảnh báo trong phạm vi của bạn, nên chưa có danh sách để xuất.", "NOT_FOUND", 404);
+  }
   const items = [...report.items];
   for (let page = 2; page <= report.totalPages; page += 1) {
     const next = await ReportsService.academicWarningStudents({ ...filters, page, pageSize: 1000 }, studentScope);
     items.push(...next.items);
   }
-  const level = (severity: string) => severity === "high" ? "Đỏ - Nguy cơ cao" : "Vàng - Cần lưu ý";
+  const level = (severity: string) => severity === "high" ? "Nguy cơ cao" : "Cần chú ý";
   const isSummer = report.reportContext.isSummer;
   return {
     title: isSummer
@@ -260,7 +278,7 @@ async function warningTable(filters: ReportExportFilters, studentScope: Prisma.S
     summary: [
       ["Tổng sinh viên trong phạm vi", report.counts.students],
       ["Nguy cơ cao", report.counts.high],
-      ["Cần lưu ý", report.counts.medium],
+      ["Cần chú ý", report.counts.medium],
       ["Đủ dữ liệu và không cảnh báo", report.counts.safe],
       ["Chưa đủ dữ liệu kỳ", report.counts.unassessed],
     ],
@@ -396,10 +414,11 @@ async function progressTable(filters: ReportExportFilters, studentScope: Prisma.
 async function supportTable(filters: ReportExportFilters, studentScope: Prisma.StudentWhereInput): Promise<ExportTable> {
   const students = await scopedStudents(filters, studentScope);
   const studentMap = new Map(students.map((item) => [item.id, item]));
-  const actions = students.length ? await prisma.warningAction.findMany({
+  const found = students.length ? await prisma.warningAction.findMany({
     where: { studentId: { in: students.map((item) => item.id) } },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   }) : [];
+  const actions = found.filter((item) => item.caseType !== SUPERSEDED_EARLY_WARNING_CASE_TYPE);
   const assigneeIds = [...new Set(actions.flatMap((item) => item.assignedUserId ? [item.assignedUserId] : []))];
   const assignees = assigneeIds.length ? await prisma.user.findMany({ where: { id: { in: assigneeIds } }, select: { id: true, fullName: true } }) : [];
   const assigneeMap = new Map(assignees.map((item) => [item.id, item.fullName]));
@@ -408,7 +427,7 @@ async function supportTable(filters: ReportExportFilters, studentScope: Prisma.S
     sheetName: "Nhật ký hỗ trợ",
     columns: [
       { header: "MSSV", key: "studentCode", width: 16 }, { header: "Họ và tên", key: "studentName", width: 30 },
-      { header: "Lớp", key: "classCode", width: 15 }, { header: "Loại hành động", key: "actionType", width: 20 },
+      { header: "Lớp", key: "classCode", width: 15 }, { header: "Loại hỗ trợ", key: "actionType", width: 24 },
       { header: "Trạng thái", key: "status", width: 18 }, { header: "Người thực hiện", key: "actor", width: 24 },
       { header: "Người phụ trách", key: "assignee", width: 24 }, { header: "Hạn xử lý", key: "dueDate", width: 16 },
       { header: "Hoàn tất lúc", key: "resolvedAt", width: 20 }, { header: "Nội dung", key: "note", width: 55 },
@@ -417,7 +436,7 @@ async function supportTable(filters: ReportExportFilters, studentScope: Prisma.S
       const student = studentMap.get(action.studentId);
       return {
         studentCode: student?.sStudentId || "", studentName: student?.sFullName || "", classCode: student?.sClassStudentId || "",
-        actionType: action.actionType, status: action.status, actor: action.actorName || "",
+        actionType: supportTypeName(action.actionType), status: supportStatusName(action.status), actor: action.actorName || "",
         assignee: action.assignedUserId ? assigneeMap.get(action.assignedUserId) || "" : "",
         dueDate: action.dueDate?.toLocaleDateString("vi-VN") || "",
         resolvedAt: action.resolvedAt?.toLocaleString("vi-VN") || "", note: action.note,
@@ -447,6 +466,12 @@ async function studentProfilePdf(studentId: string, studentScope: Prisma.Student
     WHERE t.id = ANY(${termIds}::uuid[])
   `;
   const termMap = new Map(terms.map((item) => [item.id, item.label]));
+  const caseIds = actions.filter((item) => item.caseType === EARLY_WARNING_CASE_TYPE).map((item) => item.id);
+  const events = caseIds.length ? await prisma.warningActionEvent.findMany({ where: { warningActionId: { in: caseIds } } }) : [];
+  const peopleIds = [...new Set(events.flatMap((item) => [item.actorUserId, (item.details as { assignedUserId?: unknown } | null)?.assignedUserId])
+    .filter((id): id is string => typeof id === "string"))];
+  const people = peopleIds.length ? await prisma.user.findMany({ where: { id: { in: peopleIds } }, select: { id: true, fullName: true } }) : [];
+  const support = supportLog(actions, events, new Map(people.map((item) => [item.id, item.fullName])));
   const body = await pdfBuffer((document) => {
     renderPdfHeading(document, "HỒ SƠ THEO DÕI SINH VIÊN", `${student.sStudentId} · ${student.sFullName}`);
     const facts = [
@@ -467,7 +492,7 @@ async function studentProfilePdf(studentId: string, studentScope: Prisma.Student
     [...summaries].sort((a,b) => (termMap.get(a.academicTermId) || "").slice(5).localeCompare((termMap.get(b.academicTermId) || "").slice(5)) || (termMap.get(a.academicTermId) || "").localeCompare(termMap.get(b.academicTermId) || "")).forEach((item) => {
       ensurePdfSpace(document);
       document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(
-        `${termMap.get(item.academicTermId) || "Học kỳ chưa xác định"} · ${item.sProgramCode}: GPA 4 = ${numberOrNull(item.gpa4) ?? "—"}; GPA tích lũy = ${numberOrNull(item.cumulativeGpa4) ?? "—"}; TC đạt = ${numberOrNull(item.creditsEarned) ?? "—"}`,
+        `${termMap.get(item.academicTermId) || "Học kỳ chưa xác định"} · ${item.sProgramCode}: GPA hệ 4: ${pdfValue(numberOrNull(item.gpa4), true)} · GPA tích lũy: ${pdfValue(numberOrNull(item.cumulativeGpa4), true)} · Tín chỉ đạt: ${pdfValue(numberOrNull(item.creditsEarned), false)}`,
       );
     });
     section("2. Kết quả rèn luyện");
@@ -475,7 +500,7 @@ async function studentProfilePdf(studentId: string, studentScope: Prisma.Student
     conduct.forEach((item) => {
       const score = item.statusId === "1" ? numberOrNull(item.lastScore) : null;
       document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(
-        `${termMap.get(item.academicTermId) || "Học kỳ chưa xác định"}: ${score ?? "Chưa công nhận"}${score == null ? "" : ` điểm · ${classifyConductScore(score)}`}`,
+        `${termMap.get(item.academicTermId) || "Học kỳ chưa xác định"}: ${score == null ? "Chưa công nhận" : pdfValue(score, false)}${score == null ? "" : ` điểm · ${classifyConductScore(score)}`}`,
       );
     });
     section("3. Tiến độ chương trình đào tạo");
@@ -486,22 +511,22 @@ async function studentProfilePdf(studentId: string, studentScope: Prisma.Student
     warnings.forEach((item) => {
       ensurePdfSpace(document);
       document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(
-        `${item.termCode} ${item.academicYear}: ${{ HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Cần xác minh", MONITORING: "Cần theo dõi", NORMAL: "Chưa ghi nhận nguy cơ", INSUFFICIENT_DATA: "Chưa đủ dữ liệu" }[item.businessStatus] || "Cần đối chiếu"} · GPA kỳ ${numberOrNull(item.termGpa4) ?? "—"} · GPA tích lũy ${numberOrNull(item.cumulativeGpa4) ?? "—"} · ${item.reasonCount} nguyên nhân`,
+        `${item.termCode} ${item.academicYear}: ${{ HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Cần xác minh", MONITORING: "Cần chú ý", NORMAL: "Chưa ghi nhận nguy cơ", INSUFFICIENT_DATA: "Chưa đủ dữ liệu" }[item.businessStatus] || "Cần đối chiếu"} · GPA kỳ ${pdfValue(numberOrNull(item.termGpa4), true)} · GPA tích lũy ${pdfValue(numberOrNull(item.cumulativeGpa4), true)} · ${item.reasonCount} nguyên nhân`,
       );
     });
     decisions.forEach((item) => {
       ensurePdfSpace(document);
       document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(
-        `${item.sSignDate?.toLocaleDateString("vi-VN") || termMap.get(item.academicTermId) || "Chưa rõ ngày"}: Quyết định ${item.sDecisionNumber} · ${item.sDecisionName}`,
+        `${item.sSignDate?.toLocaleDateString("vi-VN") || termMap.get(item.academicTermId) || "Chưa rõ ngày"}: Quyết định ${item.sDecisionNumber} · ${decisionTitle(item.sDecisionName, item.sFullText)}`,
       );
     });
     if (!warnings.length && !decisions.length) document.font("Noto").fontSize(9).fillColor("#64748b").text("Chưa có cảnh báo hoặc quyết định.");
     section("5. Nhật ký hỗ trợ");
-    if (!actions.length) document.font("Noto").fontSize(9).fillColor("#64748b").text("Chưa có hành động hỗ trợ.");
-    actions.forEach((item) => {
+    if (!support.length) document.font("Noto").fontSize(9).fillColor("#64748b").text("Chưa có hoạt động hỗ trợ.");
+    support.forEach((item) => {
       ensurePdfSpace(document, 42);
-      document.font("NotoBold").fontSize(8.5).fillColor("#0f172a").text(`${item.createdAt.toLocaleString("vi-VN")} · ${item.actionType} · ${item.status}`);
-      document.font("Noto").fontSize(8).fillColor("#475569").text(item.note);
+      document.font("NotoBold").fontSize(8.5).fillColor("#0f172a").text(item.title);
+      if (item.detail) document.font("Noto").fontSize(8).fillColor("#475569").text(item.detail);
     });
   });
   return { body, studentCode: student.sStudentId };

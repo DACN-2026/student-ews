@@ -18,7 +18,8 @@ test("unassessed list includes both missing results and saved insufficient resul
   const resultQueries: Array<{ select: Record<string, boolean>; where: { id?: { in: string[] } } }> = [];
   const exclusionQueries: unknown[][] = [];
   mock(prisma.student, "findMany", async ({ where }: { where: unknown }) => { receivedStudentWhere = where; return students; });
-  mock(prisma.academicTerm, "findMany", async () => [{ id: "term", academicYearId: "year", sTermCode: "HK02", sTermOrder: 2, sIsSummer: false }]);
+  mock(prisma.academicTerm, "findMany", async () => [{ id: "term", academicYearId: "year", sTermCode: "HK02", sTermOrder: 2, sIsSummer: false },
+    { id: "empty-term", academicYearId: "year", sTermCode: "HK01", sTermOrder: 1, sIsSummer: false }]);
   mock(prisma.academicYear, "findMany", async () => [{ id: "year", sYearCode: "2025-2026" }]);
   mock(prisma.class, "findMany", async () => [{ classId: "CLASS-A", className: "Class A" }]);
   mock(prisma.academicWarningPolicy, "findMany", async () => [policy]);
@@ -32,8 +33,10 @@ test("unassessed list includes both missing results and saved insufficient resul
       excludedStandingStudents: [{ id: "missing", exemption: { number: "old-decision", effect: "APPROVED_LEAVE" } }],
     } },
   ];
-  mock(prisma.academicWarningRun, "findMany", async ({ omit }: { omit: Record<string, boolean> }) => {
-    assert.equal(omit.sourceSnapshot, true);
+  mock(prisma.academicWarningRun, "findMany", async ({ omit, select, where }: { omit?: Record<string, boolean>; select?: object; where: { id?: { in: string[] } } }) => {
+    // The term filter asks which official runs hold a result of a student the viewer can see.
+    if (select) return where.id?.in.includes("run") ? [{ assessmentAcademicTermId: "term" }] : [];
+    assert.equal(omit!.sourceSnapshot, true);
     return savedRuns.map(({ sourceSnapshot, ...run }) => { void sourceSnapshot; return run; });
   });
   mock(prisma, "$queryRaw", async (_sql: TemplateStringsArray, ...values: unknown[]) => {
@@ -69,12 +72,16 @@ test("unassessed list includes both missing results and saved insufficient resul
     assert.deepEqual(resultQueries[1].select, { id: true, ruleResults: true });
     assert.deepEqual(exclusionQueries[0], [["missing", "leave"], ["run"]], "Only missing scoped students and the latest selected runs need exclusions");
     assert.equal(summariesRequested, 0);
+    // Only a term with results is offered as a filter, whichever term the overview shows.
+    assert.deepEqual(overview.filterOptions.terms.map(term => term.value), ["term"]);
+    const unevaluated = await ReportsService.academicWarningStudents({ academicTermId: "empty-term" }, scope);
+    assert.deepEqual(unevaluated.filterOptions.terms.map(term => term.value), ["term"]);
     const list = await ReportsService.academicWarningStudents({ assessmentStatus: "unassessed", academicTermId: "term", pageSize: 1 }, scope);
     assert.equal(list.total, 3);
     assert.equal(list.items.length, 1);
     assert.equal(list.items[0].studentId, "insufficient");
     assert.equal(list.items[0].hasPersistedResult, true);
-    assert.match(list.items[0].assessmentIssue!, /Kết quả đã lưu/);
+    assert.match(list.items[0].assessmentIssue!, /Đã đánh giá nhưng chưa đủ dữ liệu/);
     const next = await ReportsService.academicWarningStudents({ assessmentStatus: "unassessed", page: 2, pageSize: 1 }, scope);
     assert.equal(next.items[0].studentId, "leave");
     assert.equal(next.items[0].hasPersistedResult, false);
@@ -95,6 +102,7 @@ test("unassessed list includes both missing results and saved insufficient resul
     const emptyRun = await ReportsService.academicWarningStudents({ assessmentStatus: "unassessed", academicTermId: "term", search: "SV4" }, scope);
     assert.equal(emptyRun.items[0].assessmentCategory, "APPROVED_LEAVE");
     assert.equal(emptyRun.evaluationState.excludedStandingCount, 1);
+    assert.deepEqual(emptyRun.filterOptions.terms, [], "A term without results for these students is not offered");
     // A new run can omit frozen students before evaluation, without adding
     // snapshot exemptions. Projection must also hide older saved risk rows.
     mock(prisma.student, "findMany", async () => students.map(student => ({

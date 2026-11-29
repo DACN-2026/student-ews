@@ -1,5 +1,6 @@
 import React from "react";
 import { formatDate } from "@/lib/dates";
+import { shortTerm } from "@/lib/term-choice";
 import { courseResultLabel, displayedCourseOutcome, type DisplayGrade } from "@/lib/student-academic-display";
 
 type Outcome = "passed" | "failed" | "pending" | "unknown";
@@ -27,7 +28,11 @@ const WARNINGS: Record<Warning, { label: string; tone: string }> = {
 };
 const OUTCOME_TONE: Record<Outcome, string> = { passed: "text-emerald-700", failed: "text-red-700", pending: "text-amber-800", unknown: "text-slate-600" };
 const number = (value: number | null | undefined) => value == null ? "—" : value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
-const termName = (term: TermBlock["term"]) => term.isSummer ? "Học kỳ hè" : `HK${Number(term.termCode.slice(-1))}`;
+const termName = (term: TermBlock["term"]) => term.isSummer ? "Học kỳ hè" : shortTerm(term.termCode, term.academicYear);
+/** Columns a phone has no room for; their figures move under the course name. */
+const WIDE_ONLY = "hidden sm:table-cell px-3 py-2";
+const CELL = "px-2 py-2 sm:px-3";
+const underName = (parts: Array<string | false>) => parts.filter(Boolean).join(" · ");
 
 /** The figures the School recorded for the term; a missing one is left out. */
 function summaryFigures(summary: NonNullable<TermBlock["summary"]>) {
@@ -53,18 +58,20 @@ function Attempts({ block }: { block: TermBlock }) {
     <div className="overflow-x-auto">
       <table className="w-full text-left">
         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-          <tr>{["Mã HP", "Tên học phần", "TC", "Điểm 10", "Điểm 4", "Chữ", "Kết quả"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr>
+          <tr>{["Mã HP", "Tên học phần", "TC", "Điểm 10", "Điểm 4", "Chữ", "Kết quả"].map(label => <th key={label} scope="col" className={["Mã HP", "TC", "Điểm 10", "Điểm 4"].includes(label) ? WIDE_ONLY : CELL}>{label}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {block.attempts.map(attempt => (
             <tr key={attempt.offeringId}>
-              <td className="px-3 py-2 font-mono">{attempt.courseCode}</td>
-              <td className="px-3 py-2">{attempt.courseName}{attempt.attemptNo > 1 && <span className="ml-2 text-amber-800">lần học thứ {attempt.attemptNo}</span>}</td>
-              <td className="px-3 py-2">{number(attempt.credits)}</td>
-              <td className="px-3 py-2">{number(attempt.score10)}</td>
-              <td className="px-3 py-2">{number(attempt.score4)}</td>
-              <td className="px-3 py-2 font-mono">{attempt.mark || "—"}</td>
-              <td className={`px-3 py-2 ${OUTCOME_TONE[attempt.outcome]}`}>{courseResultLabel(attempt.outcome, attempt.mark)}</td>
+              <td className={`${WIDE_ONLY} font-mono`}>{attempt.courseCode}</td>
+              <td className={CELL}>{attempt.courseName}{attempt.attemptNo > 1 && <span className="ml-2 text-amber-800">lần học thứ {attempt.attemptNo}</span>}
+                <span className="block text-slate-500 sm:hidden">{underName([attempt.courseCode, attempt.credits != null && `${number(attempt.credits)} TC`, attempt.score10 != null && `Điểm 10: ${number(attempt.score10)}`, attempt.score4 != null && `Điểm 4: ${number(attempt.score4)}`])}</span>
+              </td>
+              <td className={WIDE_ONLY}>{number(attempt.credits)}</td>
+              <td className={WIDE_ONLY}>{number(attempt.score10)}</td>
+              <td className={WIDE_ONLY}>{number(attempt.score4)}</td>
+              <td className={`${CELL} font-mono`}>{attempt.mark || "—"}</td>
+              <td className={`${CELL} ${OUTCOME_TONE[attempt.outcome]}`}>{courseResultLabel(attempt.outcome, attempt.mark)}</td>
             </tr>
           ))}
         </tbody>
@@ -96,15 +103,17 @@ const Marks = ({ block }: { block: TermBlock }) => (
 );
 
 function Body({ block }: { block: TermBlock }) {
+  // A term the School only attached decisions to has no results to report as missing.
+  const decisionsOnly = !block.attempts.length && !(block.summary && summaryFigures(block.summary)) && Boolean(block.decisions?.length);
   const after = block.afterSummer && [
     block.afterSummer.cumulativeCredits != null && `tích lũy ${number(block.afterSummer.cumulativeCredits)} TC`,
     block.afterSummer.debtCredits != null && `nợ còn lại ${number(block.afterSummer.debtCredits)} TC`,
   ].filter(Boolean).join(", ");
   return (
     <div className="space-y-3">
-      <Figures block={block} />
+      {!decisionsOnly && <Figures block={block} />}
       {after && <p className="font-semibold text-slate-800">{`Sau hè: ${after}`}</p>}
-      <Attempts block={block} />
+      {!decisionsOnly && <Attempts block={block} />}
       <Decisions block={block} />
     </div>
   );
@@ -118,8 +127,8 @@ export default function TermHistory({ terms, unscoped }: { terms: TermBlock[]; u
       {terms.map((block, index) => (
         <details key={block.term.id} open={index === 0} className="rounded-2xl border border-slate-200 bg-white">
           <summary className="cursor-pointer px-4 py-3">
-            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 align-middle">
-              <strong className="text-sm text-slate-900">{block.term.academicYear.replace("-", "–")} · {termName(block.term)}</strong>
+            <span className="inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1 align-top">
+              <strong className="text-sm text-slate-900">{shortTerm(block.term.termCode, block.term.academicYear)}</strong>
               <Marks block={block} />
             </span>
           </summary>
@@ -141,18 +150,18 @@ export default function TermHistory({ terms, unscoped }: { terms: TermBlock[]; u
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-left">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <tr>{["Mã HP", "Tên học phần", "TC", "Ký hiệu", "Kết quả"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr>
+                <tr>{["Mã HP", "Tên học phần", "TC", "Ký hiệu", "Kết quả"].map(label => <th key={label} scope="col" className={["Mã HP", "TC"].includes(label) ? WIDE_ONLY : CELL}>{label}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {unscoped.map(item => {
                   const outcome = displayedCourseOutcome(item);
                   return (
                     <tr key={item.id}>
-                      <td className="px-3 py-2 font-mono">{item.courseCode || "—"}</td>
-                      <td className="px-3 py-2">{item.courseName || "—"}</td>
-                      <td className="px-3 py-2">{number(item.credits)}</td>
-                      <td className="px-3 py-2 font-mono">{item.recognitionCode || "—"}</td>
-                      <td className={`px-3 py-2 ${OUTCOME_TONE[outcome]}`}>{courseResultLabel(outcome, item.recognitionCode ?? null)}</td>
+                      <td className={`${WIDE_ONLY} font-mono`}>{item.courseCode || "—"}</td>
+                      <td className={CELL}>{item.courseName || "—"}<span className="block text-slate-500 sm:hidden">{underName([item.courseCode || false, item.credits != null && `${number(item.credits)} TC`])}</span></td>
+                      <td className={WIDE_ONLY}>{number(item.credits)}</td>
+                      <td className={`${CELL} font-mono`}>{item.recognitionCode || "—"}</td>
+                      <td className={`${CELL} ${OUTCOME_TONE[outcome]}`}>{courseResultLabel(outcome, item.recognitionCode ?? null)}</td>
                     </tr>
                   );
                 })}

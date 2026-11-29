@@ -1,12 +1,13 @@
 import type { ExportTable } from "./export";
 import type { ExpectedRank } from "../graduation-standing";
 
+// Same words as the status labels of the graduation list on screen.
 const finalStatusLabel: Record<string, string> = {
-  EXPECTED_ELIGIBLE: "Dự kiến đủ điều kiện",
-  PENDING_GRADE: "Chờ kết quả điểm",
+  EXPECTED_ELIGIBLE: "Đủ yêu cầu",
+  PENDING_GRADE: "Chỉ chờ điểm",
   PENDING_REQUIREMENT: "Chờ bổ sung điều kiện",
-  NOT_ELIGIBLE: "Chưa đủ điều kiện",
-  MANUAL_REVIEW: "Cần đối soát",
+  NOT_ELIGIBLE: "Còn thiếu",
+  MANUAL_REVIEW: "Cần kiểm tra điều kiện",
 };
 
 // Same words as the student's graduation detail on screen.
@@ -57,11 +58,17 @@ export function rankSentence(rank: ExpectedRank | null | undefined) {
 
 const cell = (value: unknown) => value == null ? null : Number(value);
 
-export function graduationExportTable(evaluation: Evaluation, students: EvaluatedStudent[], options?: { showRank: boolean }): ExportTable {
+/** The cohort and term the file is about; the run code stands in when either is unknown. */
+export function graduationExportName(evaluation: Evaluation, termLabel: string | null | undefined) {
+  return `xet_tot_nghiep_${[evaluation.cohortCode, termLabel].filter(Boolean).join("_") || evaluation.evaluationCode}`;
+}
+
+export function graduationExportTable(evaluation: Evaluation, students: EvaluatedStudent[], options?: { showRank: boolean; termLabel?: string | null }): ExportTable {
   return {
-    title: "DỰ KIẾN SINH VIÊN TỐT NGHIỆP",
-    subtitle: `${evaluation.evaluationCode} | ${evaluation.cohortCode || "Chưa rõ khóa"} | ${evaluation.programCode || "Chưa rõ CTĐT"} | Phiên bản quy tắc ${evaluation.ruleVersion}`,
-    sheetName: "Dự kiến tốt nghiệp",
+    title: "XÉT TỐT NGHIỆP",
+    subtitle: [options?.termLabel, evaluation.cohortCode || "Chưa rõ khóa", evaluation.programCode || "Chưa rõ CTĐT",
+      `Phiên bản quy tắc ${evaluation.ruleVersion}`, `Mã đợt ${evaluation.evaluationCode}`].filter(Boolean).join(" | "),
+    sheetName: "Xét tốt nghiệp",
     columns: [
       { header: "MSSV", key: "studentCode", width: 16 },
       { header: "Họ tên", key: "studentName", width: 30 },
@@ -85,16 +92,16 @@ export function graduationExportTable(evaluation: Evaluation, students: Evaluate
       curriculum: requirement(student.curriculumStatus),
       physical: requirement(student.physicalEducationStatus),
       defense: requirement(student.nationalDefenseStatus),
-      status: finalStatusLabel[student.finalStatus] || "Cần đối soát",
+      status: finalStatusLabel[student.finalStatus] || finalStatusLabel.MANUAL_REVIEW,
       reasons: Array.isArray(student.reasons)
         ? (student.reasons as Array<{ message?: string }>).map((reason) => sentence(reason.message)).filter(Boolean).join("; ")
         : "",
     })),
     summary: [
       ["Tổng sinh viên", evaluation.totalStudents],
-      ["Dự kiến đủ điều kiện", evaluation.expectedEligibleStudents],
-      ["Chờ kết quả điểm", evaluation.pendingGradeStudents],
-      ["Chưa đủ điều kiện", evaluation.notEligibleStudents],
+      [finalStatusLabel.EXPECTED_ELIGIBLE, evaluation.expectedEligibleStudents],
+      [finalStatusLabel.PENDING_GRADE, evaluation.pendingGradeStudents],
+      [finalStatusLabel.NOT_ELIGIBLE, evaluation.notEligibleStudents],
     ],
   };
 }

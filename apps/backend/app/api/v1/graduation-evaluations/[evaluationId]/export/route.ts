@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { GraduationEvaluationsService } from "@/lib/services/graduation-evaluations";
 import { graduationEvaluationClassScope, requireGraduationEvaluationPermission } from "@/lib/auth/data-scope";
 import { reportPdfBuffer, safeExportStem, workbookBuffer } from "@/lib/services/export";
-import { graduationExportTable } from "@/lib/services/graduation-export";
-import { listStudentsWithRank } from "@/lib/services/graduation-standing";
+import { graduationExportName, graduationExportTable } from "@/lib/services/graduation-export";
+import { listStudentsWithRank, loadStandingTerms } from "@/lib/services/graduation-standing";
 import { recordAudit } from "@/lib/services/audit";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse } from "@/lib/utils/api-response";
@@ -28,9 +28,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ),
     ]);
     if (!evaluation) return errorResponse("Không tìm thấy đợt đánh giá tốt nghiệp.", "NOT_FOUND", 404);
-    const table = graduationExportTable(evaluation, students.items, { showRank: students.showRank });
+    const termLabel = (await loadStandingTerms(evaluation.assessmentAcademicTermId)).labels.get(evaluation.assessmentAcademicTermId);
+    const table = graduationExportTable(evaluation, students.items, { showRank: students.showRank, termLabel });
     const body = format === "xlsx" ? await workbookBuffer(table) : await reportPdfBuffer(table);
-    const fileName = `${safeExportStem(`du_kien_tot_nghiep_${evaluation.evaluationCode}`)}.${format}`;
+    const fileName = `${safeExportStem(graduationExportName(evaluation, termLabel))}.${format}`;
     await recordAudit(request, {
       action: "graduation_evaluation.export",
       resourceType: "graduation_evaluation",

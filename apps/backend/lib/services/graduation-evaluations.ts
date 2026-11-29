@@ -609,7 +609,7 @@ export class GraduationEvaluationsService {
     const evaluation = await prisma.graduationEvaluation.create({
       data: {
         evaluationCode: code,
-        evaluationName: `Dự kiến tốt nghiệp ${preview.scope.cohortCode} / ${preview.scope.programCode}`,
+        evaluationName: `Xét tốt nghiệp ${preview.scope.cohortCode} / ${preview.scope.programCode}`,
         assessmentAcademicTermId: scope.assessmentAcademicTermId,
         cohortId: scope.cohortId,
         trainingProgramId: scope.trainingProgramId,

@@ -1,11 +1,13 @@
 "use client";
 
+import { shortTerm } from "@/lib/term-choice";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { displayedCourseOutcome } from "@/lib/student-academic-display";
 import type { StudentGrade } from "./ForecastDetail";
 import styles from "./ForecastDetail.module.css";
+import { decimal } from "@/lib/format-number";
 
 /** The transcript saved with a graduation result, with its search and filters. */
 export default function GraduationTranscript({ grades }: { grades: StudentGrade[] }) {
@@ -28,14 +30,14 @@ export default function GraduationTranscript({ grades }: { grades: StudentGrade[
 
   const uniqueTerms = useMemo(() => {
     return Array.from(
-      new Set((grades || []).map((g) => `${g.academicYear} • ${g.termCode}`))
+      new Set((grades || []).map((g) => shortTerm(g.termCode, g.academicYear)))
     ).filter(Boolean) as string[];
   }, [grades]);
 
   const filteredGrades = useMemo(() => {
     return (grades || []).filter((g) => {
       if (transcriptTermFilter !== "all") {
-        const termKey = `${g.academicYear} • ${g.termCode}`;
+        const termKey = shortTerm(g.termCode, g.academicYear);
         if (termKey !== transcriptTermFilter) return false;
       }
       if (transcriptStatusFilter === "passed" && displayedCourseOutcome(g) !== "passed") return false;
@@ -156,7 +158,7 @@ export default function GraduationTranscript({ grades }: { grades: StudentGrade[
                       }
                     >
                       <td data-label="Học kỳ" className="px-3.5 py-2 text-slate-500 font-mono text-xs whitespace-nowrap text-center table-cell-center">
-                        {g.academicYear} • {g.termCode}
+                        {shortTerm(g.termCode, g.academicYear)}
                       </td>
                       <td data-label="Mã HP" className="px-3 py-2 font-mono font-bold text-slate-900 whitespace-nowrap text-left table-cell-left">
                         {g.courseCode}
@@ -168,10 +170,10 @@ export default function GraduationTranscript({ grades }: { grades: StudentGrade[
                         {g.credits}
                       </td>
                       <td data-label="Điểm 10" className="px-2 py-2 text-center font-mono font-bold table-cell-center">
-                        {g.score10 != null ? Number(g.score10).toFixed(1) : "—"}
+                        {g.score10 != null ? decimal(Number(g.score10), 1) : "—"}
                       </td>
                       <td data-label="Điểm 4" className="px-2 py-2 text-center font-mono font-bold table-cell-center">
-                        {g.score4 != null ? Number(g.score4).toFixed(1) : "—"}
+                        {g.score4 != null ? decimal(Number(g.score4), 1) : "—"}
                       </td>
                       <td data-label="Điểm chữ" className="px-2 py-2 text-center font-mono font-extrabold table-cell-center">
                         {g.letterGrade ? (

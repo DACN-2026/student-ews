@@ -728,7 +728,9 @@ export class DashboardService {
       const term = chronologyTerms.find((item) => item.id === run?.assessmentAcademicTermId);
       return isFinalCohortTerm(cohortCodes.get(run?.cohortId || ""), chronologyYearCodes.get(term?.academicYearId || ""), term?.sTermCode);
     });
-    const noForecast = graduationForecastReason(counted, summer?.reason);
+    // The card names a term only when its evaluations were narrowed to that term.
+    const noForecast = graduationForecastReason(counted, summer?.reason,
+      hasExplicitTermFilter && selectedTerm ? termAnchor(selectedTerm.id, chronologyTerms, chronologyYears)?.label : undefined);
     const gradForecast = noForecast ? null : counted;
     const graduationForecastRate = gradForecast
       ? { ...percentage(gradForecast.onTime, gradForecast.total), eligible: gradForecast.eligible, pendingGrade: gradForecast.pendingGrade,
@@ -896,8 +898,8 @@ export class DashboardService {
           .map((program) => ({ value: program.sProgramCode, label: program.sProgramName })),
         classes: classes.map((item) => ({ value: item.id, label: item.className })),
         warningLevels: [
-          { value: "high", label: "Đỏ" },
-          { value: "medium", label: "Vàng" },
+          { value: "high", label: "Nguy cơ cao" },
+          { value: "medium", label: "Cần chú ý" },
         ],
         supportStatuses: [
           { value: "NONE", label: "Chưa hỗ trợ" },

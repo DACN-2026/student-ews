@@ -1,7 +1,7 @@
 # Kết quả đợt G: Lịch sử hỗ trợ
 
 Ngày kiểm: 28/11/2026. Kế hoạch: `docs/superpowers/plans/2026-11-28-dot-g-lich-su-ho-tro.md`.
-Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc chỉ được đọc. Mã đã commit trên nhánh làm việc, chưa gộp; ứng dụng đang chạy chưa đổi.
+Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc chỉ được đọc. Mã đã commit (e27c035), gộp vào `fix/kiem-thu-he-thong` và đang chạy từ 28/11/2026, chưa push; trên bản đang chạy chỉ kiểm khi chưa đăng nhập.
 
 ## 1. Đã đổi
 

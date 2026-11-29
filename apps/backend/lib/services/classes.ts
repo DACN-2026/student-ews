@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/utils/api-error";
 import { Prisma } from "@prisma/client";
+import { loadClassAdvisorNames } from "./class-advisors";
 
 export class ClassesService {
   static async list(search = "", page = 1, pageSize = 20, scopeWhere: Prisma.ClassWhereInput = {}) {
@@ -51,6 +52,8 @@ export class ClassesService {
       }
     }
 
+    const advisors = await loadClassAdvisorNames(classes.map((c) => c.id));
+
     const items = classes.map((c) => {
       const cohort = c.cohortId ? cohortMap[c.cohortId] : null;
       return {
@@ -61,6 +64,7 @@ export class ClassesService {
         cohortCode: cohort?.sCohortCode,
         cohortName: cohort?.sCohortName,
         studentCount: countMap[c.classId] || 0,
+        advisorName: advisors.get(c.id) ?? null,
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
       };

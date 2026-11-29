@@ -1,5 +1,6 @@
 "use client";
 
+import { shortTerm } from "@/lib/term-choice";
 import LoadingState from "@/components/ui/LoadingState";
 
 import TableAction from "@/components/ui/TableAction";
@@ -8,7 +9,8 @@ import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
 import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
 import StudentTermSignalsCard from "@/components/warnings/StudentTermSignalsCard";
-import { decisionKindLabel, decisionTermLabel } from "@/lib/decision-label";
+import { decisionKindLabel, decisionSummary, decisionTermLabel } from "@/lib/decision-label";
+import { hasConductScore, PROFILE_TAB_PERMISSION, profileTabs, type ProfileTab } from "@/lib/student-profile";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Scatter,
@@ -20,6 +22,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { formatDate } from "@/lib/dates";
 import { studentListHref } from "@/lib/student-list-query";
 import { apiFetch } from "@/lib/api-client";
+import { downloadFile } from "@/lib/download-file";
 import { fetchAllApiItems, loadIssueSummary, readApiJson } from "@/lib/api-data";
 import type { FeePolicyItem } from "@/lib/fee-policy-types";
 import dynamic from "next/dynamic";
@@ -27,8 +30,9 @@ const TranscriptTab = dynamic(() => import("@/components/students/TranscriptTab"
 const StudentWarningWorkspace = dynamic(() => import("@/components/warnings/StudentWarningWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết cảnh báo…" /> });
 import { isMainConductTerm, studentWarningEndpoint } from "@/lib/student-warning-view";
 import { latestTermWithGpa } from "@/lib/student-academic-display";
+import { decimal } from "@/lib/format-number";
+import DataTable from "@/components/ui/DataTable";
 
-type ActiveTab = "overview" | "conduct" | "grades" | "decisions" | "fee_policies" | "warnings";
 
 type ConductClassification = "Xuất sắc" | "Tốt" | "Khá" | "Trung bình" | "Yếu" | "Kém";
 
@@ -78,7 +82,7 @@ const formatScore = (value?: number | null) => {
 
 const conductPeriodLabel = (record?: ConductRecord | null) => {
   if (!record) return "Chưa có học kỳ được công nhận";
-  return [record.termCode, record.academicYear].filter(Boolean).join(" ") || "Chưa xác định học kỳ";
+  return shortTerm(record.termCode, record.academicYear, "Chưa xác định học kỳ");
 };
 
 const conductClassificationStyle = (classification?: ConductClassification | null) => {
@@ -101,14 +105,13 @@ export default function StudentDetailPage() {
   const router = useRouter();
   const requestedWarnings = useSearchParams().get("tab") === "warnings";
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>(requestedWarnings ? "warnings" : "overview");
+  const [activeTab, setActiveTab] = useState<ProfileTab>(requestedWarnings ? "warnings" : "overview");
   const [warningWorkspaceOpened, setWarningWorkspaceOpened] = useState(requestedWarnings);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [student, setStudent] = useState<ApiData>(null);
   const [warningData, setWarningData] = useState<ApiData>(null);
   const [activeInterventionCase, setActiveInterventionCase] = useState<ApiData>(null);
-  const [gradesData, setGradesData] = useState<ApiData[]>([]);
   const [summariesData, setSummariesData] = useState<ApiData>(null);
   const [decisionsData, setDecisionsData] = useState<ApiData[]>([]);
   const [feePoliciesData, setFeePoliciesData] = useState<FeePolicyItem[]>([]);
@@ -125,8 +128,6 @@ export default function StudentDetailPage() {
   const canReadGrades = can("grade.read");
   const canReadDecisions = can("decision.read");
   const canReadFees = can("fee_policy.read");
-  const canReadProgress = can("progress.read");
-  const tabPermission: Record<ActiveTab, string> = { overview: "student.read", conduct: "student.read", grades: "grade.read", decisions: "decision.read", fee_policies: "fee_policy.read", warnings: "academic_warning.read" };
 
   const canReadWarnings = can("academic_warning.read");
 
@@ -156,8 +157,16 @@ export default function StudentDetailPage() {
     }
   };
 
+  const exportRecords = async (kind: "decisions" | "fee-policies", stem: string) => {
+    try {
+      setProfileExportError("");
+      await downloadFile(`/api/v1/students/${studentId}/${kind}/export`, `${stem}.xlsx`);
+    } catch (error) {
+      setProfileExportError(error instanceof Error ? error.message : "Không thể xuất danh sách");
+    }
+  };
+
   const loadedResources = useRef(new Set<string>());
-  const [gradesLoaded, setGradesLoaded] = useState(false);
   const [tabLoading, setTabLoading] = useState(false);
   const [tabRetry, setTabRetry] = useState(0);
 
@@ -170,8 +179,6 @@ export default function StudentDetailPage() {
     setDashboardData(null);
     setWarningData(null);
     setActiveInterventionCase(null);
-    setGradesData([]);
-    setGradesLoaded(false);
     setSummariesData(null);
     setDecisionsData([]);
     setFeePoliciesData([]);
@@ -200,11 +207,11 @@ export default function StudentDetailPage() {
     if (!student || student.id !== studentId && student.studentId !== studentId && student.studentCode !== studentId) return;
     const controller = new AbortController();
     const needed = activeTab === "overview"
-      ? ["dashboard", "grades/summary", "decisions", "conduct", ...(canReadWarnings ? ["warnings"] : [])]
-      : activeTab === "grades" ? ["grades", "grades/summary", "training-progress"]
+      ? ["dashboard", "grades/summary", "decisions", "conduct", "fee-policies", ...(canReadWarnings ? ["warnings"] : [])]
+      : activeTab === "grades" ? ["grades/summary"]
       : activeTab === "warnings" ? (canReadWarnings ? ["warnings", "decisions", "grades/summary", "conduct"] : [])
       : [activeTab === "fee_policies" ? "fee-policies" : activeTab];
-    const resourcePermission: Record<string, boolean> = { "grades/summary": canReadGrades, grades: canReadGrades, "training-progress": canReadGrades || canReadProgress, decisions: canReadDecisions, "fee-policies": canReadFees, warnings: canReadWarnings };
+    const resourcePermission: Record<string, boolean> = { "grades/summary": canReadGrades, decisions: canReadDecisions, "fee-policies": canReadFees, warnings: canReadWarnings };
     const missing = needed.filter(resource => resourcePermission[resource] !== false && !loadedResources.current.has(resource));
     if (!missing.length) { setTabLoading(false); return; }
     setTabLoading(true);
@@ -214,7 +221,7 @@ export default function StudentDetailPage() {
       try {
         const endpoint = resource === "warnings"
           ? studentWarningEndpoint(studentId)
-          : `/api/v1/students/${studentId}/${resource}${resource === "grades" ? "?view=attempts" : ""}`;
+          : `/api/v1/students/${studentId}/${resource}`;
         const data = ["decisions", "fee-policies"].includes(resource)
           ? { items: await fetchAllApiItems<ApiData>(`/api/v1/students/${studentId}/${resource}`, { signal: controller.signal }) }
           : await readApiJson<ApiData>(await apiFetch(endpoint, { signal: controller.signal }));
@@ -224,18 +231,6 @@ export default function StudentDetailPage() {
         if (resource === "decisions") setDecisionsData(data.items || data || []);
         if (resource === "fee-policies") setFeePoliciesData(data.items || data || []);
         if (resource === "conduct") setConductData(data);
-        if (resource === "grades") {
-          const gJson = data;
-          const rawGrades = gJson.items || gJson || [];
-          const cleanGrades = (Array.isArray(rawGrades) ? rawGrades : []).filter((g: ApiData) => {
-            const code = String(g.courseCode || g.sCurriculumId || "").toUpperCase();
-            const name = String(g.courseName || g.sCourseName || "").toLowerCase();
-            return !code.startsWith("SHCD") && !name.includes("sinh hoạt công dân");
-          });
-          setGradesData(cleanGrades);
-          setGradesLoaded(true);
-
-        }
         if (resource === "warnings") {
           setWarningData(data);
           const studentCode = String(student.studentCode || student.studentId || "").trim();
@@ -261,7 +256,7 @@ export default function StudentDetailPage() {
       if (!controller.signal.aborted) setTabLoading(false);
     });
     return () => controller.abort();
-  }, [student, studentId, activeTab, canReadWarnings, canReadGrades, canReadDecisions, canReadFees, canReadProgress, tabRetry]);
+  }, [student, studentId, activeTab, canReadWarnings, canReadGrades, canReadDecisions, canReadFees, tabRetry]);
 
   if (status !== "loading" && status !== "idle" && !can("student.read")) {
     return <ForbiddenState />;
@@ -276,7 +271,7 @@ export default function StudentDetailPage() {
   }
 
   if (loadError && !["403", "404"].includes(loadError)) return <div role="alert" className="mx-auto max-w-3xl space-y-4 p-6"><p className="text-sm text-red-700">{loadError}</p><button type="button" onClick={() => setProfileRetry(value => value + 1)} className="rounded-lg border px-4 py-2 text-sm hover:bg-slate-50">Thử lại</button></div>;
-  if (student && !can(tabPermission[activeTab])) return <ForbiddenState />;
+  if (student && !can(PROFILE_TAB_PERMISSION[activeTab])) return <ForbiddenState />;
 
   if (!student) {
     return (
@@ -299,7 +294,7 @@ export default function StudentDetailPage() {
   const sProgram = student?.program?.code || student?.studyProgramId || dashboardData?.student?.programCode || "Chưa xác định";
   const cumulative = summariesData?.cumulative || student?.cumulative || dashboardData?.cumulative;
   const latestTerm = latestTermWithGpa<ApiData>(summariesData?.terms || [], student?.studyProgramId);
-  const conductItems = (conductData?.items || []).filter(isMainConductTerm);
+  const conductItems = (conductData?.items || []).filter(isMainConductTerm).filter(hasConductScore);
   const approvedConductCount = conductItems.filter(record => record.approval.code === "approved").length;
   const pendingConductCount = conductItems.filter(record => ["pending", "pending_evaluation"].includes(record.approval.code)).length;
   const latestConduct = conductItems
@@ -323,7 +318,7 @@ export default function StudentDetailPage() {
   const gpaTrend = (summariesData?.terms || [])
     .filter((t: ApiData) => t.gpa4 != null || t.cumulativeGpa4 != null)
     .map((t: ApiData) => ({
-      semester: t.academicYear ? `${t.termCode} ${t.academicYear}` : t.termCode || "HK",
+      semester: shortTerm(t.termCode, t.academicYear, "HK"),
       isSummer: Boolean(t.isSummer),
       gpa4: t.isSummer ? null : t.gpa4,
       summerGpa4: t.isSummer ? t.gpa4 : null,
@@ -335,7 +330,7 @@ export default function StudentDetailPage() {
     : warningData?.presentationState === "HIGH_RISK"
       ? "Nguy cơ cao"
       : warningData?.presentationState === "MONITORING"
-        ? "Cần theo dõi"
+        ? "Cần chú ý"
         : warningData?.presentationState === "INSUFFICIENT_DATA"
           ? "Chưa đủ dữ liệu"
           : warningData?.presentationState === "NORMAL" ? "Bình thường" : "Chưa tải được kết quả";
@@ -389,7 +384,7 @@ export default function StudentDetailPage() {
               <span>Khoa: <strong className="text-slate-800">{student?.program?.facultyCode || "Chưa cập nhật"}</strong></span>
             </div>
             <p className="mt-1 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
-            {student?.isSuspended && <p className="mt-2 text-xs leading-5 text-slate-600">Hồ sơ được đóng băng từ HK{student.suspension?.fromTerm} ({student.suspension?.fromYear}), theo quyết định {student.suspension?.decisionNumber}. Kết quả học tập, rèn luyện và cảnh báo trước kỳ nghỉ được giữ để tra cứu. Chờ quyết định tiếp nhận học lại có hiệu lực.</p>}
+            {student?.isSuspended && <p className="mt-2 text-xs leading-5 text-slate-600">Hồ sơ được đóng băng từ {shortTerm(student.suspension?.fromTerm, student.suspension?.fromYear)}, theo quyết định {student.suspension?.decisionNumber}. Kết quả học tập, rèn luyện và cảnh báo trước kỳ nghỉ được giữ để tra cứu. Chờ quyết định tiếp nhận học lại có hiệu lực.</p>}
           </div>
         </div>
 
@@ -398,14 +393,14 @@ export default function StudentDetailPage() {
           <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
             <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (4)</div>
             <div className="text-xl font-black text-slate-800 font-mono">
-              {cumulative?.cumulativeGpa4 != null ? Number(cumulative.cumulativeGpa4).toFixed(2) : "—"}
+              {cumulative?.cumulativeGpa4 != null ? decimal(Number(cumulative.cumulativeGpa4)) : "—"}
             </div>
           </div>
 
           <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
             <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (10)</div>
             <div className="text-xl font-black text-slate-800 font-mono">
-              {cumulative?.cumulativeGpa10 != null ? Number(cumulative.cumulativeGpa10).toFixed(2) : "—"}
+              {cumulative?.cumulativeGpa10 != null ? decimal(Number(cumulative.cumulativeGpa10)) : "—"}
             </div>
           </div>
 
@@ -447,23 +442,15 @@ export default function StudentDetailPage() {
 
       {/* Profile tabs */}
       <div role="tablist" className="flex items-center space-x-1 border-b border-[var(--color-border)] overflow-x-auto scrollbar-hide">
-        {[
-          { id: "overview", label: "1. Tổng quan" },
-          { id: "conduct", label: "2. Rèn luyện" },
-          { id: "grades", label: "3. Bảng điểm" },
-          { id: "decisions", label: "4. Quyết định" },
-          { id: "fee_policies", label: "5. Chính sách học phí" },
-          ...(canReadWarnings ? [{
-            id: "warnings",
-            label: "6. Cảnh báo học vụ",
-            badge: ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"].includes(warningData?.presentationState) ? "!" : undefined,
-          }] : []),
-        ].filter(t => can(tabPermission[t.id as ActiveTab])).map((t) => (
+        {profileTabs({
+          can, feeCount: feePoliciesData.length, feeFailed: failedResources.includes("fee-policies"), activeTab,
+          warningFlag: ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"].includes(warningData?.presentationState),
+        }).map((t) => (
           <button
             key={t.id}
             role="tab"
             aria-selected={activeTab === t.id}
-            onClick={() => { setActiveTab(t.id as ActiveTab); if (t.id === "warnings") setWarningWorkspaceOpened(true); }}
+            onClick={() => { setActiveTab(t.id); if (t.id === "warnings") setWarningWorkspaceOpened(true); }}
             className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === t.id
                 ? "border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-primary-light)]/40 rounded-t-xl"
@@ -537,7 +524,7 @@ export default function StudentDetailPage() {
                     {student?.isInClass ? "Đang trong lớp" : "Đã rời lớp"}
                   </span>
                 </div>
-                {student?.departure && <p className="text-xs leading-5 text-slate-500">{student.isInClass ? "Dự kiến rời lớp" : "Ngừng theo dõi"} từ HK{student.departure.fromTerm} {student.departure.fromYear}, theo quyết định trong hồ sơ. Dữ liệu lịch sử được giữ nguyên.</p>}
+                {student?.departure && <p className="text-xs leading-5 text-slate-500">{student.isInClass ? "Dự kiến rời lớp" : "Ngừng theo dõi"} từ {shortTerm(student.departure.fromTerm, student.departure.fromYear)}, theo quyết định trong hồ sơ. Dữ liệu lịch sử được giữ nguyên.</p>}
                 <div className="flex justify-between py-2 border-b border-slate-100">
                   <span className="text-slate-500">Cố vấn học tập (GVCN):</span>
                   <span className="font-semibold text-slate-800 text-right">{student?.advisor?.fullName || "Chưa phân công"}</span>
@@ -548,7 +535,7 @@ export default function StudentDetailPage() {
                 </div>}
                 <div className="flex justify-between py-2 border-b border-slate-100">
                   <span className="text-slate-500">Tiến độ đào tạo:</span>
-                  <span className="text-right"><span className="block font-semibold text-slate-800">{progressStatus}</span>{dashboardData?.completion?.assessmentTermCode && <span className="block text-xs text-slate-500">Đợt tiến độ chuẩn · {dashboardData.completion.assessmentTermCode} {dashboardData.completion.assessmentAcademicYear}</span>}</span>
+                  <span className="text-right"><span className="block font-semibold text-slate-800">{progressStatus}</span>{dashboardData?.completion?.assessmentTermCode && <span className="block text-xs text-slate-500">Theo đợt đánh giá {shortTerm(dashboardData.completion.assessmentTermCode, dashboardData.completion.assessmentAcademicYear)}</span>}</span>
                 </div>
                 <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
                   <span className="text-slate-500">Rèn luyện gần nhất:</span>
@@ -631,12 +618,12 @@ export default function StudentDetailPage() {
                   <div className="flex justify-between gap-4 py-2.5 border-b border-slate-100">
                     <dt className="text-slate-500">Kỳ gần nhất có GPA</dt>
                     <dd className="font-semibold text-slate-800 text-right">
-                      {latestTerm ? `${latestTerm.termCode} · ${latestTerm.academicYear}` : "Chưa có"}
+                      {latestTerm ? shortTerm(latestTerm.termCode, latestTerm.academicYear) : "Chưa có"}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5 border-b border-slate-100">
                     <dt className="text-slate-500">GPA học kỳ (hệ 4)</dt>
-                    <dd className="font-mono font-bold text-slate-900">{latestTerm?.gpa4 != null ? Number(latestTerm.gpa4).toFixed(2) : "—"}</dd>
+                    <dd className="font-mono font-bold text-slate-900">{latestTerm?.gpa4 != null ? decimal(Number(latestTerm.gpa4)) : "—"}</dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5 border-b border-slate-100">
                     <dt className="text-slate-500">Tín chỉ đăng ký / đạt</dt>
@@ -644,15 +631,11 @@ export default function StudentDetailPage() {
                       {latestTerm ? `${latestTerm.registeredCredits ?? "—"} / ${latestTerm.creditsEarned ?? "—"}` : "—"}
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-4 py-2.5 border-b border-slate-100">
+                  <div className="flex justify-between gap-4 py-2.5">
                     <dt className="text-slate-500">Điểm rèn luyện gần nhất</dt>
                     <dd className="font-mono font-bold text-slate-900">
                       {latestConduct?.scores.recognized ?? "—"}
                     </dd>
-                  </div>
-                  <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-slate-500">Số lượt học phần đã tải</dt>
-                    <dd className="font-mono font-bold text-slate-900">{gradesLoaded ? gradesData.length : "Chưa tải"}</dd>
                   </div>
                 </dl>
               </div>
@@ -739,74 +722,56 @@ export default function StudentDetailPage() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="border-b border-slate-200 px-5 py-4">
+          <div className="space-y-3">
+            <div>
               <h3 className="font-bold text-slate-900">Lịch sử điểm rèn luyện</h3>
               <p className="mt-0.5 text-xs text-slate-500">Điểm chính thức chỉ hiển thị khi kết quả của học kỳ đã được công nhận.</p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <caption className="sr-only">Điểm rèn luyện của sinh viên theo từng học kỳ</caption>
-                <thead>
-                  <tr className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Học kỳ</th>
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Tự đánh giá</th>
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Lớp</th>
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Khoa</th>
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Công nhận</th>
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Xếp loại</th>
-                    <th scope="col" className="px-4 py-3 text-center table-cell-center">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {conductItems.map((record) => (
-                    <tr key={record.id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-800 text-center table-cell-center">
-                        <div className="flex items-center gap-2 justify-center">
-                          <span>{conductPeriodLabel(record)}</span>
-                          {record.isSummer && <TextLabel className="text-xs font-bold text-amber-800">Hè</TextLabel>}
-                        </div>
-                        {record.isSummer && (
-                          <p className="mt-1 max-w-sm whitespace-normal text-xs font-normal leading-4 text-amber-700">
-                            {record.note}{record.evaluationTerm ? ` Đánh giá trong ${record.evaluationTerm.termCode} ${record.evaluationTerm.yearCode}.` : " Chưa xác định kỳ đánh giá tiếp theo."}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-center table-cell-center">{record.scores.self ?? "—"}</td>
-                      <td className="px-4 py-3 font-mono text-center table-cell-center">{record.scores.class ?? "—"}</td>
-                      <td className="px-4 py-3 font-mono text-center table-cell-center">{record.scores.department ?? "—"}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-slate-900 text-center table-cell-center">{record.isSummer ? record.scores.sourceTemporary ?? "—" : record.scores.recognized ?? "—"}</td>
-                      <td className="px-4 py-3 text-center table-cell-center">
-                        {record.classification ? (
-                          <TextLabel className={`whitespace-nowrap    text-xs font-bold ${conductClassificationStyle(record.classification)}`}>
-                            {record.classification}
-                          </TextLabel>
-                        ) : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-center table-cell-center">
-                        <TextLabel className={`whitespace-nowrap    text-xs font-bold ${conductApprovalStyle(record.approval.code)}`}>
-                          {record.approval.label}
-                        </TextLabel>
-                      </td>
-                    </tr>
-                  ))}
-                  {!conductItems.length && (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
-                        {conductFailed ? "Chưa tải được điểm rèn luyện. Hãy bấm Thử tải lại dữ liệu." : "Chưa có dữ liệu điểm rèn luyện cho sinh viên này."}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable<ApiData>
+              cards
+              columns={[
+                {
+                  key: "period",
+                  title: "Học kỳ",
+                  align: "left",
+                  render: (_, record) => (
+                    <div className="font-semibold text-slate-800">
+                      <div className="flex items-center gap-2">
+                        <span className="whitespace-nowrap">{conductPeriodLabel(record)}</span>
+                        {record.isSummer && <TextLabel className="text-xs font-bold text-amber-800">Hè</TextLabel>}
+                      </div>
+                      {record.isSummer && (
+                        <p className="mt-1 max-w-sm text-xs font-normal leading-4 text-amber-700">
+                          {record.note}{record.evaluationTerm ? ` Đánh giá trong ${record.evaluationTerm.termCode} ${record.evaluationTerm.yearCode}.` : " Chưa xác định kỳ đánh giá tiếp theo."}
+                        </p>
+                      )}
+                    </div>
+                  ),
+                },
+                { key: "self", title: "Tự đánh giá", render: (_, record) => <span className="font-mono">{record.scores.self ?? "—"}</span> },
+                { key: "class", title: "Lớp", render: (_, record) => <span className="font-mono">{record.scores.class ?? "—"}</span> },
+                { key: "department", title: "Khoa", render: (_, record) => <span className="font-mono">{record.scores.department ?? "—"}</span> },
+                { key: "recognized", title: "Công nhận", render: (_, record) => <span className="font-mono font-bold text-slate-900">{record.isSummer ? record.scores.sourceTemporary ?? "—" : record.scores.recognized ?? "—"}</span> },
+                {
+                  key: "classification",
+                  title: "Xếp loại",
+                  render: (_, record) => record.classification
+                    ? <TextLabel className={`whitespace-nowrap text-xs font-bold ${conductClassificationStyle(record.classification)}`}>{record.classification}</TextLabel>
+                    : "—",
+                },
+                { key: "approval", title: "Trạng thái", render: (_, record) => <TextLabel className={`whitespace-nowrap text-xs font-bold ${conductApprovalStyle(record.approval.code)}`}>{record.approval.label}</TextLabel> },
+              ]}
+              data={conductItems}
+              rowKey={(record) => record.id}
+              emptyText={conductFailed ? "Chưa tải được điểm rèn luyện. Hãy bấm Thử tải lại dữ liệu." : "Chưa có dữ liệu điểm rèn luyện cho sinh viên này."}
+            />
           </div>
         </section>
       )}
 
       {/* 3. Decisions Tab */}
       {activeTab === "decisions" && !tabLoading && (
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
@@ -814,74 +779,51 @@ export default function StudentDetailPage() {
               </h3>
               <p className="text-xs text-slate-500">Các quyết định học vụ, khen thưởng, kỷ luật, cảnh báo học tập</p>
             </div>
-            {can("decision.export") && <a
-              href={`/api/v1/students/${studentId}/decisions/export`}
-              download
-              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
+            {can("decision.export") && <button
+              type="button"
+              onClick={() => void exportRecords("decisions", "quyet_dinh")}
+              className="shrink-0 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
             >
-              Xuất danh sách →
-            </a>}
+              Xuất Excel
+            </button>}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-xs">
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Số quyết định</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Tên quyết định</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Ngày ký</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Học kỳ áp dụng</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Cảnh báo học vụ</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Nội dung tóm tắt</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {decisionsData.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400">
-                      {loadIssues.length ? "Chưa tải được quyết định. Hãy bấm Thử tải lại dữ liệu." : "Sinh viên chưa có quyết định xử lý hoặc khen thưởng nào."}
-                    </td>
-                  </tr>
-                ) : (
-                  decisionsData.map((d: ApiData) => (
-                    <tr key={d.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-3 font-mono font-bold text-slate-800 text-center table-cell-center">{d.decisionNumber || d.sDecisionNumber}</td>
-                      <td className="py-3 px-3 font-medium text-slate-900 text-center table-cell-center">{d.decisionName || d.sDecisionName}</td>
-                      <td className="py-3 px-3 text-slate-500 text-center table-cell-center">{d.signDate ? new Date(d.signDate).toLocaleDateString("vi-VN") : "—"}</td>
-                      <td className="py-3 px-3 text-slate-500 text-center table-cell-center">{decisionTermLabel(d.termId, d.yearStudy)}</td>
-                      <td className="py-3 px-3 text-center table-cell-center">
-                        {d.isAcademicWarning ? (
-                          <TextLabel className="text-xs font-semibold text-red-700">
-                            Cảnh báo học vụ
-                          </TextLabel>
-                        ) : (
-                          <TextLabel className="text-xs font-semibold text-slate-600">
-                            Khác
-                          </TextLabel>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 max-w-xs truncate text-center table-cell-center">{d.reason || d.fullText || d.sFullText || "—"}</td>
-                      <td className="py-3 px-3 text-center table-cell-center">
-                        <TableAction
-                          icon={FileText}
-                          label="Xem toàn văn quyết định"
-                          tone="emerald"
-                          onClick={() => setSelectedDecisionDetail(d)}
-                        />
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable<ApiData>
+            cards
+            columns={[
+              {
+                key: "decision",
+                title: "Quyết định",
+                align: "left",
+                render: (_, d) => (
+                  <div>
+                    <div className="font-medium text-slate-900">{d.title || d.decisionName}</div>
+                    <div className="font-mono text-xs text-slate-500">{d.decisionNumber || d.sDecisionNumber}</div>
+                  </div>
+                ),
+              },
+              { key: "signDate", title: "Ngày ký", render: (_, d) => d.signDate ? new Date(d.signDate).toLocaleDateString("vi-VN") : "—" },
+              { key: "term", title: "Học kỳ áp dụng", render: (_, d) => decisionTermLabel(d.termId, d.yearStudy) },
+              {
+                key: "kind",
+                title: "Loại",
+                render: (_, d) => d.isAcademicWarning
+                  ? <TextLabel className="text-xs font-semibold text-red-700">Cảnh báo học vụ</TextLabel>
+                  : <TextLabel className="text-xs font-semibold text-slate-600">Khác</TextLabel>,
+              },
+              { key: "summary", title: "Nội dung tóm tắt", cardFull: true, render: (_, d) => <div className="line-clamp-2 max-w-xs">{decisionSummary(d.title, d.reason || d.fullText) || "—"}</div> },
+              { key: "actions", title: "Thao tác", render: (_, d) => <TableAction icon={FileText} label="Xem toàn văn quyết định" tone="emerald" onClick={() => setSelectedDecisionDetail(d)} /> },
+            ]}
+            data={decisionsData}
+            rowKey={(d) => d.id}
+            emptyText={loadIssues.length ? "Chưa tải được quyết định. Hãy bấm Thử tải lại dữ liệu." : "Sinh viên chưa có quyết định xử lý hoặc khen thưởng nào."}
+          />
         </div>
       )}
 
       {/* 4. Fee Policies Tab */}
       {activeTab === "fee_policies" && !tabLoading && (
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
@@ -890,50 +832,28 @@ export default function StudentDetailPage() {
               <p className="text-xs text-slate-500">Đối tượng chính sách, tỷ lệ miễn giảm và quyết định phê duyệt</p>
             </div>
             <div className="flex items-center gap-2">
-              {can("fee_policy.export") && <a
-                href={`/api/v1/students/${studentId}/fee-policies/export`}
-                download
-                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
+              {can("fee_policy.export") && <button
+                type="button"
+                onClick={() => void exportRecords("fee-policies", "mien_giam_hoc_phi")}
+                className="shrink-0 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
               >
-                Xuất danh sách →
-              </a>}
+                Xuất Excel
+              </button>}
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-[var(--color-surface2)]/50 border-b border-[var(--color-border)] text-slate-500 uppercase font-semibold text-xs">
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Tên chính sách / Đối tượng</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Tỷ lệ miễn giảm</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Năm học / Học kỳ</th>
-                  <th scope="col" className="py-3 px-3 text-center table-cell-center">Số quyết định</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {feePoliciesData.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-slate-400">
-                      {loadIssues.length ? "Chưa tải được chính sách học phí. Hãy bấm Thử tải lại dữ liệu." : "Chưa có chính sách miễn giảm học phí được ghi nhận."}
-                    </td>
-                  </tr>
-                ) : (
-                  feePoliciesData.map((f) => (
-                    <tr key={f.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-3 font-semibold text-slate-900 text-center table-cell-center">{f.policyName || "Chưa cập nhật"}</td>
-                      <td className="py-3 px-3 text-center table-cell-center">
-                        <TextLabel className="text-emerald-800 font-bold font-mono">
-                          {f.coefficientPercent ?? "—"}%
-                        </TextLabel>
-                      </td>
-                      <td className="py-3 px-3 text-slate-500 text-center table-cell-center">{f.termId || "Chưa rõ kỳ"} ({f.yearStudy || "Chưa rõ năm"})</td>
-                      <td className="py-3 px-3 font-mono font-medium text-slate-800 text-center table-cell-center">{f.decisionNumber || "—"}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable<ApiData>
+            cards
+            columns={[
+              { key: "policy", title: "Tên chính sách / Đối tượng", align: "left", render: (_, f) => <span className="font-semibold text-slate-900">{f.policyName || "Chưa cập nhật"}</span> },
+              { key: "rate", title: "Tỷ lệ miễn giảm", render: (_, f) => <TextLabel className="text-emerald-800 font-bold font-mono">{f.coefficientPercent ?? "—"}%</TextLabel> },
+              { key: "term", title: "Học kỳ", render: (_, f) => shortTerm(f.termId, f.yearStudy, "Chưa rõ kỳ") },
+              { key: "number", title: "Số quyết định", render: (_, f) => <span className="font-mono">{f.decisionNumber || "—"}</span> },
+            ]}
+            data={feePoliciesData}
+            rowKey={(f) => f.id}
+            emptyText={loadIssues.length ? "Chưa tải được chính sách học phí. Hãy bấm Thử tải lại dữ liệu." : "Chưa có chính sách miễn giảm học phí được ghi nhận."}
+          />
         </div>
       )}
 
@@ -958,7 +878,7 @@ export default function StudentDetailPage() {
       <SlideOverDrawer
         isOpen={Boolean(selectedDecisionDetail)}
         onClose={() => setSelectedDecisionDetail(null)}
-        title={selectedDecisionDetail?.decisionName || "Chi tiết Quyết định"}
+        title={selectedDecisionDetail?.title || selectedDecisionDetail?.decisionName || "Chi tiết Quyết định"}
         subtitle={`Số: ${selectedDecisionDetail?.decisionNumber || selectedDecisionDetail?.sDecisionNumber || "—"}`}
         width="xl"
       >
@@ -996,12 +916,12 @@ export default function StudentDetailPage() {
               </div>
             )}
 
-            <div className="space-y-1">
+            {decisionSummary(selectedDecisionDetail.title, selectedDecisionDetail.fullText) ? <div className="space-y-1">
               <span className="font-bold text-slate-800">Toàn văn nội dung quyết định:</span>
               <div className="p-4 bg-white border border-slate-200 rounded-xl font-mono text-xs text-slate-700 leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
-                {selectedDecisionDetail.fullText || selectedDecisionDetail.sFullText || "Quyết định không ghi nội dung."}
+                {selectedDecisionDetail.fullText}
               </div>
-            </div>
+            </div> : <p className="text-slate-500">Quyết định không ghi thêm nội dung.</p>}
           </div>
         )}
       </SlideOverDrawer>

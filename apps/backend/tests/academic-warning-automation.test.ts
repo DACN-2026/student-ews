@@ -391,7 +391,7 @@ test("saving thresholds targets the newest finalized main term before the curren
     warningTerm("summer", "y1", 3, { sIsSummer: true }),
     warningTerm("hk2", "y1", 2),
     warningTerm("hk1", "y1", 1),
-  ]), { id: "hk2", label: "HK02 (2025-2026)" });
+  ]), { id: "hk2", label: "HK02 2025-2026" });
 });
 
 test("a current summer term still hides the terms after it", async () => {

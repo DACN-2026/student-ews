@@ -85,8 +85,8 @@ test("one semester GPA card retains both thresholds and gives an academic breach
   assert.equal((html.match(/<article/g) || []).length, 1);
   assert.equal((html.match(/data-evidence="term"/g) || []).length, 1);
   assert.match(html, /Dưới ngưỡng học vụ/);
-  assert.match(html, /&lt; 1\.00/);
-  assert.match(html, /&lt; 2\.00/);
+  assert.match(html, /&lt; 1,00/);
+  assert.match(html, /&lt; 2,00/);
   assert.match(html, /không thay thế quyết định/);
   assert.equal(JSON.stringify(reasons), before);
 });
@@ -178,7 +178,7 @@ test("missing measurements remain unknown and ratio/GPA thresholds retain their 
   assert.equal(numericWarningValue(0), 0);
   const reason = { reasonCode: "QD600_FAILED_CREDIT_RATIO", severity: "high", title: null, details: { thresholdValue: 0.5 } };
   assert.equal(warningThresholdLabel(reason), "> 50%");
-  assert.equal(warningThresholdLabel({ ...reason, reasonCode: "QD600_TERM_GPA", details: { thresholdValue: 1 } }), "< 1.00");
+  assert.equal(warningThresholdLabel({ ...reason, reasonCode: "QD600_TERM_GPA", details: { thresholdValue: 1 } }), "< 1,00");
 });
 test("historical reruns do not create extra warning semesters or reorder academic chronology", () => {
   const scan = (id: string, termCode: string, academicYear: string, createdAt: string, overrides = {}): ProfileWarningScan => ({

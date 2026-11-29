@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { forecastCardView, warningCardView } from "../lib/dashboard-cards";
+import { dashboardLatestTerm, forecastCardView, progressCardTerm, warningCardView } from "../lib/dashboard-cards";
 
 const anchor = { academicYear: "2024-2025", termCode: "HK02", label: "HK02 2024-2025", academicTermId: "t" };
 
@@ -17,7 +17,7 @@ test("unassessed and summer periods show a reason, not zero", () => {
 
 test("evaluated periods keep their numbers and say how many are missing", () => {
   assert.deepEqual(warningCardView({ metrics: { warningStudents: { status: "available", value: 5, unassessed: 22 } }, counts: { red: 2, yellow: 3 } }),
-    { value: "5", caption: "2 Đỏ · 3 Vàng · 22 chưa đánh giá" });
+    { value: "5", caption: "2 nguy cơ cao · 3 cần chú ý · 22 chưa đánh giá" });
 });
 
 const forecast = (extra: object) => forecastCardView({ metrics: { graduationForecastRate:
@@ -35,6 +35,25 @@ test("one measure has one name wherever it appears", () => {
     assert.doesNotMatch(page, /["'>]Đúng (hạn|tiến độ)["'<]|tốt nghiệp đúng hạn/);
     assert.match(page, /"Đáp ứng yêu cầu đến mốc"/);
   }
+});
+
+test("the dashboard names a latest term only from figures loaded for it", () => {
+  const summary = { currentTerm: { academicYear: "2025-2026", termCode: "HK02" } };
+  assert.deepEqual(dashboardLatestTerm(summary, "", ""), summary.currentTerm);
+  assert.equal(dashboardLatestTerm(summary, "2024-2025-HK01", ""), null);
+  assert.equal(dashboardLatestTerm(summary, "", "2024-2025-HK01"), null);
+  assert.equal(dashboardLatestTerm(summary, null, ""), null);
+  assert.equal(dashboardLatestTerm({ currentTerm: { academicYear: null, termCode: "HK02" } }, "", ""), null);
+  assert.equal(dashboardLatestTerm(null, "", ""), null);
+});
+
+test("the progress card opens the term it counted", () => {
+  const latest = { academicYear: "2025-2026", termCode: "HK02" };
+  assert.equal(progressCardTerm("", latest), "2025-2026-HK02");
+  assert.equal(progressCardTerm("2024-2025-HK01", latest), "2024-2025-HK01");
+  assert.equal(progressCardTerm("", null), "");
+  const dashboard = fs.readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8");
+  assert.equal(dashboard.match(/withTerm\("\/training-progress", progressTerm\)/g)?.length, 2);
 });
 
 test("a term without a graduation run offers the latest one instead of borrowing its number", () => {

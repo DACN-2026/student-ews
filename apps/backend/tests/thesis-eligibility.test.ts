@@ -122,11 +122,11 @@ test("the export names each condition and registration", async context => {
   const result = await listThesisCandidates(admin, {}, 1, 10_000);
   const table = thesisExportTable(result.termLabel!, result.items, result.counts);
   assert.equal(table.title, "DANH SÁCH XÉT LÀM ĐỒ ÁN TỐT NGHIỆP");
-  assert.equal(table.subtitle, "HK01 2026-2027 | Điều 12.3a Quy chế 600: năm thứ 4, GPA tích lũy từ 2,00");
+  assert.equal(table.subtitle, "HK01 2026-2027 | Điều 12.3a Quy chế 600: năm thứ 4 theo tín chỉ tích lũy (từ 105 tín chỉ), GPA tích lũy từ 2,00");
   assert.deepEqual(table.columns.map(column => column.header), ["MSSV", "Họ tên", "Lớp", "TC tích lũy", "GPA hệ 4", "Đồ án", "Điều kiện"]);
   const row = (code: string) => table.rows.find(item => item.studentCode === code)!;
   assert.deepEqual([row("T1").registration, row("T1").status], ["Đã đăng ký HK01 2026-2027", "Đủ điều kiện"]);
   assert.deepEqual([row("T2").registration, row("T3").registration], ["Chưa đăng ký", "Chưa đạt (HK01 2026-2027)"]);
   assert.equal(row("T4").status, "GPA tích lũy dưới 2,00");
-  assert.deepEqual(table.summary, [["Sinh viên năm thứ 4", 4], ["Đủ điều kiện", 3], ["Đủ điều kiện, chưa đăng ký", 2], ["Chưa đủ", 1]]);
+  assert.deepEqual(table.summary, [["Sinh viên năm thứ 4 theo tín chỉ tích lũy", 4],["Đủ điều kiện", 3], ["Đủ điều kiện, chưa đăng ký", 2], ["Chưa đủ", 1]]);
 });

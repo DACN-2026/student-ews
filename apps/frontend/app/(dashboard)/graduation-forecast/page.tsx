@@ -5,11 +5,12 @@ import LoadingState, { LoadingIndicator, TableSkeletonRows } from "@/components/
 import TableAction from "@/components/ui/TableAction";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, CircleHelp, Clock, Download, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, X, FileSpreadsheet, Eye } from "lucide-react";
+import { AlertTriangle, Check, CircleHelp, Clock, FileCheck2, Filter, GraduationCap, Info, Search, ShieldAlert, X, FileSpreadsheet, Eye } from "lucide-react";
 import { studyTimeline } from "@/lib/academic-timeline";
 import Link from "next/link";
 import { DATA_TAB_HREF } from "@/lib/settings-tabs";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import DownloadButton from "@/components/ui/DownloadButton";
 import { advisorPageTitle } from "@/lib/user-role";
 import { finalCohortRuns, runForClass, runOnScreen } from "@/lib/graduation-run-view";
 import type { BlockingClass } from "@/lib/graduation-blocking-view";
@@ -24,10 +25,11 @@ import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import TermSelect from "@/components/TermSelect";
 import { useTermChoice } from "@/lib/use-term-choice";
-import { formatTermParam, termTitle, withTerm, type TermOption } from "@/lib/term-choice";
-import { graduationListUrl, latestRunTerm } from "@/lib/assessment-period-view";
+import { formatTermParam, latestOptionLabel, shortTerm, termTitle, withTerm, type TermOption } from "@/lib/term-choice";
+import { graduationListUrl, graduationShownTerm, latestRunTerm } from "@/lib/assessment-period-view";
 import Tabs from "@/components/ui/Tabs";
 import ThesisList from "@/components/graduation/ThesisList";
+import { THESIS_VIEW } from "@/lib/thesis-view";
 import { rankText } from "@/lib/graduation-rank-view";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -301,10 +303,17 @@ function GraduationForecastContent() {
     }
   }, [chosen, termOptions]);
 
+  // The choice the runs were last asked for. Coming back to a tab does not ask again.
+  const loadedForRef = useRef<typeof loadInitial | null>(null);
+
   // Summer is never assessed for graduation, so there is no list to ask for.
   useEffect(() => {
     if (!termReady || summerSelected || thesisTab) return;
-    const timer = window.setTimeout(() => void loadInitial(), 0);
+    if (loadedForRef.current === loadInitial) return;
+    const timer = window.setTimeout(() => {
+      loadedForRef.current = loadInitial;
+      void loadInitial();
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [loadInitial, termReady, summerSelected, thesisTab]);
 
@@ -345,6 +354,15 @@ function GraduationForecastContent() {
   const shownRun = awaitingTerm || summerSelected ? null : runOnScreen(selectedRun, finalRuns);
   const selectedTotalCreditsThreshold = configuredThreshold(shownRun?.sourceSnapshot, "TOTAL_CREDITS", null);
   const classLabel = batchClasses.find((cls) => cls.classId === classFilter)?.className ?? "đã chọn";
+
+  // At "Mới nhất" each tab names the term its own figures belong to.
+  const [thesisLatest, setThesisLatest] = useState<string | null>(null);
+  const termKey = chosen?.id ?? "latest";
+  const [thesisView, setThesisView] = useState({ ...THESIS_VIEW, termKey: "" });
+  const [blockingLatest, setBlockingLatest] = useState<string | null>(null);
+  const latestShown = activeTab === "graduation"
+    ? awaitingTerm || loading ? null : graduationShownTerm(shownRun, runs, term.options)
+    : term.options.find(option => option.id === (thesisTab ? thesisLatest : blockingLatest)) ?? null;
 
   // A class chosen on the blocking tab stays chosen on the list, with the run that holds it.
   const chooseBlockingClass = (classId: string, classes: BlockingClass[]) => {
@@ -390,10 +408,13 @@ function GraduationForecastContent() {
             {pageTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Sinh viên khóa cuối ở kỳ đang xem: ai đủ yêu cầu, ai còn vướng gì.
+            {thesisTab
+              ? "Ai được làm đồ án tốt nghiệp ở kỳ đang xem, ai chưa đăng ký."
+              : "Sinh viên khóa cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học): ai đủ yêu cầu, ai còn vướng gì."}
           </p>
         </div>
-        <TermSelect id="graduation-term" label="Kỳ xét tốt nghiệp" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry} />
+        <TermSelect id="graduation-term" label="Kỳ xét tốt nghiệp" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry}
+          latestLabel={latestOptionLabel(term.value ? null : latestShown)} />
       </header>
 
       <Tabs tabs={SCREEN_TABS} activeTab={activeTab} onChange={changeTab} />
@@ -406,10 +427,11 @@ function GraduationForecastContent() {
           )}
         </div>
       ) : !termReady && term.state === "failed" ? null : thesisTab ? (
-        termReady ? <ThesisList key={chosen?.id ?? "latest"} term={chosen} /> : <LoadingState variant="table" label="Đang tải danh sách xét làm đồ án…" />
+        termReady ? <ThesisList key={chosen?.id ?? "latest"} term={chosen} onLatestTerm={setThesisLatest}
+          view={thesisView.termKey === termKey ? thesisView : THESIS_VIEW} onViewChange={(view) => setThesisView({ ...view, termKey })} /> : <LoadingState variant="table" label="Đang tải danh sách xét làm đồ án…" />
       ) : activeTab === "blocking" ? (
         !termReady || awaitingTerm || loading ? <LoadingState variant="table" label="Đang tải danh sách môn còn vướng…" />
-          : <BlockingCourses key={chosen?.id ?? "latest"} term={chosen} classId={classFilter} onClassChange={chooseBlockingClass} />
+          : <BlockingCourses key={chosen?.id ?? "latest"} term={chosen} classId={classFilter} onClassChange={chooseBlockingClass} onLatestTerm={setBlockingLatest} />
       ) : (
         <>
       {studentsError && <div role="alert" className="text-sm text-rose-700">{studentsError} <button type="button" onClick={() => setStudentsRetry((value) => value + 1)} className="font-semibold underline">Thử lại</button></div>}
@@ -449,7 +471,7 @@ function GraduationForecastContent() {
         ) : finalRuns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
             <FileCheck2 size={36} className="mx-auto text-slate-400 mb-2" />
-            <p className="font-bold text-slate-800">Chưa có khóa năm cuối ở kỳ này</p>
+            <p className="font-bold text-slate-800">{chosen ? `Chưa có khóa năm cuối ở ${termTitle(chosen)}` : "Các đợt xét hiện có chưa có khóa năm cuối"}</p>
             {can("progress.read") && (
               <Link href={withTerm("/training-progress", term.value)} className="mt-2 inline-block text-xs font-semibold text-lime-800 underline underline-offset-4">Xem Tiến độ đào tạo</Link>
             )}
@@ -511,7 +533,7 @@ function GraduationForecastContent() {
                 Danh sách xét: {shownRun.cohortCode} • {shownRun.programName || shownRun.programCode}
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Đợt xét: {shownRun.assessmentTermCode} ({shownRun.assessmentAcademicYear}) • Tổng số:{" "}
+                Đợt xét: {shortTerm(shownRun.assessmentTermCode, shownRun.assessmentAcademicYear)} • Tổng số:{" "}
                 <strong className="text-slate-800">{statisticsReady ? statusCounts.all : uncounted} sinh viên {classFilter !== "all" && `(Lớp ${classLabel})`}</strong>
                 {" • "}Chuẩn CTĐT: <strong className="text-slate-800">{selectedTotalCreditsThreshold == null ? "Chưa có định mức" : `${selectedTotalCreditsThreshold} tín chỉ`}</strong>
               </p>
@@ -521,20 +543,20 @@ function GraduationForecastContent() {
 
               {can("graduation.export") && (
                 <div className="flex items-center gap-1.5 ml-2">
-                  <a
-                    href={`/api/v1/graduation-evaluations/${shownRun.id}/export?format=xlsx`}
+                  <DownloadButton
+                    path={`/api/v1/graduation-evaluations/${shownRun.id}/export?format=xlsx`}
+                    fileName="xet_tot_nghiep.xlsx"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-emerald-700 cursor-pointer"
                   >
-                    <Download size={13} />
                     Xuất Excel
-                  </a>
-                  <a
-                    href={`/api/v1/graduation-evaluations/${shownRun.id}/export?format=pdf`}
+                  </DownloadButton>
+                  <DownloadButton
+                    path={`/api/v1/graduation-evaluations/${shownRun.id}/export?format=pdf`}
+                    fileName="xet_tot_nghiep.pdf"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-rose-700 cursor-pointer"
                   >
-                    <Download size={13} />
                     Xuất PDF
-                  </a>
+                  </DownloadButton>
                 </div>
               )}
             </div>
@@ -692,7 +714,7 @@ function GraduationForecastContent() {
 
               {/* BẢNG DANH SÁCH SINH VIÊN */}
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left text-xs">
+                <table className="table-cards w-full text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                     <tr>
                       <th scope="col" className="px-4 py-3.5 text-left table-cell-left">Họ tên & MSSV</th>
@@ -750,18 +772,18 @@ function GraduationForecastContent() {
                               <p className="font-bold text-slate-900 text-sm hover:text-lime-700 transition">
                                 {student.sStudentName}
                               </p>
-                              <p className="font-mono text-xs text-slate-500 mt-0.5">MSSV: {student.sStudentId}</p>
+                              <p className="whitespace-nowrap font-mono text-xs text-slate-500 mt-0.5">MSSV: {student.sStudentId}</p>
                             </td>
 
                             {/* Khóa / Lớp */}
-                            <td className="px-3 py-3.5 text-center table-cell-center">
+                            <td className="px-3 py-3.5 text-center table-cell-center" data-label="Khóa / Lớp">
                               <TextLabel className="inline-block font-mono text-xs font-semibold text-slate-700">
                                 {student.sClassName || shownRun.cohortCode || "—"}
                               </TextLabel>
                             </td>
 
                             {/* Tín chỉ tích lũy / Tổng CTĐT */}
-                            <td className="px-3 py-3.5 text-center table-cell-center">
+                            <td className="px-3 py-3.5 text-center table-cell-center" data-label="Tích lũy / Tổng CTĐT">
                               <div className="inline-flex flex-col items-center">
                                 <div>
                                   <span className="font-mono text-sm font-bold text-slate-900">{formatNumber(credits)}</span>
@@ -783,20 +805,20 @@ function GraduationForecastContent() {
                             </td>
 
                             {/* Còn vướng gì */}
-                            <td className="px-3 py-3.5 text-left table-cell-left">
+                            <td className="px-3 py-3.5 text-left table-cell-left" data-label="Còn vướng gì" data-wide>
                               <p className="min-w-52 text-slate-700">{blockerSummary(student)}</p>
                             </td>
 
                             {/* Hạng dự kiến */}
                             {showRank && (
-                              <td className="px-3 py-3.5 text-center table-cell-center">
+                              <td className="px-3 py-3.5 text-center table-cell-center" data-label="Hạng dự kiến">
                                 <span className="font-bold text-slate-900">{rank.label}</span>
                                 {rank.note && <p className="mx-auto mt-0.5 min-w-44 text-xs text-amber-700">{rank.note}</p>}
                               </td>
                             )}
 
                             {/* Trạng thái */}
-                            <td className="px-3 py-3.5 text-center table-cell-center">
+                            <td className="px-3 py-3.5 text-center table-cell-center whitespace-nowrap" data-label="Trạng thái">
                               <TextLabel className={`inline-flex items-center gap-1.5     text-xs font-bold ${meta.pillBg}`}>
 
                                 {meta.short}
@@ -876,7 +898,7 @@ function GraduationForecastContent() {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-1">
                 <span>Lớp: <strong className="font-medium text-slate-700">{s?.sClassName || s?.className || "Chưa có"}</strong></span>
                 <span>•</span>
-                <span>Ngành: <strong className="font-medium text-slate-700">{s?.sProgramCode || s?.programName || "Chính quy"}</strong></span>
+                <span>Ngành: <strong className="font-medium text-slate-700">{s?.sProgramCode || s?.programName || "—"}</strong></span>
                 {cohortNum && (
                   <>
                     <span>•</span>

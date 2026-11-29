@@ -1,5 +1,6 @@
 "use client";
 
+import { shortTerm } from "@/lib/term-choice";
 import LoadingState from "@/components/ui/LoadingState";
 
 import { useEffect, useState } from "react";
@@ -40,7 +41,7 @@ export default function WarningStudentDetailModal({ target, student, onClose }: 
   const grades = (detail?.grades || []).filter((grade) => !String(grade.courseCode || grade.sCurriculumId || "").toUpperCase().startsWith("SHCD") && !String(grade.courseName || grade.sCourseName || "").toLowerCase().includes("sinh hoạt công dân"));
   return <Modal isOpen onClose={onClose} maxWidth="6xl"
     title={`${target.kind === "graduation" ? "Xét tốt nghiệp" : "Tiến độ học tập"} • ${student.fullName || student.studentCode}`}
-    description={<div className="flex flex-wrap gap-x-2 gap-y-1"><strong className="font-mono">{student.studentCode}</strong><span>• Lớp: {student.classCode || "—"}</span><span>• CTĐT: {student.programCode || "—"}</span>{detail?.student.assessmentAcademicYear && <span>• Mốc xét tốt nghiệp: {detail.student.assessmentTermCode} · {detail.student.assessmentAcademicYear}</span>}</div>}
+    description={<div className="flex flex-wrap gap-x-2 gap-y-1"><strong className="font-mono">{student.studentCode}</strong><span>• Lớp: {student.classCode || "—"}</span><span>• CTĐT: {student.programCode || "—"}</span>{detail?.student.assessmentAcademicYear && <span>• Mốc xét tốt nghiệp: {shortTerm(detail.student.assessmentTermCode, detail.student.assessmentAcademicYear)}</span>}</div>}
     footer={<button type="button" onClick={onClose} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600">Đóng</button>}
   >
     {target.kind === "progress" ? <div className="space-y-4">

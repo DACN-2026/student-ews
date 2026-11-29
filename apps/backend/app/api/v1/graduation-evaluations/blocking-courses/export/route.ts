@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth/authorize";
 import { recordAudit } from "@/lib/services/audit";
 import { safeExportStem, workbookBuffer } from "@/lib/services/export";
-import { blockingExportTable, listBlocking } from "@/lib/services/graduation-blocking";
+import { blockingExportTable, graduationExportRefusal, listBlocking } from "@/lib/services/graduation-blocking";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse } from "@/lib/utils/api-response";
 import { thesisFilters } from "../../thesis/filters";
@@ -17,10 +17,9 @@ export async function GET(request: NextRequest) {
     const { filters, response } = thesisFilters(searchParams);
     if (!filters) return response;
     const result = await listBlocking(auth.actor, { termId: filters.termId, classId: filters.classId });
-    if (!result.hasFinalCohort || !result.termLabel) {
-      return errorResponse("Chưa có khóa năm cuối ở học kỳ này.", "NOT_FOUND", 404);
-    }
-    const table = blockingExportTable(result.termLabel, result.rows);
+    const refusal = graduationExportRefusal(result);
+    if (refusal) return errorResponse(refusal, "NOT_FOUND", 404);
+    const table = blockingExportTable(result.termLabel!, result.rows);
     const body = await workbookBuffer(table);
     const fileName = `${safeExportStem(`mon_con_vuong_${result.termLabel}`)}.xlsx`;
     await recordAudit(request, {

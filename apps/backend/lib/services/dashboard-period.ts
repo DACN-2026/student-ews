@@ -70,8 +70,9 @@ export function graduationForecastCounts<T extends { finalStatus: string }>(rows
 }
 
 /** Why the graduation card has no figure, or `null` when it has one. */
-export function graduationForecastReason(counts: { total: number } | null, summerReason?: string) {
+export function graduationForecastReason(counts: { total: number } | null, summerReason?: string, termLabel?: string) {
   if (summerReason) return summerReason;
-  if (!counts) return "Chưa có đợt";
-  return counts.total ? null : "Chưa có khóa năm cuối ở kỳ này";
+  if (!counts) return termLabel ? `Chưa có đợt xét ở ${termLabel}` : "Chưa có đợt";
+  if (counts.total) return null;
+  return termLabel ? `Chưa có khóa năm cuối ở ${termLabel}` : "Các đợt xét hiện có chưa có khóa năm cuối";
 }

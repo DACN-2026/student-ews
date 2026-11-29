@@ -2,11 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { ReportsService } from "@/lib/services/reports";
+import { loadClassAdvisorNames } from "@/lib/services/class-advisors";
 import { classMembershipWhere, studentIsInClass, suspensionInfo, suspensionWhere } from "../student-monitoring-scope";
 import { ApiError } from "@/lib/utils/api-error";
 import type { ExportTable } from "@/lib/services/export";
 
-const WARNING_LEVEL_LABELS = { red: "Nguy cơ cao", yellow: "Cần lưu ý", green: "Bình thường", insufficient: "Chưa đủ dữ liệu" } as const;
+const WARNING_LEVEL_LABELS = { red: "Nguy cơ cao", yellow: "Cần chú ý", green: "Bình thường", insufficient: "Chưa đủ dữ liệu" } as const;
 
 async function lockStudentCodes(tx: Prisma.TransactionClient, codes: string[]) {
   for (const code of [...new Set(codes)].sort()) {
@@ -28,6 +29,8 @@ export interface StudentFilter {
   classRoleId?: number;
   studyProgramId?: string;
   warningLevel?: string;
+  /** Students still in a class whose studies are paused now. */
+  suspended?: boolean;
 }
 
 export interface StudentUpsertInput {
@@ -141,6 +144,11 @@ async function filteredStudentScope(filter: StudentFilter, scope: Prisma.Student
         ? classMembershipWhere() : { NOT: classMembershipWhere() }];
     }
 
+    if (filter.suspended) {
+      where.AND = [...(where.AND as Prisma.StudentWhereInput[]),
+        { AND: [classMembershipWhere(), { studySuspensions: { some: suspensionWhere() } }] }];
+    }
+
     if (filter.gender) {
       where.sGender = filter.gender;
     }
@@ -153,9 +161,12 @@ async function filteredStudentScope(filter: StudentFilter, scope: Prisma.Student
       where.sStudyProgramId = filter.studyProgramId;
     }
 
+    // Levels, GPA and debt on every page and in the file come from one assessed term.
+    const warningTerm = includeAcademicWarnings ? await ReportsService.latestAssessedTerm(scope) : null;
     let warningFilterReport: Awaited<ReturnType<typeof ReportsService.academicWarningStudents>> | null = null;
     if (includeAcademicWarnings && filter.warningLevel && filter.warningLevel !== "all") {
       warningFilterReport = await ReportsService.academicWarningStudents({
+        academicTermId: warningTerm?.id,
         severity: filter.warningLevel === "red" ? "high" : filter.warningLevel === "yellow" ? "medium" : undefined,
         presentationState: filter.warningLevel === "green" || filter.warningLevel === "partial"
           ? "NORMAL"
@@ -170,7 +181,34 @@ async function filteredStudentScope(filter: StudentFilter, scope: Prisma.Student
       where.id = { in: matchingIds };
     }
 
-    return { where, warningFilterReport };
+    return { where, warningFilterReport, warningTerm };
+}
+
+/** Class name, cohort and current advisor by class code. */
+async function loadClassMeta(codes: Array<string | null>) {
+  const classIds = [...new Set(codes.filter(Boolean) as string[])];
+  const classes = classIds.length
+    ? await prisma.class.findMany({
+        where: { classId: { in: classIds }, deletedAt: null },
+        select: { id: true, classId: true, className: true, cohortId: true },
+      })
+    : [];
+  const cohortIds = [...new Set(classes.map((c) => c.cohortId).filter(Boolean) as string[])];
+  const [cohorts, advisors] = await Promise.all([
+    cohortIds.length
+      ? prisma.cohort.findMany({
+          where: { id: { in: cohortIds }, deletedAt: null },
+          select: { id: true, sCohortCode: true, sCohortName: true },
+        })
+      : Promise.resolve([]),
+    loadClassAdvisorNames(classes.map((c) => c.id)),
+  ]);
+  const cohortCodes = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
+  return new Map(classes.map((c) => [c.classId, {
+    className: c.className,
+    cohortCode: c.cohortId ? cohortCodes.get(c.cohortId) : null,
+    advisorName: advisors.get(c.id) ?? null,
+  }]));
 }
 
 export class StudentsService {
@@ -181,7 +219,7 @@ export class StudentsService {
     scope: Prisma.StudentWhereInput = {},
     includeAcademicWarnings = false,
   ) {
-    const { where, warningFilterReport } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
+    const { where, warningFilterReport, warningTerm } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
 
     const skip = (page - 1) * pageSize;
     const take = pageSize;
@@ -195,7 +233,7 @@ export class StudentsService {
       ? warningFilterReport.items.filter((warning) => studentIds.includes(warning.studentId))
       : studentIds.length
         ? (await ReportsService.academicWarningStudents(
-            { page: 1, pageSize: 1000, includeAllStates: true },
+            { academicTermId: warningTerm?.id, page: 1, pageSize: 1000, includeAllStates: true },
             { id: { in: studentIds } },
           )).items
         : [];
@@ -206,37 +244,14 @@ export class StudentsService {
         reasonCount: warning.reasonCount,
         termGpa4: warning.termGpa4,
         cumulativeGpa4: warning.cumulativeGpa4,
+        debtCredits: warning.debtCredits,
         academicWarningDecisions: warning.academicWarningDecisions,
         dataStatus: warning.dataStatus,
         presentationState: warning.presentationState,
       });
     }
 
-    // Resolve class and cohort metadata
-    const classIds = Array.from(new Set(items.map((s) => s.sClassStudentId).filter(Boolean) as string[]));
-    const classes = classIds.length
-      ? await prisma.class.findMany({
-          where: { classId: { in: classIds }, deletedAt: null },
-          select: { classId: true, className: true, cohortId: true },
-        })
-      : [];
-    const cohortIds = Array.from(new Set(classes.map((c) => c.cohortId).filter(Boolean) as string[]));
-    const cohorts = cohortIds.length
-      ? await prisma.cohort.findMany({
-          where: { id: { in: cohortIds }, deletedAt: null },
-          select: { id: true, sCohortCode: true, sCohortName: true },
-        })
-      : [];
-    const cohortMap = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
-    const classMap = new Map(
-      classes.map((c) => [
-        c.classId,
-        {
-          className: c.className,
-          cohortCode: c.cohortId ? cohortMap.get(c.cohortId) : null,
-        },
-      ])
-    );
+    const classMap = await loadClassMeta(items.map((s) => s.sClassStudentId));
 
     return {
       items: items.map((s) => mapStudent(
@@ -249,6 +264,7 @@ export class StudentsService {
       page,
       pageSize,
       totalPages: Math.ceil(total / pageSize),
+      warningTermLabel: warningTerm?.label ?? null,
     };
   }
 
@@ -436,13 +452,14 @@ export class StudentsService {
 
   /** The filtered list as a spreadsheet: the columns the screen shows, no address or birthplace. */
   static async exportTable(scope: Prisma.StudentWhereInput, filter: StudentFilter, includeAcademicWarnings: boolean): Promise<ExportTable> {
-    const { where } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
+    const { where, warningTerm } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
     const { items } = await orderedStudentPage(where);
+    const classMap = await loadClassMeta(items.map(item => item.sClassStudentId));
     const warnings = new Map<string, any>();
     // The warning report answers at most 1000 students at a time.
     for (let from = 0; includeAcademicWarnings && from < items.length; from += 1000) {
       const ids = items.slice(from, from + 1000).map(student => student.id);
-      const report = await ReportsService.academicWarningStudents({ page: 1, pageSize: 1000, includeAllStates: true }, { id: { in: ids } });
+      const report = await ReportsService.academicWarningStudents({ academicTermId: warningTerm?.id, page: 1, pageSize: 1000, includeAllStates: true }, { id: { in: ids } });
       for (const warning of report.items) warnings.set(warning.studentId, warning);
     }
     return {
@@ -452,19 +469,29 @@ export class StudentsService {
       columns: [
         { header: "Mã sinh viên", key: "studentCode", width: 14 }, { header: "Họ và tên", key: "fullName", width: 28 },
         { header: "Ngày sinh", key: "birthDate", width: 13 }, { header: "Giới tính", key: "gender", width: 10 },
-        { header: "Lớp", key: "className", width: 12 }, { header: "Chương trình đào tạo", key: "program", width: 22 },
-        { header: "Trạng thái", key: "status", width: 22 },
-        ...(includeAcademicWarnings ? [{ header: "Mức cảnh báo", key: "warningLevel", width: 20 }] : []),
+        { header: "Lớp", key: "className", width: 12 }, { header: "Cố vấn", key: "advisor", width: 24 },
+        { header: "Chương trình đào tạo", key: "program", width: 22 }, { header: "Trạng thái", key: "status", width: 22 },
+        ...(includeAcademicWarnings ? [
+          // All three come from that term's assessment, so each names it.
+          ...[["Mức cảnh báo", "warningLevel", 34], ["GPA tích lũy", "cumulativeGpa4", 30], ["Tín chỉ nợ", "debtCredits", 28]]
+            .map(([name, key, width]) => ({ header: warningTerm ? `${name} (${warningTerm.label})` : String(name), key: String(key), width: Number(width) })),
+        ] : []),
       ],
       rows: items.map(item => {
-        const student = mapStudent(item, warnings.get(item.id), undefined, includeAcademicWarnings);
+        const warning = warnings.get(item.id);
+        const student = mapStudent(item, warning, undefined, includeAcademicWarnings);
+        // A student who left or is paused has no current figures, even if an old result remains.
+        const current = student.isInClass && !student.isSuspended ? warning : undefined;
         return {
           studentCode: student.studentCode, fullName: student.fullName,
           birthDate: student.birthDate ? student.birthDate.split("-").reverse().join("/") : "",
           gender: student.gender || "", className: student.classStudentId || "", program: student.studyProgramId || "",
+          advisor: classMap.get(student.classStudentId || "")?.advisorName ?? "Chưa phân công",
           status: !student.isInClass ? "Đã rời lớp" : student.isSuspended ? "Đang nghỉ tạm thời" : "Trong lớp",
           ...(includeAcademicWarnings ? {
             warningLevel: !student.isInClass ? "Đã ngừng theo dõi" : student.isSuspended ? "Tạm dừng đánh giá" : WARNING_LEVEL_LABELS[student.warningLevel!],
+            cumulativeGpa4: current?.cumulativeGpa4 ?? "—",
+            debtCredits: current?.debtCredits ?? "—",
           } : {}),
         };
       }),
@@ -544,7 +571,7 @@ export class StudentsService {
 function mapStudent(
   s: any,
   warningResult?: any,
-  classMeta?: { className?: string | null; cohortCode?: string | null },
+  classMeta?: { className?: string | null; cohortCode?: string | null; advisorName?: string | null },
   includeAcademicWarnings = false,
 ) {
   let warningLevel: "red" | "yellow" | "green" | "insufficient" = warningResult ? "green" : "insufficient";
@@ -577,9 +604,12 @@ function mapStudent(
     className: classMeta?.className || s.sClassStudentId,
     classId: s.sClassStudentId,
     cohortCode: classMeta?.cohortCode || null,
+    advisorName: classMeta?.advisorName ?? null,
     studyProgramId: s.sStudyProgramId,
     ...(includeAcademicWarnings ? {
       warningLevel,
+      cumulativeGpa4: warningResult?.cumulativeGpa4 != null ? Number(warningResult.cumulativeGpa4) : null,
+      debtCredits: warningResult?.debtCredits ?? null,
       warningInfo: warningResult ? {
         maxSeverity: warningResult.maxSeverity,
         reasonCount: warningResult.reasonCount,

@@ -3,6 +3,7 @@ import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { courseOutcome } from "../academic-course-rules";
 import { buildTermHistory, type HistoryWarning } from "../academic-timeline/term-history";
 import { loadAcademicDebt } from "./academic-debt";
+import { decisionTitle } from "./decision-title";
 import { standingDecisionRecords } from "./academic-standing";
 import { studentWarningTermSets } from "./academic-standing-rules";
 import { GradesService } from "./grades";
@@ -70,7 +71,7 @@ export async function loadStudentTermHistory(studentId: string, include: { decis
   return {
     terms: buildTermHistory({
       terms: timeline, programCode: student.sStudyProgramId, attempts, summaries, warnings, debtAfterSummer,
-      decisions: include.decisions ? decisions.map(row => ({ id: row.id, termId: row.academicTermId, name: row.sDecisionName,
+      decisions: include.decisions ? decisions.map(row => ({ id: row.id, termId: row.academicTermId, name: decisionTitle(row.sDecisionName, row.sFullText),
         number: row.sDecisionNumber, signedAt: row.sSignDate?.toISOString() ?? null })) : null,
     }),
     unscoped: totals.unscopedGrades,

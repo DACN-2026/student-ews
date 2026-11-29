@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { apiFetch, invalidateApiCache } from "./api-client";
-import { canLoadPage, parseTermParam, formatTermParam, resolveTermChoice, type TermOption, type TermState } from "./term-choice";
+import { canLoadPage, parseTermParam, resolveTermChoice, shownTermValue, type TermOption, type TermState } from "./term-choice";
 
 /** The shared term selector's state. Pages using it must sit inside a Suspense boundary. */
 export function useTermChoice() {
@@ -44,5 +44,5 @@ export function useTermChoice() {
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   }, [params, pathname, router]);
 
-  return { options, value: selected ? formatTermParam(selected) : "", selected, state, ready: canLoadPage(raw, state), select, retry };
+  return { options, value: shownTermValue(raw, selected, state), selected, state, ready: canLoadPage(raw, state), select, retry };
 }

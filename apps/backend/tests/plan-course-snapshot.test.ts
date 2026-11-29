@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalPlanCourseSnapshots, reconcilePlanCourseSnapshots } from "../lib/services/plan-course-snapshot";
+import { assertPlanSemester, canonicalPlanCourseSnapshots, reconcilePlanCourseSnapshots } from "../lib/services/plan-course-snapshot";
+import { readFileSync } from "node:fs";
 
 const catalog = [{ id: "exact", sCourseCode: "20CT4201D", sCourseName: "Thực tập nghề nghiệp" },
   { id: "different", sCourseCode: "20CT4201", sCourseName: "Thực tập nghề nghiệp" }];
@@ -37,4 +38,11 @@ test("same names, suffixes or credits cannot supply missing course-ID or curricu
 test("unknown and duplicate selected IDs fail before creating ambiguous plan rows", () => {
   assert.throws(() => canonicalPlanCourseSnapshots([{courseId:"missing"}],catalog),/Không tìm thấy/);
   assert.throws(() => canonicalPlanCourseSnapshots([{courseId:"exact"},{courseId:"exact"}],catalog),/bị lặp/);
+});
+
+test("a plan semester is a whole number from 1 to 12, on creating and on editing", () => {
+  for (const value of [1, 9, 12]) assert.doesNotThrow(() => assertPlanSemester(value));
+  for (const value of [0, 13, 2.5, Number.NaN]) assert.throws(() => assertPlanSemester(value), /Học kỳ lộ trình phải là số từ 1 đến 12\./);
+  const service = readFileSync("lib/services/training-progress.ts", "utf8");
+  assert.equal(service.match(/assertPlanSemester\(/g)?.length, 2);
 });

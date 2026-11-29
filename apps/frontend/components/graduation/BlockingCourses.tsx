@@ -2,9 +2,10 @@
 
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, ChevronRight, Download, FileCheck2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, FileCheck2 } from "lucide-react";
 import { TableSkeletonRows } from "@/components/ui/LoadingState";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import DownloadButton from "@/components/ui/DownloadButton";
 import { blockingClassOptions, blockingUrl, type BlockingClass, type BlockingResult, type BlockingRow } from "@/lib/graduation-blocking-view";
 import { formatTermParam, termTitle, withTerm, type TermOption } from "@/lib/term-choice";
 import { useAuthStore } from "@/stores/authStore";
@@ -12,7 +13,8 @@ import { useAuthStore } from "@/stores/authStore";
 const LOAD_ERROR = "Không thể tải danh sách môn còn vướng.";
 const selectClass = "h-10 min-w-0 flex-1 sm:flex-none rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-lime-500 focus:ring-2 focus:ring-lime-100 cursor-pointer";
 
-type Props = { term: TermOption | null; classId: string; onClassChange: (classId: string, classes: BlockingClass[]) => void };
+type Props = { term: TermOption | null; classId: string; onClassChange: (classId: string, classes: BlockingClass[]) => void;
+  onLatestTerm?: (termId: string | null) => void };
 
 function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
@@ -49,7 +51,7 @@ function Students({ row }: { row: BlockingRow }) {
 }
 
 /** Mounted per term, so classes, open rows and figures never carry over to another term. The class is the page's. */
-export default function BlockingCourses({ term, classId, onClassChange }: Props) {
+export default function BlockingCourses({ term, classId, onClassChange, onLatestTerm }: Props) {
   const { can } = useAuthStore();
   const [retry, setRetry] = useState(0);
   const [openKey, setOpenKey] = useState("");
@@ -79,6 +81,12 @@ export default function BlockingCourses({ term, classId, onClassChange }: Props)
     return () => controller.abort();
   }, [url, requestKey]);
 
+  // Without a chosen term the server picks one; the page names it in the selector.
+  const failed = Boolean(current?.error);
+  useEffect(() => {
+    if (!term && (data || failed)) onLatestTerm?.(data?.termId ?? null);
+  }, [term, data, failed, onLatestTerm]);
+
   if (current?.error) {
     return (
       <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-800">
@@ -95,8 +103,9 @@ export default function BlockingCourses({ term, classId, onClassChange }: Props)
   }
 
   if (data && !data.hasFinalCohort) {
+    const label = term ? termTitle(term) : data.termLabel;
     return (
-      <Empty title="Chưa có khóa năm cuối ở kỳ này">
+      <Empty title={label ? `Chưa có khóa năm cuối ở ${label}` : "Các đợt xét hiện có chưa có khóa năm cuối"}>
         {can("progress.read") && (
           <Link href={withTerm("/training-progress", term ? formatTermParam(term) : "")} className="mt-2 inline-block text-xs font-semibold text-lime-800 underline underline-offset-4">Xem Tiến độ đào tạo</Link>
         )}
@@ -120,9 +129,9 @@ export default function BlockingCourses({ term, classId, onClassChange }: Props)
           </p>
         </div>
         {data && data.rows.length > 0 && can("graduation.export") && (
-          <a href={blockingUrl(data.termId, classId, "xlsx")} className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-emerald-700 cursor-pointer">
-            <Download size={13} />Xuất Excel
-          </a>
+          <DownloadButton path={blockingUrl(data.termId, classId, "xlsx")} fileName="mon_con_vuong.xlsx" className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-emerald-700 cursor-pointer">
+            Xuất Excel
+          </DownloadButton>
         )}
       </div>
 

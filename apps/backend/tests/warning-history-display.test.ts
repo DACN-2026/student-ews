@@ -37,7 +37,7 @@ test("intervention and warning events retain the same actor, full content, time 
   assert.equal(timeline[0].actorName, "Cố vấn");
   assert.equal(timeline[0].date, recorded.createdAt);
   assert.ok(timeline[0].detail.includes("Thống nhất kế hoạch · Theo dõi tuần sau"));
-  assert.ok(timeline[1].detail.includes("HK02 2025-2026 · 1 nguyên nhân · GPA kỳ 0 · GPA tích lũy 2"));
+  assert.ok(timeline[1].detail.includes("HK02 2025-2026 · 1 nguyên nhân · GPA kỳ 0,00 · GPA tích lũy 2,00"));
 });
 
 test("support journal distinguishes actual occurrence from recording time and preserves old and optional notes", () => {
