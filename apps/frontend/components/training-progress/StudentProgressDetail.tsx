@@ -10,7 +10,7 @@ import { AlertCircle, ChevronDown, ChevronRight, Layers, RefreshCw } from "lucid
 import { apiFetch } from "@/lib/api-client";
 import { studentProgressEndpoint } from "@/lib/student-progress-context";
 import { academicExplanation } from "@/lib/academic-explanation";
-import { semesterMilestoneCredits, semesterProgressDisplay } from "@/lib/semester-progress-display";
+import { reachedSemesters, semesterMilestoneCredits, semesterProgressDisplay } from "@/lib/semester-progress-display";
 import { courseResultLabel } from "@/lib/student-academic-display";
 import type {
   CourseProgressStatus,
@@ -202,9 +202,7 @@ export default function StudentProgressDetail({
   }
 
   const { student, curriculum, summary, scheduleProgress } = data;
-  const historicalSemesterNo = scheduleProgress.latestCompletedSemester ?? scheduleProgress.lastCompletedSemester ?? Math.max(0, (scheduleProgress.expectedSemesterNo || 1) - 1);
-  const semesters = student.historicalOnly ? data.semesters.filter(semester => semester.semesterNo <= historicalSemesterNo) : data.semesters;
-
+  const semesters = reachedSemesters(data.semesters, scheduleProgress, { historicalOnly: student.historicalOnly, boundary: data.assessmentContext?.boundary });
 
   // Normalized summary numbers
   const completedCredits = summary.completedCredits || 0;
@@ -452,7 +450,7 @@ export default function StudentProgressDetail({
               {view === "transcript" ? "Bảng điểm theo từng học kỳ" : "Tiến độ chi tiết theo từng học kỳ"}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              {view === "transcript" ? "Kết quả học phần theo từng năm học và học kỳ của chương trình đào tạo" : "Phân cấp theo từng năm học và học kỳ lộ trình chuẩn của chương trình đào tạo"}
+              {view === "transcript" ? "Kết quả học phần theo chương trình đào tạo" : "Đối chiếu học phần với chương trình đào tạo"}{student.historicalOnly ? ", đến mốc lịch sử." : ", đến học kỳ sinh viên đang học."}
             </p>
           </div>
 
@@ -485,9 +483,10 @@ export default function StudentProgressDetail({
               (semPlannedCredits > 0 ? Math.round((sem.completedCredits / semPlannedCredits) * 100) : 0);
 
             const isCurrentStudying = studyingSemesterNos.includes(sem.semesterNo);
-            const isCurrentPlan = !isCurrentStudying && sem.semesterNo === benchmarkSemesterNo;
-            const isFutureSemester = !isCurrentStudying && sem.semesterNo > benchmarkSemesterNo;
-            const isPastSemester = !isCurrentStudying && sem.semesterNo < benchmarkSemesterNo;
+            const isCurrentPlan = !isCurrentStudying && !sem.ahead && sem.semesterNo === benchmarkSemesterNo;
+            // Later than the semester being studied: listed only for what the student took early.
+            const isFutureSemester = !isCurrentStudying && sem.ahead;
+            const isPastSemester = !isCurrentStudying && !sem.ahead && sem.semesterNo < benchmarkSemesterNo;
             const academicCourses = sem.courses.filter(c => !c.isConditional && c.requirementType !== "conditional");
             const isUnregisteredSemester = !isCurrentStudying && academicCourses.length > 0 &&
               academicCourses.every(c => c.attemptCount === 0);
@@ -532,7 +531,7 @@ export default function StudentProgressDetail({
                         )}
                         {isFutureSemester && !isUnregisteredSemester && (
                           <TextLabel className="text-xs font-medium text-slate-600">
-                            Kế hoạch kỳ sau
+                            Học trước
                           </TextLabel>
                         )}
                         {(isCurrentPlan || isUnregisteredSemester) && <TextLabel className="text-xs font-medium text-slate-600">{semesterLabel}</TextLabel>}
@@ -549,11 +548,11 @@ export default function StudentProgressDetail({
                       </div>
                       {isCurrentStudying ? (
                         <span className="text-xs text-blue-700 font-medium">
-                          Đang học trong {shortTerm(scheduleProgress.currentTermCode, scheduleProgress.currentAcademicYear)} • Kế hoạch: {display.plannedCreditsLabel} TC
+                          Đang học trong {shortTerm(scheduleProgress.currentTermCode, scheduleProgress.currentAcademicYear)}{!sem.ahead && ` • Kế hoạch: ${display.plannedCreditsLabel} TC`}
                         </span>
-                      ) : isFutureSemester && !isUnregisteredSemester ? (
-                        <span className="text-xs text-slate-400">
-                          Kế hoạch tương lai / Kỳ sau • {sem.courses.length} học phần ({display.plannedCreditsLabel} TC)
+                      ) : sem.ahead ? (
+                        <span className="text-xs text-slate-500">
+                          {sem.courses.length} học phần đã học trước
                         </span>
                       ) : (
                         <span className="text-xs text-slate-500">
@@ -567,34 +566,30 @@ export default function StudentProgressDetail({
                   <div className="flex items-center gap-4 self-end sm:self-auto">
                     <div className="text-right">
                       <div className={`font-mono text-xs font-bold ${isCurrentStudying ? "text-blue-900" : isFutureSemester && !isUnregisteredSemester ? "text-slate-500" : "text-slate-900"}`}>
-                        {!isCurrentStudying ? `${sem.completedCredits} / ${display.plannedCreditsLabel} TC`
-                          : currentStudyingCredits > 0 ? `${currentStudyingCredits} TC đang học` : "Đang theo học"}
+                        {isCurrentStudying ? (currentStudyingCredits > 0 ? `${currentStudyingCredits} TC đang học` : "Đang theo học")
+                          : sem.ahead ? `${sem.completedCredits} TC đã đạt` : `${sem.completedCredits} / ${display.plannedCreditsLabel} TC`}
                       </div>
                       {isCurrentStudying && <div className="text-xs text-blue-600">Chưa có kết quả kỳ này</div>}
                     </div>
 
-                    <div className="w-16 sm:w-24">
+                    {!sem.ahead && <div className="w-16 sm:w-24">
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
                           className={`h-full rounded-full transition-all ${
                             isCurrentStudying
                               ? "bg-blue-400"
-                              : isFutureSemester || isCurrentPlan || isUnregisteredSemester
+                              : isCurrentPlan || isUnregisteredSemester
                               ? "bg-slate-200"
                               : isCompletedSemester
                               ? "bg-emerald-500"
                               : "bg-rose-500"
                           }`}
                           style={{
-                            width: isCurrentStudying
-                              ? "100%"
-                              : isFutureSemester
-                              ? "0%"
-                              : `${Math.min(100, semCompPercentage)}%`,
+                            width: isCurrentStudying ? "100%" : `${Math.min(100, semCompPercentage)}%`,
                           }}
                         />
                       </div>
-                    </div>
+                    </div>}
 
                   </div>
                 </button>

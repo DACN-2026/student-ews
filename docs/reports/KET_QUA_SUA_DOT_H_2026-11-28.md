@@ -1,7 +1,7 @@
 # Kết quả đợt H: Mốc và tên
 
 Ngày kiểm: 28/11/2026. Kế hoạch: `docs/superpowers/plans/2026-11-28-dot-h-moc-va-ten.md`.
-Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc chỉ được đọc. Mã đã commit ngày 29/11/2026, chưa gộp, chưa chạy ở bản đang dùng.
+Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc chỉ được đọc. Mã đã commit (`ae028fe`), gộp và chạy ngày 29/11/2026, chưa push.
 
 ## 1. Đã đổi
 

@@ -67,9 +67,11 @@ Từ danh sách sinh viên, mở một hồ sơ để xem:
 - tiến độ CTĐT, nguyên nhân cảnh báo và nhật ký hỗ trợ;
 - timeline hợp nhất cảnh báo, quyết định và hỗ trợ.
 
+Bảng điểm theo chương trình đào tạo (và chi tiết tiến độ) chỉ hiện đến học kỳ sinh viên đang học theo lộ trình của chính sinh viên, kể cả người học chậm so với khóa. Học kỳ sau đó chỉ xuất hiện khi sinh viên đã học trước, và chỉ liệt kê các môn đó.
+
 Chọn **Xuất PDF hồ sơ** để tạo bản tổng hợp đầy đủ. Mục quyết định và mục chính sách học phí có nút **Xuất Excel** riêng. File luôn được tạo ở backend theo đúng data scope của tài khoản. Nếu không tải được, trang hiện lý do ngay cạnh nút.
 
-Chức năng **Cảnh báo học tập** chỉ xét học kỳ chính trước đã có kết quả; kỳ đang học không được đưa vào phân mức này. Chi tiết hiển thị rõ học kỳ của kết quả đã lưu. Không có khối theo dõi kỳ hiện tại hoặc khối đối chiếu đăng ký/quyết định riêng trong màn hình cảnh báo. **Thời gian đào tạo tối đa** không thuộc bộ tiêu chí cảnh báo và không tính vào số tiêu chí thiếu dữ liệu.
+Chức năng **Cảnh báo học tập** chỉ xét học kỳ chính trước đã có kết quả; kỳ đang học không được đưa vào phân mức này. Chi tiết hiển thị rõ học kỳ của kết quả đã lưu. Không có khối theo dõi kỳ hiện tại hoặc khối đối chiếu đăng ký/quyết định riêng trong màn hình cảnh báo.
 
 Quyết định nguồn vẫn được dùng ở backend để xác định phạm vi theo kỳ: nghỉ hợp lệ thì đóng băng, học lại hợp lệ thì khôi phục, thôi học/chuyển đi thì ngừng theo dõi. Xem văn bản tại tab **Quyết định** trong hồ sơ sinh viên. Hệ thống ưu tiên kỳ hiệu lực nêu rõ trong nội dung trước kỳ ghi nhận nguồn; khi chưa rõ cần đối chiếu văn bản. Bản ghi đã xóa/hủy không được dùng. Khi dữ liệu kỳ đã xét thay đổi, người có quyền tính cảnh báo **Chạy lại đánh giá** để cập nhật kết quả đã lưu; lịch sử cũ vẫn giữ.
 

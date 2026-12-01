@@ -19,6 +19,27 @@ export function semesterProgressDisplay(semester: StudentProgressSemesterItem) {
   return { plannedCredits, plannedCreditsLabel, remainingCredits, isCompleted, label };
 }
 
+/**
+ * The curriculum as far as the student has reached it: every semester up to the one being studied
+ * on their own schedule, and of a later semester only the courses they already have a record for.
+ */
+export function reachedSemesters(
+  semesters: StudentProgressSemesterItem[],
+  schedule: { expectedSemesterNo?: number; latestCompletedSemester?: number; lastCompletedSemester?: number },
+  options: { historicalOnly?: boolean; boundary?: "END_OF_TERM" | "BEFORE_TERM" } = {},
+): Array<StudentProgressSemesterItem & { ahead: boolean }> {
+  const expected = schedule.expectedSemesterNo || 1;
+  // An assessment that includes its term counts from the semester after it.
+  const current = options.historicalOnly
+    ? schedule.latestCompletedSemester ?? schedule.lastCompletedSemester ?? Math.max(0, expected - 1)
+    : options.boundary === "END_OF_TERM" ? expected - 1 : expected;
+  return semesters.flatMap<StudentProgressSemesterItem & { ahead: boolean }>((semester) => {
+    if (semester.semesterNo <= current) return [{ ...semester, ahead: false }];
+    const courses = semester.courses.filter((course) => (course.attemptCount ?? 0) > 0);
+    return courses.length ? [{ ...semester, courses, ahead: true }] : [];
+  });
+}
+
 /** Sum the left/right semester credit figures only through the assessment milestone. */
 export function semesterMilestoneCredits(semesters: StudentProgressSemesterItem[], latestSemester: number) {
   const pastSemesters = semesters.filter((semester) => semester.semesterNo <= latestSemester);

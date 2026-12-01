@@ -2,7 +2,7 @@
 
 Ngày làm: 28–29/11/2026. Kế hoạch: `docs/superpowers/plans/2026-11-28-hoan-thien-he-thong.md`.
 Kiểm trên bản sao cơ sở dữ liệu, nguồn dữ liệu bị tắt. Dữ liệu là bộ giả lập. Bản gốc không bị ghi.
-Mã đã commit ngày 29/11/2026, **chưa gộp, chưa chạy** trên bản đang dùng. Đợt H nằm chung lần commit này, kết quả riêng ở `KET_QUA_SUA_DOT_H_2026-11-28.md`.
+Mã đã commit (`ae028fe`), gộp vào `fix/kiem-thu-he-thong` và chạy ngày 29/11/2026, chưa push. Bản đang chạy mới được kiểm khi chưa đăng nhập. Đợt H nằm chung lần commit này, kết quả riêng ở `KET_QUA_SUA_DOT_H_2026-11-28.md`.
 
 ## 1. Đã đổi
 
@@ -66,7 +66,14 @@ Cố vấn (một lớp): 57 sinh viên, 21 cảnh báo, 1 quá hạn, 14 chờ 
   - Câu lý do tốt nghiệp chỉ đổi dấu phẩy với mẫu câu hiện có.
   - Tệp tín hiệu cắt ở 10.000 dòng.
   - Hai thao tác quản trị cùng lúc hiếm gặp: phiên gia hạn đúng lúc đổi mật khẩu có thể còn sống; một quản trị khóa hết quản trị khác rồi mất quyền; tên đăng nhập phân biệt hoa thường.
-- Chờ Trường: học phần tương đương, thời gian học tối đa, kế hoạch K48, học phần bắt buộc còn thiếu của hai chương trình.
+- Đối chiếu với kế hoạch giảng dạy 2026–2027 (bản PDF ký 04/05/2026, chỉ đọc bản gốc ngày 02/12/2026):
+  - Môn của mọi bảng từ K50 đến K46 đều có trong danh mục môn; các kế hoạch trong hệ thống của K49 đến K46 không thiếu, không thừa môn.
+  - Học kỳ 3 của K49: hệ thống ghi tối thiểu 6 tín chỉ tự chọn và xét riêng 1 tín chỉ GDTC 3, tổng 7 như tài liệu.
+  - Chương trình nguồn đủ môn cho `CQ25CT`, `CQ24CT`, `CQ23CT-MMT`, `CQ23CT-PM`, `CQ22CT-MMT`, `CQ22CT-PM`. Ba chuyên ngành K48 (`CQ24CT-MMT`, `CQ24CT-PM`, `CQ24CT-KHDL`) nguồn không có dòng nào cho học kỳ 6; hệ thống bổ sung đủ theo kế hoạch của trường. K48 đang học học kỳ 5 nên chưa sinh viên nào thuộc ba mã này.
+  - K50 chưa có chương trình và sinh viên trong dữ liệu.
+- Kế hoạch học kỳ 6 của `CQ24CT-MMT`, `CQ24CT-PM` đang khoá trong hệ thống, của `CQ24CT-KHDL` đang là bản nháp. Chữ "dự thảo" ở bản tóm tắt `docs/ke-hoach-dao-tao-2026-2027.md` không có trong bản PDF đã ký.
+- Sửa thêm ngày 02/12/2026 (chưa gộp, chưa chạy bản thật): bảng điểm theo chương trình đào tạo và chi tiết tiến độ chỉ hiện đến học kỳ sinh viên đang học theo lộ trình của chính họ; học kỳ sau chỉ hiện khi đã học trước, và chỉ các môn đó. Kiểm trên bản sao: frontend 303/303, kiểm kiểu và build đạt, xem trên màn hình 1440 và 375 px.
+- Đã bỏ theo ý bạn ngày 02/12/2026: thời gian học tối đa. Học phần tương đương không phải việc chờ: nguồn không có danh mục, hệ thống không ghép môn chỉ vì trùng tên.
 - Việc bạn tự làm trên dữ liệu thật: xóa ghi chú thử, khóa tài khoản demo.
 
 ## 6. Việc bạn test

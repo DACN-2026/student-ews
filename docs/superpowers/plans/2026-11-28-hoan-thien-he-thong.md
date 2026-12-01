@@ -110,4 +110,4 @@ Người dùng đã giao làm thẳng, không duyệt từng đợt. Những ch�
 
 - Hình thức hỗ trợ phụ huynh, đơn; điều kiện tốt nghiệp chưa xét; vai sinh viên: không có dữ liệu hoặc ngoài phạm vi.
 - Xoá ghi chú thử, khoá tài khoản demo trong dữ liệu thật: người dùng tự làm.
-- Học phần tương đương, thời gian học tối đa, kế hoạch K48, học phần bắt buộc còn thiếu của hai chương trình: chờ Trường.
+- Trạng thái kế hoạch K48, học phần bắt buộc còn thiếu của hai chương trình: xem mục 5 của báo cáo kết quả. Thời gian học tối đa đã bỏ (02/12/2026).
