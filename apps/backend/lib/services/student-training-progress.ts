@@ -14,6 +14,7 @@ import { loadSourceCreditRecognitions, type RecognitionPeriod, type RecognizedCr
 import { loadGraduationBlockRows, loadSpecializationRows } from "./program-curriculum";
 import { loadStudentProgressBatch, progressPassPayload, type ProgressOffering, type StudentProgressBatch } from "./student-progress-loader";
 import { InFlightRequests } from "../utils/in-flight";
+import { orderByOwed } from "./progress-owed-order";
 
 // ============================================================================
 // Types
@@ -177,6 +178,8 @@ export type StudentTrainingProgressOutput = {
     completedRequiredCoursesCount: number;
     missingRequiredCoursesCount: number;
     missingRequiredCredits: number;
+    /** Elective credits still owed in blocks whose deadline has passed; the same figure the status reason names. */
+    electiveCreditDeficit: number;
     missingRequiredCourses: AssessedCourse[];
     expectedElectiveCredits: number;
     earnedElectiveCredits: number;
@@ -866,6 +869,7 @@ export function evaluateStudentTrainingProgress(input: {
       completedRequiredCoursesCount,
       missingRequiredCoursesCount,
       missingRequiredCredits,
+      electiveCreditDeficit,
       missingRequiredCourses,
       expectedElectiveCredits,
       earnedElectiveCredits,
@@ -1561,6 +1565,7 @@ export class StudentTrainingProgressService {
                     : "Đúng kế hoạch"),
                 missingRequiredCoursesCount: sp.missingRequiredCoursesCount ?? 0,
                 missingRequiredCredits: sp.missingRequiredCredits ?? 0,
+                electiveCreditDeficit: sp.electiveCreditDeficit ?? 0,
                 progressStatus: sp.progressStatus ?? "UNKNOWN",
                 statusReason: sp.statusReason || "",
               };
@@ -1629,6 +1634,10 @@ export class StudentTrainingProgressService {
       filteredItems = behindList;
     }
 
+    // A filtered view always has the whole scope evaluated, so the student owing the most can lead across every page.
+    // The unfiltered view keeps student order: its first page is evaluated alone, and a cached later page must not reorder it.
+    if (progressStatus !== "ALL") filteredItems = orderByOwed(filteredItems);
+
     // Pagination
     const total = filteredItems.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -1669,6 +1678,7 @@ export interface DepartmentProgressStudentItem {
   creditDifferenceText: string;
   missingRequiredCoursesCount: number;
   missingRequiredCredits: number;
+  electiveCreditDeficit: number;
   progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN";
   statusReason: string;
 }

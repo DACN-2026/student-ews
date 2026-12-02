@@ -4,6 +4,7 @@ import test from "node:test";
 import { canSeeContactToday, CONTACT_OVERDUE_LINK, CONTACT_OVERDUE_PATH, CONTACT_URGENT_LINK, CONTACT_URGENT_PATH, readCaseLink } from "../lib/contact-today";
 import { warningCardView } from "../lib/dashboard-cards";
 import { canRecordSupport, caseActionLabel, SUPPORT_BY_OTHERS_TEXT } from "../lib/intervention-queue";
+import { commonMilestone, earnedVersusPlanText, electiveShortText, owedRequiredText, rowNotes } from "../lib/progress-list";
 import { progressStatusView } from "../lib/progress-status";
 import { readStudentList, studentListParams, studentRowView, EMPTY_STUDENT_LIST } from "../lib/student-list-query";
 import { WARNING_STATE_LABELS } from "../lib/student-warning-view";
@@ -105,8 +106,8 @@ test("a student without a current result shows a dash, never zero", () => {
   assert.match(list, /\bcards\b/);
 });
 
-test("the progress list says who is behind, and why", () => {
-  assert.deepEqual(progressStatusView("BEHIND", "Thiếu 4 TC"), { label: "Chậm tiến độ", tone: "bad", reason: "Thiếu 4 TC" });
+test("the progress list says who is behind; the figures beside it say by how much, and only an unknown status explains itself", () => {
+  assert.deepEqual(progressStatusView("BEHIND", "Thiếu 4 TC"), { label: "Chậm tiến độ", tone: "bad", reason: "" });
   assert.deepEqual(progressStatusView("UNKNOWN", "Chưa đủ dữ liệu"), { label: "Chưa thể kết luận", tone: "unknown", reason: "Chưa đủ dữ liệu" });
   assert.deepEqual(progressStatusView("ON_TRACK", "Đáp ứng"), { label: "Đáp ứng yêu cầu đến mốc", tone: "good", reason: "" });
   const lookup = read("components/training-progress/StudentProgressLookupTab.tsx");
@@ -115,6 +116,31 @@ test("the progress list says who is behind, and why", () => {
   assert.doesNotMatch(lookup, />Tìm kiếm</);
   assert.match(lookup, /setTimeout\(/);
   assert.match(lookup, /md:hidden/);
+});
+
+test("the progress list gives each lecturer question its own column: what is owed, what is short, how far along", () => {
+  const base = { progressStatus: "BEHIND" as const, earnedCredits: 118, expectedCredits: 115, missingRequiredCoursesCount: 0, missingRequiredCredits: 0, electiveCreditDeficit: 0,
+    benchmarkLabel: "Hết HK7", cohortCode: "K47", studyCohortCode: "K47" };
+  assert.equal(owedRequiredText({ ...base, missingRequiredCoursesCount: 3, missingRequiredCredits: 10 }), "3 môn · 10 TC");
+  assert.equal(owedRequiredText(base), "0");
+  assert.equal(electiveShortText({ ...base, electiveCreditDeficit: 6 }), "6 TC");
+  assert.equal(electiveShortText(base), "0");
+  assert.equal(electiveShortText({ ...base, electiveCreditDeficit: undefined }), "0");
+  assert.equal(earnedVersusPlanText(base), "118 / 115 TC");
+  // A student whose status cannot be concluded has no figures to compare, so nothing is shown that looks like zero.
+  const unknown = { ...base, progressStatus: "UNKNOWN" as const };
+  assert.deepEqual([owedRequiredText(unknown), electiveShortText(unknown), earnedVersusPlanText(unknown)], ["—", "—", "—"]);
+  const common = commonMilestone([base, base, { ...base, benchmarkLabel: "Hết HK6" }]);
+  assert.equal(common, "Hết HK7");
+  assert.equal(commonMilestone([]), "");
+  assert.deepEqual(rowNotes(base, common), []);
+  assert.deepEqual(rowNotes({ ...base, benchmarkLabel: "Hết HK6" }, common), ["Mốc đánh giá: Hết HK6"]);
+  assert.deepEqual(rowNotes({ ...base, cohortCode: "K46", studyCohortCode: "K47" }, common), ["Học theo lịch khóa K47"]);
+  assert.deepEqual(rowNotes({ ...base, cohortCode: "K46", studyCohortCode: "K47", benchmarkLabel: "Hết HK6" }, common), ["Học theo lịch khóa K47", "Mốc đánh giá: Hết HK6"]);
+  const lookup = read("components/training-progress/StudentProgressLookupTab.tsx");
+  for (const heading of ["Nợ HP bắt buộc", "Thiếu TC tự chọn", "Đã đạt / kế hoạch"]) assert.match(lookup, new RegExp(`>${heading}<`));
+  assert.match(lookup, /người nợ nhiều nhất xếp đầu/);
+  for (const gone of ["Mốc đánh giá</th>", ">Chênh lệch</th>", ">Thao tác</th>"]) assert.doesNotMatch(lookup, new RegExp(gone));
 });
 
 test("a table can be read as cards on a phone", () => {

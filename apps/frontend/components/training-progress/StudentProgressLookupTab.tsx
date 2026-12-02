@@ -2,17 +2,17 @@
 
 import LoadingState from "@/components/ui/LoadingState";
 
-import TableAction from "@/components/ui/TableAction";
 import TextLabel from "@/components/ui/TextLabel";
 import Modal from "@/components/ui/Modal";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock, Filter, RotateCcw, Search, User, Users, X, Eye } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Filter, RotateCcw, Search, User, Users, X } from "lucide-react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
 import { loadCatalogs } from "@/lib/catalog-load";
 import { lockedClassName } from "@/lib/class-filter-options";
 import type { TermOption } from "@/lib/term-choice";
+import { commonMilestone, earnedVersusPlanText, electiveShortText, owedRequiredText, rowNotes } from "@/lib/progress-list";
 import { progressStatusView } from "@/lib/progress-status";
 import { useAuthStore } from "@/stores/authStore";
 import dynamic from "next/dynamic";
@@ -139,6 +139,8 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
       }
     }
   }, []);
+
+  const milestone = useMemo(() => commonMilestone(students), [students]);
 
   // Main overview fetch function
   const fetchOverview = useCallback(
@@ -674,7 +676,11 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
           </div>
         </div>
 
-        <p className="px-4 py-2 text-xs leading-5 text-slate-500">Chênh lệch tín chỉ được tính so với kế hoạch học kỳ; số âm không tự xác nhận nợ môn.</p>
+        {students.length > 0 && !loading && !overviewError && (
+          <p className="px-4 py-2 text-xs leading-5 text-slate-500">
+            Mốc đánh giá chung: <strong className="font-semibold text-slate-700">{milestone}</strong>. Sinh viên khác mốc này hoặc học theo lịch của khóa khác được ghi dưới tên. Bấm vào một dòng để xem chi tiết.{selectedStatus === "ALL" ? " Chọn trạng thái \"Chậm tiến độ\" để người nợ nhiều nhất xếp đầu danh sách." : " Người nợ nhiều nhất xếp đầu danh sách."}
+          </p>
+        )}
         {/* Table or Empty/Loading States */}
         {loading ? (
           <div className="p-4"><LoadingState label="Đang tải và đối chiếu tiến độ sinh viên…" /></div>
@@ -710,10 +716,13 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
                   <button type="button" aria-haspopup="dialog" onClick={() => setSelectedStudent(st)}
                     className="block w-full cursor-pointer space-y-1.5 p-4 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-700">
                     <span className="block font-semibold text-slate-900">{st.fullName}</span>
-                    <span className="block text-slate-500"><span className="font-mono">{st.studentId}</span> · {st.className || "—"} · {st.benchmarkLabel}</span>
+                    <span className="block text-slate-500"><span className="font-mono">{st.studentId}</span> · {st.cohortCode || "—"} / {st.className || "—"}</span>
+                    {rowNotes(st, milestone).map((note) => <span key={note} className="block text-slate-500">{note}</span>)}
                     <span className={`block font-semibold ${PROGRESS_TONES[view.tone]}`}>{view.label}</span>
                     {view.reason && <span className="block leading-5 text-slate-600">{view.reason}</span>}
-                    <span className="block text-slate-700">Chênh lệch: <strong className="font-mono">{st.creditDifference > 0 ? `+${st.creditDifference}` : st.creditDifference} TC</strong> · Học phần bắt buộc thiếu: <strong className="font-mono">{st.missingRequiredCoursesCount}</strong></span>
+                    <span className="block text-slate-700">Nợ HP bắt buộc: <strong className="font-mono">{owedRequiredText(st)}</strong></span>
+                    <span className="block text-slate-700">Thiếu TC tự chọn: <strong className="font-mono">{electiveShortText(st)}</strong></span>
+                    <span className="block text-slate-700">Đã đạt / kế hoạch: <strong className="font-mono">{earnedVersusPlanText(st)}</strong></span>
                   </button>
                 </li>
               );
@@ -725,12 +734,11 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-600 uppercase tracking-wider">
                   <th scope="col" className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">MSSV</th>
                   <th scope="col" className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">Họ và tên</th>
+                  <th scope="col" className="py-3 px-3 whitespace-nowrap text-left table-cell-left">Khóa / Lớp</th>
                   <th scope="col" className="py-3 px-3 text-left table-cell-left">Trạng thái</th>
-                  <th scope="col" className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Khóa / Lớp</th>
-                  <th scope="col" className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Mốc đánh giá</th>
-                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Chênh lệch</th>
-                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">HP bắt buộc thiếu</th>
-                  <th scope="col" className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center">Thao tác</th>
+                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Nợ HP bắt buộc</th>
+                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Thiếu TC tự chọn</th>
+                  <th scope="col" className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center">Đã đạt / kế hoạch</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -755,11 +763,21 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
                         {st.studentId}
                       </td>
 
-                      {/* Full Name */}
-                      <td className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">
-                        <span className="font-semibold text-slate-900 group-hover:text-emerald-700 transition">
+                      {/* Full Name, with what sets this student apart from the rest of the page */}
+                      <td className="py-3 px-3.5 text-left table-cell-left">
+                        <span className="whitespace-nowrap font-semibold text-slate-900 group-hover:text-emerald-700 transition">
                           {st.fullName}
                         </span>
+                        {rowNotes(st, milestone).map((note) => (
+                          <span key={note} className="mt-0.5 block text-xs leading-4 text-slate-500">{note}</span>
+                        ))}
+                      </td>
+
+                      {/* Cohort / Class */}
+                      <td className="py-3 px-3 whitespace-nowrap text-slate-600 text-left table-cell-left">
+                        <span>{st.cohortCode || "—"}</span>
+                        <span className="text-slate-300 mx-1">/</span>
+                        <span className="font-medium text-slate-800">{st.className || "—"}</span>
                       </td>
 
                       <td className="max-w-[260px] py-3 px-3 text-left table-cell-left">
@@ -767,51 +785,19 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
                         {view.reason && <span className="mt-0.5 block leading-5 text-slate-600">{view.reason}</span>}
                       </td>
 
-                      {/* Cohort / Class */}
-                      <td className="py-3 px-3 whitespace-nowrap text-slate-600 text-center table-cell-center">
-                        <span>{st.cohortCode || "—"}</span>
-                        <span className="text-slate-300 mx-1">/</span>
-                        <span className="font-medium text-slate-800">{st.className || "—"}</span>
+                      {/* Required courses owed */}
+                      <td className={`py-3 px-3 text-center whitespace-nowrap font-mono table-cell-center ${st.missingRequiredCoursesCount > 0 ? "font-bold text-rose-700" : "text-slate-400"}`}>
+                        {owedRequiredText(st)}
                       </td>
 
-                      {/* Benchmark Label */}
-                      <td className="py-3 px-3 whitespace-nowrap text-slate-600 text-center table-cell-center">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={12} className="text-slate-400" />
-                          <span>{st.benchmarkLabel}</span>
-                        </span>
+                      {/* Elective credits short */}
+                      <td className={`py-3 px-3 text-center whitespace-nowrap font-mono table-cell-center ${(st.electiveCreditDeficit ?? 0) > 0 ? "font-bold text-rose-700" : "text-slate-400"}`}>
+                        {electiveShortText(st)}
                       </td>
 
-                      {/* Credit Difference */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap font-mono font-bold table-cell-center">
-                        {st.creditDifference < 0 ? (
-                          <span className="text-rose-600">{st.creditDifference} TC</span>
-                        ) : (
-                          <span className="text-emerald-600">
-                            {st.creditDifference > 0 ? `+${st.creditDifference} TC` : "0 TC"}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Missing Required Courses */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap table-cell-center">
-                        {st.missingRequiredCoursesCount > 0 ? (
-                          <TextLabel className="inline-flex items-center text-xs font-bold text-rose-700">
-                            Thiếu {st.missingRequiredCoursesCount} HP
-                          </TextLabel>
-                        ) : (
-                          <span className="text-slate-400 font-mono">0</span>
-                        )}
-                      </td>
-
-                      {/* Action */}
-                      <td className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center" onClick={(e) => e.stopPropagation()}>
-                        <TableAction
-                          icon={Eye}
-                          label="Chi tiết"
-                          aria-haspopup="dialog"
-                          onClick={() => setSelectedStudent(st)}
-                        />
+                      {/* Earned against the plan */}
+                      <td className="py-3 px-3.5 text-center whitespace-nowrap font-mono text-slate-700 table-cell-center">
+                        {earnedVersusPlanText(st)}
                       </td>
                     </tr>
                   );

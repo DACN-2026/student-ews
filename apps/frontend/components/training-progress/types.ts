@@ -404,6 +404,7 @@ export interface StudentTrainingProgressData {
     completedRequiredCoursesCount?: number;
     missingRequiredCoursesCount?: number;
     missingRequiredCredits?: number;
+    electiveCreditDeficit?: number;
     missingRequiredCourses?: StudentProgressMissingCourseItem[];
     expectedElectiveCredits?: number;
     earnedElectiveCredits?: number;
@@ -451,6 +452,7 @@ export interface DepartmentProgressStudentItem {
   creditDifferenceText: string;
   missingRequiredCoursesCount: number;
   missingRequiredCredits: number;
+  electiveCreditDeficit?: number;
   progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN";
   statusReason: string;
 }

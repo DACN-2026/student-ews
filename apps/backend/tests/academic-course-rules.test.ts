@@ -224,10 +224,13 @@ test("missing degree-total configuration cannot create a two-credit deficit afte
   assert.equal(result.summary.completedCredits, 132);
   assert.equal(result.scheduleProgress.overdueCredits, 0);
   assert.equal(result.scheduleProgress.progressStatus, "ON_TRACK");
+  assert.equal(result.scheduleProgress.electiveCreditDeficit, 0);
 
   // Surplus in another block must never conceal a real elective shortfall.
   const missingElective = evaluateStudentTrainingProgress({ ...input, grades: input.grades.filter(grade => grade.courseCode !== "20CT3107D") });
   assert.equal(missingElective.scheduleProgress.progressStatus, "BEHIND");
+  assert.equal(missingElective.scheduleProgress.electiveCreditDeficit, 6);
+  assert.match(missingElective.scheduleProgress.statusReason ?? "", /Thiếu 6 TC tự chọn/);
   assert.equal(missingElective.scheduleProgress.creditDifference, -2);
   assert.equal(missingElective.scheduleProgress.overdueCredits, 6);
   const missingMandatory = evaluateStudentTrainingProgress({ ...input, grades: input.grades.filter(grade => grade.courseCode !== "M") });

@@ -32,6 +32,8 @@ Quản trị viên và cố vấn học tập thấy khối **Cần liên hệ**
 
 Ô chọn kỳ ở Tổng quan, Tiến độ đào tạo, Cảnh báo học tập và Xét tốt nghiệp ghi ngay ở mục đầu kỳ đang hiện, ví dụ "Mới nhất · Học kỳ 2 · 2025–2026". Mỗi trang có kỳ mới nhất riêng: Tổng quan và Cảnh báo lấy kỳ đã có số liệu, Xét tốt nghiệp lấy đợt xét mới nhất. Tiến độ đào tạo ghi "Mới nhất · trước Học kỳ 1 · 2026–2027": yêu cầu tính đến trước kỳ đang học, kết quả lấy theo dữ liệu đến hôm nay, nên số có thể khác thẻ Tiến độ ở Tổng quan. Bấm thẻ đó để mở trang Tiến độ đúng kỳ thẻ đang đếm. Đang tải hoặc tải lỗi thì ô chọn chỉ ghi "Mới nhất".
 
+Danh sách ở **Tiến độ đào tạo** có các cột: **Trạng thái**, **Nợ HP bắt buộc** (số môn và số tín chỉ bắt buộc chưa đạt đến mốc), **Thiếu TC tự chọn** (tín chỉ tự chọn còn thiếu ở các khối đã quá hạn) và **Đã đạt / kế hoạch** (tín chỉ đã đạt so với kế hoạch học kỳ). Mốc đánh giá chung ghi một lần phía trên bảng; sinh viên khác mốc đó, hoặc học theo lịch của khóa khác (học chậm), được ghi ngay dưới tên. Cột Trạng thái chỉ ghi tên trạng thái; riêng "Chưa thể kết luận" kèm lý do. Chọn trạng thái **Chậm tiến độ** thì người nợ nhiều nhất xếp đầu; ở danh sách "Tất cả", thứ tự giữ theo mã sinh viên để các trang không đổi chỗ. Bấm vào một dòng để xem chi tiết.
+
 Danh sách **Cần can thiệp** xếp theo mức; trong cùng mức, hồ sơ nhiều lý do (cột "Lý do", gồm cả gần ngưỡng) đứng trước, rồi theo lớp và tên. Ngày theo dõi tiếp, nếu có, ghi dưới "Trạng thái xử lý" và in đỏ khi quá hạn. Ô lọc kỳ chỉ liệt kê kỳ đã có kết quả đánh giá.
 
 Trang **Cảnh báo học tập** gồm bốn tab: **Tổng quan**, **Cần can thiệp**, **Tín hiệu sớm** và **Lịch sử can thiệp**. Trong biểu đồ hoặc bảng theo lớp, bấm vào nhóm để mở danh sách sinh viên chi tiết.
