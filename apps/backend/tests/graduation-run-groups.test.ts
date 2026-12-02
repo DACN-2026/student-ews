@@ -1,7 +1,7 @@
 // The run dialog offers only groups that exist (design of 27/11/2026).
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { hasInvalidUuidSegment, requiredPermission } from "../proxy";
+
 import { GraduationEvaluationsService } from "../lib/services/graduation-evaluations";
 import { TrainingProgressService } from "../lib/services/training-progress";
 import { defaultSteps, evaluableScopes } from "../lib/sync/recalculate";
@@ -34,12 +34,6 @@ test("groups are the cohort and program pairs that have monitored students", asy
 test("an unknown term has no groups", async context => {
   mock(context, prisma.academicTerm, "findFirst", async () => null);
   assert.deepEqual(await GraduationEvaluationsService.listGroups("missing"), []);
-});
-
-test("the group list is a named path that needs the right to evaluate", () => {
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/groups"), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/not-an-id"), true);
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations/groups", "GET"), "graduation.evaluate");
 });
 
 test("a group without students cannot be run", async context => {

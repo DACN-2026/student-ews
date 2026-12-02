@@ -5,7 +5,7 @@ import { safeExportStem, workbookBuffer } from "@/lib/services/export";
 import { blockingExportTable, graduationExportRefusal, listBlocking } from "@/lib/services/graduation-blocking";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse } from "@/lib/utils/api-response";
-import { thesisFilters } from "../../thesis/filters";
+import { blockingFilters } from "../filters";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const format = searchParams.get("format") || "xlsx";
     if (format !== "xlsx") return errorResponse("Định dạng tệp chỉ nhận xlsx.", "INVALID_FILTER", 400);
-    const { filters, response } = thesisFilters(searchParams);
+    const { filters, response } = blockingFilters(searchParams);
     if (!filters) return response;
     const result = await listBlocking(auth.actor, { termId: filters.termId, classId: filters.classId });
     const refusal = graduationExportRefusal(result);

@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { compareStudentRows } from "@/lib/student-list-order";
 import type { ExportTable } from "@/lib/services/export";
 import { loadStandingTerms } from "@/lib/services/graduation-standing";
-import { loadRuns } from "@/lib/services/thesis-eligibility";
+import { loadRuns } from "@/lib/services/graduation-runs";
 
 export type BlockingStudent = { studentId: string; studentCode: string; studentName: string; className: string | null; waiting: boolean };
 export type BlockingRow = { kind: "course" | "elective"; key: string; code: string | null; name: string; semesterNo: number | null;

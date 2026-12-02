@@ -91,7 +91,6 @@ test("advisor evaluation counts are restricted to the same assigned classes as d
 });
 
 test("preview endpoints are not mistaken for malformed UUIDs", () => {
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/preview"), false);
   assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/completion-runs/preview"), false);
   assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/not-an-id"), true);
 });

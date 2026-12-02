@@ -77,8 +77,8 @@ test("every page with the selector tells it which term is the latest", () => {
   }
 });
 
-test("the blocking and thesis tabs report the term the server picked", () => {
-  for (const file of ["components/graduation/ThesisList.tsx", "components/graduation/BlockingCourses.tsx", "app/(dashboard)/graduation-forecast/page.tsx"]) {
+test("the blocking tab reports the term the server picked", () => {
+  for (const file of ["components/graduation/BlockingCourses.tsx", "app/(dashboard)/graduation-forecast/page.tsx"]) {
     assert.match(fs.readFileSync(file, "utf8"), /onLatestTerm/, file);
   }
 });

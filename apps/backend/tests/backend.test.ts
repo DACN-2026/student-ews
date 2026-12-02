@@ -57,7 +57,6 @@ import { ExportService } from "../lib/services/export";
 import type { Actor } from "../lib/auth/types";
 import { GET as getWarningRunRoute } from "../app/api/v1/academic-warnings/runs/[runId]/route";
 import { GET as getStudentWarningsRoute } from "../app/api/v1/academic-warnings/students/[studentId]/route";
-import { PATCH as patchWarningActionRoute } from "../app/api/v1/academic-warnings/actions/[id]/route";
 import {
   assertPolicyDefinitionMutable,
   assertPolicyExecutable,
@@ -1051,18 +1050,20 @@ test("API permission policy follows the Phase 2 contract", () => {
   assert.equal(requiredPermission("/api/v1/rbac/roles/x/permissions", "PUT"), "role.manage");
   assert.equal(requiredPermission("/api/v1/rbac/advisor-assignments", "POST"), "advisor_assignment.manage");
   assert.equal(requiredPermission("/api/v1/training-progress/completion-runs/preview", "POST"), "progress.calculate");
-  assert.equal(requiredPermission("/api/v1/academic-warnings/actions", "POST"), "academic_warning.action.create");
-  assert.equal(requiredPermission(`/api/v1/academic-warnings/actions/${IDS.plan}`, "PATCH"), "academic_warning.action.update");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${IDS.plan}/assignment`, "PATCH"), "academic_warning.case.assign");
   assert.equal(requiredPermission("/api/v1/reports/export", "GET"), "report.export");
   assert.equal(requiredPermission("/api/v1/graduation-evaluations", "GET"), "graduation.read");
   assert.equal(requiredPermission("/api/v1/graduation-evaluations", "POST"), "graduation.evaluate");
   assert.equal(requiredPermission(`/api/v1/graduation-evaluations/${IDS.plan}/export`, "GET"), "graduation.export");
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations/thesis", "GET"), "graduation.read");
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations/thesis/export", "GET"), "graduation.export");
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis"), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis/export"), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesisx"), true);
+  // The graduation-project list was removed: its path is no longer a known route.
+  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis"), true);
+  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis/export"), true);
+  // Routes no screen called were removed; their paths are not known routes either.
+  for (const removed of ["graduation-evaluations/groups", "graduation-evaluations/preview"]) {
+    assert.equal(hasInvalidUuidSegment(`/api/v1/${removed}`), true);
+  }
+  assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/plans/clone"), true);
+  assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/actions/not-an-id"), false);
   assert.equal(requiredPermission("/api/v1/graduation-evaluations/blocking-courses", "GET"), "graduation.read");
   assert.equal(requiredPermission("/api/v1/graduation-evaluations/blocking-courses/export", "GET"), "graduation.export");
   assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/blocking-courses"), false);
@@ -1489,7 +1490,6 @@ test("admin and explicit grants authorize; unrelated grants do not", () => {
 test("API boundary rejects malformed UUID path segments", () => {
   assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/plans/not-a-uuid"), true);
   assert.equal(hasInvalidUuidSegment(`/api/v1/training-progress/plans/${IDS.plan}`), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/plans/clone-preview"), false);
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/runs/bad/students"), true);
 });
 
@@ -2898,13 +2898,6 @@ test("academic warning read and action update still enforce assigned-student sco
       headers: { cookie: `sms_access_token=${signed.token}` },
     }), { params: Promise.resolve({ studentId: IDS.student }) });
     assert.equal(warningResponse.status, 404);
-
-    const actionResponse = await patchWarningActionRoute(new NextRequest(`http://backend:3001/api/v1/academic-warnings/actions/${IDS.plan}`, {
-      method: "PATCH",
-      headers: { cookie: `sms_access_token=${signed.token}`, "content-type": "application/json" },
-      body: JSON.stringify({ note: "out of scope" }),
-    }), { params: Promise.resolve({ id: IDS.plan }) });
-    assert.equal(actionResponse.status, 404);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;

@@ -5,15 +5,11 @@ import { NextRequest } from "next/server";
 import { signAccessToken } from "../lib/auth/jwt";
 import { prisma } from "../lib/prisma";
 import { POST as warningRun } from "../app/api/v1/academic-warnings/runs/route";
-import { PATCH as warningAction } from "../app/api/v1/academic-warnings/actions/[id]/route";
 import { GET as warningExport } from "../app/api/v1/academic-warnings/runs/[runId]/export/route";
 import { POST as graduationRun } from "../app/api/v1/graduation-evaluations/route";
-import { POST as graduationPreview } from "../app/api/v1/graduation-evaluations/preview/route";
 import { POST as completionRun } from "../app/api/v1/training-progress/completion/runs/route";
 import { POST as completionPreview } from "../app/api/v1/training-progress/completion-runs/preview/route";
 import { POST as planCreate } from "../app/api/v1/training-progress/plans/route";
-import { POST as planClone } from "../app/api/v1/training-progress/plans/clone/route";
-import { POST as planClonePreview } from "../app/api/v1/training-progress/plans/clone-preview/route";
 import { GET as conductDetail } from "../app/api/v1/students/[id]/conduct/[termId]/route";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -23,15 +19,11 @@ const params = { id: "bad", runId: "bad", termId: "bad" };
 
 const cases: Array<[string, string, unknown]> = [
   ["warning run", "POST", warningRun],
-  ["warning action", "PATCH", warningAction],
   ["warning export", "GET", warningExport],
   ["graduation run", "POST", graduationRun],
-  ["graduation preview", "POST", graduationPreview],
   ["completion run", "POST", completionRun],
   ["completion preview", "POST", completionPreview],
   ["plan create", "POST", planCreate],
-  ["plan clone", "POST", planClone],
-  ["plan clone preview", "POST", planClonePreview],
   ["conduct detail", "GET", conductDetail],
 ];
 

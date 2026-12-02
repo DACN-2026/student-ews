@@ -21,15 +21,14 @@ export function hasPermission(payload: TokenPayload, permission: string | string
 
 export function hasInvalidUuidSegment(pathname: string): boolean {
   const patterns = [
-    /^\/api\/v1\/training-progress\/plans\/(?!clone(?:-preview)?(?:\/|$))([^/]+)/,
+    /^\/api\/v1\/training-progress\/plans\/([^/]+)/,
     /^\/api\/v1\/training-progress\/runs\/([^/]+)/,
     /^\/api\/v1\/training-progress\/completion\/runs\/([^/]+)/,
     /^\/api\/v1\/training-progress\/completion-runs\/(?!preview(?:\/|$))([^/]+)/,
     /^\/api\/v1\/academic-warnings\/runs\/([^/]+)/,
     /^\/api\/v1\/academic-warnings\/terms\/([^/]+)/,
-    /^\/api\/v1\/academic-warnings\/actions\/([^/]+)/,
     /^\/api\/v1\/academic-warnings\/interventions\/(?!(?:summary|close)(?:\/|$))([^/]+)/,
-    /^\/api\/v1\/graduation-evaluations\/(?!(?:preview|groups|thesis|blocking-courses)(?:\/|$))([^/]+)/,
+    /^\/api\/v1\/graduation-evaluations\/(?!blocking-courses(?:\/|$))([^/]+)/,
     /^\/api\/v1\/rbac\/(?:users|roles|advisors|advisor-assignments)\/([^/]+)/,
     /^\/api\/v1\/sync\/runs\/([^/]+)/,
   ];

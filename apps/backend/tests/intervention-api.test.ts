@@ -25,7 +25,6 @@ import { POST as postInterventionActivity } from "../app/api/v1/academic-warning
 import { PATCH as patchInterventionFollowUp } from "../app/api/v1/academic-warnings/interventions/[caseId]/follow-up/route";
 import { PATCH as patchInterventionAssignment } from "../app/api/v1/academic-warnings/interventions/[caseId]/assignment/route";
 import { POST as postWarningTermRetry } from "../app/api/v1/academic-warnings/terms/[termId]/retry/route";
-import { POST as postWarningReconcile } from "../app/api/v1/academic-warnings/reconcile/route";
 import { POST as closeInterventions } from "../app/api/v1/academic-warnings/interventions/close/route";
 import { hasInvalidUuidSegment, requiredPermission } from "../proxy";
 
@@ -108,7 +107,6 @@ test("intervention route permission matrix is narrow and validates case UUID seg
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/interventions/not-a-uuid"), true);
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/interventions/summary"), false);
   assert.equal(requiredPermission(`/api/v1/academic-warnings/terms/${CASE_ID}/retry`, "POST"), "academic_warning.calculate");
-  assert.equal(requiredPermission("/api/v1/academic-warnings/reconcile", "POST"), "academic_warning.calculate");
 });
 
 test("early warning configuration requires management permission and preserves regulatory thresholds", async () => {
@@ -186,39 +184,6 @@ test("early warning configuration requires management permission and preserves r
   } finally {
     cleanups.reverse().forEach(cleanup => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = previousSecret;
-  }
-});
-
-test("faculty warning reconciliation automatically uses the faculty data scope", async () => {
-  const previousSecret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "warning-reconcile-secret-32-characters";
-  const actor: Actor = {
-    userId: ADVISOR_ID,
-    username: "faculty.reconcile",
-    fullName: "Faculty Reconciliation Manager",
-    grants: [{ role: "faculty_manager", scope: "faculty", permission: "academic_warning.calculate" }],
-  };
-  let received: { actorId: string; facultyCode?: string | null } | null = null;
-  const cleanups: Array<() => void> = [
-    installActor(actor),
-    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"),
-    mockMethod(AcademicWarningAutomationService, "reconcilePastTermsWithGrades", async (input: { actorId: string; facultyCode?: string | null }) => {
-      received = input;
-      return { eligibleTermCount: 8, processedTermCount: 8, completedScopeCount: 12, skippedScopeCount: 4, failedScopeCount: 0, results: [] };
-    }),
-  ];
-  try {
-    const response = await postWarningReconcile(await requestFor(
-      actor,
-      "http://backend:3001/api/v1/academic-warnings/reconcile",
-      { method: "POST" },
-    ));
-    assert.equal(response.status, 200);
-    assert.deepEqual(received, { actorId: ADVISOR_ID, facultyCode: "CT" });
-  } finally {
-    cleanups.reverse().forEach((cleanup) => cleanup());
-    if (previousSecret === undefined) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = previousSecret;
   }
 });
 

@@ -23,7 +23,8 @@ test("choosing a class moves to the run that holds it, otherwise the run stays",
 
 test("the graduation screen is the final-cohort screen", () => {
   const page = read("app/(dashboard)/graduation-forecast/page.tsx");
-  assert.match(page, /\{ id: "graduation", label: "Danh sách" \},\s*\{ id: "blocking", label: "Môn còn vướng" \},\s*\{ id: "thesis", label: "Làm đồ án" \}/);
+  assert.match(page, /\{ id: "graduation", label: "Danh sách" \},\s*\{ id: "blocking", label: "Môn còn vướng" \},?\s*\]/);
+  assert.doesNotMatch(page, /Làm đồ án|ThesisList/);
   assert.match(page, /finalCohortRuns\(runs\)/);
   assert.match(page, /Chưa có khóa năm cuối ở \$\{termTitle\(chosen\)\}/);
   assert.match(page, /Còn vướng gì/);

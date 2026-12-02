@@ -3,8 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import ThesisList from "../components/graduation/ThesisList";
-import { THESIS_VIEW } from "../lib/thesis-view";
 import { decimal } from "../lib/format-number";
 import DataTable from "../components/ui/DataTable";
 import { warningThresholdLabel } from "../lib/student-warning-view";
@@ -59,20 +57,9 @@ test("no class dropdown writes the same code twice", () => {
   }
 });
 
-test("the thesis list shows the filters the page kept for it", () => {
-  const html = renderToStaticMarkup(createElement(ThesisList, {
-    term: null, view: { ...THESIS_VIEW, status: "unregistered", keyword: "thử" }, onViewChange: () => {},
-  }));
-  assert.match(html, /<option value="unregistered" selected="">/);
-  assert.match(html, /value="thử"/);
-});
-
 test("changing tabs keeps what was chosen on each graduation tab", () => {
   const page = read("app/(dashboard)/graduation-forecast/page.tsx");
-  // The thesis filters live on the page, and belong to the term they were chosen for.
-  assert.match(page, /view=\{thesisView\.termKey === termKey \? thesisView : THESIS_VIEW\}/);
-  assert.match(page, /onViewChange=\{\(view\) => setThesisView\(\{ \.\.\.view, termKey \}\)\}/);
-  // Coming back from the thesis tab must not load the runs again, which clears the list filters.
+  // Coming back from another tab must not load the runs again, which clears the list filters.
   assert.match(page, /if \(loadedForRef\.current === loadInitial\) return;/);
 });
 
@@ -111,15 +98,12 @@ test("on a phone a work list shows each student as a card, headed by the name be
   assert.equal(read("app/(dashboard)/reports/page.tsx").match(/<DataTable<InterventionCaseItem[^\n]*\n\s*cards\r?\n/g)?.length, 2);
 });
 
-test("the graduation and thesis lists stack into cards on a phone, every figure under its column name", () => {
+test("the graduation list stacks into cards on a phone, every figure under its column name", () => {
   assert.match(read("app/globals.css"), /@media \(max-width: 767px\) \{\s*table\.table-cards,/);
   const labels = (file: string) => [...read(file).matchAll(/data-label="([^"]+)"/g)].map((found) => found[1]);
-  for (const file of ["app/(dashboard)/graduation-forecast/page.tsx", "components/graduation/ThesisList.tsx"]) {
-    assert.match(read(file), /<table className="table-cards /);
-  }
+  assert.match(read("app/(dashboard)/graduation-forecast/page.tsx"), /<table className="table-cards /);
   assert.deepEqual(labels("app/(dashboard)/graduation-forecast/page.tsx"),
     ["Khóa / Lớp", "Tích lũy / Tổng CTĐT", "Còn vướng gì", "Hạng dự kiến", "Trạng thái"]);
-  assert.deepEqual(labels("components/graduation/ThesisList.tsx"), ["Lớp", "TC tích lũy", "GPA tích lũy", "Đồ án", "Điều kiện"]);
 });
 
 test("the academic band legend is read in full on a phone", () => {
@@ -133,7 +117,7 @@ test("the next follow-up cannot be set in the past", () => {
 test("every file download renews an expired session and says why it was refused", () => {
   // A plain link to the API shows the raw refusal once the 15-minute access token has run out.
   const links = ["app", "components"].flatMap(sources)
-    .filter((file) => /href=\{\s*(`\/api\/|thesisUrl|blockingUrl)/.test(read(file)));
+    .filter((file) => /href=\{\s*(`\/api\/|blockingUrl)/.test(read(file)));
   assert.deepEqual(links, []);
   assert.match(read("components/ui/DownloadButton.tsx"), /await downloadFile\(path, fileName\)/);
 });

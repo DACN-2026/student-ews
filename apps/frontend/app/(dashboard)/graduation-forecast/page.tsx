@@ -28,15 +28,12 @@ import { useTermChoice } from "@/lib/use-term-choice";
 import { formatTermParam, latestOptionLabel, shortTerm, termTitle, withTerm, type TermOption } from "@/lib/term-choice";
 import { graduationListUrl, graduationShownTerm, latestRunTerm } from "@/lib/assessment-period-view";
 import Tabs from "@/components/ui/Tabs";
-import ThesisList from "@/components/graduation/ThesisList";
-import { THESIS_VIEW } from "@/lib/thesis-view";
 import { rankText } from "@/lib/graduation-rank-view";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 const SCREEN_TABS = [
   { id: "graduation", label: "Danh sách" },
   { id: "blocking", label: "Môn còn vướng" },
-  { id: "thesis", label: "Làm đồ án" },
 ];
 
 const STATUS_META: Record<
@@ -135,8 +132,7 @@ function GraduationForecastContent() {
   const router = useRouter();
   const pathname = usePathname();
   const tabParam = params.get("tab");
-  const activeTab = tabParam === "blocking" || tabParam === "thesis" ? tabParam : "graduation";
-  const thesisTab = activeTab === "thesis";
+  const activeTab = tabParam === "blocking" ? tabParam : "graduation";
   const changeTab = (tab: string) => {
     const next = new URLSearchParams(params.toString());
     if (tab === "graduation") next.delete("tab"); else next.set("tab", tab);
@@ -308,14 +304,14 @@ function GraduationForecastContent() {
 
   // Summer is never assessed for graduation, so there is no list to ask for.
   useEffect(() => {
-    if (!termReady || summerSelected || thesisTab) return;
+    if (!termReady || summerSelected) return;
     if (loadedForRef.current === loadInitial) return;
     const timer = window.setTimeout(() => {
       loadedForRef.current = loadInitial;
       void loadInitial();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadInitial, termReady, summerSelected, thesisTab]);
+  }, [loadInitial, termReady, summerSelected]);
 
   const selectRun = async (run: ApiData) => {
     setSelectedRun(run);
@@ -356,13 +352,10 @@ function GraduationForecastContent() {
   const classLabel = batchClasses.find((cls) => cls.classId === classFilter)?.className ?? "đã chọn";
 
   // At "Mới nhất" each tab names the term its own figures belong to.
-  const [thesisLatest, setThesisLatest] = useState<string | null>(null);
-  const termKey = chosen?.id ?? "latest";
-  const [thesisView, setThesisView] = useState({ ...THESIS_VIEW, termKey: "" });
   const [blockingLatest, setBlockingLatest] = useState<string | null>(null);
   const latestShown = activeTab === "graduation"
     ? awaitingTerm || loading ? null : graduationShownTerm(shownRun, runs, term.options)
-    : term.options.find(option => option.id === (thesisTab ? thesisLatest : blockingLatest)) ?? null;
+    : term.options.find(option => option.id === blockingLatest) ?? null;
 
   // A class chosen on the blocking tab stays chosen on the list, with the run that holds it.
   const chooseBlockingClass = (classId: string, classes: BlockingClass[]) => {
@@ -408,9 +401,7 @@ function GraduationForecastContent() {
             {pageTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {thesisTab
-              ? "Ai được làm đồ án tốt nghiệp ở kỳ đang xem, ai chưa đăng ký."
-              : "Sinh viên khóa cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học): ai đủ yêu cầu, ai còn vướng gì."}
+            Sinh viên khóa cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học): ai đủ yêu cầu, ai còn vướng gì.
           </p>
         </div>
         <TermSelect id="graduation-term" label="Kỳ xét tốt nghiệp" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry}
@@ -426,10 +417,7 @@ function GraduationForecastContent() {
             <button type="button" onClick={() => term.select(formatTermParam(summerAnchor))} className="mt-3 rounded-lg bg-lime-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Xem {termTitle(summerAnchor)}</button>
           )}
         </div>
-      ) : !termReady && term.state === "failed" ? null : thesisTab ? (
-        termReady ? <ThesisList key={chosen?.id ?? "latest"} term={chosen} onLatestTerm={setThesisLatest}
-          view={thesisView.termKey === termKey ? thesisView : THESIS_VIEW} onViewChange={(view) => setThesisView({ ...view, termKey })} /> : <LoadingState variant="table" label="Đang tải danh sách xét làm đồ án…" />
-      ) : activeTab === "blocking" ? (
+      ) : !termReady && term.state === "failed" ? null : activeTab === "blocking" ? (
         !termReady || awaitingTerm || loading ? <LoadingState variant="table" label="Đang tải danh sách môn còn vướng…" />
           : <BlockingCourses key={chosen?.id ?? "latest"} term={chosen} classId={classFilter} onClassChange={chooseBlockingClass} onLatestTerm={setBlockingLatest} />
       ) : (

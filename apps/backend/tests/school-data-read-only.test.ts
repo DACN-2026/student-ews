@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { requiredPermission } from "../lib/auth/api-permissions";
 
-const SCHOOL = /^[A-Z]+ \/(students|grades|decisions|decision-types|fee-policies|fee-policy-types|classes|cohorts|courses|academic-years|training-programs)(\/|$)/;
+const SCHOOL = /^[A-Z]+ \/(students|grades|decisions|fee-policies|fee-policy-types|classes|cohorts|courses|academic-years|training-programs)(\/|$)/;
 const operations: string[] = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/fixtures/api-operations.json"), "utf8"));
 
 test("school data has no write operation except finalizing a term's grades", () => {

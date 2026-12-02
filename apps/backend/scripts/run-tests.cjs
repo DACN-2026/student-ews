@@ -22,7 +22,6 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/term-history.test.ts",
   "tests/graduation-standing.test.ts",
   "tests/graduation-rank.test.ts",
-  "tests/thesis-eligibility.test.ts",
   "tests/graduation-blocking.test.ts",
   "tests/school-data-read-only.test.ts",
   "tests/sync-source.test.ts",

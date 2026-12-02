@@ -8,7 +8,6 @@ import { ApiError } from "../lib/utils/api-error";
 import { assertWarningActionTransition, WarningActionsService } from "../lib/services/warning-actions";
 import {
   createInterventionEpisodeKey,
-  EARLY_WARNING_CASE_TYPE,
   InterventionCasesService,
   isInterventionCaseOverdue,
   isInterventionTriggerStatus,
@@ -813,9 +812,7 @@ test("migration preserves legacy rows and enforces one active early-warning case
   assert.doesNotMatch(serviceSource, /evaluateAcademicWarning|evaluateQd600/);
 
   const warningSource = fs.readFileSync(path.join(process.cwd(), "lib/services/academic-warnings.ts"), "utf8");
-  const legacyRouteSource = fs.readFileSync(path.join(process.cwd(), "app/api/v1/academic-warnings/actions/route.ts"), "utf8");
   assert.match(warningSource, /caseType: \{ notIn: \[EARLY_WARNING_CASE_TYPE, SUPERSEDED_EARLY_WARNING_CASE_TYPE\] \}/);
-  assert.match(legacyRouteSource, /caseType: \{ notIn: \[EARLY_WARNING_CASE_TYPE, SUPERSEDED_EARLY_WARNING_CASE_TYPE\] \}/);
 });
 
 test("legacy WarningAction mutation cannot bypass intervention history guards", async () => {

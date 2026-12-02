@@ -51,11 +51,10 @@ Phần xét cứu xét của TB1270 vẫn chỉ dành cho đợt HKII 2024–202
 
 ### Xét tốt nghiệp
 
-Hai tab **Danh sách** và **Môn còn vướng** chỉ hiện khóa năm cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học của khóa, kể cả khóa quá hạn còn trong danh sách). Tab **Làm đồ án** tính năm theo tín chỉ tích lũy của từng sinh viên, nên số người ở hai cách tính có thể khác nhau. Hệ thống vẫn đánh giá mọi khóa sau mỗi lần cập nhật dữ liệu; sinh viên chưa tới năm cuối xem ở **Tiến độ đào tạo**. Kỳ không có khóa năm cuối, hoặc lớp cố vấn chưa tới năm cuối, trang ghi “Chưa có khóa năm cuối ở kỳ này”. Kết quả là đối chiếu của hệ thống từ dữ liệu hiện có, không thay quyết định công nhận tốt nghiệp của Trường.
+Hai tab **Danh sách** và **Môn còn vướng** chỉ hiện khóa năm cuối ở kỳ đang xem (từ học kỳ thứ 9 theo năm nhập học của khóa, kể cả khóa quá hạn còn trong danh sách). Hệ thống vẫn đánh giá mọi khóa sau mỗi lần cập nhật dữ liệu; sinh viên chưa tới năm cuối xem ở **Tiến độ đào tạo**. Kỳ không có khóa năm cuối, hoặc lớp cố vấn chưa tới năm cuối, trang ghi “Chưa có khóa năm cuối ở kỳ này”. Kết quả là đối chiếu của hệ thống từ dữ liệu hiện có, không thay quyết định công nhận tốt nghiệp của Trường.
 
 - **Danh sách:** số sinh viên đủ yêu cầu, chỉ chờ điểm và còn thiếu theo từng chương trình; cột **Còn vướng gì** nêu tối đa hai mục rồi “và N mục khác” (“chưa tích lũy N tín chỉ tự chọn” khi sinh viên còn học phần chưa có kết quả, vì số đó gồm cả phần đang chờ). Chi tiết một sinh viên gồm điều kiện chưa đạt hoặc đang chờ, tín chỉ tự chọn còn thiếu (phần đã đăng ký nhưng chưa có kết quả ghi là “đang chờ kết quả”), học phần bắt buộc chưa hoàn thành theo học kỳ của CTĐT; **Bảng điểm** để xem toàn bộ học phần, **Xem tiến độ** mở tiến độ của đúng sinh viên đó.
 - **Môn còn vướng:** mỗi học phần bắt buộc một dòng, tách số sinh viên chưa đạt và chưa đăng ký lại với số đang học lại hoặc chờ điểm; học phần tự chọn gộp theo nhóm còn thiếu tín chỉ. Bấm vào dòng để xem danh sách; **Xuất Excel** tải đúng danh sách theo lớp đang chọn. Số liệu tính từ kết quả xét đã lưu, trang không dự đoán lịch mở lớp.
-- **Làm đồ án:** đối chiếu điều kiện làm đồ án, khóa luận của sinh viên năm thứ 4 theo tín chỉ tích lũy (từ 105 tín chỉ).
 
 Thẻ **Xét tốt nghiệp** ở Tổng quan đếm số sinh viên khóa năm cuối đủ yêu cầu, kèm số chỉ chờ điểm và còn thiếu.
 
