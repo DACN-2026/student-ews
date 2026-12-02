@@ -86,6 +86,10 @@ export type ElectiveGroupProgress = {
   creditedCredits: number | null;
   remainingCredits: number | null;
   extraCredits: number;
+  /** Semester by which the block's minimum is due: the last semester that offers one of its courses. */
+  dueSemesterNo: number | null;
+  /** Credits still short in this block once it is due; this is the block's share of the elective deficit. */
+  dueShortfallCredits: number;
   status: "PASS" | "FAIL" | "UNKNOWN";
   courses: AssessedCourse[];
 };
@@ -467,6 +471,8 @@ export function evaluateStudentTrainingProgress(input: {
       creditedCredits,
       remainingCredits,
       extraCredits,
+      dueSemesterNo: groupCourses.length ? Math.max(...groupCourses.map((course) => course.semesterNo)) : null,
+      dueShortfallCredits: 0,
       status,
       courses: groupCourses,
     });
@@ -633,6 +639,12 @@ export function evaluateStudentTrainingProgress(input: {
         return deadline < effectiveSemesterNo ? sum + (group.remainingCredits ?? 0) : sum;
       }, 0)
     : Math.max(0, expectedElectiveCredits - earnedElectiveCredits);
+  // The same blocks that make up the deficit above, so the detail can name them.
+  if (usesK44Milestones) {
+    for (const group of electiveGroups) {
+      if (group.requiredCredits !== null && group.dueSemesterNo !== null && group.dueSemesterNo < effectiveSemesterNo) group.dueShortfallCredits = group.remainingCredits ?? 0;
+    }
+  }
   const recognizedCreditDeficit = Math.max(0, requiredRecognizedCreditsToDate - recognizedCreditsToDate);
 
   // Expected academic mandatory courses to date (must have been passed, excluding GDTC/GDQP)

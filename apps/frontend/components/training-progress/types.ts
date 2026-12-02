@@ -285,6 +285,8 @@ export interface StudentProgressElectiveGroup {
   creditedCredits: number | null;
   remainingCredits: number | null;
   extraCredits: number;
+  dueSemesterNo?: number | null;
+  dueShortfallCredits?: number;
   status: "PASS" | "FAIL" | "UNKNOWN" | "SUFFICIENT" | "DEFICIENT" | "UNKNOWN_REQUIREMENT";
   courses: StudentProgressCourseItem[];
 }

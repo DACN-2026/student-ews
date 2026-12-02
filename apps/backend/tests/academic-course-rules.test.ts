@@ -231,6 +231,10 @@ test("missing degree-total configuration cannot create a two-credit deficit afte
   assert.equal(missingElective.scheduleProgress.progressStatus, "BEHIND");
   assert.equal(missingElective.scheduleProgress.electiveCreditDeficit, 6);
   assert.match(missingElective.scheduleProgress.statusReason ?? "", /Thiếu 6 TC tự chọn/);
+  // The block that is short is named, with the semester it fell due; blocks that are met owe nothing.
+  const dueShortfalls = missingElective.electiveGroups.filter(group => group.dueShortfallCredits > 0);
+  assert.deepEqual(dueShortfalls.map(group => [group.code, group.dueShortfallCredits, group.dueSemesterNo]), [["B3:6", 6, 6]]);
+  assert.deepEqual(result.electiveGroups.filter(group => group.dueShortfallCredits > 0), []);
   assert.equal(missingElective.scheduleProgress.creditDifference, -2);
   assert.equal(missingElective.scheduleProgress.overdueCredits, 6);
   const missingMandatory = evaluateStudentTrainingProgress({ ...input, grades: input.grades.filter(grade => grade.courseCode !== "M") });

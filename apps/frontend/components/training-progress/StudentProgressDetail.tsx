@@ -10,6 +10,7 @@ import { AlertCircle, ChevronDown, ChevronRight, Layers, RefreshCw } from "lucid
 import { apiFetch } from "@/lib/api-client";
 import { studentProgressEndpoint } from "@/lib/student-progress-context";
 import { academicExplanation } from "@/lib/academic-explanation";
+import { dueElectiveShortfalls, surplusInOtherBlocks } from "@/lib/elective-shortfall";
 import { reachedSemesters, semesterMilestoneCredits, semesterProgressDisplay } from "@/lib/semester-progress-display";
 import { courseResultLabel } from "@/lib/student-academic-display";
 import type {
@@ -254,6 +255,9 @@ export default function StudentProgressDetail({
 
   const missingRequiredCourses = scheduleProgress.missingRequiredCourses ?? [];
   const missingRequiredCount = scheduleProgress.missingRequiredCoursesCount ?? missingRequiredCourses.length;
+  const electiveShortfalls = dueElectiveShortfalls(data.electiveGroups);
+  const electiveDeficit = scheduleProgress.electiveCreditDeficit ?? 0;
+  const electiveSurplus = surplusInOtherBlocks(data.electiveGroups);
   const missingRequiredCredits = scheduleProgress.missingRequiredCredits ?? missingRequiredCourses.reduce((sum, c) => sum + c.credits, 0);
   const completedRequiredCount = scheduleProgress.completedRequiredCoursesCount ?? 0;
   const expectedRequiredCount = scheduleProgress.expectedRequiredCoursesCount ?? (completedRequiredCount + missingRequiredCount);
@@ -435,6 +439,32 @@ export default function StudentProgressDetail({
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+
+        {/* Elective blocks that have fallen due and are still short: the reason a student can be behind with every required course passed. */}
+        {electiveDeficit > 0 && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-rose-800">
+              <AlertCircle size={15} className="text-rose-600 shrink-0" />
+              <h4 className="text-xs font-bold uppercase tracking-wider">Tín chỉ tự chọn còn thiếu ở khối đã đến hạn ({electiveDeficit} TC)</h4>
+            </div>
+            {electiveShortfalls.length > 0 ? (
+              <ul className="space-y-1 text-xs leading-5 text-slate-700">
+                {electiveShortfalls.map((block) => (
+                  <li key={block.label}>
+                    <strong className="font-semibold text-slate-900">Khối {block.label}</strong>: cần ít nhất {block.requiredCredits} TC, đã đạt {block.passedCredits} TC, thiếu{" "}
+                    <strong className="font-mono text-rose-700">{block.shortCredits} TC</strong>
+                    {block.dueSemesterNo ? `; đến hạn sau Học kỳ ${block.dueSemesterNo}` : ""}.
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs leading-5 text-slate-700">Còn thiếu {electiveDeficit} TC tự chọn so với yêu cầu của chương trình đào tạo.</p>
+            )}
+            <p className="text-xs leading-5 text-rose-700">
+              Mỗi khối tự chọn có mức tối thiểu riêng. Tín chỉ đạt dư ở khối khác{electiveSurplus > 0 ? ` (${electiveSurplus} TC)` : ""} vẫn tính vào tổng tín chỉ nhưng không bù cho khối còn thiếu, nên sinh viên vẫn <strong>Chậm tiến độ</strong> dù học vượt kế hoạch.
+            </p>
           </div>
         )}
       </section>}
