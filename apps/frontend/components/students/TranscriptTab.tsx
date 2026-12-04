@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import TermTranscript from "@/components/students/TermTranscript";
+import type { StudentTrainingProgressData } from "@/components/training-progress/types";
 import LoadingState from "@/components/ui/LoadingState";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
-import TermHistory from "./TermHistory";
+import { studentProgressEndpoint } from "@/lib/student-progress-context";
+import type { TermAttempt, TermSummary } from "@/lib/term-transcript";
 
-const StudentProgressDetail = dynamic(() => import("@/components/training-progress/StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
+type Loaded = { data: StudentTrainingProgressData; attempts: TermAttempt[] };
 
-type Timeline = Parameters<typeof TermHistory>[0];
-const VIEWS = [["terms", "Theo học kỳ đã học"], ["program", "Theo chương trình đào tạo"]] as const;
-
-export default function TranscriptTab({ studentId }: { studentId: string }) {
-  const [view, setView] = useState<(typeof VIEWS)[number][0]>("terms");
-  const [data, setData] = useState<Timeline | null>(null);
+/** Every course attempt in the term it was taken; the progress data adds the course kinds. */
+export default function TranscriptTab({ studentId, termSummaries }: { studentId: string; termSummaries?: TermSummary[] }) {
+  const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -22,10 +21,14 @@ export default function TranscriptTab({ studentId }: { studentId: string }) {
     let active = true;
     (async () => {
       try {
-        const body = await readApiJson<Timeline>(await apiFetch(`/api/v1/students/${studentId}/timeline`));
-        if (active) setData(body);
-      } catch (failure) {
-        if (active) setError(failure instanceof Error ? failure.message : "Không thể tải bảng điểm theo học kỳ.");
+        const [progress, grades] = await Promise.all([
+          apiFetch(studentProgressEndpoint(studentId)),
+          apiFetch(`/api/v1/students/${studentId}/grades?view=attempts`),
+        ]);
+        const [data, body] = await Promise.all([readApiJson<StudentTrainingProgressData>(progress), readApiJson<{ items: TermAttempt[] }>(grades)]);
+        if (active) setLoaded({ data, attempts: body.items });
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : "Đã có lỗi xảy ra");
       }
     })();
     return () => { active = false; };
@@ -33,21 +36,10 @@ export default function TranscriptTab({ studentId }: { studentId: string }) {
 
   const retry = () => { invalidateApiCache(); setError(""); setAttempt(value => value + 1); };
 
-  return (
-    <div className="space-y-4">
-      <div role="group" aria-label="Cách xem bảng điểm" className="flex flex-wrap gap-2">
-        {VIEWS.map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${view === key ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}</button>
-        ))}
-      </div>
-      {view === "program" ? <StudentProgressDetail studentId={studentId} showStudentHeader={false} view="transcript" />
-        : error ? (
-          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
-            {error}
-            <button type="button" onClick={retry} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
-          </div>
-        ) : data ? <TermHistory terms={data.terms} unscoped={data.unscoped} />
-          : <LoadingState variant="detail" label="Đang tải bảng điểm theo học kỳ…" />}
-    </div>
-  );
+  if (error) return <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+    Chưa tải được bảng điểm. {error}
+    <button type="button" onClick={retry} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
+  </div>;
+  if (!loaded) return <LoadingState variant="detail" label="Đang tải bảng điểm…" />;
+  return <TermTranscript data={loaded.data} attempts={loaded.attempts} termSummaries={termSummaries} />;
 }

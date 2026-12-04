@@ -61,7 +61,6 @@
   "GET /students/{param}/grades/export",
   "GET /students/{param}/grades/summary",
   "GET /students/{param}/registrations",
-  "GET /students/{param}/timeline",
   "GET /students/{param}/training-progress",
   "GET /sync/runs",
   "GET /sync/runs/{param}",

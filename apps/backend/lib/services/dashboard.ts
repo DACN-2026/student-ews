@@ -103,6 +103,39 @@ function progressPoint(
   };
 }
 
+type GpaHistoryRow = {
+  student_id: string; academic_term_id: string; s_program_code: string; gpa_4: unknown;
+  s_year_code: string; s_term_code: string; s_term_order: number; s_is_summer: boolean;
+};
+
+/**
+ * Average term GPA of the students in scope, for the eight latest main terms up to the selected one.
+ * Summer terms are left out: few students and few credits would swing the line.
+ */
+export function mainTermGpaTrend(rows: GpaHistoryRow[], students: Map<string, { sStudyProgramId?: string | null }>, studentTotal: number, selectedOrder: string | null) {
+  const groups = new Map<string, { academicTermId: string; label: string; academicYear: string; termCode: string; order: string; values: number[] }>();
+  for (const row of rows) {
+    const program = students.get(row.student_id)?.sStudyProgramId;
+    if (row.s_is_summer || program && row.s_program_code !== program) continue;
+    const group = groups.get(row.academic_term_id) || {
+      academicTermId: row.academic_term_id, label: `${row.s_term_code} ${row.s_year_code}`, academicYear: row.s_year_code,
+      termCode: row.s_term_code, order: `${row.s_year_code}|${String(row.s_term_order).padStart(2, "0")}`, values: [],
+    };
+    group.values.push(Number(row.gpa_4));
+    groups.set(row.academic_term_id, group);
+  }
+  return [...groups.values()]
+    .filter(group => !selectedOrder || group.order <= selectedOrder)
+    .sort((left, right) => left.order.localeCompare(right.order))
+    .slice(-8)
+    .map(({ values, order: _order, ...term }) => ({
+      ...term,
+      average: values.reduce((sum, value) => sum + value, 0) / values.length,
+      studentCount: values.length,
+      coverage: studentTotal ? values.length / studentTotal : 0,
+    }));
+}
+
 export class DashboardService {
   /** The same summary for a chosen term. Its stated type keeps the call below from defining its own type. */
   private static forTerm(...args: [DashboardFilters, Prisma.StudentWhereInput, Prisma.AcademicWarningRunWhereInput, boolean]): Promise<never> {
@@ -327,16 +360,7 @@ export class DashboardService {
       count: conductValues.filter((score) => score >= group.min && score < group.max).length,
     }));
 
-    const [gpaHistoryRows, chronologyTerms, chronologyYears] = await Promise.all([scopedStudentIds.length ? prisma.$queryRaw<Array<{
-      student_id: string;
-      academic_term_id: string;
-      s_program_code: string;
-      gpa_4: unknown;
-      s_year_code: string;
-      s_term_code: string;
-      s_term_order: number;
-      s_is_summer: boolean;
-    }>>`
+    const [gpaHistoryRows, chronologyTerms, chronologyYears] = await Promise.all([scopedStudentIds.length ? prisma.$queryRaw<GpaHistoryRow[]>`
       SELECT s.student_id::text, s.academic_term_id::text, s.s_program_code, s.gpa_4,
              y.s_year_code, t.s_term_code, t.s_term_order, t.s_is_summer
       FROM student_term_summaries s
@@ -359,62 +383,10 @@ export class DashboardService {
       endDate: term.endDate,
     })));
     const chronologyTermMap = new Map(chronologyTerms.map((term) => [term.id, term]));
-    const trendGroups = new Map<string, {
-      label: string;
-      academicYear: string;
-      termCode: string;
-      order: string;
-      isSummer: boolean;
-      values: number[];
-    }>();
-    for (const row of gpaHistoryRows) {
-      const student = scopedStudentMap.get(row.student_id);
-      if (student?.sStudyProgramId && row.s_program_code !== student.sStudyProgramId) continue;
-      const key = row.academic_term_id;
-      const group = trendGroups.get(key) || {
-        label: `${row.s_term_code} ${row.s_year_code}`,
-        academicYear: row.s_year_code,
-        termCode: row.s_term_code,
-        order: `${row.s_year_code}|${String(row.s_term_order).padStart(2, "0")}`,
-        isSummer: row.s_is_summer,
-        values: [],
-      };
-      group.values.push(Number(row.gpa_4));
-      trendGroups.set(key, group);
-    }
     const selectedOrder = selectedTerm && selectedYear
       ? `${selectedYear.sYearCode}|${String(selectedTerm.sTermOrder).padStart(2, "0")}`
       : null;
-    const gpaTrend = [...trendGroups.values()]
-      .filter((group) => !selectedOrder || group.order <= selectedOrder)
-      .sort((left, right) => left.order.localeCompare(right.order))
-      .slice(-8)
-      .map((group) => {
-        const average = group.values.reduce((sum, value) => sum + value, 0) / group.values.length;
-        const termId = [...trendGroups].find(([, candidate]) => candidate === group)?.[0] || null;
-        const links = termId ? termLinks.get(termId) : null;
-        const relatedMain = links?.previousMainTermId ? chronologyTermMap.get(links.previousMainTermId) : null;
-        return {
-          academicTermId: termId,
-          label: group.label,
-          academicYear: group.academicYear,
-          termCode: group.termCode,
-          isSummer: group.isSummer,
-          average,
-          officialAverage: group.isSummer ? null : average,
-          descriptiveSummerAverage: group.isSummer ? average : null,
-          studentCount: group.values.length,
-          count: group.values.length,
-          coverage: scopedStudents.length ? group.values.length / scopedStudents.length : 0,
-          calculationMode: group.isSummer ? "raw_summer_descriptive" : "source_term_summary",
-          mergedIntoMainTerm: relatedMain ? {
-            academicTermId: relatedMain.id,
-            termCode: relatedMain.sTermCode,
-            academicYear: chronologyYearCodes.get(relatedMain.academicYearId) || null,
-            status: "source_merge_unverified",
-          } : null,
-        };
-      });
+    const gpaTrend = mainTermGpaTrend(gpaHistoryRows, scopedStudentMap, scopedStudents.length, selectedOrder);
 
     const warningFilter: Prisma.AcademicWarningRunWhereInput = {
       status: "completed",

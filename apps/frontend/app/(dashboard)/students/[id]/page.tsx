@@ -13,7 +13,7 @@ import { decisionKindLabel, decisionSummary, decisionTermLabel } from "@/lib/dec
 import { hasConductScore, PROFILE_TAB_PERMISSION, profileTabs, type ProfileTab } from "@/lib/student-profile";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Scatter,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import WarningBadge from "@/components/WarningBadge";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
@@ -32,6 +32,8 @@ import { isMainConductTerm, studentWarningEndpoint } from "@/lib/student-warning
 import { latestTermWithGpa } from "@/lib/student-academic-display";
 import { decimal } from "@/lib/format-number";
 import DataTable from "@/components/ui/DataTable";
+import { gpaTrend } from "@/lib/gpa-trend";
+const GpaTrendChart = dynamic(() => import("@/components/students/GpaTrendChart"), { loading: () => <LoadingState variant="detail" label="Đang tải biểu đồ…" /> });
 
 
 type ConductClassification = "Xuất sắc" | "Tốt" | "Khá" | "Trung bình" | "Yếu" | "Kém";
@@ -314,16 +316,7 @@ export default function StudentDetailPage() {
     : "Chưa có kỳ đánh giá";
   // A conduct record that did not arrive says nothing about whether the student has one.
   const conductFailed = failedResources.includes("conduct");
-  // GPA Trend data from summaries
-  const gpaTrend = (summariesData?.terms || [])
-    .filter((t: ApiData) => t.gpa4 != null || t.cumulativeGpa4 != null)
-    .map((t: ApiData) => ({
-      semester: shortTerm(t.termCode, t.academicYear, "HK"),
-      isSummer: Boolean(t.isSummer),
-      gpa4: t.isSummer ? null : t.gpa4,
-      summerGpa4: t.isSummer ? t.gpa4 : null,
-      cumGpa4: t.isSummer ? null : t.cumulativeGpa4,
-    }));
+  const gpaPoints = gpaTrend(summariesData?.terms || []);
 
   const warningPresentationLabel = warningData?.presentationState === "VERIFY_REQUIRED"
     ? "Chạm ngưỡng cần xác minh"
@@ -481,33 +474,14 @@ export default function StudentDetailPage() {
               <h3 className="text-base font-bold text-slate-900 mb-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
                 Diễn biến Điểm trung bình (GPA) qua các Học kỳ
               </h3>
-              <p className="text-xs text-slate-500 mb-4">Theo dõi GPA học kỳ và GPA tích lũy hệ 4</p>
+              <p className="text-xs text-slate-500 mb-4">Theo dõi GPA học kỳ và GPA tích lũy hệ 4, không gồm HK3</p>
 
-              <div className="h-64 w-full">
-                {gpaTrend.length === 0 ? (
+              <div className="h-72 w-full">
+                {gpaPoints.length === 0 ? (
                   <div className="h-full flex items-center justify-center text-slate-400 text-xs">
                     {failedResources.includes("grades/summary") ? "Chưa tải được điểm học kỳ." : "Chưa có đủ dữ liệu điểm học kỳ để vẽ biểu đồ"}
                   </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={gpaTrend} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} />
-                      <YAxis domain={[0, 4]} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#FFFFFF",
-                          borderRadius: "10px",
-                          border: "1px solid #E2E8F0",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Line type="monotone" dataKey="gpa4" name="GPA kỳ chính" stroke="#4D7C0F" strokeWidth={2.5} dot={{ r: 4 }} connectNulls />
-                      <Line type="monotone" dataKey="cumGpa4" name="GPA tích lũy kỳ chính" stroke="#2563EB" strokeWidth={2.5} dot={{ r: 4 }} connectNulls />
-                      <Scatter dataKey="summerGpa4" name="GPA hè mô tả" fill="#F59E0B" shape="diamond" />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                )}
+                ) : <GpaTrendChart points={gpaPoints} />}
               </div>
             </div>
 
@@ -858,7 +832,7 @@ export default function StudentDetailPage() {
       )}
 
       {/* Semester transcript tab */}
-      {activeTab === "grades" && !tabLoading && <TranscriptTab key={studentId} studentId={studentId} />}
+      {activeTab === "grades" && !tabLoading && <TranscriptTab key={studentId} studentId={studentId} termSummaries={summariesData?.terms} />}
 
       {/* 6. TAB CẢNH BÁO HỌC VỤ & CAN THIỆP */}
       {warningWorkspaceOpened && canReadWarnings && (

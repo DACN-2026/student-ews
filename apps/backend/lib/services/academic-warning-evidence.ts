@@ -138,11 +138,11 @@ export class AcademicWarningEvidenceService {
         }) },
       progress: progress && sameProgram ? { latestSemester: progress.scheduleProgress.latestCompletedSemester, expectedCredits: progress.scheduleProgress.expectedCreditsToDate, earnedCredits: progress.scheduleProgress.earnedCreditsToDate,
         electiveMissingCredits: Math.max(0, progress.scheduleProgress.expectedElectiveCredits - progress.scheduleProgress.earnedElectiveCredits),
-        missingRequiredCourses: progress.scheduleProgress.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo, status: course.status, letter: course.latestLetterCode ?? null })),
+        missingRequiredCourses: progress.scheduleProgress.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo, status: course.status, letter: course.countedLetterCode ?? null })),
         semesters: progress.semesters.filter((semester) => semester.semesterNo <= progress.scheduleProgress.latestCompletedSemester).map((semester) => ({ semesterNo: semester.semesterNo, plannedCredits: semester.plannedCredits ?? null, earnedCredits: semester.completedCredits,
           mandatoryCredits: semester.mandatoryCredits ?? null, electivePlannedCredits: semester.electivePlannedCredits ?? null,
           courses: semester.courses.filter((course) => !course.isConditional).map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, status: course.status, requirementType: course.requirementType,
-            score10: course.latestScore10 ?? null, score4: course.latestScore4 ?? null, letter: course.latestLetterCode ?? null, attemptCount: course.attemptCount,
+            score10: course.countedScore10 ?? null, score4: course.countedScore4 ?? null, letter: course.countedLetterCode ?? null, attemptCount: course.attemptCount,
             passedAcademicYear: course.passedAcademicYear ?? null, passedTermCode: course.passedTermCode ?? null })) })) } : null,
     };
   }

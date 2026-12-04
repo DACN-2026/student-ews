@@ -29,7 +29,6 @@ interface Props {
   initialData?: StudentTrainingProgressData | null;
   onRefresh?: () => void;
   showStudentHeader?: boolean;
-  view?: "progress" | "transcript";
 }
 
 export default function StudentProgressDetail({
@@ -39,7 +38,6 @@ export default function StudentProgressDetail({
   initialData = null,
   onRefresh,
   showStudentHeader = true,
-  view = "progress",
 }: Props) {
   const [fetchedData, setFetchedData] = useState<StudentTrainingProgressData | null>(null);
   const data = initialData || fetchedData;
@@ -259,13 +257,13 @@ export default function StudentProgressDetail({
   return (
     <div className="space-y-6">
       {student.isInClass === false && <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-700">Đã ngừng theo dõi. Các học phần bên dưới được giữ để tra cứu lịch sử; không dùng làm cảnh báo tiến độ hiện tại.</p>}
-      {view === "progress" && <TranscriptContext
+      <TranscriptContext
         label="Thông tin bổ sung cho tiến độ học tập"
         context={data.assessmentContext}
         pendingRegistrations={data.courseStatus?.pendingRegistrations}
         recognizedCourses={data.reconciliation?.recognizedCourses}
         historicalWarning={Boolean(warningResultId)}
-      />}
+      />
       {data.reconciliation?.issues.length ? <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-900"><strong>Học phần cần kiểm tra trước khi tính tiến độ</strong><ul className="mt-1 list-disc pl-4">{data.reconciliation.issues.map((issue, index) => <li key={`${issue.code}:${index}`}>{academicExplanation(issue.message)}</li>)}</ul></div> : null}
       {/* Student Top Header Banner (Optional) */}
       {showStudentHeader && (
@@ -319,7 +317,7 @@ export default function StudentProgressDetail({
         <p className="font-semibold">{student.historicalReason === "STUDY_SUSPENSION" ? "Đang nghỉ học tạm thời · Tiến độ được đóng băng" : "Đã rời lớp · Tiến độ lịch sử"}</p>
         <p>Chỉ hiển thị kết quả đến {student.historyCutoff || "mốc trước khi ngừng theo dõi"}.{student.suspension && ` Nghỉ từ ${shortTerm(student.suspension.fromTerm, student.suspension.fromYear)}, theo quyết định ${student.suspension.decisionNumber}.`} {student.historicalReason === "STUDY_SUSPENSION" && "Không tính thêm thiếu tín chỉ, chậm tiến độ hoặc chưa đăng ký trong thời gian nghỉ. Chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực."}</p>
       </div>}
-      {view === "progress" && data.standing && <section aria-label="Toàn chương trình đào tạo" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+      {data.standing && <section aria-label="Toàn chương trình đào tạo" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Toàn chương trình đào tạo</h3>
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           {standingCards({ completedCredits, requiredCredits }, data.standing).map(card => (
@@ -331,7 +329,7 @@ export default function StudentProgressDetail({
           ))}
         </dl>
       </section>}
-      {view === "progress" && <section aria-labelledby="section-progress-summary" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+      <section aria-labelledby="section-progress-summary" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
         {/* Header row with milestone & status */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3.5">
           <div>
@@ -473,7 +471,7 @@ export default function StudentProgressDetail({
             </p>
           </div>
         )}
-      </section>}
+      </section>
 
       {/* ========================================================================= */}
       {/* PHẦN C: TIẾN ĐỘ THEO TỪNG HỌC KỲ                                         */}
@@ -483,10 +481,10 @@ export default function StudentProgressDetail({
           <div>
             <h3 id="section-semesters" className="text-sm font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
               <Layers size={16} className="text-indigo-600" />
-              {view === "transcript" ? "Bảng điểm theo từng học kỳ" : "Tiến độ chi tiết theo từng học kỳ"}
+              Tiến độ chi tiết theo từng học kỳ
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              {view === "transcript" ? "Kết quả học phần theo chương trình đào tạo" : "Đối chiếu học phần với chương trình đào tạo"}{student.historicalOnly ? ", đến mốc lịch sử." : ", đến học kỳ sinh viên đang học."}
+              Đối chiếu học phần với chương trình đào tạo{student.historicalOnly ? ", đến mốc lịch sử." : ", đến học kỳ sinh viên đang học."}
             </p>
           </div>
 
@@ -642,13 +640,12 @@ export default function StudentProgressDetail({
                             <th scope="col" className="py-2.5 px-2 text-center table-cell-center">Điểm 10</th>
                             <th scope="col" className="py-2.5 px-2 text-center table-cell-center">Điểm 4</th>
                             <th scope="col" className="py-2.5 px-2 text-center table-cell-center">Chữ</th>
-                            <th scope="col" className="py-2.5 px-3 text-center table-cell-center">Kỳ hoàn thành</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {sem.courses.length === 0 ? (
                             <tr>
-                              <td colSpan={9} className="py-4 text-center text-slate-400">
+                              <td colSpan={8} className="py-4 text-center text-slate-400">
                                 Không có môn học nào trong học kỳ này.
                               </td>
                             </tr>
@@ -676,7 +673,7 @@ export default function StudentProgressDetail({
                                 <td data-label="Loại" className="py-2.5 px-3 text-slate-600 text-center table-cell-center">
                                   {c.isConditional || c.requirementType === "conditional" ? (
                                     <TextLabel className="inline-flex text-xs font-semibold text-amber-800">
-                                      Điều kiện (GDTC/GDQP)
+                                      GDTC/GDQP
                                     </TextLabel>
                                   ) : c.requirementType === "mandatory" ? (
                                     <span className="font-semibold text-slate-700">Bắt buộc</span>
@@ -687,7 +684,7 @@ export default function StudentProgressDetail({
                                 <td data-label="Trạng thái" className="py-2.5 px-3 text-center table-cell-center">
                                   <CourseStatusBadge
                                     status={c.status}
-                                    mark={c.latestLetterCode ?? null}
+                                    mark={c.countedLetterCode ?? null}
                                     timeline={c.timelineCategory ?? null}
                                     isFutureSemester={isFutureSemester}
                                     isCurrentSemester={Boolean(c.isCurrentlyStudying)}
@@ -699,22 +696,13 @@ export default function StudentProgressDetail({
                                 </td>
 
                                 <td data-label="Điểm 10" className="py-2.5 px-2 font-mono text-center text-slate-800 table-cell-center">
-                                  {c.latestScore10 != null ? decimal(c.latestScore10, 1) : "—"}
+                                  {c.countedScore10 != null ? decimal(c.countedScore10, 1) : "—"}
                                 </td>
                                 <td data-label="Điểm 4" className="py-2.5 px-2 font-mono text-center text-slate-800 table-cell-center">
-                                  {c.latestScore4 != null ? decimal(c.latestScore4, 1) : "—"}
+                                  {c.countedScore4 != null ? decimal(c.countedScore4, 1) : "—"}
                                 </td>
                                 <td data-label="Chữ" className="py-2.5 px-2 font-mono font-bold text-center text-slate-900 table-cell-center">
-                                  {c.latestLetterCode || "—"}
-                                </td>
-                                <td data-label="Kỳ hoàn thành" className="py-2.5 px-3 font-mono text-slate-600 text-center table-cell-center">
-                                  {c.passedAcademicYear && c.passedTermCode ? (
-                                    <TextLabel className="inline-flex text-xs font-bold text-emerald-800">
-                                      {shortTerm(c.passedTermCode, c.passedAcademicYear)}
-                                    </TextLabel>
-                                  ) : (
-                                    "—"
-                                  )}
+                                  {c.countedLetterCode || "—"}
                                 </td>
                               </tr>
                             ))

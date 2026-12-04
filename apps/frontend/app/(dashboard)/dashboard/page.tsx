@@ -6,8 +6,7 @@ import TextLabel from "@/components/ui/TextLabel";
 import { Suspense, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-  ResponsiveContainer, Line, PieChart, Pie, Cell, ComposedChart, Scatter,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Line, PieChart, Pie, Cell, LineChart,
 } from "recharts";
 import FilterBar from "@/components/ui/FilterBar";
 import ContactToday from "@/components/dashboard/ContactToday";
@@ -499,7 +498,7 @@ function DashboardContent() {
               <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
                 Xu hướng GPA nhiều học kỳ
               </h3>
-              <p className="text-xs text-slate-500">GPA học kỳ trung bình, tối đa 8 kỳ gần nhất theo phạm vi</p>
+              <p className="text-xs text-slate-500">GPA học kỳ trung bình, tối đa 8 kỳ gần nhất theo phạm vi, không gồm HK3</p>
             </div>
             <TextLabel className="text-xs font-semibold text-blue-700">
               Thang 4.0
@@ -513,39 +512,24 @@ function DashboardContent() {
               <div className="h-full flex items-center justify-center text-xs text-slate-400">Chọn một học kỳ có dữ liệu để xem GPA</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={gpaTrendData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
+                <LineChart data={gpaTrendData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
                   <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#64748B" }} />
                   <YAxis domain={[0, 4]} tick={{ fontSize: 12, fill: "#64748B" }} />
                   <Tooltip
-                    formatter={(val: ApiData, name: ApiData, item: ApiData) => {
-                      const point = item?.payload;
-                      const suffix = point?.isSummer
-                        ? `Số liệu mô tả, ${point.studentCount} SV (${decimal(Number(point.coverage || 0) * 100, 1)}%)`
-                        : `${point?.studentCount || 0} SV`;
-                      return [`${decimal(Number(val))} · ${suffix}`, String(name)];
-                    }}
+                    formatter={(val: ApiData, name: ApiData, item: ApiData) => [`${decimal(Number(val))} · ${item?.payload?.studentCount || 0} SV`, String(name)]}
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
                   <Line
-                    type="monotone"
-                    dataKey="officialAverage"
-                    name="Kết quả kỳ chính"
+                    dataKey="average"
+                    name="GPA trung bình học kỳ"
                     stroke={THEME_COLORS.primary}
                     strokeWidth={3}
-                    connectNulls
                     dot={{ r: 4, fill: THEME_COLORS.primary }}
                     activeDot={{ r: 6 }}
                   />
-                  <Scatter
-                    dataKey="descriptiveSummerAverage"
-                    name="GPA hè mô tả"
-                    fill="#F59E0B"
-                    line={false}
-                    shape="diamond"
-                  />
-                </ComposedChart>
+                </LineChart>
               </ResponsiveContainer>
             )}
           </div>

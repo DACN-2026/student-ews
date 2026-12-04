@@ -24,7 +24,7 @@ const RESULT_LABELS = { passed: "Đạt", failed: "Không đạt", pending: "Ch�
 /** VT says the student missed the exam; the outcome beside it is the one the School recorded. */
 export function courseResultLabel(outcome: keyof typeof RESULT_LABELS, mark: string | null) {
   if (mark?.trim().toUpperCase() !== "VT") return RESULT_LABELS[outcome];
-  return outcome === "failed" ? "Vắng thi — Trường ghi không đạt"
+  return outcome === "failed" ? "Vắng thi"
     : outcome === "passed" ? "Vắng thi — Trường ghi đạt" : "Vắng thi — chưa rõ kết quả";
 }
 

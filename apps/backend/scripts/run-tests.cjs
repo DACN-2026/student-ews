@@ -19,7 +19,6 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/dashboard-period.test.ts",
   "tests/final-cohort.test.ts",
   "tests/term-options.test.ts",
-  "tests/term-history.test.ts",
   "tests/student-standing.test.ts",
   "tests/progress-stuck-courses.test.ts",
   "tests/school-data-read-only.test.ts",

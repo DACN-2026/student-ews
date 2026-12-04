@@ -75,9 +75,9 @@ export type AssessedCourse = TrainingProgressCourse & {
   hasPendingAttempt?: boolean;
   /** The latest failed attempt was a missed exam (VT). */
   failedByAbsence?: boolean;
-  latestScore10?: number | null;
-  latestScore4?: number | null;
-  latestLetterCode?: string | null;
+  countedScore10?: number | null;
+  countedScore4?: number | null;
+  countedLetterCode?: string | null;
   passedAcademicYear?: string | null;
   passedTermCode?: string | null;
   isConditional?: boolean;
@@ -240,6 +240,19 @@ export function getStandardSemesterPlannedCredits(
 // Pure Engine: evaluateStudentTrainingProgress
 // ============================================================================
 
+// QĐ600 Điều 13.6: repeated and improved courses count once, with the highest result.
+// A course never passed and still awaiting a newer result keeps that newer, blank attempt.
+function countedResult(attempts: StudentGradeAttempt[]) {
+  let candidates = attempts.filter(attempt => courseOutcome(attempt) === "passed");
+  if (!candidates.length) {
+    const latest = attempts.at(-1);
+    if (!latest || courseOutcome(latest) !== "failed") return latest;
+    candidates = attempts.filter(attempt => courseOutcome(attempt) === "failed");
+  }
+  // Equal or missing scores fall to the later attempt.
+  return candidates.reduce((best, attempt) => Number(attempt.score10 ?? -1) >= Number(best.score10 ?? -1) ? attempt : best);
+}
+
 export function evaluateStudentTrainingProgress(input: {
   student: {
     id: string;
@@ -395,7 +408,7 @@ export function evaluateStudentTrainingProgress(input: {
       }
     }
 
-    const latestAttempt = attempts.at(-1);
+    const countedAttempt = countedResult(attempts);
     const latestFailure = attempts.findLast((a) => courseOutcome(a) === "failed");
 
     return {
@@ -410,9 +423,9 @@ export function evaluateStudentTrainingProgress(input: {
       confirmedOutcome: passingAttempt ? "PASSED" : hasFail ? "FAILED" : "NONE",
       hasPendingAttempt,
       failedByAbsence: (latestFailure?.specialCode || latestFailure?.letterCode)?.trim().toUpperCase() === "VT",
-      latestScore10: latestAttempt?.score10 ?? null,
-      latestScore4: latestAttempt?.score4 ?? null,
-      latestLetterCode: latestAttempt?.letterCode ?? null,
+      countedScore10: countedAttempt?.score10 ?? null,
+      countedScore4: countedAttempt?.score4 ?? null,
+      countedLetterCode: countedAttempt?.letterCode ?? null,
       passedAcademicYear: passingAttempt?.academicYear ?? null,
       passedTermCode: passingAttempt?.termCode ?? null,
     };

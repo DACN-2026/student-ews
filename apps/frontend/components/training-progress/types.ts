@@ -274,9 +274,9 @@ export interface StudentProgressCourseItem {
   timelineCategory?: CourseTimelineCategory | null;
   attemptCount?: number;
   isCurrentlyStudying?: boolean;
-  latestScore10?: number | null;
-  latestScore4?: number | null;
-  latestLetterCode?: string | null;
+  countedScore10?: number | null;
+  countedScore4?: number | null;
+  countedLetterCode?: string | null;
   passedAcademicYear?: string | null;
   passedTermCode?: string | null;
   isConditional?: boolean;
@@ -306,8 +306,8 @@ export interface StudentProgressAttentionItem {
   status?: string;
   semesterNo?: number | null;
   attemptCount?: number;
-  latestScore10?: number | null;
-  latestLetterCode?: string | null;
+  countedScore10?: number | null;
+  countedLetterCode?: string | null;
   score10?: number | null;
   letterCode?: string | null;
 }

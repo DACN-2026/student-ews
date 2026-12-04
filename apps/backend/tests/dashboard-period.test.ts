@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { classesAdmittedAfter, excludeClasses, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "../lib/services/dashboard-period";
-import { DashboardService } from "../lib/services/dashboard";
+import { DashboardService, mainTermGpaTrend } from "../lib/services/dashboard";
 import { ReportsService } from "../lib/services/reports";
 import { prisma } from "../lib/prisma";
 import { loadProgressPeriod } from "../lib/services/progress-period";
@@ -120,4 +120,20 @@ test("a progress period is only a listed term", async context => {
   await assert.rejects(loadProgressPeriod(ids[2]), { code: "NOT_FOUND", status: 404 });
   assert.deepEqual(await loadProgressPeriod(ids[0]), { admittedLaterClassIds: ["CTK48A"],
     assessment: { academicYear: "2023-2024", termCode: "HK01", termOrder: 1, boundary: "END_OF_TERM" } });
+});
+
+test("the faculty GPA trend averages main terms only; summer GPA would swing the line", () => {
+  const row = (student: string, term: string, year: string, code: string, gpa: number, summer = false, program = "CT") => ({
+    student_id: student, academic_term_id: term, s_program_code: program, gpa_4: gpa, s_year_code: year, s_term_code: code, s_term_order: Number(code.slice(2)), s_is_summer: summer });
+  const students = new Map([["a", { sStudyProgramId: "CT" }], ["b", { sStudyProgramId: "CT" }]]);
+  const rows = [row("a", "t1", "2024-2025", "HK02", 2), row("b", "t1", "2024-2025", "HK02", 3), row("a", "t1", "2024-2025", "HK02", 4, false, "KHAC"),
+    row("a", "t2", "2024-2025", "HK03", 0, true), row("b", "t3", "2025-2026", "HK01", 3.5)];
+  assert.deepEqual(mainTermGpaTrend(rows, students, 2, null).map(point => [point.label, point.average, point.studentCount, point.coverage]),
+    [["HK02 2024-2025", 2.5, 2, 1], ["HK01 2025-2026", 3.5, 1, 0.5]]);
+  assert.deepEqual(mainTermGpaTrend(rows, students, 2, "2024-2025|03").map(point => point.academicTermId), ["t1"]);
+});
+
+test("the faculty GPA trend keeps the eight latest main terms", () => {
+  const rows = Array.from({ length: 10 }, (_, index) => ({ student_id: "a", academic_term_id: `t${index}`, s_program_code: "CT", gpa_4: 2, s_year_code: `${2015 + index}-${2016 + index}`, s_term_code: "HK01", s_term_order: 1, s_is_summer: false }));
+  assert.deepEqual(mainTermGpaTrend(rows, new Map(), 1, null).map(point => point.academicTermId), ["t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"]);
 });

@@ -19,7 +19,6 @@ export function requiredPermission(pathname: string, method: string): string | s
 
   if (pathname.startsWith("/api/v1/students")) {
     if (pathname.includes("/grades")) return pathname.includes("/export") ? "grade.export" : "grade.read";
-    if (pathname.endsWith("/timeline")) return "grade.read";
     if (pathname.includes("/decisions")) return pathname.includes("/export") ? "decision.export" : "decision.read";
     if (pathname.includes("/fee-policies")) return pathname.includes("/export") ? "fee_policy.export" : "fee_policy.read";
     return pathname.includes("/export") ? "student.export" : "student.read";

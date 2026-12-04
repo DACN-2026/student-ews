@@ -131,7 +131,7 @@ test("the remaining wide tables become cards on a phone, each figure under its c
 test("a phone shows each course of the progress detail in a short card, and a semester states its standing once", () => {
   const detail = read("components/training-progress/StudentProgressDetail.tsx");
   const tables = [...detail.matchAll(/<table\b[^]*?<\/table>/g)].map((found) => found[0]);
-  const labels = [["TC", "Thuộc kỳ", "Tình trạng"], ["TC", "Loại", "Trạng thái", "Điểm 10", "Điểm 4", "Chữ", "Kỳ hoàn thành"]];
+  const labels = [["TC", "Thuộc kỳ", "Tình trạng"], ["TC", "Loại", "Trạng thái", "Điểm 10", "Điểm 4", "Chữ"]];
   assert.equal(tables.length, labels.length);
   tables.forEach((table, index) => {
     assert.match(table, /^<table className="table-cards table-compact /);
@@ -177,16 +177,6 @@ test("without a current term the urgent column says so instead of reporting nobo
   assert.equal(urgentEmptyText({ term: null }), "Chưa xác định được học kỳ đang học nên chưa có tín hiệu.");
   assert.equal(urgentEmptyText(null), "Không có tín hiệu khẩn.");
   assert.match(read("components/dashboard/ContactToday.tsx"), /emptyText=\{urgentEmptyText\(signals\.data\)\}/);
-});
-
-test("a phone keeps the four-point score of a term's courses under the course name", () => {
-  const history = read("components/students/TermHistory.tsx");
-  assert.match(history, /attempt\.score10 != null && `Điểm 10: \$\{number\(attempt\.score10\)\}`, attempt\.score4 != null && `Điểm 4: \$\{number\(attempt\.score4\)\}`/);
-});
-
-test("a long term heading wraps beside its disclosure arrow instead of dropping below it", () => {
-  const history = read("components/students/TermHistory.tsx");
-  assert.match(history, /<span className="inline-flex max-w-\[calc\(100%-1\.5rem\)\] flex-wrap items-center gap-x-3 gap-y-1 align-top">/);
 });
 
 test("the dashboard does not call figures from the last source update real-time", () => {

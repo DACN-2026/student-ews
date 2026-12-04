@@ -160,7 +160,7 @@ test("HK4: a permitted alternative satisfies the elective quota without deleting
   const display = semesterProgressDisplay(sem);
   assert.equal(display.isCompleted,true);
   assert.equal(display.label,'Đạt kỳ');
-  assert.equal(sem.courses.find(c=>c.courseCode==='20NV0002')?.latestLetterCode,'F');
+  assert.equal(sem.courses.find(c=>c.courseCode==='20NV0002')?.countedLetterCode,'F');
   assert.equal(sem.failedCourses,1);
 });
 
@@ -394,4 +394,28 @@ test("failed or pending blockchain attempts do not satisfy the A6 credit minimum
     assert.equal(result.scheduleProgress.progressStatus, "BEHIND");
     assert.equal(result.semesters.find(s => s.semesterNo === 2)?.completedCredits, 16);
   }
+});
+
+// QĐ600 Điều 13.6: a repeated or improved course counts once, with its highest result.
+test("a repeated course shows its highest result, not the last one", () => {
+  const graded = (courseCode: string, academicYear: string, score10: number, score4: number, letterCode: string) =>
+    ({ courseCode, academicYear, termCode: "HK02", score10, score4, letterCode, isPass: score10 >= 4, scoreStatus: "graded" });
+  const pending = { courseCode: "LC2102D", academicYear: "2026-2027", termCode: "HK01", isPass: false, notScore: true, scoreStatus: "pending" };
+  const sem = evaluateSemester4([
+    graded("20CT2201", "2024-2025", 6.3, 2, "C"), graded("20CT2201", "2025-2026", 0.7, 0, "F"),
+    graded("20CT2203", "2024-2025", 4.5, 1, "D"), graded("20CT2203", "2025-2026", 8, 3, "B"),
+    graded("20CT2204", "2024-2025", 3, 0, "F"), graded("20CT2204", "2025-2026", 1, 0, "F"),
+    graded("LC2102D", "2024-2025", 7, 3, "B"), pending,
+    graded("20NV0002", "2024-2025", 2, 0, "F"), { ...pending, courseCode: "20NV0002" },
+  ]);
+  const shown = (code: string) => {
+    const c = sem.courses.find(course => course.courseCode === code)!;
+    return [c.status, c.countedScore10, c.countedScore4, c.countedLetterCode, c.passedAcademicYear];
+  };
+  assert.deepEqual(shown("20CT2201"), ["PASSED", 6.3, 2, "C", "2024-2025"]);
+  assert.deepEqual(shown("20CT2203"), ["PASSED", 8, 3, "B", "2024-2025"]);
+  assert.deepEqual(shown("20CT2204"), ["FAILED", 3, 0, "F", null]);
+  assert.deepEqual(shown("LC2102D"), ["PASSED", 7, 3, "B", "2024-2025"]);
+  // A failed course being retaken stays blank until the new result arrives.
+  assert.deepEqual(shown("20NV0002"), ["NO_SCORE", null, null, null, null]);
 });
