@@ -109,10 +109,35 @@ test("once the source lists courses for a specialization, only the source counts
   }
 });
 
+const SUPPORTING = [...COURSES, ...["20CT3106D", "20CT3107D", "20CT3108D"].map(code => course(code, code))];
+const elective = (programId: string, code: string, semester: number) => ({ ...row(programId, code, semester), sRequirementType: "Tự Chọn" });
+
+test("a cohort's general program has Python in the supporting block, as every specialization does", async () => {
+  for (const code of ["CQ23CT", "CQ24CT"]) {
+    await within(curriculum({ p: code }, [elective("p", "20CT3107D", 5), elective("p", "20CT3108D", 5)], SUPPORTING), async () => {
+      const python = [["20CT3106D", 6, 3, "Tự Chọn"]];
+      assert.deepEqual(brief((await loadProgramCurriculum("p")).filter(item => item.semesterNo === 6)), python, code);
+      assert.deepEqual(brief((await loadProgramCurriculumCatalog("p")).filter(item => item.semesterNo === 6)), python, code);
+      assert.deepEqual((await loadProgramRows("p")).filter(item => item.sSemesterNo === 6).map(item => item.courseId), ["20CT3106D"], code);
+    });
+  }
+});
+
+test("Python is added only to a general program whose supporting block lacks it", async () => {
+  const pythonRows = async (programs: Record<string, string>, rows: ReturnType<typeof row>[]) =>
+    within(curriculum(programs, rows, SUPPORTING), async () => (await loadProgramRows("p")).filter(item => item.courseId === "20CT3106D").map(item => item.sSemesterNo));
+  // The source lists it: only the source counts.
+  assert.deepEqual(await pythonRows({ p: "CQ22CT" }, [elective("p", "20CT3107D", 5), elective("p", "20CT3106D", 6)]), [6]);
+  // No supporting block yet, a specialization, and a program outside CTĐT K44.
+  assert.deepEqual(await pythonRows({ p: "CQ25CT" }, [row("p", "c-basic", 1)]), []);
+  assert.deepEqual(await pythonRows({ p: "CQ23CT-PM" }, [elective("p", "20CT3107D", 5)]), []);
+  assert.deepEqual(await pythonRows({ p: "CQ21CT" }, [elective("p", "20CT3107D", 5)]), []);
+});
+
 test("every reader of a curriculum for a calculation applies the rule", async () => {
   const fs = await import("node:fs");
-  assert.match(fs.readFileSync("lib/services/student-training-progress.ts", "utf8"), /loadSpecializationRows\(/);
-  for (const file of ["student-training-progress", "training-progress", "graduation-evaluations", "program-curriculum"]) {
+  assert.match(fs.readFileSync("lib/services/student-training-progress.ts", "utf8"), /loadTeachingPlanRows\(/);
+  for (const file of ["student-training-progress", "training-progress", "program-curriculum"]) {
     assert.match(fs.readFileSync(`lib/services/${file}.ts`, "utf8"), /loadProgramRows|loadGraduationBlockRows/, file);
   }
 });

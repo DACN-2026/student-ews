@@ -57,7 +57,7 @@ import { assessmentTermExamAbsences, loadEarlyWarningSources, verifiedRepeatedFa
 import { EMPTY_EARLY_WARNING_SOURCES } from "./early-warning-signals";
 import { findEarlyWarningPolicy } from "./early-warning-policy";
 import { loadAcademicStandingSources } from "./academic-standing";
-import { assessAcademicStanding, resolveFirstMainSemester } from "./academic-standing-rules";
+import { assessAcademicStanding, resolveFirstMainSemester, sequenceThreshold } from "./academic-standing-rules";
 import {
   AcademicTermResolutionError,
   assertAcademicWarningAssessmentTermAllowed,
@@ -1856,6 +1856,20 @@ export class AcademicWarningsService {
           orderBy: [{ severity: "asc" }, { reasonCode: "asc" }],
         })
       : [];
+    // A reason saved before the dismissal threshold moved is marked with the one that applies now.
+    let currentSequenceThreshold: number | null = null;
+    const latestTerm = latestWarning ? termMap.get(runMap.get(latestWarning.runId)?.assessmentAcademicTermId || "") : null;
+    if (latestWarning?.sProgramCode && latestTerm && reasons.some((reason) => reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")) {
+      const program = await prisma.trainingProgram.findFirst({ where: { sProgramCode: latestWarning.sProgramCode, deletedAt: null }, select: { sStudyType: true } });
+      if (program) currentSequenceThreshold = sequenceThreshold(program.sStudyType || "",
+        { academicYearCode: academicYearCodeById.get(latestTerm.academicYearId) || "", termOrder: latestTerm.sTermOrder });
+    }
+    const reasonDetails = (reason: (typeof reasons)[number]) => {
+      const details = reason.details as Record<string, unknown> | null;
+      return reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW" && currentSequenceThreshold !== null
+        && details && Number(details.thresholdValue) !== currentSequenceThreshold
+        ? { ...details, currentThresholdValue: currentSequenceThreshold } : reason.details;
+    };
     const dataStatus = latestWarning
       ? warningDataStatusFromStored(latestWarning.dataError)
       : "INSUFFICIENT";
@@ -1937,7 +1951,7 @@ export class AcademicWarningsService {
         reasonCode: reason.reasonCode,
         severity: reason.severity,
         title: reason.title,
-        details: reason.details,
+        details: reasonDetails(reason),
         sourceType: reason.sourceType,
         sourceId: reason.sourceId,
       })),

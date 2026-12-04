@@ -28,7 +28,7 @@ test("without a current term every term is offered", () => {
   assert.deepEqual(options.map(option => option.id), ["26-2", "26-1", "26-3", "25-2", "25-1", "25-3"]);
 });
 
-test("academic context is open to the four pages that pick a term", () => {
+test("academic context is open to the pages that pick a term", () => {
   assert.deepEqual(requiredPermission("/api/v1/academic-context", "GET"),
-    ["progress.read", "student.read", "academic_warning.read", "graduation.read"]);
+    ["progress.read", "student.read", "academic_warning.read"]);
 });

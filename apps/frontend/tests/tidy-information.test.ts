@@ -84,5 +84,4 @@ test("the profile drops counters and numbering; other pages drop what a role can
   assert.doesNotMatch(profile, /Số lượt học phần đã tải|"\d\. |Đợt tiến độ chuẩn/);
   assert.match(profile, /Theo đợt đánh giá/);
   assert.doesNotMatch(source("app/(dashboard)/rbac/page.tsx"), /Chưa có email|chế độ chính sách"/);
-  assert.match(source("app/(dashboard)/dashboard/page.tsx"), /can\("graduation\.read"\)/);
 });

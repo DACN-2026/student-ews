@@ -5,8 +5,7 @@ import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
 import { buildAcademicTermLinks } from "@/lib/academic-terms";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
-import { isFinalCohortTerm } from "../final-cohort";
-import { classesAdmittedAfter, graduationForecastCounts, graduationForecastReason, progressAssessmentFor, summerScope, termAnchor, warningStudentsMetric } from "./dashboard-period";
+import { classesAdmittedAfter, progressAssessmentFor, summerScope, warningStudentsMetric } from "./dashboard-period";
 
 interface DashboardFilters {
   academicYear?: string;
@@ -441,24 +440,6 @@ export class DashboardService {
       ...(selectedTerm ? { assessmentAcademicTermId: selectedTerm.id } : {}),
     };
 
-    const gradEvalFilter: Prisma.GraduationEvaluationWhereInput = {
-      status: "completed",
-      ...(filters.cohortId ? { cohortId: filters.cohortId } : {}),
-      ...(selectedProgram
-        ? { trainingProgramId: selectedProgram.id }
-        : filters.trainingProgramId || filters.programCode
-        ? { trainingProgramId: { in: [] } }
-        : {}),
-      ...(hasExplicitTermFilter && selectedTerm ? { assessmentAcademicTermId: selectedTerm.id } : {}),
-    };
-    // A year filter without a term still names a period: never show another year's evaluation.
-    if (filters.academicYear && !hasExplicitTermFilter) {
-      const yearTerms = selectedYear
-        ? await prisma.academicTerm.findMany({ where: { academicYearId: selectedYear.id, deletedAt: null }, select: { id: true } })
-        : [];
-      gradEvalFilter.assessmentAcademicTermId = { in: yearTerms.map((term) => term.id) };
-    }
-
     const [
       years,
       programs,
@@ -467,7 +448,6 @@ export class DashboardService {
       completedRuns,
       completionRuns,
       calcRuns,
-      gradEvals,
     ] = await Promise.all([
       prisma.academicYear.findMany({ where: { deletedAt: null }, orderBy: { sYearCode: "desc" } }),
       prisma.trainingProgram.findMany({ where: { deletedAt: null, status: "active" }, orderBy: { sProgramName: "asc" } }),
@@ -496,12 +476,6 @@ export class DashboardService {
         orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
         take: 500,
       }),
-      prisma.graduationEvaluation.findMany({
-        omit: { sourceSnapshot: true },
-        where: gradEvalFilter,
-        orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }],
-        take: 500,
-      }),
     ]);
 
     const latestRunByScope = new Map<string, (typeof completedRuns)[number]>();
@@ -524,14 +498,7 @@ export class DashboardService {
     }
     const latestCalcRuns = [...latestCalcByPlan.values()];
 
-    const latestGradByScope = new Map<string, (typeof gradEvals)[number]>();
-    for (const g of gradEvals) {
-      const key = `${g.cohortId}:${g.trainingProgramId}`;
-      if (!latestGradByScope.has(key)) latestGradByScope.set(key, g);
-    }
-    const latestGradEvals = [...latestGradByScope.values()];
-
-    const [warningRows, completionStudentRows, calcStudentRows, gradStudentRows, liveProgressOverview] = await Promise.all([
+    const [warningRows, completionStudentRows, calcStudentRows, liveProgressOverview] = await Promise.all([
       latestRuns.length && scopedStudentIds.length
         ? prisma.academicWarningStudentResult.findMany({
             where: { runId: { in: latestRuns.map((run) => run.id) }, studentId: { in: scopedStudentIds } },
@@ -583,22 +550,6 @@ export class DashboardService {
               sClassName: true,
               sProgramCode: true,
               status: true,
-            },
-          })
-        : [],
-      latestGradEvals.length && scopedStudentIds.length
-        ? prisma.graduationEvaluationStudent.findMany({
-            where: { evaluationId: { in: latestGradEvals.map((g) => g.id) }, studentId: { in: scopedStudentIds } },
-            select: {
-              evaluationId: true,
-              studentId: true,
-              classId: true,
-              cohortId: true,
-              sStudentId: true,
-              sStudentName: true,
-              sClassName: true,
-              sProgramCode: true,
-              finalStatus: true,
             },
           })
         : [],
@@ -713,37 +664,6 @@ export class DashboardService {
     const scheduleAll = progressPoint("all", "Toàn Khoa", progressRows, "scheduleStatus");
     const registrationAll = progressPoint("all", "Toàn Khoa", regRows, "registrationStatus");
 
-    // Graduation Forecast metrics from GraduationEvaluationStudent
-    const latestGradByStudent = new Map<string, (typeof gradStudentRows)[number]>();
-    for (const row of gradStudentRows) {
-      if (!latestGradByStudent.has(row.studentId)) latestGradByStudent.set(row.studentId, row);
-    }
-    const uniqueGradStudents = [...latestGradByStudent.values()];
-
-    // Without a chosen term the rows may come from several terms: each is judged by its own run's term.
-    const gradRunById = new Map(latestGradEvals.map((run) => [run.id, run]));
-    const cohortCodes = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
-    const counted = summer ? null : graduationForecastCounts(uniqueGradStudents, (row) => {
-      const run = gradRunById.get(row.evaluationId);
-      const term = chronologyTerms.find((item) => item.id === run?.assessmentAcademicTermId);
-      return isFinalCohortTerm(cohortCodes.get(run?.cohortId || ""), chronologyYearCodes.get(term?.academicYearId || ""), term?.sTermCode);
-    });
-    // The card names a term only when its evaluations were narrowed to that term.
-    const noForecast = graduationForecastReason(counted, summer?.reason,
-      hasExplicitTermFilter && selectedTerm ? termAnchor(selectedTerm.id, chronologyTerms, chronologyYears)?.label : undefined);
-    const gradForecast = noForecast ? null : counted;
-    const graduationForecastRate = gradForecast
-      ? { ...percentage(gradForecast.onTime, gradForecast.total), eligible: gradForecast.eligible, pendingGrade: gradForecast.pendingGrade,
-        incomplete: gradForecast.incomplete, conditional: gradForecast.conditional, cannotDetermine: gradForecast.cannotDetermine }
-      : unavailableMetric(noForecast!);
-    // Another term's evaluation is never shown in its place; the page only offers to open it.
-    // Prisma ignores an undefined condition, so this matches the evaluations of any term.
-    const anyTermEvaluation = { ...gradEvalFilter, assessmentAcademicTermId: undefined };
-    const otherEvaluation = counted || summer ? null : await prisma.graduationEvaluation.findFirst({
-      where: anyTermEvaluation, orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }], select: { assessmentAcademicTermId: true } });
-    const latestForecast = otherEvaluation && otherEvaluation.assessmentAcademicTermId !== selectedTerm?.id
-      ? termAnchor(otherEvaluation.assessmentAcademicTermId, chronologyTerms, chronologyYears)
-      : null;
     const currentYear = selectedYear || years.find((year) => year.isCurrent) || null;
     const terms = currentYear
       ? await prisma.academicTerm.findMany({ where: { academicYearId: currentYear.id, deletedAt: null }, orderBy: { sTermOrder: "asc" } })
@@ -786,7 +706,6 @@ export class DashboardService {
           : summer
             ? unavailableMetric(summer.reason)
             : warningStudentsMetric({ red, yellow, evaluated: liveWarningReport.counts.evaluated, scoped: scopedStudents.length }),
-        graduationForecastRate,
         averageConductScore: conductValues.length
           ? availableMetric(conductValues.reduce((sum, score) => sum + score, 0) / conductValues.length, conductValues.length, scopedStudents.length)
           : unavailableMetric(),
@@ -805,7 +724,6 @@ export class DashboardService {
       registrationProgress: [registrationAll, ...registrationByCohort],
       programRegistrationProgress: [registrationAll, ...registrationByProgram],
       classRegistrationProgress: [registrationAll, ...registrationByClass],
-      graduationForecast: gradForecast,
       academicWarnings: includeAcademicWarnings && !summer ? {
         items: liveWarningReport.items.map((row) => ({
           studentId: row.studentId,
@@ -869,19 +787,6 @@ export class DashboardService {
           note: selectedTerm?.sIsSummer
             ? "Nội dung phát sinh trong kỳ hè được dùng khi đánh giá kỳ chính tiếp theo."
             : null,
-        },
-        graduationForecast: gradForecast ? {
-          academicTermId: selectedTerm?.id || null,
-          assessedStudents: gradForecast.total,
-          onTime: gradForecast.onTime,
-          behindSchedule: gradForecast.incomplete,
-          pending: gradForecast.conditional,
-          cannotDetermine: gradForecast.cannotDetermine,
-        } : {
-          academicTermId: selectedTerm?.id || null,
-          reason: noForecast,
-          anchor: summer?.anchor || null,
-          latest: latestForecast,
         },
       },
       filterOptions: {

@@ -53,6 +53,20 @@ const COURSE_DETAILS: Record<string, { courseName: string; credits: number }> = 
   "25BC0001": { courseName: "Trí tuệ nhân tạo, Blockchain và ứng dụng", credits: 3 },
 };
 
+const SPECIALIZATION_NAMES: Record<string, string> = { PM: "Kỹ thuật phần mềm", MMT: "Mạng máy tính", KHDL: "Khoa học dữ liệu" };
+
+/** Which specialization of CTĐT K44 a program code such as "CQ23CT-PM" stands for; without a suffix it is the common program. */
+export function k44SpecializationName(programCode?: string | null): string | undefined {
+  if (!programCode || !isK44StandardProgram(programCode)) return undefined;
+  const suffix = programCode.toUpperCase().split("-")[1];
+  return suffix ? SPECIALIZATION_NAMES[suffix] : "chương trình chung";
+}
+
+/** Whether a block offers different courses to each specialization; the other blocks are shared by all of them. */
+export function isK44SpecializationBlock(group: string): boolean {
+  return group.replace(/:\d+$/, "") === "B2";
+}
+
 /** The block's name for a saved group code such as "B2:25", when the program follows CTĐT K44. */
 export function k44ElectiveBlockName(group: string, programCode?: string | null): string | undefined {
   return isK44StandardProgram(programCode) ? BLOCK_NAMES[group.replace(/:\d+$/, "") as K44ElectiveBlock] : undefined;

@@ -1,13 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { AcademicWarningAutomationService } from "@/lib/services/academic-warning-automation";
-import { GraduationEvaluationsService } from "@/lib/services/graduation-evaluations";
 import { syncStudentClassDepartures } from "@/lib/services/student-class-departure";
 import { TrainingProgressService } from "@/lib/services/training-progress";
 import type { Change } from "./diff";
 
 /** What an update touched: terms named by their natural key (`year|code`). */
 export type RecalculationScope = { terms: string[]; any: boolean; fromPreviousOf?: string[]; latest?: true };
-export type RecalculationStep = "departures" | "progress" | "warnings" | "graduation";
+export type RecalculationStep = "departures" | "progress" | "warnings";
 export type RecalculationResult = { step: RecalculationStep; ok: boolean; message?: string };
 export type RecalculationSteps = Record<RecalculationStep, (scope: RecalculationScope, actorId: string | null) => Promise<void>>;
 
@@ -42,16 +41,6 @@ export function termsToRecalculate(termKeys: string[], terms: Array<{ id: string
   return start ? finalized.filter(term => term.key.localeCompare(start) >= 0).map(term => term.id) : [];
 }
 
-/** A saved run whose group has no students any more cannot be run again. */
-export function evaluableScopes<T extends Pick<Scope, "cohortId" | "trainingProgramId">>(scopes: T[], groups: Array<Pick<Scope, "cohortId" | "trainingProgramId">>) {
-  return scopes.filter(scope => groups.some(group => group.cohortId === scope.cohortId && group.trainingProgramId === scope.trainingProgramId));
-}
-
-/** Groups that have students but no saved run among the given ones. */
-export function unevaluatedGroups<T extends Pick<Scope, "cohortId" | "trainingProgramId">>(groups: T[], evaluated: Array<Pick<Scope, "cohortId" | "trainingProgramId">>) {
-  return groups.filter(group => !evaluated.some(scope => scope.cohortId === group.cohortId && scope.trainingProgramId === group.trainingProgramId));
-}
-
 async function currentTermId() {
   return (await prisma.academicTerm.findFirst({ where: { isCurrent: true, deletedAt: null }, select: { id: true } }))?.id ?? null;
 }
@@ -65,10 +54,9 @@ async function each<T>(items: T[], work: (item: T) => Promise<unknown>) {
   if (failures.length) throw new Error(`${failures.length}/${items.length} phạm vi lỗi: ${[...new Set(failures)].slice(0, 3).join("; ")}`);
 }
 
-type Scope = { cohortId: string; trainingProgramId: string; specialization?: string | null; targetType?: string | null };
-const scopeKey = (item: Scope) => JSON.stringify([item.cohortId, item.trainingProgramId, item.specialization ?? null, item.targetType ?? null]);
-/** The first row of each scope; rows come newest first. A graduation scope includes its specialization and target group. */
-export const latestPerScope = <T extends Scope>(rows: T[]) => [...new Map([...rows].reverse().map(row => [scopeKey(row), row])).values()];
+type Scope = { cohortId: string; trainingProgramId: string };
+/** The first row of each group; rows come newest first. */
+export const latestPerScope = <T extends Scope>(rows: T[]) => [...new Map([...rows].reverse().map(row => [`${row.cohortId}|${row.trainingProgramId}`, row])).values()];
 
 export const defaultSteps: RecalculationSteps = {
   departures: async (_, actorId) => { await syncStudentClassDepartures(undefined, true, actorId ?? undefined); },
@@ -94,31 +82,13 @@ export const defaultSteps: RecalculationSteps = {
       if (result.failed) throw new Error(result.results.find(item => item.status === "failed")?.errorMessage || "Không đánh giá được một phạm vi.");
     });
   },
-  graduation: async (_, actorId) => {
-    const termId = await currentTermId();
-    if (!termId) return;
-    const evaluations = await prisma.graduationEvaluation.findMany({ where: { status: "completed", assessmentAcademicTermId: termId },
-      orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }], select: { cohortId: true, trainingProgramId: true, specialization: true, targetType: true } });
-    const groups = await GraduationEvaluationsService.listGroups(termId);
-    const run = (scope: (typeof evaluations)[number] | Pick<Scope, "cohortId" | "trainingProgramId">) => GraduationEvaluationsService.createEvaluation({ ...scope, assessmentAcademicTermId: termId, evaluatedBy: actorId });
-    // A saved scope runs again. A group without one gets its first run as soon as its data allows;
-    // until then that is not a failure of the update.
-    await each([
-      ...evaluableScopes(latestPerScope(evaluations), groups).map(scope => ({ scope, first: false })),
-      ...unevaluatedGroups(groups, evaluations).map(({ cohortId, trainingProgramId }) => ({ scope: { cohortId, trainingProgramId }, first: true })),
-    ], async ({ scope, first }) => {
-      if (first && !(await GraduationEvaluationsService.preview({ ...scope, assessmentAcademicTermId: termId })).canRun) return;
-      await run(scope);
-    });
-  },
 };
 
 /** Every step is attempted; the data stays updated whatever happens here.
- * Without changes only the graduation forecast runs again: it is what people expect
- * an update to refresh, while the other results cannot differ. */
+ * Without changes the results cannot differ, so nothing runs. */
 export async function recalculate(scope: RecalculationScope, actorId: string | null, steps: RecalculationSteps = defaultSteps) {
   const results: RecalculationResult[] = [];
-  const wanted = scope.any ? ["departures", "progress", "warnings", "graduation"] as const : ["graduation"] as const;
+  const wanted = scope.any ? ["departures", "progress", "warnings"] as const : [];
   for (const step of wanted) {
     try {
       await steps[step](scope, actorId);

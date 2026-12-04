@@ -182,7 +182,7 @@ function formatDateVN(dateStr?: string | Date | null) {
 interface PermissionDisplayInfo {
   code: string;
   name: string;
-  moduleId: "student" | "academic" | "progress" | "graduation" | "warning" | "system";
+  moduleId: "student" | "academic" | "progress" | "warning" | "system";
   action: string;
   actionLabel: string;
   badgeStyle: string;
@@ -238,18 +238,6 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     ],
   },
   {
-    id: "graduation",
-    name: "Xét tốt nghiệp",
-    hintCode: "graduation",
-    description: "Tra cứu kết quả xét tốt nghiệp, chạy đánh giá điều kiện tốt nghiệp & xuất danh sách",
-    icon: "M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z",
-    permissionCodes: [
-      "graduation.read",
-      "graduation.evaluate",
-      "graduation.export",
-    ],
-  },
-  {
     id: "warning",
     name: "Cảnh báo học tập",
     hintCode: "academic_warning, report",
@@ -281,7 +269,7 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
 
 const PERMISSION_LABEL_MAP: Record<string, {
   name: string;
-  moduleId: "student" | "academic" | "progress" | "graduation" | "warning" | "system";
+  moduleId: "student" | "academic" | "progress" | "warning" | "system";
   action: string;
   actionLabel: string;
   badgeStyle: string;
@@ -376,29 +364,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
   },
 
-  // 4. Xét tốt nghiệp (3)
-  "graduation.read": {
-    name: "Xem danh sách xét tốt nghiệp",
-    moduleId: "graduation",
-    action: "READ",
-    actionLabel: "Xem",
-    badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
-  },
-  "graduation.evaluate": {
-    name: "Chạy đánh giá điều kiện tốt nghiệp",
-    moduleId: "graduation",
-    action: "EVALUATE",
-    actionLabel: "Đánh giá",
-    badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
-  },
-  "graduation.export": {
-    name: "Xuất danh sách xét tốt nghiệp",
-    moduleId: "graduation",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
-
   // 5. Cảnh báo học tập (6)
   "academic_warning.read": {
     name: "Xem danh sách cảnh báo học vụ",
@@ -487,10 +452,9 @@ function getPermissionDisplayInfo(p: ApiData): PermissionDisplayInfo {
   const resource = ((p.resource || p.sResource || code.split(".")[0] || "other") as string).toLowerCase();
   const rawAction = ((p.action || p.sAction || code.split(".").pop() || "manage") as string).toUpperCase();
 
-  let targetModule: "student" | "academic" | "progress" | "graduation" | "warning" | "system" = "academic";
+  let targetModule: "student" | "academic" | "progress" | "warning" | "system" = "academic";
   if (resource.includes("student")) targetModule = "student";
   else if (resource.includes("progress")) targetModule = "progress";
-  else if (resource.includes("graduation")) targetModule = "graduation";
   else if (resource.includes("warning") || resource.includes("report")) targetModule = "warning";
   else if (resource.includes("user") || resource.includes("role") || resource.includes("advisor")) targetModule = "system";
 

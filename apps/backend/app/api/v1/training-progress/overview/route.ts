@@ -43,8 +43,10 @@ export async function GET(req: NextRequest) {
     });
 
     // Full evaluations are used internally by exports, never sent with a page.
-    const { allEvaluations: _allEvaluations, ...response } = result;
+    const { allEvaluations: _allEvaluations, ...paged } = result;
     void _allEvaluations;
+    // The requirement lists are for the stuck-courses view; a list page does not carry them.
+    const response = { ...paged, items: paged.items.map(({ holdings: _holdings, ...item }) => { void _holdings; return item; }) };
     return jsonResponse(searchParams.get("mode") === "summary"
       ? { kpi: response.kpi, kpiComplete: true }
       : response);

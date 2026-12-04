@@ -2,6 +2,7 @@
 
 import { planStatusLabel } from "@/lib/academic-labels";
 import { shortTerm } from "@/lib/term-choice";
+import { studySemesterLabel } from "@/lib/study-semester";
 import LoadingState from "@/components/ui/LoadingState";
 
 import TextLabel from "@/components/ui/TextLabel";
@@ -110,7 +111,7 @@ export default function TrainingProgramDetailPage({
 
     filteredCourses.forEach((c) => {
       const year = c.yearCode || `Năm ${Math.ceil(c.semesterNo / 2)}`;
-      const term = c.termName || `Học kỳ ${c.semesterNo}`;
+      const term = studySemesterLabel(c.semesterNo);
 
       if (!map.has(year)) map.set(year, new Map());
       const termMap = map.get(year)!;
@@ -375,7 +376,6 @@ export default function TrainingProgramDetailPage({
                                 <tr className="border-b border-slate-100 text-slate-500 font-semibold uppercase text-xs">
                                   <th scope="col" className="py-2.5 px-4 w-32 text-left table-cell-left">Mã HP</th>
                                   <th scope="col" className="py-2.5 px-4 text-left table-cell-left">Tên học phần</th>
-                                  <th scope="col" className="py-2.5 px-4 w-20 text-center table-cell-center">HK thứ</th>
                                   <th scope="col" className="py-2.5 px-4 w-20 text-center table-cell-center">Số TC</th>
                                   <th scope="col" className="py-2.5 px-4 w-28 text-center table-cell-center">Loại</th>
                                   <th scope="col" className="py-2.5 px-4 w-28 text-center table-cell-center">LT / TH</th>
@@ -393,9 +393,6 @@ export default function TrainingProgramDetailPage({
                                       {course.note && (
                                         <div className="text-xs text-slate-400 mt-0.5">{course.note}</div>
                                       )}
-                                    </td>
-                                    <td className="py-3 px-4 text-center font-mono font-semibold text-slate-700 table-cell-center">
-                                      HK {course.semesterNo}
                                     </td>
                                     <td className="py-3 px-4 text-center font-mono font-bold text-emerald-600 table-cell-center">
                                       {course.credits} TC
@@ -473,7 +470,7 @@ export default function TrainingProgramDetailPage({
                     <tr key={pl.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-4 font-bold text-slate-900 text-center table-cell-center">{pl.cohortCode || "—"}</td>
                       <td className="py-3.5 px-4 text-slate-700 text-center table-cell-center">{shortTerm(pl.termCode, pl.academicYearCode)}</td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium text-center table-cell-center">HK {pl.curriculumSemesterNo}</td>
+                      <td className="py-3.5 px-4 text-slate-600 font-medium text-center table-cell-center">{studySemesterLabel(pl.curriculumSemesterNo)}</td>
                       <td className="py-3.5 px-4 font-mono text-center table-cell-center">v{pl.version}</td>
                       <td className="py-3.5 px-4 text-center table-cell-center">
                         <TextLabel

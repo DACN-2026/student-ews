@@ -10,11 +10,15 @@ import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { inferStudentProgressCohort, studentProgressCohort } from "../student-progress-cohort";
 import { isBeforeCohortAdmission } from "./academic-standing";
 import { creditsSettle, matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
+import { certificateOverviews, type CertificateOverviews } from "@/lib/student-standing";
+import type { StudentStanding } from "./student-standing";
 import { loadSourceCreditRecognitions, type RecognitionPeriod, type RecognizedCreditAttempt } from "./source-credit-recognition";
-import { loadGraduationBlockRows, loadSpecializationRows } from "./program-curriculum";
+import { loadGraduationBlockRows, loadTeachingPlanRows } from "./program-curriculum";
 import { loadStudentProgressBatch, progressPassPayload, type ProgressOffering, type StudentProgressBatch } from "./student-progress-loader";
 import { InFlightRequests } from "../utils/in-flight";
 import { orderByOwed } from "./progress-owed-order";
+import { stuckHoldings, stuckRows, type StuckHolding } from "./progress-stuck-courses";
+import { studySemesterLabel } from "../study-semester";
 
 // ============================================================================
 // Types
@@ -69,6 +73,8 @@ export type AssessedCourse = TrainingProgressCourse & {
   attemptCount: number;
   confirmedOutcome?: "PASSED" | "FAILED" | "NONE";
   hasPendingAttempt?: boolean;
+  /** The latest failed attempt was a missed exam (VT). */
+  failedByAbsence?: boolean;
   latestScore10?: number | null;
   latestScore4?: number | null;
   latestLetterCode?: string | null;
@@ -117,6 +123,10 @@ export type SemesterProgress = {
 };
 
 export type StudentTrainingProgressOutput = {
+  /** Physical education and defence from the results read for this view. */
+  certificates?: CertificateOverviews;
+  /** Added for the single-student view: cumulative GPA and the certificates with the School's verified recognitions. */
+  standing?: StudentStanding;
   assessmentContext?: RecognitionPeriod & { boundary: "END_OF_TERM" | "BEFORE_TERM"; programCode: string };
   reconciliation?: {
     status: "READY" | "REVIEW_REQUIRED";
@@ -386,6 +396,7 @@ export function evaluateStudentTrainingProgress(input: {
     }
 
     const latestAttempt = attempts.at(-1);
+    const latestFailure = attempts.findLast((a) => courseOutcome(a) === "failed");
 
     return {
       ...course,
@@ -398,6 +409,7 @@ export function evaluateStudentTrainingProgress(input: {
       attemptCount: attempts.length,
       confirmedOutcome: passingAttempt ? "PASSED" : hasFail ? "FAILED" : "NONE",
       hasPendingAttempt,
+      failedByAbsence: (latestFailure?.specialCode || latestFailure?.letterCode)?.trim().toUpperCase() === "VT",
       latestScore10: latestAttempt?.score10 ?? null,
       latestScore4: latestAttempt?.score4 ?? null,
       latestLetterCode: latestAttempt?.letterCode ?? null,
@@ -824,7 +836,7 @@ export function evaluateStudentTrainingProgress(input: {
   }
 
   const progressGap = Math.max(0, (effectiveSemesterNo - 1) - lastCompletedSemester);
-  const unconfirmedPastSemesters = semesters.filter((semester) => semester.status === "UNKNOWN").map((semester) => `HK${semester.semesterNo}`);
+  const unconfirmedPastSemesters = semesters.filter((semester) => semester.status === "UNKNOWN").map((semester) => studySemesterLabel(semester.semesterNo));
   if (unconfirmedPastSemesters.length) warnings.push(`Chưa đủ danh mục học phần hoặc chuyên ngành để xác nhận ${unconfirmedPastSemesters.join(", ")}; không đánh dấu các kỳ này đã đạt.`);
 
   return {
@@ -857,7 +869,7 @@ export function evaluateStudentTrainingProgress(input: {
       notCompletedCourses: notCompletedCourses.length,
     },
     scheduleProgress: {
-      benchmarkLabel: `Năm ${effectiveYear} - ${effectiveSemester} (Học kỳ ${effectiveSemesterNo})`,
+      benchmarkLabel: `Năm ${effectiveYear} - ${effectiveSemester}`,
       currentAcademicYear: input.timeline.currentAcademicYear,
       currentTermCode: input.timeline.currentTermCode,
       expectedYear: effectiveYear,
@@ -1154,7 +1166,7 @@ export class StudentTrainingProgressService {
           `;
 
           // Before the base courses are inherited: how far they reach depends on where the specialization starts.
-          for (const item of await loadSpecializationRows(program.id)) {
+          for (const item of await loadTeachingPlanRows(program.id)) {
             rawCurriculumCourses.push({ course_id: item.courseId, s_course_code: item.course.sCourseCode, s_course_name: item.course.sCourseName,
               s_credits: item.sCredits, s_requirement_type: item.sRequirementType, s_semester_no: item.sSemesterNo });
           }
@@ -1380,6 +1392,7 @@ export class StudentTrainingProgressService {
       semesterPlans: semesterPlansMap,
     });
 
+    result.certificates = certificateOverviews(grades);
     result.assessmentContext = { academicYear: currentYearCode, termCode: currentTermCode, termOrder: currentTermOrder,
       boundary: includeAssessmentTerm ? "END_OF_TERM" : "BEFORE_TERM", programCode };
     const unresolvedCodes = recognition.unresolvedCourseCodes.filter(code => !isConditionalCourse(code));
@@ -1551,7 +1564,7 @@ export class StudentTrainingProgressService {
               }
               const sp = res.scheduleProgress;
               const semNo = sp.latestCompletedSemester ?? Math.max(0, (sp.expectedSemesterNo || 1) - 1);
-              const benchmarkLabel = semNo > 0 ? `Hết HK${semNo}` : "Chưa có kỳ kết thúc";
+              const benchmarkLabel = semNo > 0 ? `Hết ${studySemesterLabel(semNo)}` : "Chưa có kỳ kết thúc";
 
               const item: DepartmentProgressStudentItem = {
                 id: res.student.id,
@@ -1580,6 +1593,9 @@ export class StudentTrainingProgressService {
                 electiveCreditDeficit: sp.electiveCreditDeficit ?? 0,
                 progressStatus: sp.progressStatus ?? "UNKNOWN",
                 statusReason: sp.statusReason || "",
+                holdings: stuckHoldings({ programCode: res.curriculum.programCode || res.student.programCode || null,
+                  failedCourses: res.courseStatus?.failed ?? [], missingRequiredCourses: sp.missingRequiredCourses ?? [],
+                  electiveGroups: res.electiveGroups ?? [] }),
               };
               return item;
             } catch (error) {
@@ -1670,6 +1686,21 @@ export class StudentTrainingProgressService {
       allEvaluations: evaluatedList,
     };
   }
+
+  /**
+   * The requirements holding back the students in scope, for any cohort. It reads the whole scope through the same
+   * evaluation (and cache) as the progress list, so the two always agree.
+   */
+  static async getStuckCourses(params: Parameters<typeof StudentTrainingProgressService.getDepartmentProgressOverview>[0]) {
+    const { allEvaluations = [] } = await StudentTrainingProgressService.getDepartmentProgressOverview({
+      ...params, page: 1, pageSize: 1, progressStatus: "ALL", lazy: false,
+    });
+    return {
+      totalStudents: allEvaluations.length,
+      stuckStudents: allEvaluations.filter(item => item.holdings?.length).length,
+      rows: stuckRows(allEvaluations),
+    };
+  }
 }
 
 export interface DepartmentProgressStudentItem {
@@ -1693,6 +1724,8 @@ export interface DepartmentProgressStudentItem {
   electiveCreditDeficit: number;
   progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN";
   statusReason: string;
+  /** Requirements the student is behind on; kept for the stuck-courses view and never sent with a list page. */
+  holdings?: StuckHolding[];
 }
 
 export interface DepartmentProgressOverviewResult {

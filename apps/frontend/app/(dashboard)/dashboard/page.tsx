@@ -19,7 +19,7 @@ import { dashboardHeading } from "@/lib/user-role";
 import { readApiJson } from "@/lib/api-data";
 import { lockedClassName } from "@/lib/class-filter-options";
 import { classLabel } from "@/lib/academic-labels";
-import { dashboardLatestTerm, forecastCardView, progressCardTerm, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
+import { dashboardLatestTerm, progressCardTerm, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
 import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/dashboard-charts";
 import { useAuthStore } from "@/stores/authStore";
 import { decimal } from "@/lib/format-number";
@@ -169,7 +169,6 @@ function DashboardContent() {
   // Derived metrics
   const totalStudents = summaryData?.totalStudents ?? 0;
   const warningCard = warningCardView(summaryData);
-  const forecastCard = forecastCardView(summaryData);
   const latestTerm = dashboardLatestTerm(summaryData, loadedFor, term.value);
   const progressTerm = progressCardTerm(term.value, latestTerm);
   const gpaMetric = summaryData?.metrics?.averageGpa as DashboardMetric | undefined;
@@ -345,7 +344,7 @@ function DashboardContent() {
               <p className="mt-0.5 text-xs leading-5 text-amber-800">
                 Có <strong>{summerContext.participantStudents}/{summerContext.scopedStudents} sinh viên</strong> trong phạm vi tham gia ({decimal(Number(summerContext.coverage || 0) * 100, 1)}%).
                 Các chỉ số là số liệu mô tả và có thể không đại diện cho cả phạm vi đang xem.
-                {summerContext.anchor && <> Cảnh báo và tốt nghiệp xét theo kỳ chính {summerContext.anchor.label}.</>}
+                {summerContext.anchor && <> Cảnh báo xét theo kỳ chính {summerContext.anchor.label}.</>}
               </p>
               {anchorButton(summerContext.anchor)}
             </div>
@@ -415,7 +414,7 @@ function DashboardContent() {
               {metricPercent(completionMetric)}
             </div>
             <p className="text-xs text-emerald-700/80 mt-1">
-              {metricRatio(completionMetric, "Chưa có lần tính tiến độ", "Đáp ứng yêu cầu đến mốc")}
+              {metricRatio(completionMetric, "Chưa có lần tính tiến độ", "Đúng tiến độ")}
             </p>
           </div>
 
@@ -429,28 +428,6 @@ function DashboardContent() {
             {anchorButton(warningCard.anchor)}
           </div>}
 
-          {/* Card 6: Graduation forecast */}
-          {can("graduation.read") && <div
-            role="button"
-            tabIndex={0}
-            onClick={() => router.push(withTerm("/graduation-forecast", term.value))}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/graduation-forecast", term.value)); }}
-            className="group cursor-pointer bg-white border border-cyan-200/80 rounded-2xl p-4 shadow-xs bg-cyan-50/20 hover:border-cyan-400 hover:shadow-md transition-all relative"
-            title="Nhấn để xem Xét tốt nghiệp"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-cyan-800 uppercase tracking-wider block">Xét tốt nghiệp</span>
-              <span className="text-xs text-cyan-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
-                Chi tiết →
-              </span>
-            </div>
-            <div className="text-2xl font-bold text-cyan-700 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              {forecastCard.value}
-              {forecastCard.unit && <span className="ml-1.5 text-xs font-semibold">{forecastCard.unit}</span>}
-            </div>
-            <p className="text-xs text-cyan-700/80 mt-1">{forecastCard.caption}</p>
-            {anchorButton(forecastCard.anchor)}
-          </div>}
         </div>
       </div>
 
@@ -630,7 +607,7 @@ function DashboardContent() {
                     contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
                   />
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} />
-                  <Bar dataKey="pass" name="Đáp ứng yêu cầu đến mốc" stackId="a" fill={THEME_COLORS.green} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
+                  <Bar dataKey="pass" name="Đúng tiến độ" stackId="a" fill={THEME_COLORS.green} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
                   <Bar dataKey="fail" name="Chậm tiến độ" stackId="a" fill={THEME_COLORS.red} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
                   <Bar dataKey="pending" name="Chờ kết quả" stackId="a" fill={THEME_COLORS.yellow} maxBarSize={36} />
                   <Bar dataKey="error" name="Chưa thể kết luận / chưa đến kỳ đánh giá" stackId="a" fill={THEME_COLORS.slate} maxBarSize={36} />

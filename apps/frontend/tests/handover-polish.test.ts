@@ -45,26 +45,12 @@ test("headings and cards carry no leftover numbering or made-up role list", () =
   assert.doesNotMatch(read("app/(dashboard)/rbac/page.tsx"), /GVCN, Quản trị\.\.\./);
 });
 
-test("a student code stays on one line in the graduation list", () => {
-  assert.match(read("app/(dashboard)/graduation-forecast/page.tsx"), /whitespace-nowrap font-mono text-xs text-slate-500 mt-0\.5">MSSV: \{student\.sStudentId\}/);
-});
-
 test("no class dropdown writes the same code twice", () => {
   for (const page of ["dashboard", "students", "rbac"]) {
     const source = read(`app/(dashboard)/${page}/page.tsx`);
     assert.doesNotMatch(source, /\{c\.classId\} - \{c\.className\}/, page);
     assert.match(source, /classLabel\(c\.classId, c\.className\)/, page);
   }
-});
-
-test("changing tabs keeps what was chosen on each graduation tab", () => {
-  const page = read("app/(dashboard)/graduation-forecast/page.tsx");
-  // Coming back from another tab must not load the runs again, which clears the list filters.
-  assert.match(page, /if \(loadedForRef\.current === loadInitial\) return;/);
-});
-
-test("a graduation status is not broken into a column of words on a phone", () => {
-  assert.match(read("app/(dashboard)/graduation-forecast/page.tsx"), /\{\/\* Trạng thái \*\/\}\s*<td className="[^"]*whitespace-nowrap/);
 });
 
 test("the intervention queue keeps its action in view by writing class and phone under the name", () => {
@@ -98,12 +84,8 @@ test("on a phone a work list shows each student as a card, headed by the name be
   assert.equal(read("app/(dashboard)/reports/page.tsx").match(/<DataTable<InterventionCaseItem[^\n]*\n\s*cards\r?\n/g)?.length, 2);
 });
 
-test("the graduation list stacks into cards on a phone, every figure under its column name", () => {
+test("tables marked as cards stack on a phone", () => {
   assert.match(read("app/globals.css"), /@media \(max-width: 767px\) \{\s*table\.table-cards,/);
-  const labels = (file: string) => [...read(file).matchAll(/data-label="([^"]+)"/g)].map((found) => found[1]);
-  assert.match(read("app/(dashboard)/graduation-forecast/page.tsx"), /<table className="table-cards /);
-  assert.deepEqual(labels("app/(dashboard)/graduation-forecast/page.tsx"),
-    ["Khóa / Lớp", "Tích lũy / Tổng CTĐT", "Còn vướng gì", "Hạng dự kiến", "Trạng thái"]);
 });
 
 test("the academic band legend is read in full on a phone", () => {
@@ -117,7 +99,7 @@ test("the next follow-up cannot be set in the past", () => {
 test("every file download renews an expired session and says why it was refused", () => {
   // A plain link to the API shows the raw refusal once the 15-minute access token has run out.
   const links = ["app", "components"].flatMap(sources)
-    .filter((file) => /href=\{\s*(`\/api\/|blockingUrl)/.test(read(file)));
+    .filter((file) => /href=\{\s*(`\/api\/|stuckUrl)/.test(read(file)));
   assert.deepEqual(links, []);
   assert.match(read("components/ui/DownloadButton.tsx"), /await downloadFile\(path, fileName\)/);
 });
@@ -133,7 +115,6 @@ test("the remaining wide tables become cards on a phone, each figure under its c
     ["app/(dashboard)/rbac/page.tsx", 2, ["Lớp phụ trách", "Năm học", "Học kỳ", "Trạng thái"]],
     ["components/settings/DataSyncPanel.tsx", 0, ["Dòng dữ liệu", "Giá trị thay đổi"]],
     ["components/settings/DataSyncPanel.tsx", 1, ["Người chạy", "Trạng thái", "Số thay đổi"]],
-    ["components/graduation/GraduationStudentSummary.tsx", 0, ["Học kỳ CTĐT", "Số TC", "Tình trạng"]],
   ];
   for (const [file, index, labels] of tables) {
     const table = [...read(file).matchAll(/<table\b[^]*?<\/table>/g)][index]?.[0] ?? "";

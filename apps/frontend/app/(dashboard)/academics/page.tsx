@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { academicsTab, type AcademicsTab } from "@/lib/page-links";
 import { academicsTitle, classLabel, planStatusLabel } from "@/lib/academic-labels";
 import { shortTerm } from "@/lib/term-choice";
+import { studySemesterLabel } from "@/lib/study-semester";
 
 export default function AcademicsPage() {
   const { user, can, status } = useAuthStore();
@@ -816,7 +817,7 @@ export default function AcademicsPage() {
                                   <div>{shortTerm(pl.termCode, pl.academicYearCode)}</div>
                                 </td>
                                 <td data-label="Lộ trình" className="py-3 px-4 text-center font-mono font-bold text-slate-800 table-cell-center">
-                                  HK {pl.curriculumSemesterNo}
+                                  {studySemesterLabel(pl.curriculumSemesterNo)}
                                 </td>
                                 <td data-label="Phiên bản" className="py-3 px-4 text-center font-mono table-cell-center">
                                   v{pl.version || 1}
@@ -911,7 +912,7 @@ export default function AcademicsPage() {
               </div>
               <div>
                 <span className="text-slate-400 block text-xs uppercase font-bold">Học kỳ lộ trình</span>
-                <span className="font-bold text-slate-800">HK {selectedPlanDetail.curriculumSemesterNo}</span>
+                <span className="font-bold text-slate-800">{studySemesterLabel(selectedPlanDetail.curriculumSemesterNo)}</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-xs uppercase font-bold">Phiên bản</span>
@@ -1086,19 +1087,18 @@ export default function AcademicsPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Học kỳ lộ trình (1 - 12) <span className="text-red-500">*</span>
+                Học kỳ lộ trình <span className="text-red-500">*</span>
               </label>
-              <input aria-label="Học kỳ lộ trình"
-                type="number"
-                min={1}
-                max={12}
+              <select aria-label="Học kỳ lộ trình"
                 required
                 value={planEditorForm.curriculumSemesterNo}
                 onChange={(e) =>
-                  setPlanEditorForm({ ...planEditorForm, curriculumSemesterNo: parseInt(e.target.value) || 1 })
+                  setPlanEditorForm({ ...planEditorForm, curriculumSemesterNo: Number(e.target.value) })
                 }
                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
-              />
+              >
+                {Array.from({ length: 12 }, (_, index) => index + 1).map(no => <option key={no} value={no}>{studySemesterLabel(no)}</option>)}
+              </select>
             </div>
 
             <div>

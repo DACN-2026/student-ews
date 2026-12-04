@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCertificateRequirements, courseOutcome, warningCourseOutcome, sourcePassOutcome, curriculumElectiveGroup, type CertificateAttempt } from "../lib/academic-course-rules";
-import { buildGraduationForecast } from "../lib/services/graduation-forecast";
 import { calculateAssessmentTermFailedCredits } from "../lib/services/academic-warning-capabilities";
 import { evaluateProgress } from "../lib/services/training-progress";
 import { gradeImportRowKey, GradesService } from "../lib/services/grades";
@@ -279,20 +278,6 @@ test("VT respects IsPass despite a pending flag; a pending certificate requires 
   const attempts = [pass("QP2101D", 3), pass("QP2102D", 2), pass("QP2103D", 2)];
   assert.equal(assessCertificateRequirements([...attempts, vt]).defense.status, "PASSED");
   assert.equal(assessCertificateRequirements([...attempts, { courseCode: "QP2104D", notScore: true }]).defense.status, "PENDING");
-});
-
-test("forecast excludes conditional credits and a summer D resolves F without modifying either attempt", () => {
-  const grades = [{ courseCode: "HP1", isPassed: false, scoreStatus: "graded", letterGrade: "F" }, { courseCode: "HP1", isPassed: true, scoreStatus: "graded", letterGrade: "D" }];
-  const before = JSON.stringify(grades);
-  const forecast = buildGraduationForecast({
-    courses: [{ courseId: "1", courseCode: "HP1", courseName: "Academic", credits: 3, requirementType: "mandatory", semesterNo: 1 },
-      { courseId: "2", courseCode: "25TC1001", courseName: "GDTC", credits: 1, requirementType: "mandatory", semesterNo: 1 }],
-    grades, requiredCompulsoryCredits: 3, requiredElectiveCredits: 0, requiredTotalCredits: 3,
-  });
-  assert.equal(forecast.summary.completedCredits, 3);
-  assert.equal(forecast.curriculumComplete, true);
-  assert.equal(JSON.stringify(grades), before);
-  assert.equal(buildGraduationForecast({ courses: [{ courseId: "1", courseCode: "HP1", courseName: "Academic", credits: 3, requirementType: "mandatory", semesterNo: 1 }], grades: [{ courseCode: "HP1", isPassed: false, specialCode: "VT", scoreStatus: "special" }], requiredCompulsoryCredits: 3, requiredElectiveCredits: 0, requiredTotalCredits: 3 }).failedCourses.length, 1);
 });
 
 test("semester registration and warning ratio exclude GDTC/GDQP but keep certificate-group completion", () => {

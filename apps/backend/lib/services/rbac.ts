@@ -26,6 +26,9 @@ const ADMIN_ROLE = "admin";
 const ADMIN_PERMISSIONS = ["user.manage", "role.manage"];
 const selfDemotion = () => new ApiError("Bạn không thể tự gỡ vai trò quản trị của chính mình.", "SELF_LOCKOUT", 409);
 
+/** Permissions of the graduation page, which no longer exists. Their stored rows are left alone. */
+const offered = (code: string) => !code.startsWith("graduation.");
+
 export class RbacService {
   static async listUsers() {
     const users = await prisma.user.findMany({
@@ -216,7 +219,7 @@ export class RbacService {
     for (const rp of rolePermissions) {
       if (!rolePermsMap[rp.roleId]) rolePermsMap[rp.roleId] = [];
       const perm = permMap[rp.permissionId];
-      if (perm) rolePermsMap[rp.roleId].push(perm.code);
+      if (perm && offered(perm.code)) rolePermsMap[rp.roleId].push(perm.code);
     }
 
     return roles.map((r) => ({
@@ -231,19 +234,21 @@ export class RbacService {
   }
 
   static async listPermissions() {
-    return prisma.permission.findMany({
+    const permissions = await prisma.permission.findMany({
       orderBy: [{ resource: "asc" }, { code: "asc" }],
     });
+    return permissions.filter((permission) => offered(permission.code));
   }
 
   static async listRolePermissions(roleId: string) {
     const role = await prisma.role.findFirst({ where: { id: roleId, deletedAt: null } });
     if (!role) throw new ApiError("Không tìm thấy vai trò.", "NOT_FOUND", 404);
     const links = await prisma.rolePermission.findMany({ where: { roleId } });
-    return prisma.permission.findMany({
+    const permissions = await prisma.permission.findMany({
       where: { id: { in: links.map((link) => link.permissionId) } },
       orderBy: [{ resource: "asc" }, { code: "asc" }],
     });
+    return permissions.filter((permission) => offered(permission.code));
   }
 
   static async replaceRolePermissions(roleId: string, permissionCodes: string[]) {

@@ -43,8 +43,6 @@ import {
   safeExportStem,
   workbookBuffer,
 } from "../lib/services/export";
-import { isApplicableGraduationRule, isExcludedFromGraduationCredits, resolveGraduationStatus } from "../lib/services/graduation-evaluations";
-import { buildGraduationForecast, normalizeCourseCode } from "../lib/services/graduation-forecast";
 import {
   evaluateStudentTrainingProgress,
   getStandardSemesterPlannedCredits,
@@ -1047,214 +1045,15 @@ test("API permission policy follows the Phase 2 contract", () => {
   assert.equal(requiredPermission("/api/v1/students/x/decisions/y", "DELETE"), "academic_term.manage");
   assert.equal(requiredPermission("/api/v1/training-progress/plans/x/calculate", "POST"), "progress.calculate");
   assert.equal(requiredPermission("/api/v1/training-progress/runs", "GET"), "progress.read");
+  assert.equal(requiredPermission("/api/v1/training-progress/stuck-courses", "GET"), "progress.read");
+  assert.equal(requiredPermission("/api/v1/training-progress/stuck-courses/export", "GET"), "student.export");
   assert.equal(requiredPermission("/api/v1/rbac/roles/x/permissions", "PUT"), "role.manage");
   assert.equal(requiredPermission("/api/v1/rbac/advisor-assignments", "POST"), "advisor_assignment.manage");
   assert.equal(requiredPermission("/api/v1/training-progress/completion-runs/preview", "POST"), "progress.calculate");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${IDS.plan}/assignment`, "PATCH"), "academic_warning.case.assign");
   assert.equal(requiredPermission("/api/v1/reports/export", "GET"), "report.export");
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations", "GET"), "graduation.read");
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations", "POST"), "graduation.evaluate");
-  assert.equal(requiredPermission(`/api/v1/graduation-evaluations/${IDS.plan}/export`, "GET"), "graduation.export");
-  // The graduation-project list was removed: its path is no longer a known route.
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis"), true);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/thesis/export"), true);
-  // Routes no screen called were removed; their paths are not known routes either.
-  for (const removed of ["graduation-evaluations/groups", "graduation-evaluations/preview"]) {
-    assert.equal(hasInvalidUuidSegment(`/api/v1/${removed}`), true);
-  }
   assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/plans/clone"), true);
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/actions/not-an-id"), false);
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations/blocking-courses", "GET"), "graduation.read");
-  assert.equal(requiredPermission("/api/v1/graduation-evaluations/blocking-courses/export", "GET"), "graduation.export");
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/blocking-courses"), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/blocking-courses/export"), false);
-});
-
-test("graduation status uses the documented conservative priority", () => {
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "LEGAL", result: "NOT_AVAILABLE" },
-    { ruleCode: "CUMULATIVE_GPA", result: "FAIL" },
-  ]), "NOT_ELIGIBLE");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "CUMULATIVE_GPA", result: "FAIL" },
-  ]), "NOT_ELIGIBLE");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PENDING" },
-    { ruleCode: "CUMULATIVE_GPA", result: "PASS" },
-  ]), "PENDING_GRADE");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "CUMULATIVE_GPA", result: "PENDING" },
-  ]), "PENDING_GRADE");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "TOTAL_CREDITS", result: "PENDING" },
-    { ruleCode: "CUMULATIVE_GPA", result: "PASS" },
-  ]), "PENDING_GRADE");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "20CT4202", result: "PENDING" },
-    { ruleCode: "CUMULATIVE_GPA", result: "PASS" },
-  ]), "PENDING_REQUIREMENT");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "FOREIGN_LANGUAGE", result: "PENDING" },
-  ]), "PENDING_REQUIREMENT");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "PHYSICAL_EDUCATION", result: "PENDING" },
-  ]), "PENDING_REQUIREMENT");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "DISCIPLINE", result: "FAIL" },
-  ]), "NOT_ELIGIBLE");
-  assert.equal(resolveGraduationStatus([
-    { ruleCode: "PROGRAM_COMPLETION", result: "PASS" },
-    { ruleCode: "CUMULATIVE_GPA", result: "PASS" },
-    { ruleCode: "TOTAL_CREDITS", result: "PASS" },
-    { ruleCode: "PHYSICAL_EDUCATION", result: "PASS" },
-    { ruleCode: "NATIONAL_DEFENSE", result: "PASS" },
-    { ruleCode: "FOREIGN_LANGUAGE", result: "PASS" },
-    { ruleCode: "DISCIPLINE", result: "PASS" },
-    { ruleCode: "LEGAL", result: "PASS" },
-  ]), "EXPECTED_ELIGIBLE");
-});
-
-test("K44 global credit thresholds do not apply to a different program", () => {
-  const scope = { trainingProgramId: "cq25-id", cohortId: "k49-id" };
-  assert.equal(isApplicableGraduationRule({ ruleCode: "TOTAL_CREDITS", trainingProgramId: null, cohortId: null }, scope), false);
-  assert.equal(isApplicableGraduationRule({ ruleCode: "ELECTIVE_CREDITS", trainingProgramId: "cq22-id", cohortId: null }, scope), false);
-  assert.equal(isApplicableGraduationRule({ ruleCode: "TOTAL_CREDITS", trainingProgramId: "cq25-id", cohortId: null }, scope), true);
-});
-
-test("graduation credit calculation excludes physical education and national defense", () => {
-  assert.equal(isExcludedFromGraduationCredits("TC1001", "Giáo dục thể chất 1"), true);
-  assert.equal(isExcludedFromGraduationCredits("QP1001", "Giáo dục quốc phòng"), true);
-  assert.equal(isExcludedFromGraduationCredits("20CT4201", "Thực tập nghề nghiệp"), false);
-  assert.equal(isExcludedFromGraduationCredits("20CT4202", "Đồ án tốt nghiệp"), false);
-});
-
-test("graduation forecast handles missing, pass, fail, no score, repeats and duplicate curriculum rows", () => {
-  const courses = [
-    { courseId: "a", courseCode: "A", courseName: "Môn A", credits: 3, requirementType: "mandatory", semesterNo: 1 },
-    { courseId: "b", courseCode: "B", courseName: "Môn B", credits: 4, requirementType: "mandatory", semesterNo: 2 },
-    { courseId: "c", courseCode: "C", courseName: "Môn C", credits: 2, requirementType: "mandatory", semesterNo: 3 },
-    { courseId: "d", courseCode: "D", courseName: "Môn D", credits: 1, requirementType: "mandatory", semesterNo: 4 },
-  ];
-  const forecast = buildGraduationForecast({
-    courses: [...courses, { ...courses[0] }],
-    grades: [
-      { courseCode: "B", isPassed: false, scoreStatus: "graded", score10: 3 },
-      { courseCode: "B", isPassed: true, scoreStatus: "graded", score10: 6 },
-      { courseCode: "B", isPassed: true, scoreStatus: "graded", score10: 6 },
-      { courseCode: "C", isPassed: false, scoreStatus: "graded", letterGrade: "F" },
-      { courseCode: "D", isPassed: false, scoreStatus: "pending", notScore: true },
-      { courseCode: "X", courseName: "Ngoài CTĐT", isPassed: true, scoreStatus: "graded" },
-    ],
-    requiredElectiveCredits: 0,
-    requiredTotalCredits: 10,
-  });
-  assert.equal(forecast.summary.requiredCredits, 10);
-  assert.equal(forecast.summary.completedCredits, 4);
-  assert.deepEqual(forecast.missingRequiredCourses.map((course) => course.courseCode), ["A", "C", "D"]);
-  assert.deepEqual(forecast.failedCourses.map((course) => course.courseCode), ["C"]);
-  assert.deepEqual(forecast.noScoreCourses.map((course) => course.courseCode), ["D"]);
-  assert.equal(forecast.unmatchedGrades.length, 1);
-});
-
-test("graduation forecast caps elective credits and uses configured minimum", () => {
-  const courses = ["E1", "E2", "E3", "E4"].map((code) => ({ courseId: code, courseCode: code, courseName: code, credits: 3, requirementType: "elective", semesterNo: 2 }));
-  const grades = ["E1", "E2", "E3"].map((courseCode) => ({ courseCode, isPassed: true, scoreStatus: "graded" }));
-  const complete = buildGraduationForecast({ courses, grades, requiredElectiveCredits: 6 });
-  assert.equal(complete.requirements.electives.completedCredits, 6);
-  assert.equal(complete.requirements.electives.remainingCredits, 0);
-  assert.equal(complete.requirements.electives.excessCredits, 3);
-  assert.equal(complete.electiveOptions.length, 0);
-  const short = buildGraduationForecast({ courses, grades: grades.slice(0, 1), requiredElectiveCredits: 6 });
-  assert.equal(short.requirements.electives.remainingCredits, 3);
-  assert.equal(short.electiveOptions.length, 3);
-  const unspecified = buildGraduationForecast({ courses, grades });
-  assert.equal(unspecified.summary.remainingCredits, null);
-});
-
-test("course matching requires a confirmed code alias even when names and suffixes look equivalent", () => {
-  const courses = [{ courseId: "one", courseCode: "20CT4105D", courseName: "Cơ sở dữ liệu", credits: 3, requirementType: "mandatory", semesterNo: 5 }];
-  assert.notEqual(normalizeCourseCode("20CT4105D"), normalizeCourseCode("20CT4105"));
-  const forecast = buildGraduationForecast({
-    courses,
-    grades: [{ courseCode: "20CT4105", courseName: "  CƠ SỞ   DỮ LIỆU ", isPassed: true, scoreStatus: "graded" }],
-    schedule: [{ courseCode: "20CT4105", courseName: "Cơ sở dữ liệu", academicYear: "2026-2027", termCode: "HK2", semesterNo: 5 }],
-    requiredElectiveCredits: 0,
-    requiredTotalCredits: 3,
-  });
-  assert.equal(forecast.summary.completedCredits, 0);
-  assert.equal(forecast.unmatchedGrades.length, 1);
-  assert.equal(forecast.reconciliation.status, "REVIEW_REQUIRED");
-  assert.equal(forecast.curriculumComplete, null);
-  assert.equal(forecast.missingRequiredCourses[0].schedule, null);
-});
-
-test("different curriculum codes with the same name are not silently treated as equivalent", () => {
-  const forecast = buildGraduationForecast({
-    courses: [
-      { courseId: "old", courseCode: "OLD", courseName: "Toán rời rạc", credits: 3, requirementType: "mandatory", semesterNo: 1 },
-      { courseId: "new", courseCode: "NEW", courseName: "Toán rời rạc", credits: 3, requirementType: "mandatory", semesterNo: 1 },
-    ],
-    grades: [{ courseCode: "NEW", courseName: "Toán rời rạc", isPassed: true, scoreStatus: "graded" }],
-    requiredElectiveCredits: 0,
-    requiredTotalCredits: 6,
-  });
-  assert.equal(forecast.summary.requiredCredits, 6);
-  assert.equal(forecast.summary.completedCredits, 3);
-  assert.equal(forecast.warnings.length, 1);
-});
-
-test("graduation forecast groups only configured elective minima and schedules missing final courses", () => {
-  const forecast = buildGraduationForecast({
-    courses: [
-      { courseId: "final", courseCode: "F", courseName: "Final", credits: 4, requirementType: "mandatory", semesterNo: 8 },
-      { courseId: "e1", courseCode: "E1", courseName: "Elective 1", credits: 3, requirementType: "elective", semesterNo: 8 },
-      { courseId: "e2", courseCode: "E2", courseName: "Elective 2", credits: 3, requirementType: "elective", semesterNo: 8 },
-    ],
-    grades: [{ courseCode: "E1", isPassed: true, scoreStatus: "graded" }],
-    requiredElectiveCredits: 6,
-    schedule: [
-      { courseId: "final", academicYear: "2027-2028", termCode: "HK2", semesterNo: 8, isProgramFinal: true },
-      { courseId: "e1", academicYear: "2027-2028", termCode: "HK2", semesterNo: 8, choiceGroupCode: "SPECIALIZED:6" },
-      { courseId: "e2", academicYear: "2027-2028", termCode: "HK2", semesterNo: 8, choiceGroupCode: "SPECIALIZED:6" },
-    ],
-  });
-  assert.equal(forecast.electiveGroups[0].remainingCredits, 3);
-  assert.deepEqual(forecast.electiveGroups[0].courseIds, ["e1", "e2"]);
-  assert.deepEqual(forecast.graduationRequirements.map((course) => course.courseCode), ["F"]);
-  assert.deepEqual(forecast.remainingBySemester[0].courses.map((course) => course.courseCode), ["F"]);
-});
-
-test("elective credits from an overfilled group cannot cover another group's shortfall", () => {
-  const courses = ["A1", "B1", "B2", "B3"].map((code) => ({ courseId: code, courseCode: code, courseName: code, credits: 3, requirementType: "elective", semesterNo: 4 }));
-  const schedule = courses.map((course) => ({ courseId: course.courseId, academicYear: "2026-2027", termCode: "HK1", semesterNo: 4,
-    choiceGroupCode: course.courseCode.startsWith("A") ? "A:6" : "B:6" }));
-  const forecast = buildGraduationForecast({ courses, schedule, requiredElectiveCredits: 12,
-    grades: ["A1", "B1", "B2", "B3"].map((courseCode) => ({ courseCode, isPassed: true, scoreStatus: "graded" })) });
-  assert.equal(forecast.requirements.electives.passedCredits, 12);
-  assert.equal(forecast.requirements.electives.completedCredits, 9);
-  assert.equal(forecast.requirements.electives.remainingCredits, 3);
-  assert.deepEqual(forecast.electiveGroups.find((group) => group.code === "A:6")?.courseIds, ["A1"]);
-  assert.deepEqual(forecast.electiveGroups.find((group) => group.code === "B:6")?.courseIds, ["B1", "B2", "B3"]);
-});
-
-test("incomplete curriculum coverage does not publish a precise remaining total", () => {
-  const forecast = buildGraduationForecast({
-    courses: [{ courseId: "m", courseCode: "M", courseName: "Mandatory", credits: 3, requirementType: "mandatory", semesterNo: 1 }],
-    grades: [{ courseCode: "M", isPassed: true, scoreStatus: "graded" }],
-    requiredElectiveCredits: 6,
-    requiredTotalCredits: 9,
-  });
-  assert.equal(forecast.summary.requiredCredits, 9);
-  assert.equal(forecast.summary.remainingCredits, null);
-  assert.ok(forecast.warnings.some((warning) => warning.includes("không đủ")));
 });
 
 test("Phase 3 export helpers produce real XLSX/PDF files and safe names", async () => {
@@ -2505,7 +2304,7 @@ test("Proxy catalog permission policy splits GET vs mutating methods", () => {
   assert.equal(requiredPermission("/api/v1/training-programs", "POST"), "academic_term.manage");
 });
 
-test("Current handler RBAC: class_advisor has GET catalog access but cannot mutate catalogs or perform faculty evaluations", async (context) => {
+test("Current handler RBAC: class_advisor has GET catalog access but cannot mutate catalogs or run faculty calculations", async (context) => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "test-only-secret-for-monorepo-cookie-regression";
   try {
@@ -2519,8 +2318,6 @@ test("Current handler RBAC: class_advisor has GET catalog access but cannot muta
         { role: "class_advisor", scope: "assigned_classes", permission: "decision.read" },
         { role: "class_advisor", scope: "assigned_classes", permission: "fee_policy.read" },
         { role: "class_advisor", scope: "assigned_classes", permission: "progress.read" },
-        { role: "class_advisor", scope: "assigned_classes", permission: "graduation.read" },
-        { role: "class_advisor", scope: "assigned_classes", permission: "graduation.export" },
         { role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" },
         { role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.create" },
         { role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.update" },
@@ -2552,7 +2349,6 @@ test("Current handler RBAC: class_advisor has GET catalog access but cannot muta
 
     // 3. Faculty evaluation / calculation actions are FORBIDDEN (403) for GVCN
     const forbiddenEndpoints = [
-      { path: "/graduation-evaluations", method: "POST" },
       { path: `/training-progress/plans/${IDS.plan}/calculate`, method: "POST" },
       { path: "/academic-warnings/runs", method: "POST" },
       { path: "/rbac/users", method: "GET" },
@@ -2573,7 +2369,7 @@ test("Current handler RBAC: class_advisor has GET catalog access but cannot muta
   }
 });
 
-test("Current handler RBAC: faculty_manager can evaluate/calculate but lacks user/role/assignment manage; admin has full access", async (context) => {
+test("Current handler RBAC: faculty_manager can calculate but lacks user/role/assignment manage; admin has full access", async (context) => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "test-only-secret-for-monorepo-cookie-regression";
   try {
@@ -2589,9 +2385,6 @@ test("Current handler RBAC: faculty_manager can evaluate/calculate but lacks use
         { role: "faculty_manager", scope: "faculty", permission: "fee_policy.read" },
         { role: "faculty_manager", scope: "faculty", permission: "progress.read" },
         { role: "faculty_manager", scope: "faculty", permission: "progress.calculate" },
-        { role: "faculty_manager", scope: "faculty", permission: "graduation.read" },
-        { role: "faculty_manager", scope: "faculty", permission: "graduation.evaluate" },
-        { role: "faculty_manager", scope: "faculty", permission: "graduation.export" },
         { role: "faculty_manager", scope: "faculty", permission: "academic_warning.read" },
         { role: "faculty_manager", scope: "faculty", permission: "academic_warning.calculate" },
         { role: "faculty_manager", scope: "faculty", permission: "academic_warning.action.create" },
@@ -2617,12 +2410,6 @@ test("Current handler RBAC: faculty_manager can evaluate/calculate but lacks use
     const adminCookie = `sms_access_token=${adminSigned.token}`;
 
     // 1. faculty_manager can run evaluations / calculations
-    const evalRes = await proxyAndCurrentAuthorization(new NextRequest("http://backend:3001/api/v1/graduation-evaluations", {
-      method: "POST",
-      headers: { cookie: deanCookie },
-    }));
-    assert.equal(evalRes.headers.get("x-middleware-next"), "1", "Dean can evaluate graduation");
-
     const calcRes = await proxyAndCurrentAuthorization(new NextRequest(`http://backend:3001/api/v1/training-progress/plans/${IDS.plan}/calculate`, {
       method: "POST",
       headers: { cookie: deanCookie },
@@ -2661,7 +2448,6 @@ test("Current handler RBAC: faculty_manager can evaluate/calculate but lacks use
       { path: "/classes", method: "POST" },
       { path: `/rbac/roles/${IDS.plan}/permissions`, method: "PUT" },
       { path: "/rbac/advisor-assignments", method: "POST" },
-      { path: "/graduation-evaluations", method: "POST" },
       { path: `/academic-warnings/interventions/${IDS.plan}/assignment`, method: "PATCH" },
     ]) {
       const res = await proxyAndCurrentAuthorization(new NextRequest(`http://backend:3001/api/v1${ep.path}`, {

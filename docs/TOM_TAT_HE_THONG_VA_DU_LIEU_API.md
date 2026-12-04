@@ -10,14 +10,13 @@
 |---|---|
 | Quản lý và tra cứu sinh viên | Xem hồ sơ, lớp, khóa, CTĐT, bảng điểm, rèn luyện, quyết định và miễn giảm học phí. |
 | Quản lý chương trình và kế hoạch đào tạo | Quản lý môn học, tín chỉ, môn bắt buộc/tự chọn và kế hoạch theo khóa, năm học, học kỳ. |
-| Theo dõi tiến độ đào tạo | Đối chiếu kết quả đã đạt và đăng ký đang học với yêu cầu tại mốc đánh giá; xác định môn còn phải hoàn thành, tiến độ và nhu cầu học lại/học bù. |
-| Dự kiến tốt nghiệp | Đánh giá tín chỉ, GPA tích lũy, môn bắt buộc, nhóm tự chọn và các điều kiện đầu ra theo cấu hình; chỉ rõ điều kiện đạt, chưa đạt hoặc đang chờ xác nhận. Đây là dự kiến, không thay quyết định tốt nghiệp của Trường. |
+| Theo dõi tiến độ đào tạo | Đối chiếu kết quả đã đạt và đăng ký đang học với yêu cầu tại mốc đánh giá; xác định môn còn phải hoàn thành, tiến độ và nhu cầu học lại/học bù. Chi tiết sinh viên có tín chỉ đã đạt so với toàn chương trình, GPA tích lũy, GDTC và GDQP. |
 | Cảnh báo học tập | Đánh giá kết quả học tập, nợ tín chỉ, tiến độ, vắng thi, đăng ký và tình trạng học; phân mức nguy cơ để hỗ trợ sớm. Phân biệt cảnh báo do hệ thống tính với quyết định cảnh báo chính thức. |
 | Theo dõi hỗ trợ sinh viên | Lập hồ sơ hỗ trợ, phân công người phụ trách, ghi hoạt động tư vấn, bằng chứng, lịch theo dõi và kết quả xử lý. |
 | Thống kê và báo cáo | Tổng hợp theo sinh viên, lớp, khóa, CTĐT và học kỳ; xuất Excel/PDF trong phạm vi được cấp quyền. |
 | Phân quyền | Quản lý tài khoản, vai trò, quyền và phân công cố vấn; kiểm tra cả quyền thao tác lẫn phạm vi dữ liệu trên máy chủ. |
 
-**Lưu ý phạm vi hiện tại:** Điểm rèn luyện vẫn được lưu và tra cứu, nhưng tiêu chí rèn luyện toàn khóa đang được loại khỏi chức năng dự kiến tốt nghiệp trong mã nguồn hiện hành.
+**Lưu ý phạm vi hiện tại:** Hệ thống không xét tốt nghiệp (trang Dự kiến tốt nghiệp đã gỡ ngày 03/12/2026); công nhận tốt nghiệp do Trường thực hiện. Điểm rèn luyện vẫn được lưu và tra cứu.
 
 ## 2. Các tình huống dữ liệu và cách xử lý
 
@@ -334,18 +333,18 @@ Tên bảng dưới đây là bảng của **SEWS**, đối chiếu từ [schema
 | `fee_policy_types`, `student_fee_policies` | `feeObjectDicId`, `feeObjectDicName`: danh mục chính sách. `studentId`, `academicYearId`, `academicTermId`: người hưởng/kỳ; `sFeeObjectId`: mã bản ghi nguồn; `sCoefficient`: chuỗi hệ số gốc; `coefficientPercent`: phần trăm chuẩn hóa; `sDecisionNumber`: quyết định. |
 | `grade_import_batches`, `grade_import_errors` | `sourceHash`, `idempotencyKey`: nhận diện đợt nhập; `status`, `totalRows`, `importedRows`: kết quả nhập; `rowNumber`, `message`, `payload`: vị trí, lý do và dòng cần xử lý. Đây là nhật ký nhập nội bộ, không phải bảng nghiệp vụ của APIdog. |
 
-Các bảng nghiệp vụ do SEWS tạo thêm gồm `training_progress_*` (kế hoạch/kết quả tiến độ), `graduation_rules`, `student_graduation_requirements`, `graduation_evaluation*` (cấu hình/đợt dự kiến tốt nghiệp), `academic_warning_*` (chính sách/đợt/kết quả cảnh báo), `warning_actions`, `warning_action_events` (hồ sơ và lịch sử hỗ trợ), cùng nhóm tài khoản–phân quyền. Chúng không phải các bảng do API nguồn trả trực tiếp.
+Các bảng nghiệp vụ do SEWS tạo thêm gồm `training_progress_*` (kế hoạch/kết quả tiến độ), `graduation_rules` (tiến độ đọc ngưỡng tổng tín chỉ và tín chỉ tự chọn), `student_graduation_requirements` (xác nhận GDTC/GDQP), `graduation_evaluation*` (đợt dự kiến tốt nghiệp cũ, giữ dữ liệu nhưng không còn dùng), `academic_warning_*` (chính sách/đợt/kết quả cảnh báo), `warning_actions`, `warning_action_events` (hồ sơ và lịch sử hỗ trợ), cùng nhóm tài khoản–phân quyền. Chúng không phải các bảng do API nguồn trả trực tiếp.
 
 `sourcePayload`/cột SQL `source_payload` giữ JSON gốc ở các bảng có khai báo trường này. `createdAt`, `updatedAt` là thời điểm SEWS tạo/cập nhật; `deletedAt` ở các bảng hỗ trợ là dấu xóa mềm. Không dùng các mốc nội bộ này thay ngày ký hay thời điểm cập nhật của nguồn.
 
 ## 5. Căn cứ đọc và sử dụng tài liệu
 
 - Cấu trúc trường: tám trang APIdog dẫn ở mục 3; những trường chưa được nguồn giải thích đã được ghi rõ, không trình bày như quy tắc chính thức.
-- Tiếp nhận/chuẩn hóa: [import-apidog-data.cjs](../apps/backend/scripts/import-apidog-data.cjs), [grades.ts](../apps/backend/lib/services/grades.ts).
+- Tiếp nhận/chuẩn hóa: [map-source.ts](../apps/backend/lib/sync/map-source.ts), [grades.ts](../apps/backend/lib/services/grades.ts).
 - Đạt, chờ kết quả, VT, mã môn, GDTC/GDQP: [academic-course-rules.ts](../apps/backend/lib/academic-course-rules.ts).
 - Chuyển/miễn và mốc công nhận: [source-credit-recognition.ts](../apps/backend/lib/services/source-credit-recognition.ts).
 - Quyết định, nghỉ/trở lại, thôi học: [academic-standing-rules.ts](../apps/backend/lib/services/academic-standing-rules.ts).
-- Phạm vi tốt nghiệp hiện hành: [graduation-criteria.ts](../apps/backend/lib/services/graduation-criteria.ts).
+- Số liệu toàn chương trình trong chi tiết tiến độ: [student-standing.ts](../apps/backend/lib/services/student-standing.ts).
 
 Tài liệu này mô tả hợp đồng API đã công bố và cách xử lý trong mã nguồn, không phải báo cáo kiểm kê dữ liệu đang chạy ngày 02/11/2026.
 

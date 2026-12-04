@@ -4,7 +4,7 @@ export type TermAnchor = { academicTermId: string; academicYear: string; termCod
 export type TermOption = { id: string; academicYear: string; termCode: string; isSummer: boolean; isCurrent: boolean; anchor: TermAnchor | null };
 export type TermState = "loading" | "ready" | "failed";
 
-const TERM_PAGES = ["/dashboard", "/training-progress", "/graduation-forecast", "/reports"];
+const TERM_PAGES = ["/dashboard", "/training-progress", "/reports"];
 
 export const formatTermParam = (term: Pick<TermOption, "academicYear" | "termCode">) => `${term.academicYear}-${term.termCode}`;
 

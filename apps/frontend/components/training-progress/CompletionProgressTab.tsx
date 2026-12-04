@@ -562,7 +562,7 @@ export default function CompletionProgressTab() {
             <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-xs text-blue-900">
               <Info size={16} className="mt-0.5 shrink-0 text-blue-600" />
               <span>
-                <strong>Phạm vi:</strong> Trạng thái hoàn thành chỉ đối chiếu học phần và tín chỉ trong CTĐT đến mốc đánh giá. GPA được hiển thị để tham khảo, chưa tham gia kết luận ở màn hình này. Điều kiện tốt nghiệp đầy đủ nằm tại mục &ldquo;Xét tốt nghiệp&rdquo;.
+                <strong>Phạm vi:</strong> Trạng thái hoàn thành chỉ đối chiếu học phần và tín chỉ trong CTĐT đến mốc đánh giá. GPA được hiển thị để tham khảo, chưa tham gia kết luận ở màn hình này.
               </span>
             </div>
 

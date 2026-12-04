@@ -9,6 +9,7 @@ import {
   type Qd600PolicyDefinition,
 } from "@/lib/services/academic-warning-policy";
 import { parseEarlyWarningSettings } from "./early-warning-settings";
+import { studySemesterLabel } from "../study-semester";
 import { evaluateEarlyWarningSignals, type EarlyWarningSources } from "./early-warning-signals";
 import { assessAcademicStanding, type StandingSources } from "./academic-standing-rules";
 import { regulatoryAssessment } from "./warning-regulatory-assessment";
@@ -294,7 +295,7 @@ export function evaluateTrainingProgressCreditDeficit(input: Qd600EvaluationInpu
       : riskLevel === "YELLOW"
         ? "TRAINING_PROGRESS_DEFICIT_YELLOW"
         : null,
-    explanation: `Thiếu ${gap} tín chỉ so với kế hoạch${progress.latestCompletedSemester != null ? ` đến hết học kỳ ${progress.latestCompletedSemester}` : " đến mốc"}.`
+    explanation: `Thiếu ${gap} tín chỉ so với kế hoạch${progress.latestCompletedSemester ? ` đến hết ${studySemesterLabel(progress.latestCompletedSemester)}` : " đến mốc"}.`
       + (missingRequiredCount > 0 ? ` Còn ${missingRequiredCount} học phần bắt buộc chưa hoàn thành (${missingRequiredCredits} TC); tín chỉ tự chọn dư không thay thế các học phần này.` : "")
       + (progress.pendingCourses?.length ? ` Có ${progress.pendingCourses.length} học phần đang học lại, cải thiện hoặc chờ điểm; chỉ sử dụng tín chỉ đã được công nhận đến mốc xét, không cộng tín chỉ của lượt học chưa đạt.` : "")
       + (progress.dataStatus === "PARTIAL" ? " Đánh giá theo phần tiến độ đã xác định; dữ liệu còn chờ kết quả hoặc cấu hình cần đối chiếu được ghi trong chi tiết." : ""),

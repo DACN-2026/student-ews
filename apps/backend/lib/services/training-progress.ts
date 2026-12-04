@@ -6,6 +6,7 @@ import { loadSourceCreditRecognitions } from "./source-credit-recognition";
 import { creditsSettle } from "../course-recognition";
 import { assertPlanSemester, canonicalPlanCourseSnapshots } from "./plan-course-snapshot";
 import { isConditionalCourse, normalizeProgramCourseCode } from "../academic-course-rules";
+import { studySemesterLabel } from "../study-semester";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import crypto from "crypto";
@@ -721,7 +722,7 @@ async function validateCompletionCoverage(programId: string, plans: CompletionPl
       if (course.requirementType === "elective" && !isConditionalCourse(course.courseCode, course.courseName)) electiveCredits += course.credits;
     }
     if (electiveCredits < plan.requiredElective) {
-      issues.push(`Học kỳ lộ trình ${plan.curriculumSemesterNo} chưa đủ tín chỉ tự chọn: ${electiveCredits}/${plan.requiredElective}`);
+      issues.push(`Lộ trình ${studySemesterLabel(plan.curriculumSemesterNo)} chưa đủ tín chỉ tự chọn: ${electiveCredits}/${plan.requiredElective}`);
     }
   }
   for (const requirement of requirements) {
@@ -772,7 +773,7 @@ async function validatePlanForLock(planId: string) {
   for (const course of planCourses) {
     const requirement = requirementByCourse.get(course.courseId);
     if (!requirement) {
-      issues.push(`Học phần ${course.sCourseCode} không thuộc học kỳ ${plan.curriculumSemesterNo} của CTĐT.`);
+      issues.push(`Học phần ${course.sCourseCode} không thuộc ${studySemesterLabel(plan.curriculumSemesterNo)} của CTĐT.`);
       continue;
     }
     const normalized = requirement.sRequirementType.toLocaleLowerCase("vi");

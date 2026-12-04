@@ -87,7 +87,7 @@ test("E26: the closed mobile menu is hidden from the keyboard and closes with Es
 
 test("E26: each page has its own browser tab title", () => {
   assert.match(read("app/layout.tsx"), /template: "%s · SEWS"/);
-  const titles = ["dashboard", "students", "students/[id]", "academics", "academics/training-programs/[id]", "training-progress", "graduation-forecast", "reports", "rbac", "settings"]
+  const titles = ["dashboard", "students", "students/[id]", "academics", "academics/training-programs/[id]", "training-progress", "reports", "rbac", "settings"]
     .map((route) => read(`app/(dashboard)/${route}/layout.tsx`).match(/title: (?:\{ absolute: )?"([^"]+)"/)?.[1]);
   assert.equal(new Set(titles).size, titles.length);
   assert.ok(titles.every(Boolean));

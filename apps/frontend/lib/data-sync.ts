@@ -22,7 +22,7 @@ export const SYNC_TABLE_LABELS: Record<string, string> = {
 };
 export const SYNC_ACTION_LABELS: Record<SyncAction, string> = { insert: "Thêm", update: "Sửa", revive: "Khôi phục", remove: "Gỡ" };
 export const RECALCULATION_STEP_LABELS: Record<string, string> = {
-  departures: "Tình trạng rời lớp", progress: "Tiến độ đào tạo", warnings: "Cảnh báo học tập", graduation: "Xét tốt nghiệp",
+  departures: "Tình trạng rời lớp", progress: "Tiến độ đào tạo", warnings: "Cảnh báo học tập",
 };
 const FIELD_LABELS: Record<string, string> = {
   sFullName: "Họ tên", sClassStudentId: "Lớp", sStudyProgramId: "Chương trình đào tạo", sBirthDate: "Ngày sinh", sIsInClass: "Còn trong lớp",

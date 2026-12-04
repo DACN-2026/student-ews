@@ -9,7 +9,6 @@ import { GET as coursesGet } from "../app/api/v1/courses/route";
 import { POST as finalizeGradesPost } from "../app/api/v1/academic-years/[id]/terms/[termId]/finalize-grades/route";
 import { AcademicWarningAutomationService } from "../lib/services/academic-warning-automation";
 import { GET as profileGet } from "../app/api/v1/students/[id]/route";
-import { GET as evaluationsGet } from "../app/api/v1/graduation-evaluations/route";
 import { StudentsService } from "../lib/services/students";
 import { TrainingProgramsService } from "../lib/services/training-programs";
 import { GradesService } from "../lib/services/grades";
@@ -66,33 +65,9 @@ test("student.read cannot retrieve GPA through the profile endpoint", async cont
   assert.equal("termSummaries" in data, false);
 });
 
-test("advisor evaluation counts are restricted to the same assigned classes as details", async context => {
-  const advisor: Actor = { ...actor, grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "graduation.read" }] };
-  mockMethod(context, prisma, "$queryRaw", async () => actorRows(advisor));
-  mockMethod(context, prisma.classAdvisorAssignment, "findMany", async () => [{ classId, academicTermId: termId }]);
-  mockMethod(context, prisma.class, "findMany", async () => [{ id: classId, cohortId: id }]);
-  mockMethod(context, prisma.student, "findMany", async () => []);
-  mockMethod(context, prisma.graduationEvaluation, "count", async () => 1);
-  mockMethod(context, prisma.graduationEvaluation, "findMany", async () => [{ id, cohortId: id, trainingProgramId: id, assessmentAcademicTermId: termId, totalStudents: 20, sourceSnapshot: { readiness: { studentCount: 20 }, rules: [] } }]);
-  mockMethod(context, prisma.graduationEvaluationStudent, "groupBy", async (args: { where: { OR: { evaluationId: string; classId?: { in: string[] } }[] } }) => {
-    const scoped = args.where.OR[0].classId?.in.includes(classId);
-    return [{ evaluationId: id, finalStatus: "NOT_ELIGIBLE", _count: { _all: scoped ? 7 : 20 } }];
-  });
-  mockMethod(context, prisma.cohort, "findMany", async () => []);
-  mockMethod(context, prisma.trainingProgram, "findMany", async () => []);
-  mockMethod(context, prisma.academicTerm, "findMany", async () => []);
-  mockMethod(context, prisma.academicYear, "findMany", async () => []);
-  const response = await evaluationsGet(await request("graduation-evaluations", advisor));
-  assert.equal(response.status, 200);
-  const data = await response.json();
-  assert.equal(data.items[0].totalStudents, 7);
-  assert.equal(data.items[0].notEligibleStudents, 7);
-  assert.equal("readiness" in data.items[0].sourceSnapshot, false);
-});
-
 test("preview endpoints are not mistaken for malformed UUIDs", () => {
   assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/completion-runs/preview"), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/not-an-id"), true);
+  assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/completion-runs/not-an-id"), true);
 });
 
 test("term-grade queries preserve the failed attempt even after a later passing attempt", async context => {

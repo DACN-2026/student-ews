@@ -9,10 +9,10 @@ const holder = (...permissions: string[]) => (permission: string) => permissions
 const ids = (...permissions: string[]) => settingsTabs(holder(...permissions)).map(tab => tab.id);
 
 test("settings offers data and warning thresholds only", () => {
-  assert.deepEqual(ids("data.sync", "academic_warning.policy.manage", "academic_warning.calculate", "graduation.evaluate"), ["data", "warning"]);
+  assert.deepEqual(ids("data.sync", "academic_warning.policy.manage", "academic_warning.calculate"), ["data", "warning"]);
   assert.deepEqual(ids("data.sync"), ["data"]);
   assert.deepEqual(ids("academic_warning.policy.manage"), ["warning"]);
-  assert.deepEqual(ids("academic_warning.calculate", "graduation.evaluate"), []);
+  assert.deepEqual(ids("academic_warning.calculate"), []);
 });
 
 test("the menu shows Settings to anyone who has one of its tabs", () => {

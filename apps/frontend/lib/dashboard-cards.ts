@@ -2,12 +2,11 @@ import { formatTermParam } from "./term-choice";
 
 export type PeriodAnchor = { academicTermId?: string; academicYear: string; termCode: string; label: string };
 export type CardView = { value: string; unit?: string; caption: string; anchor?: PeriodAnchor };
-type Metric = { status?: string; value?: number | null; reason?: string; unassessed?: number; eligible?: number; pendingGrade?: number; incomplete?: number; conditional?: number; cannotDetermine?: number };
+type Metric = { status?: string; value?: number | null; reason?: string; unassessed?: number };
 export type DashboardCardSource = {
-  metrics?: { warningStudents?: Metric; graduationForecastRate?: Metric };
+  metrics?: { warningStudents?: Metric };
   counts?: { red?: number; yellow?: number };
   summerContext?: { anchor?: PeriodAnchor | null } | null;
-  dataContext?: { graduationForecast?: { latest?: PeriodAnchor | null } | null } | null;
   currentTerm?: { academicYear: string | null; termCode: string } | null;
 } | null | undefined;
 
@@ -37,18 +36,4 @@ export function warningCardView(summary: DashboardCardSource): CardView {
   if (metric?.status !== "available" || typeof metric.value !== "number") return unavailable(summary, metric);
   const missing = metric.unassessed ? ` · ${metric.unassessed} chưa đánh giá` : "";
   return { value: String(metric.value), caption: `${summary?.counts?.red ?? 0} nguy cơ cao · ${summary?.counts?.yellow ?? 0} cần chú ý${missing}` };
-}
-
-/** The count that matters leads; the rare states appear only when someone is in them. */
-export function forecastCardView(summary: DashboardCardSource): CardView {
-  const metric = summary?.metrics?.graduationForecastRate;
-  if (metric?.status !== "available" || typeof metric.eligible !== "number") {
-    const view = unavailable(summary, metric);
-    const latest = summary?.dataContext?.graduationForecast?.latest;
-    return view.anchor || !latest ? view : { ...view, anchor: latest };
-  }
-  const rare = [[metric.conditional, "chờ bổ sung"], [metric.cannotDetermine, "cần kiểm tra"]]
-    .flatMap(([count, label]) => (count ? [`${count} ${label}`] : []));
-  const caption = [`${metric.pendingGrade ?? 0} chỉ chờ điểm`, `${metric.incomplete ?? 0} còn thiếu`, ...rare].join(" · ");
-  return { value: String(metric.eligible), unit: "đủ yêu cầu", caption };
 }

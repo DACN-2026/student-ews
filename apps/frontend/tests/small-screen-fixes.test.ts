@@ -5,21 +5,11 @@ import { academicExplanation } from "../lib/academic-explanation";
 import { loadIssueSummary } from "../lib/api-data";
 import { classFilterOptions } from "../lib/class-filter-options";
 import { formatDate, localDateStamp } from "../lib/dates";
-import { runOnScreen } from "../lib/graduation-run-view";
 import { advisorPageTitle, dashboardHeading, isAdvisorWithoutClass, roleLabel } from "../lib/user-role";
 import { setApiCacheScope } from "../lib/api-client";
 import { useAuthStore } from "../stores/authStore";
 
 const read = (file: string) => fs.readFileSync(file, "utf8");
-
-test("a graduation run is shown only while it belongs to the group on screen", () => {
-  const run = { id: "k46" };
-  assert.equal(runOnScreen(run, [{ id: "k45" }, run]), run);
-  assert.equal(runOnScreen(run, [{ id: "k45" }]), null);
-  assert.equal(runOnScreen(run, []), null);
-  assert.equal(runOnScreen(null, [run]), null);
-  assert.match(read("app/(dashboard)/graduation-forecast/page.tsx"), /\{shownRun && \(/);
-});
 
 test("each role is greeted by its own name, and nobody is called administrator while loading", () => {
   assert.equal(dashboardHeading({ role: "SYSTEM_ADMIN" }).title, "Dashboard Quản trị Hệ thống");
@@ -57,7 +47,7 @@ test("an advisor without a class gets a whole title and an explanation", () => {
   assert.equal(isAdvisorWithoutClass(null), false);
   assert.match(read("components/DashboardShell.tsx"), /isAdvisorWithoutClass\(/);
   assert.match(read("components/Header.tsx"), /"Chưa được phân lớp"/);
-  for (const page of ["graduation-forecast", "reports", "students", "training-progress"]) {
+  for (const page of ["reports", "students", "training-progress"]) {
     const source = read(`app/(dashboard)/${page}/page.tsx`);
     assert.match(source, /advisorPageTitle\(/, page);
     assert.doesNotMatch(source, /• Lớp \$\{user\?\.className \|\| ""\}/, page);

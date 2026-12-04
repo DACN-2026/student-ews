@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { passedProgramCourseCodes } from "../lib/course-recognition";
 import { calculateAcademicDebt } from "../lib/services/academic-debt";
-import { buildGraduationForecast } from "../lib/services/graduation-forecast";
 import { evaluateStudentTrainingProgress } from "../lib/services/student-training-progress";
 import { evaluateCompletionPlan, loadPassingEvidence } from "../lib/services/training-progress";
 import { prisma } from "../lib/prisma";
@@ -54,14 +53,6 @@ test("a recognised result with fewer credits leaves the debt and asks for review
   const debt = calculateAcademicDebt([failed, recognised(3)], [course], "TEST");
   assert.equal(debt.accumulatedDebtCredits, 4);
   assert.equal(debt.dataStatus, "PARTIAL");
-});
-
-test("the graduation forecast counts a larger recognised result once", () => {
-  const forecast = buildGraduationForecast({ programCode: "TEST", courses: [course], grades: [recognised(5)], requiredElectiveCredits: 0 });
-  assert.deepEqual(forecast.requiredCoursesBreakdown.completed.map(item => [item.courseCode, item.credits]), [["A", 4]]);
-  assert.deepEqual(forecast.reconciliation.issues, []);
-  const fewer = buildGraduationForecast({ programCode: "TEST", courses: [course], grades: [recognised(3)], requiredElectiveCredits: 0 });
-  assert.deepEqual(fewer.requiredCoursesBreakdown.completed, []);
 });
 
 /** The completion run reads recognised records straight from the database. */

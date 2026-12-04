@@ -30,7 +30,7 @@ export function excludeClasses(scope: Prisma.StudentWhereInput, classIds: string
   return classIds.length ? { AND: [scope, { OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: classIds } }] }] } : scope;
 }
 
-/** Warnings and graduation are assessed on main terms; a summer term points at the one before it. */
+/** Warnings are assessed on main terms; a summer term points at the one before it. */
 export function summerScope(termId: string, terms: PeriodTerm[], years: Array<{ id: string; sYearCode: string }>): null | { anchor: SummerAnchor | null; reason: string } {
   const term = terms.find(item => item.id === termId);
   if (!term?.sIsSummer) return null;
@@ -48,31 +48,4 @@ export function warningStudentsMetric({ red, yellow, evaluated, scoped }: { red:
   if (!evaluated) return { value: null, status: "unavailable", reason: "Chưa đánh giá" };
   const value = red + yellow;
   return { value, numerator: value, denominator: scoped, status: "available", evaluated, unassessed: Math.max(0, scoped - evaluated) };
-}
-
-/**
- * Counts come only from graduation evaluations; progress results never stand in for them.
- * Only the final cohort is counted; `null` means nothing was evaluated at all.
- */
-export function graduationForecastCounts<T extends { finalStatus: string }>(rows: T[], isFinal: (row: T) => boolean) {
-  if (!rows.length) return null;
-  const target = rows.filter(isFinal);
-  const count = (...statuses: string[]) => target.filter(row => statuses.includes(row.finalStatus)).length;
-  return {
-    total: target.length,
-    onTime: count("EXPECTED_ELIGIBLE", "PENDING_GRADE"),
-    eligible: count("EXPECTED_ELIGIBLE"),
-    pendingGrade: count("PENDING_GRADE"),
-    conditional: count("PENDING_REQUIREMENT"),
-    incomplete: count("NOT_ELIGIBLE"),
-    cannotDetermine: count("MANUAL_REVIEW"),
-  };
-}
-
-/** Why the graduation card has no figure, or `null` when it has one. */
-export function graduationForecastReason(counts: { total: number } | null, summerReason?: string, termLabel?: string) {
-  if (summerReason) return summerReason;
-  if (!counts) return termLabel ? `Chưa có đợt xét ở ${termLabel}` : "Chưa có đợt";
-  if (counts.total) return null;
-  return termLabel ? `Chưa có khóa năm cuối ở ${termLabel}` : "Các đợt xét hiện có chưa có khóa năm cuối";
 }

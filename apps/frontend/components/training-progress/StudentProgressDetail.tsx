@@ -9,10 +9,12 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, ChevronDown, ChevronRight, Layers, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { studentProgressEndpoint } from "@/lib/student-progress-context";
+import { studySemesterLabel } from "@/lib/study-semester";
 import { academicExplanation } from "@/lib/academic-explanation";
 import { dueElectiveShortfalls, surplusInOtherBlocks } from "@/lib/elective-shortfall";
 import { reachedSemesters, semesterMilestoneCredits, semesterProgressDisplay } from "@/lib/semester-progress-display";
 import { courseResultLabel } from "@/lib/student-academic-display";
+import { standingCards } from "@/lib/student-standing-view";
 import type {
   CourseProgressStatus,
   CourseTimelineCategory,
@@ -208,14 +210,6 @@ export default function StudentProgressDetail({
   // Normalized summary numbers
   const completedCredits = summary.completedCredits || 0;
   const requiredCredits = summary.requiredCredits;
-  const completionPercentage =
-    summary.progressPercent != null
-      ? summary.progressPercent
-      : summary.completionPercentage != null
-      ? summary.completionPercentage
-      : requiredCredits && requiredCredits > 0
-      ? Math.round((completedCredits / requiredCredits) * 100)
-      : null;
 
   const passedCount = summary.completedCourses ?? summary.passedCoursesCount ?? 0;
   const failedCount = summary.failedCourses ?? summary.failedCoursesCount ?? 0;
@@ -227,7 +221,7 @@ export default function StudentProgressDetail({
   const studyingSemesterNos = scheduleProgress.studyingSemesterNos ?? semesters
     .filter(semester => semester.courses.some(course => course.isCurrentlyStudying))
     .map(semester => semester.semesterNo);
-  const studyingSemesterLabel = studyingSemesterNos.map(no => semesters.find(semester => semester.semesterNo === no)?.name || `Học kỳ ${no}`).join(", ");
+  const studyingSemesterLabel = studyingSemesterNos.map(no => semesters.find(semester => semester.semesterNo === no)?.name || studySemesterLabel(no)).join(", ");
 
   const benchmarkSemesterNo =
     scheduleProgress.expectedSemesterNo ??
@@ -237,7 +231,7 @@ export default function StudentProgressDetail({
 
   const benchmarkLabel =
     scheduleProgress.benchmarkLabel ||
-    `Năm ${benchmarkYear} - ${benchmarkTerm} (Học kỳ ${benchmarkSemesterNo})`;
+    `Năm ${benchmarkYear} - ${benchmarkTerm}`;
 
   const effectiveLastCompletedSem =
     scheduleProgress.latestCompletedSemester ??
@@ -325,6 +319,18 @@ export default function StudentProgressDetail({
         <p className="font-semibold">{student.historicalReason === "STUDY_SUSPENSION" ? "Đang nghỉ học tạm thời · Tiến độ được đóng băng" : "Đã rời lớp · Tiến độ lịch sử"}</p>
         <p>Chỉ hiển thị kết quả đến {student.historyCutoff || "mốc trước khi ngừng theo dõi"}.{student.suspension && ` Nghỉ từ ${shortTerm(student.suspension.fromTerm, student.suspension.fromYear)}, theo quyết định ${student.suspension.decisionNumber}.`} {student.historicalReason === "STUDY_SUSPENSION" && "Không tính thêm thiếu tín chỉ, chậm tiến độ hoặc chưa đăng ký trong thời gian nghỉ. Chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực."}</p>
       </div>}
+      {view === "progress" && data.standing && <section aria-label="Toàn chương trình đào tạo" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Toàn chương trình đào tạo</h3>
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {standingCards({ completedCredits, requiredCredits }, data.standing).map(card => (
+            <div key={card.label} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+              <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{card.label}</dt>
+              <dd className="mt-1 text-sm font-bold text-slate-900">{card.value}</dd>
+              {card.note && <dd className="mt-0.5 text-xs text-slate-500">{card.note}</dd>}
+            </div>
+          ))}
+        </dl>
+      </section>}
       {view === "progress" && <section aria-labelledby="section-progress-summary" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
         {/* Header row with milestone & status */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3.5">
@@ -335,7 +341,7 @@ export default function StudentProgressDetail({
               </h3>
               <TextLabel className="font-mono text-xs font-bold text-slate-800">
                 {effectiveLastCompletedSem != null && effectiveLastCompletedSem > 0
-                  ? `Đến hết Học kỳ ${effectiveLastCompletedSem}`
+                  ? `Đến hết ${studySemesterLabel(effectiveLastCompletedSem)}`
                   : "Chưa có kỳ kết thúc"}
               </TextLabel>
             </div>
@@ -353,7 +359,7 @@ export default function StudentProgressDetail({
             {student.isInClass === false ? <TextLabel className="text-xs font-semibold text-slate-600">Đã ngừng theo dõi</TextLabel> : isOnTrack ? (
               <TextLabel className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800">
 
-                Đáp ứng yêu cầu đến mốc
+                Đúng tiến độ
               </TextLabel>
             ) : (
               <TextLabel className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-800">
@@ -409,7 +415,7 @@ export default function StudentProgressDetail({
               </h4>
             </div>
             <p className="text-xs text-rose-700 leading-relaxed">
-              Sinh viên chưa hoàn thành các học phần bắt buộc đến hạn được xếp loại <strong>Chậm tiến độ</strong> dù tổng số tín chỉ có thể đủ hoặc vượt.
+              Sinh viên chưa hoàn thành học phần bắt buộc của các học kỳ đã qua được xếp loại <strong>Chậm tiến độ</strong> dù tổng số tín chỉ có thể đủ hoặc vượt.
             </p>
             <div className="overflow-x-auto rounded-lg border border-rose-200 bg-white shadow-2xs">
               <table className="table-cards table-compact w-full text-left text-xs">
@@ -428,7 +434,7 @@ export default function StudentProgressDetail({
                       <td className="py-2 px-3 font-mono font-bold text-slate-900 text-left table-cell-left">{mc.courseCode}</td>
                       <td className="py-2 px-3 font-medium text-slate-800 text-left table-cell-left">{mc.courseName}</td>
                       <td data-label="TC" className="py-2 px-2 font-mono text-center text-slate-700 table-cell-center">{mc.credits}</td>
-                      <td data-label="Thuộc kỳ" className="py-2 px-3 text-center font-mono text-slate-700 table-cell-center">HK {mc.semesterNo}</td>
+                      <td data-label="Thuộc kỳ" className="py-2 px-3 text-center text-slate-700 whitespace-nowrap table-cell-center">{studySemesterLabel(mc.semesterNo)}</td>
                       <td data-label="Tình trạng" className="py-2 px-3 text-center table-cell-center">
                         <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-rose-800">
                           {mc.reason ? academicExplanation(mc.reason) : "Chưa hoàn thành"}
@@ -447,7 +453,7 @@ export default function StudentProgressDetail({
           <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
             <div className="flex items-center gap-2 text-rose-800">
               <AlertCircle size={15} className="text-rose-600 shrink-0" />
-              <h4 className="text-xs font-bold uppercase tracking-wider">Tín chỉ tự chọn còn thiếu ở khối đã đến hạn ({electiveDeficit} TC)</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider">Tín chỉ tự chọn còn thiếu của các học kỳ đã qua ({electiveDeficit} TC)</h4>
             </div>
             {electiveShortfalls.length > 0 ? (
               <ul className="space-y-1 text-xs leading-5 text-slate-700">
@@ -455,7 +461,7 @@ export default function StudentProgressDetail({
                   <li key={block.label}>
                     <strong className="font-semibold text-slate-900">Khối {block.label}</strong>: cần ít nhất {block.requiredCredits} TC, đã đạt {block.passedCredits} TC, thiếu{" "}
                     <strong className="font-mono text-rose-700">{block.shortCredits} TC</strong>
-                    {block.dueSemesterNo ? `; đến hạn sau Học kỳ ${block.dueSemesterNo}` : ""}.
+                    {block.dueSemesterNo ? `; cần đủ khi hết ${studySemesterLabel(block.dueSemesterNo)}` : ""}.
                   </li>
                 ))}
               </ul>
@@ -546,13 +552,10 @@ export default function StudentProgressDetail({
                     <span className="text-slate-400">
                       {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                     </span>
-                    <TextLabel className="inline-flex font-mono text-xs font-bold text-slate-800">
-                      HK {sem.semesterNo}
-                    </TextLabel>
                     <div>
                       <div className="flex items-center gap-2">
                         <strong className="text-sm font-bold text-slate-900">
-                          {sem.name || sem.semesterLabel || `Học kỳ ${sem.semesterNo}`}
+                          {sem.name || sem.semesterLabel || studySemesterLabel(sem.semesterNo)}
                         </strong>
                         {isCurrentStudying && (
                           <TextLabel className="text-xs font-bold text-blue-800">

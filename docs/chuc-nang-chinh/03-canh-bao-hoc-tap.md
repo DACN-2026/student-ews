@@ -27,7 +27,7 @@ Người sử dụng chính là cố vấn học tập, giáo vụ và ban chủ
 
 ## 2. Tiến độ đào tạo
 
-Tiến độ cho biết sinh viên có còn yêu cầu đến hạn chưa hoàn thành không. Cảnh báo sử dụng thông tin đó để xác định trường hợp cần chú ý, cùng với các dấu hiệu khác.
+Tiến độ cho biết sinh viên có còn yêu cầu của các học kỳ đã qua chưa hoàn thành không. Cảnh báo sử dụng thông tin đó để xác định trường hợp cần chú ý, cùng với các dấu hiệu khác.
 
 Ví dụ, sinh viên còn môn bắt buộc của kỳ trước dù không thiếu tổng tín chỉ vẫn cần được hướng dẫn hoàn thành môn. Trường hợp này khác với việc điểm học kỳ thấp hoặc vắng thi nhiều môn.
 
@@ -35,15 +35,11 @@ Phần tiến độ dùng trong cảnh báo phải phù hợp học kỳ đang �
 
 Xem mô tả riêng tại [Tiến độ đào tạo](01-tien-do-dao-tao.md).
 
-## 3. Dự kiến tốt nghiệp
+## 3. Yêu cầu của toàn chương trình
 
-Dự kiến tốt nghiệp chỉ rõ yêu cầu toàn chương trình còn thiếu; Cảnh báo học tập giúp chọn trường hợp cần hỗ trợ sớm và lý do ưu tiên.
+Chi tiết tiến độ có mục **Toàn chương trình đào tạo** (xem [Tiến độ đào tạo](01-tien-do-dao-tao.md)); Cảnh báo học tập giúp chọn trường hợp cần hỗ trợ sớm và lý do ưu tiên.
 
-Sinh viên năm đầu còn nhiều môn để tốt nghiệp là bình thường. Điều đó không đủ để xếp nguy cơ cao. Ngược lại, sinh viên gần tốt nghiệp còn một môn nợ kéo dài có thể cần hỗ trợ dù tổng số tín chỉ đã cao.
-
-Khi hướng dẫn sinh viên, người phụ trách có thể kết hợp nguyên nhân cảnh báo với danh sách yêu cầu tốt nghiệp còn thiếu để lập kế hoạch cụ thể.
-
-Xem mô tả riêng tại [Dự kiến tốt nghiệp](02-du-kien-tot-nghiep.md).
+Sinh viên năm đầu còn nhiều môn chưa học là bình thường. Điều đó không đủ để xếp nguy cơ cao. Ngược lại, sinh viên năm cuối còn một môn nợ kéo dài có thể cần hỗ trợ dù tổng số tín chỉ đã cao.
 
 ## 4. Cảnh báo học tập
 
@@ -56,7 +52,7 @@ Xem mô tả riêng tại [Dự kiến tốt nghiệp](02-du-kien-tot-nghiep.md)
 | Đăng ký học phần trong kỳ | Xác định khối lượng đăng ký, tỷ lệ không đạt và tình trạng không đăng ký. |
 | Kết quả học phần, lịch sử học lại/cải thiện | Xác định không đạt trong kỳ và nghĩa vụ còn nợ tại mốc xét. |
 | Môn học và yêu cầu chương trình | Phân biệt môn bắt buộc, nhóm lựa chọn và môn điều kiện; không coi mọi lần trượt cũ là nợ hiện tại. |
-| Kết quả tiến độ | Xác định chậm tiến độ và yêu cầu đến hạn còn thiếu. |
+| Kết quả tiến độ | Xác định chậm tiến độ và yêu cầu của các học kỳ đã qua còn thiếu. |
 | VT | Nhận diện việc vắng thi để hướng dẫn thi bổ sung hoặc học lại theo kết quả và quy định áp dụng. |
 | Quyết định cảnh báo, bảo lưu, tiếp nhận lại, thôi học… | Đặt kết quả học tập và đăng ký vào đúng bối cảnh. |
 | Chính sách, bộ ngưỡng và học kỳ đánh giá | Biết đang so sánh với tiêu chí nào, áp dụng cho ai, vào thời điểm nào. |
@@ -119,7 +115,7 @@ Mã nguồn có ngưỡng mặc định để theo dõi nợ tín chỉ và ch�
 
 Đây là ngưỡng nội bộ có thể cấu hình, khác với ngưỡng học vụ “nợ trên 24 TC”. Các dấu hiệu GPA thấp/giảm, tỷ lệ không đạt theo dõi sớm và không đạt nhiều lần còn phụ thuộc cấu hình bật/tắt. Không lấy giá trị gợi ý trên màn hình cấu hình làm bằng chứng rằng tiêu chí đang được bật.
 
-Hệ thống còn xem môn bắt buộc đến hạn chưa hoàn thành; đủ tổng tín chỉ không tự loại bỏ dấu hiệu chậm tiến độ.
+Hệ thống còn xem môn bắt buộc của các học kỳ đã qua chưa hoàn thành; đủ tổng tín chỉ không tự loại bỏ dấu hiệu chậm tiến độ.
 
 ### 4.7. Phân loại và cách đọc kết quả
 
@@ -158,16 +154,14 @@ Theo dõi trong kỳ sử dụng kết quả hiện có và chưa coi điểm ch
 ## 5. Liên kết chức năng
 
 ```text
-Tiến độ đào tạo → Chỉ ra yêu cầu đến hạn chưa hoàn thành
+Tiến độ đào tạo → Chỉ ra yêu cầu của các học kỳ đã qua chưa hoàn thành
                          ↓
 Cảnh báo học tập → Giải thích dấu hiệu, xác định mức ưu tiên hỗ trợ
-                         ↓
-Dự kiến tốt nghiệp → Bổ sung danh sách yêu cầu toàn chương trình còn thiếu
                          ↓
 Cố vấn lập kế hoạch, ghi nhận hỗ trợ và theo dõi kết quả tiếp theo
 ```
 
-Luồng này mô tả cách người dùng phối hợp ba chức năng, không có nghĩa máy chủ luôn chạy cả ba theo đúng thứ tự mỗi lần mở trang. Chúng dùng chung dữ liệu chuẩn nhưng có bộ quy tắc và phạm vi đánh giá riêng.
+Luồng này mô tả cách người dùng phối hợp hai chức năng, không có nghĩa máy chủ luôn chạy cả hai theo đúng thứ tự mỗi lần mở trang. Chúng dùng chung dữ liệu chuẩn nhưng có bộ quy tắc và phạm vi đánh giá riêng.
 
 ## 6. Trường hợp đặc biệt
 

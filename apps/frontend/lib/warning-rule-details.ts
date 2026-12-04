@@ -43,7 +43,7 @@ const LEGAL_BASIS_INFO: Record<string, { title: string; summary: string }> = {
   TRAINING_PROGRESS_CREDIT_DEFICIT: {
     title: "Quy định tiến độ đào tạo theo Khung CTĐT",
     summary:
-      "Đánh giá tín chỉ thực tế so với kế hoạch học tập theo ngưỡng nội bộ của phiên bản chính sách dùng để đánh giá. Đủ tổng tín chỉ nhưng còn học phần bắt buộc đến hạn chưa hoàn thành cũng cần được theo dõi; tín chỉ tự chọn dư không thay thế các học phần này.",
+      "Đánh giá tín chỉ thực tế so với kế hoạch học tập theo ngưỡng nội bộ của phiên bản chính sách dùng để đánh giá. Đủ tổng tín chỉ nhưng còn học phần bắt buộc của các học kỳ đã qua chưa hoàn thành cũng cần được theo dõi; tín chỉ tự chọn dư không thay thế các học phần này.",
   },
 };
 
@@ -79,6 +79,7 @@ export function getLegalInfo(reason: { reasonCode?: string; ruleCode?: string; d
     ("ruleCode" in reason && reason.ruleCode) ||
     ""
   );
+  if (code === "ACADEMIC_WARNING_SEQUENCE_REVIEW") return { title: "Cảnh báo học tập liên tiếp", summary: "QĐ600 Điều 18–19. Theo TB 1270/TB-ĐHĐL (06/08/2025), sinh viên chính quy bị cảnh báo từ 2 học kỳ liên tiếp thuộc diện xét buộc thôi học, áp dụng từ HKII 2024–2025; các kỳ trước đó và hệ đào tạo khác áp dụng từ 3. Quyết định xử lý học vụ thuộc thẩm quyền của Trường." };
   if (code.includes("NO_REGISTRATION") || code === "EARLY_MISSING_TERM_DATA" || code.startsWith("ACADEMIC_")) return { title: "Đối chiếu tình trạng học và hồ sơ học vụ", summary: "QĐ600 Điều 18–19 và TB1270 (riêng K45–K48 chính quy, HKII 2024–2025). Hệ thống ưu tiên xác minh thiếu dữ liệu, đăng ký và hiệu lực quyết định. Thiếu bản ghi không chứng minh không đăng ký; nguyện vọng nghỉ chưa được phê duyệt không phải căn cứ miễn. Quyết định xử lý học vụ thuộc thẩm quyền của Trường." };
   if (code.startsWith("EARLY_")) return { title: "Tiêu chí theo dõi sớm của hệ thống", summary: "Ngưỡng nội bộ được cấu hình và lưu theo phiên bản chính sách để ưu tiên tư vấn, hỗ trợ sinh viên. Tiêu chí này không phải điều kiện cảnh báo học vụ QĐ600." };
   if (code.includes("FAILED_CREDIT_RATIO")) return LEGAL_BASIS_INFO.QD600_FAILED_CREDIT_RATIO;

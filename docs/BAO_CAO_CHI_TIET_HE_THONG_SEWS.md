@@ -48,20 +48,8 @@ Chức năng này giúp theo dõi và đánh giá việc sinh viên học tập 
    - Kết luận mức độ hoàn thành: đã hoàn thành (`completed`), chưa hoàn thành (`incomplete`), không thể xác định (`cannot_determine`).
 4. **Truy vết và Lưu trữ:** Mỗi lần chạy (Run) hệ thống sẽ sinh ra một checksum (hash) và chụp lại toàn bộ dữ liệu (snapshot) tại thời điểm chạy. Điều này đảm bảo kết quả cũ không bị ghi đè, và cán bộ có thể kiểm tra lại cây yêu cầu (Requirement Tree) giải thích chi tiết tại sao sinh viên chưa đạt tiến độ.
 
-### 4.2. Chức năng Dự kiến Sinh viên Tốt nghiệp (Graduation Forecast)
-Chức năng đánh giá xem sinh viên đã hội đủ các điều kiện để xét tốt nghiệp trong tương lai gần hay chưa.
-**Luồng hoạt động (Operational Flow):**
-1. **Khởi tạo Phiên đánh giá:** Cán bộ tạo một phiên đánh giá (`GraduationEvaluation`). Hệ thống sẽ tự động liên kết hoặc tạo mới một đợt đánh giá Hoàn thành CTĐT (Completion Run) ở chế độ dự báo (`graduation_forecast`).
-2. **Kiểm tra Điều kiện (Rules Validation):**
-   - Lấy dữ liệu quy tắc tốt nghiệp (`GraduationRule`) với các thông số: số tín chỉ tối thiểu (ví dụ 150 tc), GPA tích lũy.
-   - Quét dữ liệu kết quả học phần, tích hợp cùng với trạng thái của các điều kiện ngoài điểm như: Giáo dục Thể chất, Giáo dục Quốc phòng, Ngoại ngữ, Điểm rèn luyện toàn khóa và Tình trạng kỷ luật/pháp lý.
-3. **Phân loại Trạng thái:** Kết quả của mỗi sinh viên sẽ được lọc theo thứ tự ưu tiên từ dưới lên thông qua 5 trạng thái (loại trừ lẫn nhau):
-   - `MANUAL_REVIEW`: Thiếu dữ liệu quan trọng, cần cán bộ rà soát thủ công.
-   - `NOT_ELIGIBLE`: Xác định chắc chắn không đủ điều kiện (vi phạm kỷ luật, thiếu tín chỉ bắt buộc mà không còn khả năng bù đắp).
-   - `PENDING_GRADE`: Đã học đủ nhưng đang chờ công bố điểm.
-   - `PENDING_REQUIREMENT`: Xong tín chỉ nhưng nợ chứng chỉ (Ngoại ngữ, GDTC, GDQP...).
-   - `EXPECTED_ELIGIBLE`: Đủ điều kiện dự kiến.
-4. **Báo cáo và Log:** Hệ thống cung cấp bảng tổng hợp chi tiết mức độ đáp ứng từng tiêu chí và cho phép xuất file XLSX/PDF kèm lưu vết (`AuditLog`).
+### 4.2. Toàn chương trình đào tạo trong chi tiết tiến độ
+Chức năng Dự kiến Sinh viên Tốt nghiệp đã được gỡ ngày 03/12/2026. Chi tiết tiến độ của mỗi sinh viên hiển thị mục **Toàn chương trình đào tạo**: tín chỉ đã đạt so với tổng tín chỉ chương trình yêu cầu, GPA tích lũy (hệ 4) do Trường cung cấp, Giáo dục Thể chất và Giáo dục Quốc phòng. Hệ thống không xét tốt nghiệp; chuẩn ngoại ngữ, kỷ luật, pháp lý và công nhận tốt nghiệp do Trường thực hiện.
 
 ### 4.3. Chức năng Cảnh báo Học vụ và Nhật ký Hỗ trợ
 Hệ thống dùng quy tắc nghiệp vụ QĐ600 Điều 18 để nhận diện sinh viên cần theo dõi; đây không phải chức năng AI hay dự báo xác suất. Phiên bản hiện tại được ghi rõ là **đánh giá một phần** vì vẫn giữ nguyên các khả năng chưa hỗ trợ trong bộ quy tắc.

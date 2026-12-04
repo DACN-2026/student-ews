@@ -5,7 +5,6 @@ import test from "node:test";
 import { courseOutcome } from "../lib/academic-course-rules";
 import { calculateAcademicDebt } from "../lib/services/academic-debt";
 import { calculateAssessmentTermFailedCredits } from "../lib/services/academic-warning-capabilities";
-import { buildGraduationForecast } from "../lib/services/graduation-forecast";
 import { evaluateStudentTrainingProgress } from "../lib/services/student-training-progress";
 
 const course = { courseId: "A", courseCode: "A", courseName: "Môn A", credits: 4, semesterNo: 1, requirementType: "mandatory" };
@@ -36,12 +35,9 @@ test("an unfinished course is neither debt nor a settlement of an earlier failur
   assert.equal(calculateAcademicDebt([failed, letterOnly("X")], [course], "TEST").accumulatedDebtCredits, 4);
 });
 
-test("progress and the graduation forecast show an unfinished course as waiting", () => {
+test("progress shows an unfinished course as waiting", () => {
   const progress = evaluateStudentTrainingProgress({ student, curriculum: [course], grades: [letterOnly("I")], timeline });
   assert.equal(progress.semesters.flatMap(semester => semester.courses)[0].status, "NO_SCORE");
-  const forecast = buildGraduationForecast({ programCode: "TEST", courses: [course], grades: [letterOnly("X")], requiredElectiveCredits: 0 });
-  assert.deepEqual(forecast.requiredCoursesBreakdown.noScore.map(item => item.courseCode), ["A"]);
-  assert.deepEqual(forecast.requiredCoursesBreakdown.failed, []);
 });
 
 test("the term failed-credit ratio waits for an unfinished course instead of failing it", () => {

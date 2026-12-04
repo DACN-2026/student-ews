@@ -293,7 +293,7 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
 
   const unknownCount = kpi.unknownCount ?? Math.max(0, kpi.totalStudents - kpi.onTrackCount - kpi.behindCount);
   const progressDistribution = [
-    { label: "Đáp ứng yêu cầu đến mốc", count: kpi.onTrackCount, color: "bg-emerald-500" },
+    { label: "Đúng tiến độ", count: kpi.onTrackCount, color: "bg-emerald-500" },
     { label: "Chậm tiến độ", count: kpi.behindCount, color: "bg-rose-500" },
     { label: "Chưa thể kết luận", count: unknownCount, color: "bg-amber-500" },
   ].map(group => ({ ...group, percentage: kpi.totalStudents > 0 ? group.count / kpi.totalStudents * 100 : 0 }));
@@ -368,10 +368,10 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
               ? "border-emerald-400 bg-emerald-50/40 ring-2 ring-emerald-200"
               : "border-slate-200 bg-white hover:border-emerald-300"
           }`}
-          title="Bấm để lọc sinh viên đáp ứng yêu cầu đến mốc"
+          title="Bấm để lọc sinh viên đúng tiến độ"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Đáp ứng yêu cầu đến mốc</span>
+            <span className="text-xs font-semibold text-slate-500">Đúng tiến độ</span>
             <CheckCircle2 size={16} className="text-emerald-600" />
           </div>
           <div className="mt-2.5 flex items-baseline justify-between gap-1">
@@ -545,7 +545,7 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
               >
                 <option value="ALL">Tất cả trạng thái</option>
-                <option value="ON_TRACK">Đáp ứng yêu cầu đến mốc</option>
+                <option value="ON_TRACK">Đúng tiến độ</option>
                 <option value="BEHIND">Chậm tiến độ</option>
               </select>
             </div>
@@ -607,7 +607,7 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
                           : "bg-rose-50 text-rose-800 "
                       }`}
                     >
-                      Trạng thái: {selectedStatus === "ON_TRACK" ? "Đáp ứng yêu cầu đến mốc" : "Chậm tiến độ"}
+                      Trạng thái: {selectedStatus === "ON_TRACK" ? "Đúng tiến độ" : "Chậm tiến độ"}
                       <button type="button" onClick={() => handleStatusChange("ALL")}>
                         <X size={12} className="hover:opacity-75 cursor-pointer" />
                       </button>

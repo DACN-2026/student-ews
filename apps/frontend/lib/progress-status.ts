@@ -1,7 +1,7 @@
 export type ProgressStatus = "ON_TRACK" | "BEHIND" | "UNKNOWN";
 
 const VIEWS = {
-  ON_TRACK: { label: "Đáp ứng yêu cầu đến mốc", tone: "good" },
+  ON_TRACK: { label: "Đúng tiến độ", tone: "good" },
   BEHIND: { label: "Chậm tiến độ", tone: "bad" },
   UNKNOWN: { label: "Chưa thể kết luận", tone: "unknown" },
 } as const;

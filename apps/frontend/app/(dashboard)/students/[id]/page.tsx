@@ -68,10 +68,10 @@ type ConductResponse = {
 };
 
 const scheduleLabel = (status?: string | null) => {
-  if (status === "on_track") return "Đáp ứng yêu cầu đến mốc";
+  if (status === "on_track") return "Đúng tiến độ";
   if (status === "behind_schedule") return "Chậm tiến độ";
   if (status === "pending_result") return "Chờ kết quả";
-  if (status === "no_due_plan") return "Chưa đến hạn đánh giá";
+  if (status === "no_due_plan") return "Chưa tới kỳ đánh giá";
   return "Chưa có kỳ đánh giá";
 };
 

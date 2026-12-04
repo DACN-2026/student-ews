@@ -1,9 +1,17 @@
 import { prisma } from "@/lib/prisma";
 import { isK44StandardProgram, normalizeProgramCourseCode } from "../academic-course-rules";
-import { plannedSpecializationCourses } from "../semester-teaching-requirements";
-import type { ForecastCourse } from "./graduation-forecast";
+import { plannedSpecializationCourses, plannedSupportingElective } from "../semester-teaching-requirements";
 
-export type CurriculumCatalogCourse = ForecastCourse & { catalogProgramCode: string };
+export type CurriculumCourse = {
+  courseId: string;
+  courseCode: string;
+  courseName: string;
+  credits: number;
+  requirementType: string;
+  semesterNo: number | null;
+};
+
+export type CurriculumCatalogCourse = CurriculumCourse & { catalogProgramCode: string };
 
 type CurriculumDb = Pick<typeof prisma, "trainingProgram" | "trainingProgramCourse" | "course">;
 
@@ -35,7 +43,7 @@ export async function loadGraduationBlockRows(programId: string, presentCourseId
  * training plan has a curriculum to stand on. Added on reading only; once the source lists any course
  * for the program, the source alone counts.
  */
-export async function loadSpecializationRows(programId: string, db: CurriculumDb = prisma) {
+async function loadSpecializationRows(programId: string, db: CurriculumDb) {
   const program = await db.trainingProgram.findUnique({ where: { id: programId } });
   const planned = plannedSpecializationCourses(program?.sProgramCode);
   if (!planned.length || (await db.trainingProgramCourse.findMany({ where: { trainingProgramId: programId }, take: 1 })).length) return [];
@@ -47,10 +55,29 @@ export async function loadSpecializationRows(programId: string, db: CurriculumDb
   });
 }
 
+/** The supporting elective a cohort's general program lacks. Added on reading only; see plannedSupportingElective. */
+async function loadSupportingElectiveRows(programId: string, db: CurriculumDb) {
+  const program = await db.trainingProgram.findUnique({ where: { id: programId } });
+  if (!isK44StandardProgram(program?.sProgramCode)) return [];
+  const stored = await db.trainingProgramCourse.findMany({ where: { trainingProgramId: programId } });
+  if (!stored.length) return [];
+  const held = await db.course.findMany({ where: { deletedAt: null, id: { in: stored.map(item => item.courseId) } } });
+  const planned = plannedSupportingElective(program?.sProgramCode, held.map(item => item.sCourseCode));
+  if (!planned) return [];
+  const courses = await db.course.findMany({ where: { deletedAt: null, sCourseCode: { in: [`${planned.code}D`, planned.code] } } });
+  const [course] = [`${planned.code}D`, planned.code].flatMap(code => courses.filter(found => found.sCourseCode === code));
+  return course ? [{ trainingProgramId: programId, courseId: course.id, course, sSemesterNo: 6, sCredits: planned.credits, sRequirementType: "Tự Chọn" }] : [];
+}
+
+/** The courses of the 2026–2027 teaching plan the source does not list for this program. */
+export async function loadTeachingPlanRows(programId: string, db: CurriculumDb = prisma) {
+  return [...await loadSpecializationRows(programId, db), ...await loadSupportingElectiveRows(programId, db)];
+}
+
 /** A program's own curriculum rows: the stored ones, completed by what the School's documents require. */
 export async function loadProgramRows(programId: string, db: CurriculumDb = prisma) {
   const stored = await db.trainingProgramCourse.findMany({ where: { trainingProgramId: programId } });
-  const own = [...stored, ...await loadSpecializationRows(programId, db)];
+  const own = [...stored, ...await loadTeachingPlanRows(programId, db)];
   return [...own, ...await loadGraduationBlockRows(programId, own.map(item => item.courseId), db)];
 }
 
@@ -62,7 +89,7 @@ export async function loadProgramCurriculumCatalog(programId: string): Promise<C
   const programs = await prisma.trainingProgram.findMany({ where: { deletedAt: null,
     sProgramCode: { in: [program.sProgramCode, program.sProgramCode.split("-")[0]] } } });
   const rows = [...await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: programs.map(item => item.id) } } }),
-    ...await loadSpecializationRows(programId)];
+    ...await loadTeachingPlanRows(programId)];
   const catalog = await prisma.course.findMany({ where: { id: { in: rows.map(item => item.courseId) }, deletedAt: null } });
   const byId = new Map(catalog.map(course => [course.id, course]));
   const byProgram = new Map(programs.map(item => [item.id, item.sProgramCode]));
@@ -78,18 +105,18 @@ export async function loadProgramCurriculumCatalog(programId: string): Promise<C
 
 /** Source specialization catalogs contain only the branch; inherit the common
  * courses from the same cohort's base catalog, never a different cohort. */
-export async function loadProgramCurriculum(programId: string): Promise<ForecastCourse[]> {
+export async function loadProgramCurriculum(programId: string): Promise<CurriculumCourse[]> {
   const program = await prisma.trainingProgram.findUnique({ where: { id: programId } });
   if (!program) return [];
   const baseCode = program.sProgramCode.split("-")[0];
   const base = baseCode !== program.sProgramCode
     ? await prisma.trainingProgram.findFirst({ where: { sProgramCode: baseCode, deletedAt: null } }) : null;
   const rows = [...await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: base ? [programId, base.id] : [programId] } } }),
-    ...await loadSpecializationRows(programId)];
+    ...await loadTeachingPlanRows(programId)];
   const catalog = await prisma.course.findMany({ where: { id: { in: rows.map((item) => item.courseId) }, deletedAt: null } });
   const byId = new Map(catalog.map((course) => [course.id, course]));
   const baseByCode = new Map(rows.filter((row) => row.trainingProgramId === base?.id).map((row) => [normalizeProgramCourseCode(byId.get(row.courseId)?.sCourseCode, program.sProgramCode), row]));
-  const courses = new Map<string, ForecastCourse>();
+  const courses = new Map<string, CurriculumCourse>();
   for (const row of rows.sort((a, b) => Number(a.trainingProgramId !== programId) - Number(b.trainingProgramId !== programId))) {
     const course = byId.get(row.courseId);
     if (!course) continue;

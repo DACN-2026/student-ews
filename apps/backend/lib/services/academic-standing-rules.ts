@@ -160,6 +160,11 @@ export function studentWarningTermSets(decisions: StandingDecision[], terms: Sta
   return { official, appealed, leave };
 }
 
+/** TB 1270 moved full-time programmes to two consecutive warnings; others keep QĐ600's third. */
+export function sequenceThreshold(studyType: string, term: { academicYearCode: string; termOrder: number }): 2 | 3 {
+  return normalized(studyType) === "chinh quy" ? dismissalThreshold(term) : 3;
+}
+
 /** `current` is the finalized Article 18 result of the assessment term, when one exists. */
 export function assessAcademicStanding(source: StandingSources, current?: { outcome: RegulatoryOutcome }): StandingAssessment {
   const termById = new Map(source.terms.map(term => [term.id, term]));
@@ -219,7 +224,7 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
   }
   if (result.excluded) return result;
   // The dismissal line is the current rule for full-time study; TB1270's appeal review stays on its own batch.
-  const sequenceLimit = normalized(source.studyType) === "chinh quy" ? dismissalThreshold(assessment) : 3;
+  const sequenceLimit = sequenceThreshold(source.studyType, assessment);
   const noticeReference = sequenceLimit === 2 ? "TB1270-DHDL-2024-2025-HKII" : null;
   const add = (ruleCode: Qd600RuleEvaluation["ruleCode"], explanation: string, observedValue: number | null, thresholdValue: number | null,
     triggered: boolean, dataStatus: Qd600RuleEvaluation["dataStatus"], reference: string | null = null) => {

@@ -58,15 +58,6 @@ test("a failed progress load is not shown as zero students or as still loading",
   assert.match(tab, /Chưa tải được danh sách sinh viên/);
 });
 
-test("a failed graduation student list is not shown as empty or as still loading", () => {
-  const page = read("app/(dashboard)/graduation-forecast/page.tsx");
-  assert.match(page, /!statisticsReady && !studentsError && \(/);
-  assert.match(page, /\) : studentsError \? \(/);
-  assert.match(page, /studentsError \? "—" : studentTotal/);
-  assert.match(page, /const uncounted = studentsError \? "—" : "…";/);
-  assert.doesNotMatch(page, /statisticsReady \? statusCounts\.\w+ : "…"/);
-});
-
 test("a profile part that failed to load is not described as having no data", () => {
   const profile = read("app/(dashboard)/students/[id]/page.tsx");
   assert.match(profile, /setFailedResources\(\[\]\)/);

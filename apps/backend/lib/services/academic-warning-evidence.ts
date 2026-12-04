@@ -7,7 +7,6 @@ import { StudentTrainingProgressService } from "./student-training-progress";
 import { academicWarningProgressSignal } from "./academic-warning-progress";
 import { loadAcademicDebt, type AcademicDebtCalculation } from "./academic-debt";
 import { calculateAssessmentTermFailedCredits } from "./academic-warning-capabilities";
-import { GraduationEvaluationsService } from "./graduation-evaluations";
 import { loadAcademicStandingSources } from "./academic-standing";
 
 function object(value: unknown): Record<string, unknown> {
@@ -78,14 +77,12 @@ export class AcademicWarningEvidenceService {
       loadAcademicDebt([result.studentId], run.trainingProgramId, term.id),
       prisma.studentTermSummary.findFirst({ where: { studentId: result.studentId, academicTermId: term.id, sProgramCode: result.sProgramCode || "" } }),
       prisma.studentCourseOffering.findMany({ where: { studentId: result.studentId, academicTermId: term.id, sProgramCode: result.sProgramCode || "" }, orderBy: { sCurriculumId: "asc" } }),
-      prisma.graduationEvaluationStudent.findFirst({ where: { studentId: result.studentId, sProgramCode: result.sProgramCode }, orderBy: { evaluatedAt: "desc" } }),
     ] as const);
     const progress = reads[0].status === "fulfilled" ? reads[0].value : null;
     const debt = reads[1].status === "fulfilled" ? reads[1].value.get(result.studentId) ?? null : null;
     const summary = reads[2].status === "fulfilled" ? reads[2].value : null;
     const offerings = reads[3].status === "fulfilled" ? reads[3].value : [];
-    const graduationRow = reads[4].status === "fulfilled" ? reads[4].value : null;
-    const unavailableSources = reads.flatMap((read, index) => read.status === "rejected" ? [["Tiến độ học tập", "Nợ tín chỉ", "GPA học kỳ", "Bảng điểm học kỳ", "Xét tốt nghiệp"][index]] : []);
+    const unavailableSources = reads.flatMap((read, index) => read.status === "rejected" ? [["Tiến độ học tập", "Nợ tín chỉ", "GPA học kỳ", "Bảng điểm học kỳ"][index]] : []);
     const grades = offerings.length ? await prisma.studentCourseGrade.findMany({ where: { offeringId: { in: offerings.map((offering) => offering.id) } } }) : [];
     const gradesById = new Map(grades.map((grade) => [grade.offeringId, grade]));
     const failed = calculateAssessmentTermFailedCredits(term.id, offerings.map((offering) => {
@@ -126,22 +123,6 @@ export class AcademicWarningEvidenceService {
         unavailableSources.push("Đăng ký và quyết định học vụ");
       }
     }
-    let graduation = null;
-    if (graduationRow) {
-      try {
-        const [evaluation, output] = await Promise.all([
-          prisma.graduationEvaluation.findUniqueOrThrow({ where: { id: graduationRow.evaluationId } }),
-          GraduationEvaluationsService.getStudent(graduationRow.evaluationId, result.studentId),
-        ]);
-        const graduationTerm = await prisma.academicTerm.findUniqueOrThrow({ where: { id: evaluation.assessmentAcademicTermId } });
-        const graduationYear = await prisma.academicYear.findUniqueOrThrow({ where: { id: graduationTerm.academicYearId } });
-        if (output) graduation = { evaluationId: evaluation.id, academicYear: graduationYear.sYearCode, termCode: graduationTerm.sTermCode, capturedAt: evaluation.sourceCapturedAt?.toISOString() ?? graduationRow.evaluatedAt.toISOString(),
-          sameAssessment: graduationTerm.id === term.id, summary: output.forecast.summary, electiveMissingCredits: output.forecast.requirements.electives.remainingCredits,
-          missingRequiredCourses: output.forecast.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo })) };
-      } catch { unavailableSources.push("Xét tốt nghiệp"); }
-    } else if (reads[4].status === "fulfilled") {
-      unavailableSources.push("Xét tốt nghiệp (chưa có đợt đánh giá)");
-    }
     return {
       context: { resultId: result.id, academicYear: year.sYearCode, termCode: term.sTermCode, programCode: result.sProgramCode, capturedAt: run.sourceCapturedAt?.toISOString() ?? result.createdAt.toISOString(), checkedAt: new Date().toISOString() },
       checks, unavailableSources,
@@ -163,7 +144,6 @@ export class AcademicWarningEvidenceService {
           courses: semester.courses.filter((course) => !course.isConditional).map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, status: course.status, requirementType: course.requirementType,
             score10: course.latestScore10 ?? null, score4: course.latestScore4 ?? null, letter: course.latestLetterCode ?? null, attemptCount: course.attemptCount,
             passedAcademicYear: course.passedAcademicYear ?? null, passedTermCode: course.passedTermCode ?? null })) })) } : null,
-      graduation,
     };
   }
 }

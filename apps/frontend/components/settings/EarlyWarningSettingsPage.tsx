@@ -130,7 +130,7 @@ export default function EarlyWarningSettingsPage() {
         <span className="font-medium text-amber-800">Cần chú ý: {warningNumber(lower)} đến dưới {warningNumber(upper)} TC</span>
         <span className="font-medium text-red-700">Nguy cơ cao: từ {warningNumber(upper)} TC</span>
       </p>}
-      {monitoring === "progressMonitoringFrom" && <p className="text-xs leading-5 text-slate-500">Học phần bắt buộc đến hạn chưa hoàn thành vẫn cần chú ý. Nếu số tín chỉ bắt buộc còn thiếu đạt ngưỡng nguy cơ cao, hệ thống ưu tiên mức nguy cơ cao kể cả khi tổng tín chỉ không thiếu.</p>}
+      {monitoring === "progressMonitoringFrom" && <p className="text-xs leading-5 text-slate-500">Học phần bắt buộc của các học kỳ đã qua mà chưa hoàn thành vẫn cần chú ý. Nếu số tín chỉ bắt buộc còn thiếu đạt ngưỡng nguy cơ cao, hệ thống ưu tiên mức nguy cơ cao kể cả khi tổng tín chỉ không thiếu.</p>}
     </fieldset>;
   }
 

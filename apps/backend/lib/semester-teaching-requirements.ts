@@ -50,6 +50,18 @@ export function plannedSpecializationCourses(programCode?: string | null): Array
     ...requirement.groups.flatMap(choice => choice.courses.map(item => ({ ...item, mandatory: false })))];
 }
 
+/**
+ * Python, the supporting elective of semester 6, for a cohort's general program. The source lists it only in the
+ * specialization catalogs, but CTĐT K44 puts it in the supporting block and every specialization of the
+ * 2026–2027 teaching plan gives it. Owed only where the program already holds that block without it.
+ */
+export function plannedSupportingElective(programCode: string | null | undefined, heldCourseCodes: string[]): Offering | null {
+  const code = (programCode ?? "").toUpperCase();
+  if (!/^CQ\d{2}CT$/.test(code) || !isK44StandardProgram(code)) return null;
+  const held = new Set(heldCourseCodes.map((item) => item.toUpperCase().replace(/D$/, "")));
+  return (held.has("20CT3107") || held.has("20CT3108")) && !held.has("20CT3106") ? { code: "20CT3106", credits: 3 } : null;
+}
+
 export function teachingSemesterCredits(semester: number, programCode?: string | null): number | null {
   if (!isK44StandardProgram(programCode)) return null;
   const requirement = requirementFor(semester, programCode!.toUpperCase());

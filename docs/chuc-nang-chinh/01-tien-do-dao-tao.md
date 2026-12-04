@@ -1,6 +1,6 @@
 ảng# Chức năng Tiến độ đào tạo
 
-Tài liệu dành cho người mới tìm hiểu hệ thống và người chuẩn bị trình bày, bảo vệ đồ án. Nội dung được đối chiếu với mã nguồn ngày 18/10/2026. Các ví dụ số liệu là ví dụ minh họa, không phải hồ sơ sinh viên thật.
+Tài liệu dành cho người mới tìm hiểu hệ thống và người chuẩn bị trình bày, bảo vệ đồ án. Nội dung được đối chiếu với mã nguồn ngày 18/10/2026; phần liên quan đến tốt nghiệp cập nhật ngày 03/12/2026. Các ví dụ số liệu là ví dụ minh họa, không phải hồ sơ sinh viên thật.
 
 ## 1. Tổng quan
 
@@ -45,7 +45,7 @@ Người sử dụng chính là cố vấn học tập, giáo vụ và ban chủ
 2. Lấy các môn, kết quả và thông tin công nhận có giá trị tại mốc đó.
 3. Ghép kết quả vào đúng học phần theo mã hoặc quan hệ mã đã xác định trong hệ thống. Tên giống nhau chỉ giúp tìm trường hợp liên quan, chưa đủ để thay thế môn.
 4. Với mỗi học phần, kiểm tra có kết quả đạt đã được xác nhận hay chưa. Nhiều lần học cùng một môn không làm tín chỉ được cộng nhiều lần.
-5. Kiểm tra các môn bắt buộc đã đến hạn và yêu cầu của các nhóm tự chọn.
+5. Kiểm tra các môn bắt buộc của các học kỳ đã qua và yêu cầu của các nhóm tự chọn.
 6. Tổng hợp tiến độ, chênh lệch tín chỉ và danh sách môn còn thiếu để người dùng xem chi tiết.
 
 Một môn đã đạt nhưng đang học cải thiện vẫn được giữ kết quả hoàn thành trước đó. Một môn từng không đạt, nay mới đăng ký học lại, chưa được xem là đã hoàn thành chỉ vì đã đăng ký.
@@ -55,8 +55,8 @@ Một môn đã đạt nhưng đang học cải thiện vẫn được giữ k�
 | Số liệu | Ý nghĩa |
 |---|---|
 | Chênh lệch tín chỉ | So sánh số tín chỉ học thuật đã đạt được đưa vào mốc với số tín chỉ theo kế hoạch của các kỳ được xét. |
-| Môn bắt buộc còn thiếu | Các môn bắt buộc đến hạn nhưng chưa có kết quả hoàn thành hợp lệ. |
-| Tín chỉ còn thiếu để tốt nghiệp | Phần yêu cầu của toàn bộ chương trình chưa được đáp ứng; được xem đầy đủ ở Dự kiến tốt nghiệp. |
+| Môn bắt buộc còn thiếu | Các môn bắt buộc của các học kỳ đã qua nhưng chưa có kết quả hoàn thành hợp lệ. |
+| Tín chỉ đã đạt so với toàn chương trình | Tín chỉ đã đạt trên tổng tín chỉ chương trình yêu cầu; xem ở mục Toàn chương trình đào tạo trong chi tiết sinh viên. |
 
 Công thức hiển thị chênh lệch:
 
@@ -72,8 +72,8 @@ Ví dụ: kế hoạch đến mốc là 98 TC, sinh viên đạt 94 TC trong ph�
 
 | Kết quả | Cách hiểu |
 |---|---|
-| Đáp ứng yêu cầu đến mốc | Đã đáp ứng môn bắt buộc, tín chỉ và yêu cầu nhóm được áp dụng đến mốc. |
-| Chậm tiến độ | Có yêu cầu đến hạn chưa hoàn thành, chẳng hạn thiếu môn bắt buộc hoặc thiếu tín chỉ theo yêu cầu chương trình/nhóm. |
+| Đúng tiến độ | Đã đáp ứng môn bắt buộc, tín chỉ và yêu cầu nhóm được áp dụng đến mốc. |
+| Chậm tiến độ | Có yêu cầu của các học kỳ đã qua chưa hoàn thành, chẳng hạn thiếu môn bắt buộc hoặc thiếu tín chỉ theo yêu cầu chương trình/nhóm. |
 | Chưa thể xác nhận | Hệ thống chưa xác định đủ căn cứ áp dụng để kết luận, chẳng hạn chưa ghép được kết quả vào đúng chương trình. Đây không phải kết luận sinh viên học yếu. |
 
 Phần học kỳ đang diễn ra được phân biệt với các kỳ đã qua. Môn mới đăng ký, chưa có kết quả không được cộng vào tín chỉ đã đạt. Các môn điều kiện như Giáo dục thể chất, Giáo dục quốc phòng được xem riêng, không cộng tùy ý vào tín chỉ học thuật của chương trình.
@@ -84,15 +84,19 @@ Sinh viên A dư 3 TC so với kế hoạch, nhưng chưa đạt một môn bắ
 
 Cố vấn cần kiểm tra môn đó có được mở trong kỳ tới không, có môn tiên quyết nào liên quan không và lập kế hoạch đăng ký phù hợp. Dư tín chỉ tự chọn không tự thay thế được môn bắt buộc này.
 
-## 3. Dự kiến tốt nghiệp
+## 3. Toàn chương trình đào tạo
 
-Tiến độ đào tạo xét **yêu cầu đến một mốc trong lộ trình**. Dự kiến tốt nghiệp xét **yêu cầu của toàn chương trình và các điều kiện đang được áp dụng**.
+Tiến độ đào tạo xét **yêu cầu đến một mốc trong lộ trình**. Để người phụ trách thấy cả chặng đường, đầu chi tiết tiến độ của mỗi sinh viên có mục **Toàn chương trình đào tạo**:
 
-Một sinh viên năm hai có thể đáp ứng tiến độ nhưng còn nhiều môn của năm ba, năm tư để tốt nghiệp. Vì vậy, “đúng tiến độ” không đồng nghĩa “đủ điều kiện tốt nghiệp”.
+| Thông tin | Cách đọc |
+|---|---|
+| Tín chỉ đã đạt | So với tổng tín chỉ chương trình yêu cầu. |
+| GPA tích lũy hệ 4 | Số do Trường cung cấp, theo tổng kết của học kỳ ghi bên dưới; hệ thống không tính lại. |
+| Giáo dục thể chất; Giáo dục quốc phòng và an ninh | Đã đạt, được công nhận hoặc miễn, đang chờ điểm hoặc còn thiếu học phần. |
 
-Dự kiến tốt nghiệp sử dụng kết quả hoàn thành chương trình, điểm trung bình tích lũy do Trường cung cấp và các điều kiện được cấu hình cho chương trình. Điểm rèn luyện không nằm trong phần đánh giá tốt nghiệp của phiên bản hiện tại.
+Một sinh viên năm hai có thể **đúng tiến độ** nhưng còn nhiều môn của năm ba, năm tư. Vì vậy, “đúng tiến độ” không đồng nghĩa “đủ điều kiện tốt nghiệp”.
 
-Xem mô tả riêng tại [Dự kiến tốt nghiệp](02-du-kien-tot-nghiep.md).
+**Hệ thống không xét tốt nghiệp.** Công nhận tốt nghiệp, gồm chuẩn ngoại ngữ, kỷ luật và pháp lý, do Trường thực hiện. Trang Dự kiến (Xét) tốt nghiệp trước đây đã được gỡ ngày 03/12/2026.
 
 ## 4. Cảnh báo học tập
 
@@ -110,13 +114,13 @@ Xem mô tả riêng tại [Cảnh báo học tập](03-canh-bao-hoc-tap.md).
 Dữ liệu chuẩn của Trường + Chương trình, kế hoạch áp dụng
                            ↓
           Tiến độ đào tạo: đang theo kịp đến đâu?
-                    ↙                    ↘
- Dự kiến tốt nghiệp: còn thiếu gì?   Cảnh báo: cần hỗ trợ vì sao?
+                           ↓
+          Cảnh báo học tập: cần hỗ trợ vì sao?
 ```
 
-Ba chức năng dùng chung hồ sơ và kết quả học tập, nhưng xét theo những câu hỏi khác nhau. Danh sách môn chưa đạt, môn đang học lại và môn đã được công nhận phải được giải thích nhất quán giữa các màn hình.
+Hai chức năng dùng chung hồ sơ và kết quả học tập, nhưng xét theo những câu hỏi khác nhau. Danh sách môn chưa đạt, môn đang học lại và môn đã được công nhận phải được giải thích nhất quán giữa các màn hình.
 
-Người dùng thường đi từ danh sách tiến độ, mở chi tiết sinh viên để biết môn còn thiếu, xem yêu cầu tốt nghiệp và dùng phần cảnh báo/hỗ trợ để ghi nhận phương án tư vấn khi cần.
+Người dùng thường đi từ danh sách tiến độ, mở chi tiết sinh viên để biết môn còn thiếu và tình hình toàn chương trình, rồi dùng phần cảnh báo/hỗ trợ để ghi nhận phương án tư vấn khi cần.
 
 ## 6. Trường hợp đặc biệt
 
@@ -158,6 +162,7 @@ Nguồn API của Trường và API nội bộ của hệ thống có vai trò k
 | Tính tiến độ từng sinh viên và tổng hợp | [student-training-progress.ts](../../apps/backend/lib/services/student-training-progress.ts). |
 | Nạp dữ liệu theo nhóm để giảm thời gian chờ | [student-progress-loader.ts](../../apps/backend/lib/services/student-progress-loader.ts). |
 | Kế hoạch và các đợt tính được lưu | [training-progress.ts](../../apps/backend/lib/services/training-progress.ts). |
+| Số liệu toàn chương trình trong chi tiết | [student-standing.ts](../../apps/backend/lib/services/student-standing.ts). |
 | Nhận diện học phần và kết quả nguồn | [academic-course-rules.ts](../../apps/backend/lib/academic-course-rules.ts), [course-recognition.ts](../../apps/backend/lib/course-recognition.ts). |
 | Kết quả chuyển/miễn | [source-credit-recognition.ts](../../apps/backend/lib/services/source-credit-recognition.ts). |
 
@@ -182,8 +187,9 @@ Danh sách tổng hợp có bộ nhớ tạm ngắn hạn 60 giây để dùng l
 
 | Câu hỏi | Gợi ý trả lời |
 |---|---|
-| Vì sao dư tín chỉ vẫn chậm tiến độ? | Vì còn môn bắt buộc hoặc yêu cầu nhóm đến hạn chưa đạt. Tổng tín chỉ không thay thế được mọi yêu cầu của chương trình. |
-| Số âm ở cột chênh lệch có phải số tín chỉ còn thiếu để tốt nghiệp không? | Không. Đó là mức chênh so với kế hoạch đến mốc; tốt nghiệp xét toàn chương trình. |
+| Vì sao dư tín chỉ vẫn chậm tiến độ? | Vì còn môn bắt buộc hoặc yêu cầu nhóm của các học kỳ đã qua chưa đạt. Tổng tín chỉ không thay thế được mọi yêu cầu của chương trình. |
+| Số âm ở cột chênh lệch có phải số tín chỉ còn thiếu để tốt nghiệp không? | Không. Đó là mức chênh so với kế hoạch đến mốc, không phải so với toàn chương trình. |
+| Hệ thống có cho biết ai đủ điều kiện tốt nghiệp không? | Không. Chi tiết sinh viên cho biết tín chỉ, GPA tích lũy, GDTC và GDQP; việc xét và công nhận tốt nghiệp do Trường thực hiện. |
 | Học ghép với năm nhất có làm sai năm học sinh viên không? | Không. Kỳ đăng ký thực tế và vị trí môn trong chương trình là hai thông tin khác nhau. Hệ thống giữ cả hai để đối chiếu. |
 | Hai môn cùng tên có tự thay thế nhau không? | Không. Cần mã phù hợp hoặc căn cứ công nhận/quan hệ mã đã xác định. Tên giống nhau chưa chứng minh tương đương. |
 | Hệ thống có tính lại điểm của Trường không? | Không. Hệ thống dùng kết quả đạt/không đạt và điểm trung bình của Trường, rồi tính các chỉ số phục vụ theo dõi. |

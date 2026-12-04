@@ -32,9 +32,9 @@ test("a page waits for the term list only when the address names a term", () => 
   assert.equal(canLoadPage("abc", "failed"), true);
 });
 
-test("only the four assessment pages carry the term", () => {
+test("only the three assessment pages carry the term", () => {
   assert.equal(withTerm("/training-progress", "2025-2026-HK02"), "/training-progress?term=2025-2026-HK02");
-  for (const page of ["/dashboard", "/graduation-forecast", "/reports"]) assert.match(withTerm(page, "2025-2026-HK02"), /\?term=2025-2026-HK02$/);
+  for (const page of ["/dashboard", "/reports"]) assert.match(withTerm(page, "2025-2026-HK02"), /\?term=2025-2026-HK02$/);
   assert.equal(withTerm("/reports?tab=queue", "2025-2026-HK02"), "/reports?tab=queue&term=2025-2026-HK02");
   assert.equal(withTerm("/students", "2025-2026-HK02"), "/students");
   assert.equal(withTerm("/dashboard", ""), "/dashboard");
@@ -72,14 +72,8 @@ test("the latest option names the term the page is showing", () => {
 });
 
 test("every page with the selector tells it which term is the latest", () => {
-  for (const page of ["dashboard", "reports", "training-progress", "graduation-forecast"]) {
+  for (const page of ["dashboard", "reports", "training-progress"]) {
     assert.match(fs.readFileSync(`app/(dashboard)/${page}/page.tsx`, "utf8"), /latestLabel=/, page);
-  }
-});
-
-test("the blocking tab reports the term the server picked", () => {
-  for (const file of ["components/graduation/BlockingCourses.tsx", "app/(dashboard)/graduation-forecast/page.tsx"]) {
-    assert.match(fs.readFileSync(file, "utf8"), /onLatestTerm/, file);
   }
 });
 

@@ -130,16 +130,6 @@ test("an update without changes still asks for a recalculation", async () => {
   assert.deepEqual([runs[0].status, calls.apply, calls.recalculate], ["completed", 1, 1]);
 });
 
-test("without changes only the graduation forecast is recalculated", async () => {
-  const done: string[] = [];
-  const step = (name: string) => async () => { done.push(name); };
-  const results = await recalculate(recalculationScope([]), null, {
-    departures: step("departures"), progress: step("progress"), warnings: step("warnings"), graduation: step("graduation"),
-  });
-  assert.deepEqual(done, ["graduation"]);
-  assert.deepEqual(results, [{ step: "graduation", ok: true }]);
-});
-
 test("a failed recalculation keeps the data, says so and can be run again", async () => {
   const failing = harness({ stepsOk: false });
   const id = await run(failing.deps, { actorId: null, mode: "apply" });
@@ -156,11 +146,10 @@ test("every recalculation step is tried even after one fails", async () => {
     departures: async () => { done.push("departures"); throw new Error("departures broke"); },
     progress: async () => { done.push("progress"); },
     warnings: async () => { done.push("warnings"); },
-    graduation: async () => { done.push("graduation"); },
   };
   const results = await recalculate({ terms: [], any: true }, null, steps);
-  assert.deepEqual(done, ["departures", "progress", "warnings", "graduation"]);
-  assert.deepEqual(results.map(item => item.ok), [false, true, true, true]);
+  assert.deepEqual(done, ["departures", "progress", "warnings"]);
+  assert.deepEqual(results.map(item => item.ok), [false, true, true]);
 });
 
 const terms = [["2025-2026", 1, true], ["2025-2026", 2, true], ["2025-2026", 3, false], ["2026-2027", 1, false]].map(([year, order, finalized]) => ({
@@ -200,10 +189,9 @@ test("two retries at the same moment recalculate once", async () => {
   assert.equal(failing.calls.recalculate, 2, "once for the update and once for the single retry");
 });
 
-test("each graduation scope keeps its own latest evaluation", () => {
-  const row = (id: string, targetType: string, specialization: string | null) => ({ id, cohortId: "K47", trainingProgramId: "P", targetType, specialization });
-  const rows = [row("new-final", "final_year", null), row("overdue", "overdue", null), row("branch", "final_year", "PM"), row("old-final", "final_year", null)];
-  assert.deepEqual(latestPerScope(rows).map(item => item.id).sort(), ["branch", "new-final", "overdue"]);
+test("each cohort and program keeps its latest run", () => {
+  const row = (id: string, cohortId: string) => ({ id, cohortId, trainingProgramId: "P" });
+  assert.deepEqual(latestPerScope([row("new", "K47"), row("other", "K48"), row("old", "K47")]).map(item => item.id).sort(), ["new", "other"]);
 });
 
 test("new classes are remembered only once their students are stored", async () => {

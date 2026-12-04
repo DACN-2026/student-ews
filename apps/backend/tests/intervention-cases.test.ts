@@ -1376,3 +1376,35 @@ test("the student overview lists each support episode with its dates", async () 
     ]);
   } finally { restore.reverse().forEach((undo) => undo()); }
 });
+
+test("a saved sequence reason says when the dismissal threshold has since moved", async () => {
+  const runs = [{ id: "run-1", assessmentAcademicTermId: "term-1", status: "completed", runMode: "OFFICIAL" }];
+  const result = { id: "result-1", studentId: IDS.studentA, runId: "run-1", sProgramCode: "P1", businessStatus: "MONITORING", dataError: null, createdAt: new Date("2026-11-26T00:00:00Z") };
+  const sequenceReason = (thresholdValue: number) => ({ id: "reason-1", reasonCode: "ACADEMIC_WARNING_SEQUENCE_REVIEW", severity: "high", title: null, sourceType: null, sourceId: null,
+    details: { ruleCode: "ACADEMIC_WARNING_SEQUENCE_REVIEW", observedValue: 3, thresholdValue } });
+  const cases: Array<[year: string, order: number, studyType: string, stored: number, current: number | undefined]> = [
+    ["2025-2026", 2, "Chính quy", 3, 2],
+    ["2025-2026", 2, "Chính quy", 2, undefined],
+    ["2024-2025", 1, "Chính quy", 3, undefined],
+    ["2025-2026", 2, "Vừa làm vừa học", 3, undefined],
+  ];
+  for (const [year, order, studyType, stored, current] of cases) {
+    const restore = [
+      mockMethod(prisma.student, "findFirst", async () => ({ id: IDS.studentA })),
+      mockMethod(prisma.academicWarningStudentResult, "findMany", async () => [result]),
+      mockMethod(prisma.academicWarningRun, "findMany", async () => runs),
+      mockMethod(prisma.academicTerm, "findMany", async () => [{ id: "term-1", academicYearId: "year-1", sTermOrder: order, sIsSummer: false, sTermCode: `HK0${order}`, sTermName: "" }]),
+      mockMethod(prisma.academicYear, "findMany", async () => [{ id: "year-1", sYearCode: year }]),
+      mockMethod(prisma.trainingProgram, "findFirst", async () => ({ sStudyType: studyType })),
+      mockMethod(prisma.academicWarningReason, "findMany", async () => [sequenceReason(stored)]),
+      mockMethod(prisma.warningAction, "findMany", async () => []),
+      mockMethod(prisma.warningActionEvent, "findMany", async () => []),
+    ];
+    try {
+      const overview = await AcademicWarningsService.getStudentOverview(IDS.studentA);
+      const details = overview?.warningReasons[0].details as Record<string, unknown>;
+      assert.equal(details.currentThresholdValue, current, `${year} ${order} ${studyType} ${stored}`);
+      assert.equal(details.thresholdValue, stored, "the saved value is kept");
+    } finally { restore.reverse().forEach((undo) => undo()); }
+  }
+});

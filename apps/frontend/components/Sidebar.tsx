@@ -53,12 +53,6 @@ const Icons = {
       <line x1="6" y1="20" x2="6" y2="14" />
     </svg>
   ),
-  graduation: (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-      <path d="M6 12v5c3 3 9 3 12 0v-5" />
-    </svg>
-  ),
   rbac: (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -125,13 +119,6 @@ const coreNavItems: NavItem[] = [
     label: "Tiến độ đào tạo",
     icon: Icons.progress,
     permission: "progress.read",
-  },
-  {
-    id: "graduation-forecast",
-    href: "/graduation-forecast",
-    label: "Xét tốt nghiệp",
-    icon: Icons.graduation,
-    permission: "graduation.read",
   },
   {
     id: "reports",

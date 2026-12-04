@@ -16,7 +16,7 @@ Chức năng **Phân quyền** trả lời ba câu hỏi:
 2. **Người đó được làm gì?** Chẳng hạn xem hồ sơ, tạo đợt đánh giá hoặc ghi nhận hỗ trợ.
 3. **Người đó được làm việc với dữ liệu nào?** Chẳng hạn sinh viên lớp phụ trách, sinh viên trong khoa hoặc toàn hệ thống.
 
-Phân quyền là chức năng hỗ trợ cho ba nghiệp vụ chính: Tiến độ đào tạo, Dự kiến tốt nghiệp và Cảnh báo học tập. Nó không thay đổi điểm hay kết quả học tập do Trường cung cấp; nó kiểm soát ai được truy cập và thực hiện thao tác với những dữ liệu đó.
+Phân quyền là chức năng hỗ trợ cho hai nghiệp vụ chính: Tiến độ đào tạo và Cảnh báo học tập. Nó không thay đổi điểm hay kết quả học tập do Trường cung cấp; nó kiểm soát ai được truy cập và thực hiện thao tác với những dữ liệu đó.
 
 ### Một số từ cần biết
 
@@ -101,7 +101,6 @@ Bảng này giải thích nhóm công việc mà mã nguồn nhận diện, khô
 | Bảng điểm | Xem, nhập và xuất. |
 | Đào tạo | Quản lý lớp, khóa; quản lý năm học, học kỳ, học phần và chương trình. |
 | Tiến độ đào tạo | Xem, quản lý kế hoạch và chạy tính toán. |
-| Dự kiến tốt nghiệp | Xem, tạo đợt đánh giá và xuất kết quả. |
 | Cảnh báo học tập | Xem, chạy đánh giá, quản lý chính sách, ghi/cập nhật hoạt động hỗ trợ và phân công hỗ trợ. |
 | Quản trị | Quản lý tài khoản, quản lý vai trò/quyền và phân công cố vấn. |
 
@@ -155,12 +154,11 @@ Giả sử cố vấn A được giao lớp X ở học kỳ 1, có quyền xem 
 
 Nếu tài khoản này đồng thời có thêm vai trò phạm vi khoa, dữ liệu được xem có thể rộng hơn lớp X. Khi giải thích quyền, phải xem toàn bộ vai trò được giao, không chỉ riêng vai trò cố vấn.
 
-## 5. Liên kết với ba chức năng chính
+## 5. Liên kết với hai chức năng chính
 
 | Chức năng | Phân quyền kiểm soát những gì? |
 |---|---|
 | [Tiến độ đào tạo](01-tien-do-dao-tao.md) | Ai được xem tiến độ; ai được quản lý kế hoạch, chạy tính; dữ liệu của lớp, khóa, chương trình nào được đưa vào phạm vi. |
-| [Dự kiến tốt nghiệp](02-du-kien-tot-nghiep.md) | Ai được xem, tạo đợt đánh giá và xuất kết quả; được thao tác với sinh viên và các đợt thuộc phạm vi nào. |
 | [Cảnh báo học tập](03-canh-bao-hoc-tap.md) | Ai được xem nguyên nhân, chạy đánh giá, sửa ngưỡng, ghi hoạt động hoặc phân công hỗ trợ; giới hạn sinh viên và hồ sơ hỗ trợ được phép truy cập. |
 
 ```text

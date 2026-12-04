@@ -1,6 +1,7 @@
 import { vietnamDate } from "../utils/local-date";
 import { compareStudentOrder } from "../student-list-order";
 import { monitoredStudentWhere } from "../student-monitoring-scope";
+import { studySemesterLabel } from "../study-semester";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import fs from "node:fs";
@@ -46,6 +47,8 @@ export type ExportTable = {
   columns: ExportColumn[];
   rows: Array<Record<string, string | number | null>>;
   summary?: Array<[string, string | number]>;
+  /** Further sheets of the same workbook, before the summary. */
+  extraSheets?: ExportTable[];
 };
 
 export type ExportArtifact = {
@@ -123,11 +126,13 @@ export async function workbookBuffer(table: ExportTable) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "SEWS";
   workbook.created = new Date();
-  const sheet = workbook.addWorksheet(table.sheetName.slice(0, 31));
-  sheet.columns = table.columns.map((column) => ({ key: column.key, width: column.width || 18 }));
-  sheet.getRow(4).values = table.columns.map(column => column.header);
-  sheet.addRows(table.rows);
-  styleWorksheet(sheet, table);
+  for (const part of [table, ...(table.extraSheets ?? [])]) {
+    const sheet = workbook.addWorksheet(part.sheetName.slice(0, 31));
+    sheet.columns = part.columns.map((column) => ({ key: column.key, width: column.width || 18 }));
+    sheet.getRow(4).values = part.columns.map(column => column.header);
+    sheet.addRows(part.rows);
+    styleWorksheet(sheet, part);
+  }
 
   if (table.summary?.length) {
     const summary = workbook.addWorksheet("Tổng hợp");
@@ -395,7 +400,7 @@ async function progressTable(filters: ReportExportFilters, studentScope: Prisma.
       { header: "MSSV", key: "studentCode", width: 16 }, { header: "Họ và tên", key: "studentName", width: 30 },
       { header: "Lớp", key: "classCode", width: 15 }, { header: "CTĐT", key: "programCode", width: 18 },
       { header: "Tiến độ", key: "scheduleStatus", width: 20 }, { header: "Hoàn thành CTĐT", key: "completionStatus", width: 20 },
-      { header: "Kế hoạch đến hạn", key: "duePlans", width: 18 }, { header: "HP bắt buộc thiếu", key: "missingMandatory", width: 18 },
+      { header: "Kế hoạch các kỳ đã qua", key: "duePlans", width: 18 }, { header: "HP bắt buộc thiếu", key: "missingMandatory", width: 18 },
       { header: "TC tự chọn thiếu", key: "missingElectiveCredits", width: 18 }, { header: "HP chờ điểm", key: "pending", width: 15 },
       { header: "Kỳ đánh giá", key: "assessmentPeriod", width: 24 },
     ],
@@ -505,7 +510,7 @@ async function studentProfilePdf(studentId: string, studentScope: Prisma.Student
     });
     section("3. Tiến độ chương trình đào tạo");
     document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(progress
-      ? `Mốc ${progress.assessmentContext?.termCode || ""} ${progress.assessmentContext?.academicYear || ""}; đến học kỳ kế hoạch ${progress.scheduleProgress.latestCompletedSemester}: thiếu học phần bắt buộc ${progress.scheduleProgress.missingRequiredCourses.length}; thiếu ${progress.scheduleProgress.missingRequiredCredits} TC bắt buộc. ${progress.reconciliation?.status === "REVIEW_REQUIRED" ? "Cần đối chiếu ánh xạ học phần; chưa kết luận đầy đủ." : "Theo đối chiếu CTĐT của hệ thống."}`
+      ? `Mốc ${progress.assessmentContext?.termCode || ""} ${progress.assessmentContext?.academicYear || ""}; ${progress.scheduleProgress.latestCompletedSemester ? `kế hoạch đến hết ${studySemesterLabel(progress.scheduleProgress.latestCompletedSemester)}` : "chưa có kỳ kế hoạch kết thúc"}: thiếu học phần bắt buộc ${progress.scheduleProgress.missingRequiredCourses.length}; thiếu ${progress.scheduleProgress.missingRequiredCredits} TC bắt buộc. ${progress.reconciliation?.status === "REVIEW_REQUIRED" ? "Cần đối chiếu ánh xạ học phần; chưa kết luận đầy đủ." : "Theo đối chiếu CTĐT của hệ thống."}`
       : "Chưa có kết quả đánh giá tiến độ CTĐT.");
     section("4. Cảnh báo và quyết định");
     warnings.forEach((item) => {

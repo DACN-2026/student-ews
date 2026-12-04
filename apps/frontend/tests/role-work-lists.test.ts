@@ -109,7 +109,7 @@ test("a student without a current result shows a dash, never zero", () => {
 test("the progress list says who is behind; the figures beside it say by how much, and only an unknown status explains itself", () => {
   assert.deepEqual(progressStatusView("BEHIND", "Thiếu 4 TC"), { label: "Chậm tiến độ", tone: "bad", reason: "" });
   assert.deepEqual(progressStatusView("UNKNOWN", "Chưa đủ dữ liệu"), { label: "Chưa thể kết luận", tone: "unknown", reason: "Chưa đủ dữ liệu" });
-  assert.deepEqual(progressStatusView("ON_TRACK", "Đáp ứng"), { label: "Đáp ứng yêu cầu đến mốc", tone: "good", reason: "" });
+  assert.deepEqual(progressStatusView("ON_TRACK", "Đáp ứng"), { label: "Đúng tiến độ", tone: "good", reason: "" });
   const lookup = read("components/training-progress/StudentProgressLookupTab.tsx");
   assert.match(lookup, />Trạng thái</);
   assert.match(lookup, /progressStatusView\(/);

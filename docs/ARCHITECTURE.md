@@ -21,7 +21,7 @@ Tài liệu phân biệt **hiện trạng mã nguồn**, **yêu cầu từ tài 
 | S4 | [Chương trình đào tạo CNTT năm 2020 K44](2020_CTDT_K44.pdf) | Mục 3–4, 6–8, 11: điều kiện đào tạo, khung tín chỉ, học phần, kế hoạch giảng dạy và hướng dẫn thực hiện. |
 | S5 | [Quy định đánh giá kết quả rèn luyện](99-QD-DHDL_240216-Qui-dinh-danh-gia-ket-qua-ren-luyen.pdf) | QĐ 99/QĐ-ĐHĐL năm 2016; Điều 3–11 về tiêu chí, thang điểm, phân loại và quy trình; Điều 13–19 về sử dụng kết quả, khiếu nại và trách nhiệm đơn vị. |
 | S6 | [Thiết kế chức năng Tiến độ đào tạo](thiet_ke_chuc_nang_tien_do_dao_tao.md) | Đặc tả giao diện hai tab, snapshot/run, quy tắc đăng ký và hoàn thành, truy vết, acceptance criteria và lộ trình triển khai. |
-| S7 | [Thiết kế chức năng Dự kiến sinh viên tốt nghiệp](thiet-ke-chuc-nang-du-kien-sinh-vien-tot-nghiep.md) | Đặc tả hai tầng đánh giá, năm trạng thái loại trừ nhau, rule version, snapshot, checklist điều kiện, giải thích và xuất báo cáo. |
+| S7 | Thiết kế chức năng Dự kiến sinh viên tốt nghiệp (không còn áp dụng từ 03/12/2026, xem mục 6.6) | Đặc tả hai tầng đánh giá, năm trạng thái loại trừ nhau, rule version, snapshot, checklist điều kiện, giải thích và xuất báo cáo. |
 
 S3 là văn bản năm 2007 được cung cấp trong repository; S4 là CTĐT năm 2020. Quy tắc phải gắn với phiên bản và khóa áp dụng, không mặc định là quy định hiện hành cho mọi khóa. Không suy ra nội dung Thông tư 08/2021 chỉ từ danh mục tham khảo của S1. Trước khi vận hành tiêu chí chính thức, cần xác nhận văn bản áp dụng tại trường.
 
@@ -42,8 +42,8 @@ Quyết định cảnh báo cũ có thể là dấu hiệu cần theo dõi, như
 | Năng lực | Hiện trạng | Đích cần đạt |
 | --- | --- | --- |
 | Hồ sơ, lớp, khóa, CTĐT, điểm, đăng ký | Có schema, API, giao diện | Chuẩn hóa và truy xuất nguồn |
-| Đăng ký, tiến độ, hoàn thành CTĐT | Có kế hoạch phiên bản và đợt tính | Làm rõ thời điểm, ngoại lệ, điều kiện tốt nghiệp |
-| Dự kiến tốt nghiệp | Có phiên đánh giá riêng, rule version, snapshot, checklist và năm trạng thái; dữ liệu ngoài học tập còn thiếu từ nguồn | Bổ sung nguồn chính thức cho chứng chỉ, ngoại ngữ, kỷ luật, pháp lý và rèn luyện toàn khóa |
+| Đăng ký, tiến độ, hoàn thành CTĐT | Có kế hoạch phiên bản và đợt tính | Làm rõ thời điểm, ngoại lệ |
+| Toàn chương trình đào tạo (trong chi tiết tiến độ) | Tín chỉ đã đạt so với tổng yêu cầu, GPA tích lũy, GDTC, GDQP; không xét tốt nghiệp | Đối chiếu với văn bản CTĐT từng khóa |
 | Cảnh báo học vụ | Có bộ máy theo run với chính sách GPA và 5 mã nguyên nhân; báo cáo live hiện phân loại theo GPA/quyết định | Nhất quán phạm vi, phiên bản, ngưỡng và giải thích giữa hai chế độ |
 | Rèn luyện | Có `StudentConductRecord`, điểm trong `StudentTermSummary`, API đọc tổng hợp | Xác định điểm công nhận và tiêu chí theo dõi |
 | Hoạt động | Không có nguồn dữ liệu chính thức; không triển khai giao diện/API | Ngoài phạm vi phiên bản hiện tại |
@@ -246,7 +246,7 @@ Khi bootstrap từ Apidog, `MaCTDT`, `HocKy`, `YearStudy`, `TermID`, `BatBuoc`, 
 
 Chế độ `forecast` có thể giả định học phần đang đăng ký, đủ điều kiện chờ kết quả, sẽ đạt. Hiển thị rõ giả định và tách khỏi `standard`. Đây là kịch bản hoàn thành học phần, chưa phải học máy hay dự đoán ngày tốt nghiệp.
 
-`completed` không đồng nghĩa được công nhận tốt nghiệp. S3 Điều 27 còn yêu cầu GPA tích lũy từ 2,00, chứng chỉ, nhóm học phần, tình trạng kỷ luật/pháp lý; S4 dẫn chiếu quy định trường. Cần thêm điều kiện tốt nghiệp, chứng chỉ, miễn trừ và xác nhận có thẩm quyền trước khi kết luận đủ điều kiện xét tốt nghiệp.
+`completed` không đồng nghĩa được công nhận tốt nghiệp. S3 Điều 27 còn yêu cầu GPA tích lũy từ 2,00, chứng chỉ, nhóm học phần, tình trạng kỷ luật/pháp lý; S4 dẫn chiếu quy định trường. Hệ thống không kết luận đủ điều kiện xét tốt nghiệp.
 
 ### 6.5 Ánh xạ đặc tả Tiến độ đào tạo (S6)
 
@@ -263,7 +263,7 @@ Không tạo thêm bộ bảng `training_plan_snapshots`, `progress_runs` và `p
 | Scope khóa/CTĐT/kỳ | ID trên plan/run cùng data-scope hiện có | Giữ kiểm tra quyền ở backend |
 | Snapshot nguồn và checksum run | `sourceSnapshot`, `sourceSnapshotHash`, `sourceCapturedAt` | Giữ để truy vết dữ liệu tại thời điểm chạy |
 
-S6 mô tả đích nghiệp vụ rộng hơn phần đã có. Các nội dung sau chưa được tuyên bố đã triển khai: trạng thái `READY/INVALID` và validate riêng trước khi khóa; bộ rule có nguồn/phiên bản; tiên quyết; giới hạn tín chỉ theo học lực; quyết định miễn, chuyển và tương đương; phân bổ tự chọn tổng quát không double count; tổng 150/104/46 theo phiên bản CTĐT; chứng chỉ GDTC, GDQP, ngoại ngữ; điều kiện kỷ luật, tài chính và rèn luyện. Các nội dung này chỉ được bổ sung khi có mô hình dữ liệu, nguồn chính thức, migration, API và test tương ứng. Giao diện hiện tại vì vậy dùng nhãn “đáp ứng kế hoạch” thay cho “hợp lệ theo quy chế”, và “đủ yêu cầu học phần” thay cho “đủ điều kiện tốt nghiệp”.
+S6 mô tả đích nghiệp vụ rộng hơn phần đã có. Các nội dung sau chưa được tuyên bố đã triển khai: trạng thái `READY/INVALID` và validate riêng trước khi khóa; bộ rule có nguồn/phiên bản; tiên quyết; giới hạn tín chỉ theo học lực; quyết định miễn, chuyển và tương đương; phân bổ tự chọn tổng quát không double count; tổng 150/104/46 theo phiên bản CTĐT; chứng chỉ GDTC, GDQP, ngoại ngữ; điều kiện kỷ luật, tài chính và rèn luyện. Các nội dung này chỉ được bổ sung khi có mô hình dữ liệu, nguồn chính thức, migration, API và test tương ứng. Giao diện hiện tại vì vậy chỉ nói “Đúng tiến độ” hoặc “Chậm tiến độ” theo kế hoạch đến mốc, không kết luận “hợp lệ theo quy chế” hay “đủ điều kiện tốt nghiệp”.
 
 Trang `/training-progress` là bề mặt vận hành chính cho S6. Tab đăng ký hiển thị kế hoạch, kỳ vận hành, học kỳ lộ trình, version, trạng thái, số run, phiên bản hiện hành và chi tiết run. Tab hoàn thành cho phép preview phạm vi trước khi chạy, xem các đợt đánh giá, lọc kết quả sinh viên và mở cây yêu cầu. Màn hình quản trị học vụ vẫn chịu trách nhiệm tạo/chỉnh nội dung kế hoạch để không nhân đôi luồng cấu hình.
 
@@ -271,19 +271,13 @@ Mã/tên snapshot của học phần kế hoạch phải lấy từ danh mục t
 
 Tổng quan hồ sơ và xuất tiến độ chỉ đọc completion run `standard/completed/active`, ưu tiên kỳ đánh giá thay vì thời gian chạy lại; đợt `graduation_forecast` không thay kết luận tiến độ chuẩn. Dashboard đối chiếu học phần theo kỳ đã chọn: kỳ hiện tại dùng mốc trước kỳ, lịch sử dùng cuối kỳ và tách cache theo mốc; kỳ trước nhập học được loại theo thông tin khóa nguồn. `UNKNOWN` hiển thị riêng, không chuyển thành chậm. Chênh lệch tín chỉ so với kế hoạch học kỳ tách biệt với việc đáp ứng yêu cầu học phần/khối tự chọn; số âm không tự xác nhận nợ.
 
-Theo phạm vi chức năng được chốt ngày 17/10/2026, Dự kiến tốt nghiệp `curriculum-gap-v5` loại `WHOLE_COURSE_TRAINING`: không đọc bản ghi rèn luyện học kỳ để xét, không đưa điểm/trạng thái rèn luyện vào API, UI hoặc file xuất, không dùng tiêu chí này để yêu cầu đối soát. Quy tắc cũ không thể tự kích hoạt lại tiêu chí đã loại. Khi xem đợt lịch sử, trạng thái và thống kê được chiếu lại từ những điều kiện còn áp dụng, có cùng phân quyền và bộ lọc lớp; snapshot gốc được giữ. Hồ sơ sinh viên và Cảnh báo học tập không bị thay đổi bởi việc loại tiêu chí này.
+Từ đợt rà soát 18/10/2026, kết quả học phần dùng `IsPass` và cờ chờ điểm nguồn kể cả khi ô điểm số trống. Cảnh báo `academic-warning-qd600-article18-and-progress-v24` dùng bằng chứng kỳ học trước trong cùng CTĐT để xác định học kỳ tiếp theo; nghỉ được chấp thuận/ngoài phạm vi kỳ xét trả `NOT_APPLICABLE` trong báo cáo. Các phiên bản lịch sử và dữ liệu nguồn được giữ nguyên; xem [báo cáo đối chiếu](reports/system-data-integrity-2026-10-18.md).
 
-Từ đợt rà soát 18/10/2026, `curriculum-gap-v7` giữ điều kiện GDTC/GDQP chưa ghi nhận hoàn thành ở trạng thái `PENDING_CONFIRMATION` → `PENDING`, không biến thành đã đạt hoặc lỗi dữ liệu. Kết quả học phần dùng `IsPass` và cờ chờ điểm nguồn kể cả khi ô điểm số trống. Cảnh báo `academic-warning-qd600-article18-and-progress-v24` dùng bằng chứng kỳ học trước trong cùng CTĐT để xác định học kỳ tiếp theo; nghỉ được chấp thuận/ngoài phạm vi kỳ xét trả `NOT_APPLICABLE` trong báo cáo. Các phiên bản lịch sử và dữ liệu nguồn được giữ nguyên; xem [báo cáo đối chiếu](reports/system-data-integrity-2026-10-18.md).
+### 6.6 Dự kiến sinh viên tốt nghiệp (S7) — đã gỡ ngày 03/12/2026
 
-### 6.6 Dự kiến sinh viên tốt nghiệp (S7)
+Trang, API `/graduation-evaluations` và quyền `graduation.*` đã được gỡ. Phần cố vấn cần được gộp vào chi tiết Tiến độ đào tạo, mục **Toàn chương trình đào tạo**: tín chỉ đã đạt so với tổng yêu cầu, GPA tích lũy do Trường cung cấp, GDTC và GDQP. Hệ thống không xét tốt nghiệp; ngoại ngữ, kỷ luật và pháp lý do hệ thống của Trường hoặc Văn phòng Khoa xử lý. Địa chỉ cũ `/graduation-forecast` chuyển về `/training-progress`.
 
-Trang `/graduation-forecast` không còn đọc trực tiếp lịch sử `TrainingProgressCompletionRun`. Mỗi lần vận hành tạo `GraduationEvaluation` riêng và liên kết một completion run ở chế độ `graduation_forecast` để sử dụng tầng hoàn thành CTĐT. `GraduationEvaluationStudent` lưu kết luận đã chụp; `GraduationEvaluationDetail` lưu kết quả từng điều kiện; `GraduationRule` giữ mã, toán tử, giá trị, phiên bản và văn bản nguồn. `StudentGraduationRequirement` là điểm tích hợp nguồn xác minh GDTC, GDQP, ngoại ngữ, kỷ luật, pháp lý và rèn luyện toàn khóa.
-
-Kết luận dùng năm trạng thái loại trừ nhau: `EXPECTED_ELIGIBLE`, `PENDING_GRADE`, `PENDING_REQUIREMENT`, `NOT_ELIGIBLE`, `MANUAL_REVIEW`. Thứ tự ưu tiên bảo thủ là thiếu dữ liệu quan trọng, điều kiện xác định không đạt, chờ điểm, chờ điều kiện, rồi mới đủ dự kiến. Vì Apidog hiện chưa cung cấp đầy đủ các nguồn xác minh ngoài học tập, hệ thống ghi `NOT_AVAILABLE` và đưa sinh viên vào `MANUAL_REVIEW`; không seed, không mặc định đạt và không suy diễn từ việc không có quyết định.
-
-API chính gồm `POST /graduation-evaluations/preview`, `POST /graduation-evaluations`, danh sách/chi tiết phiên, danh sách/chi tiết sinh viên và xuất XLSX/PDF. Quyền tách thành `graduation.read`, `graduation.evaluate`, `graduation.export`; phạm vi dữ liệu dùng cùng cơ chế khóa, chương trình, kỳ và lớp được phân công. Mọi lần tạo và xuất đều ghi audit log.
-
-Các trị số 150/104/46, nhóm A6/A7/B2/B3 và mã 20CT4201/20CT4202 chỉ được áp dụng khi rule được cấu hình đúng CTĐT CNTT K44 theo S4. Với CTĐT khác, tầng học phần dựa trên kế hoạch đã khóa và không lấy thông số K44 làm mặc định.
+Không đổi schema và không xóa dữ liệu đã lưu: các bảng `graduation_evaluation*` còn nguyên nhưng không còn được đọc; `graduation_rules` vẫn được tiến độ đọc ngưỡng tổng tín chỉ và tín chỉ tự chọn; `student_graduation_requirements` vẫn được đọc xác nhận GDTC/GDQP.
 
 ## 7. Bộ máy cảnh báo hiện tại
 
@@ -520,10 +514,10 @@ S2 ghi “08 tháng” và khoảng 09/2026–05/2027; dùng mốc công việc 
 | Huấn luyện ngoài HTTP | Đề xuất tách xử lý dài khỏi request |
 | Đủ học phần không thay quyết định tốt nghiệp | Ràng buộc S3/S4 và dữ liệu hiện tại |
 
-Cần xác nhận trước mở rộng: văn bản/CTĐT từng khóa; điểm rèn luyện công nhận; nguồn hoạt động/độ đầy đủ; lịch đăng ký/ngoại lệ; nhãn dự báo; quyền ghi nhật ký/nghiên cứu; điều kiện tốt nghiệp ngoài học phần.
+Cần xác nhận trước mở rộng: văn bản/CTĐT từng khóa; điểm rèn luyện công nhận; nguồn hoạt động/độ đầy đủ; lịch đăng ký/ngoại lệ; nhãn dự báo; quyền ghi nhật ký/nghiên cứu.
 
 Thay đổi kiến trúc cần cập nhật tài liệu, API, migration tương ứng. Quy tắc phải truy được nguồn/phạm vi; kết quả nghiên cứu phải truy được dữ liệu, thời điểm, phiên bản mô hình.
 
 Engine cảnh báo v19 tách VT khỏi kết quả F: `EARLY_EXAM_ABSENCE` là tín hiệu advisory, lưu số học phần, tín chỉ và danh sách VT của kỳ xét (gồm cả học phần điều kiện), không tự xác nhận ngưỡng học vụ. Nguồn VT bắt buộc lấy từ `assessmentTermCourseAttempts`, kể cả khi chính sách chưa có cấu hình các tín hiệu tùy chọn. Tỷ lệ tín chỉ không đạt giữ partial khi còn VT; nợ tích lũy không cộng VT thành F. Học phần đang học/chờ điểm không tạo hay giải quyết nợ F; kết quả F/đạt đã xác định được giữ, kèm `pendingCourses`. Unknown, mã chưa khớp CTĐT và bản ghi không xác định kỳ vẫn yêu cầu đối chiếu. Không thay đổi cách đánh giá lịch sử chuyển trường chưa đủ dữ liệu của Hoàng Xuân Nghĩa.
 
-Engine v20 phân biệt danh mục nhận diện môn với nghĩa vụ chuyên ngành. `loadProgramCurriculumCatalog` chỉ đọc môn của CTĐT hiện tại và CTĐT chung cùng khóa; môn ngoài phạm vi trả `curriculumReviewCourses`, không tự thêm vào yêu cầu tốt nghiệp. `CURRICULUM_SCOPE_REQUIRES_VERIFICATION` giữ tiêu chí nợ một phần và hiển thị căn cứ theo từng môn/kỳ. Ánh xạ Toán rời rạc K47 chỉ nhóm nghĩa vụ, không sửa dữ liệu lượt học hè. Đồng bộ can thiệp hỗ trợ `studentIds` để sửa đúng sinh viên, vẫn giữ điều kiện loại sinh viên nghỉ/rời lớp; không sửa quy tắc chuyển ngành Đỗ Văn Hiển.
+Engine v20 phân biệt danh mục nhận diện môn với nghĩa vụ chuyên ngành. `loadProgramCurriculumCatalog` chỉ đọc môn của CTĐT hiện tại và CTĐT chung cùng khóa; môn ngoài phạm vi trả `curriculumReviewCourses`, không tự thêm vào yêu cầu của chương trình. `CURRICULUM_SCOPE_REQUIRES_VERIFICATION` giữ tiêu chí nợ một phần và hiển thị căn cứ theo từng môn/kỳ. Ánh xạ Toán rời rạc K47 chỉ nhóm nghĩa vụ, không sửa dữ liệu lượt học hè. Đồng bộ can thiệp hỗ trợ `studentIds` để sửa đúng sinh viên, vẫn giữ điều kiện loại sinh viên nghỉ/rời lớp; không sửa quy tắc chuyển ngành Đỗ Văn Hiển.

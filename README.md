@@ -9,10 +9,9 @@
 
 **SEWS** là nền tảng quản lý học vụ và cảnh báo sớm giúp tập trung dữ liệu sinh viên, điểm số, rèn luyện và tiến độ đào tạo:
 
-- **Theo dõi tiến độ**: Tự động đối chiếu kết quả học tập của sinh viên với Khung chương trình đào tạo (CTĐT) chuẩn.
+- **Theo dõi tiến độ**: Tự động đối chiếu kết quả học tập của sinh viên với Khung chương trình đào tạo (CTĐT) chuẩn; chi tiết có tín chỉ toàn chương trình, GPA tích lũy, GDTC và GDQP (hệ thống không xét tốt nghiệp).
 - **Cảnh báo sớm**: Phát hiện nguy cơ học vụ (GPA thấp, nợ tín chỉ bắt buộc, chậm tiến độ) theo 3 mức độ **Xanh - Vàng - Đỏ**.
 - **Can thiệp kịp thời**: Cung cấp công cụ cho Cố vấn học tập (CVHT) ghi nhận và theo dõi nhật ký tư vấn, hỗ trợ sinh viên.
-- **Dự kiến tốt nghiệp**: Đánh giá sớm khả năng tốt nghiệp dựa trên tín chỉ và các chuẩn đầu ra (ngoại ngữ, tin học, GDTC, GDQP, ĐRL).
 - **Báo cáo & Phân quyền**: Xuất dữ liệu Excel/PDF và phân quyền chặt chẽ theo phạm vi dữ liệu (Admin, Ban chủ nhiệm Khoa, CVHT).
 
 ---
@@ -24,7 +23,7 @@ Hệ thống được tổ chức theo mô hình **npm monorepo** gồm 2 ứng 
 | Thành phần | Công nghệ | Vai trò |
 | :--- | :--- | :--- |
 | **Frontend** (:3000) | Next.js 16 (App Router), React 19, Tailwind CSS 4, Zustand | Giao diện người dùng, proxy `/api/v1` |
-| **Backend** (:3001) | Next.js 16 Route Handlers, TypeScript | Xử lý 97 REST API endpoints, RBAC, Services |
+| **Backend** (:3001) | Next.js 16 Route Handlers, TypeScript | REST API, RBAC, Services |
 | **Cơ sở dữ liệu** | PostgreSQL, Prisma ORM 6 | Quản lý schema, migrations và query type-safe |
 | **Bảo mật** | JWT (`jose`), `bcryptjs`, HttpOnly Cookie | Xác thực, kiểm soát Origin và Data Scope |
 | **Xuất báo cáo** | ExcelJS, PDFKit (font Noto Sans) | Xuất file XLSX nhiều sheet và PDF tiếng Việt |
@@ -92,10 +91,9 @@ npm run db:seed
 > npm run db:sync -- --apply --confirm-shrink      # xác nhận lượt --apply đang chờ, sau khi đã xem danh sách thay đổi
 > ```
 > Cập nhật chỉ thêm, sửa, gỡ dữ liệu học vụ theo nguồn; tài khoản, phân quyền, hồ sơ hỗ trợ, đợt đánh giá và kế hoạch đào tạo được giữ nguyên.
-> Tính tiến độ và xét tốt nghiệp lần đầu:
+> Tính tiến độ lần đầu:
 > ```bash
 > npm run db:sync-apidog-progress
-> npm run db:sync-apidog-graduation
 > ```
 
 ### Bước 4: Khởi chạy môi trường phát triển

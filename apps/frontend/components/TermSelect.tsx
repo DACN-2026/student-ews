@@ -6,7 +6,7 @@ type Props = {
   onChange: (value: string) => void; onRetry: () => void; latestLabel?: string;
 };
 
-/** The one term selector shared by the dashboard, progress, warning and graduation pages. */
+/** The one term selector shared by the dashboard, progress and warning pages. */
 export default function TermSelect({ id, label, options, value, state, onChange, onRetry, latestLabel = "Mới nhất" }: Props) {
   const years = [...new Set(options.map(option => option.academicYear))];
   const named = options.some(option => formatTermParam(option) === value) ? null : parseTermParam(value);

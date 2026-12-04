@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError, apiErrorResponse } from "@/lib/utils/api-error";
 import { isUUID, studentIdWhere } from "@/lib/utils/is-uuid";
 import { loadProgressPeriod } from "@/lib/services/progress-period";
+import { loadStudentStanding } from "@/lib/services/student-standing";
 
 export async function GET(
   req: NextRequest,
@@ -42,7 +43,7 @@ export async function GET(
       return errorResponse(academicTermId !== null && assessment ? "Sinh viên chưa nhập học ở kỳ này."
         : "Không tìm thấy thông tin tiến độ đào tạo của sinh viên", "NOT_FOUND", 404);
     }
-    return jsonResponse(result);
+    return jsonResponse({ ...result, standing: await loadStudentStanding(result) });
   } catch (err) {
     return apiErrorResponse(err, "Get student training progress error");
   }

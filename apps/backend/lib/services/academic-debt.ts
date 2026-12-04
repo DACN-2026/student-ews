@@ -2,8 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { warningCourseOutcome, sourcePassOutcome, isConditionalCourse, normalizeProgramCourseCode, type CourseOutcomeInput } from "../academic-course-rules";
 import { k44ElectiveMembership, type K44ElectiveBlock } from "../k44-elective-blocks";
 import { teachingSemesterSurplus } from "../semester-teaching-requirements";
-import { loadProgramCurriculum, loadProgramCurriculumCatalog, type CurriculumCatalogCourse } from "./program-curriculum";
-import type { ForecastCourse } from "./graduation-forecast";
+import { loadProgramCurriculum, loadProgramCurriculumCatalog, type CurriculumCatalogCourse, type CurriculumCourse } from "./program-curriculum";
 import { creditsSettle, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
 import { loadSourceCreditRecognitions } from "./source-credit-recognition";
 
@@ -58,13 +57,13 @@ function settleSurplusDonors(pools: ElectiveDebtPool[], donors: SurplusDonor[]) 
 
 /** Input must be bounded to the assessment cutoff. A later summer pass clears
  * current debt, while older calls and immutable warning snapshots still see F. */
-export function calculateAcademicDebt(attempts: DebtAttempt[], courses: ForecastCourse[], programCode: string, catalog: CurriculumCatalogCourse[] = []): AcademicDebtCalculation {
+export function calculateAcademicDebt(attempts: DebtAttempt[], courses: CurriculumCourse[], programCode: string, catalog: CurriculumCatalogCourse[] = []): AcademicDebtCalculation {
   if (!courses.length) return { accumulatedDebtCredits: null, dataStatus: "INSUFFICIENT", reasonCode: "CURRICULUM_MISSING", outstandingCourses: [] };
   const identity = (code: string) => {
     const membership = k44ElectiveMembership(code, programCode);
     return membership ? `${membership.block}:${membership.curriculumCourseCode}` : normalizeProgramCourseCode(code, programCode);
   };
-  const byCode = new Map<string, ForecastCourse>();
+  const byCode = new Map<string, CurriculumCourse>();
   const conflictingCourses = new Set<string>();
   for (const course of courses) {
     const key = identity(course.courseCode);
@@ -72,7 +71,7 @@ export function calculateAcademicDebt(attempts: DebtAttempt[], courses: Forecast
     if (previous && (previous.credits !== course.credits || previous.semesterNo !== course.semesterNo || previous.requirementType !== course.requirementType)) conflictingCourses.add(key);
     if (!previous) byCode.set(key, course);
   }
-  const states = new Map<string, { course: ForecastCourse; failed: boolean; passed: boolean; unresolved: boolean; pending: boolean; absence: boolean }>();
+  const states = new Map<string, { course: CurriculumCourse; failed: boolean; passed: boolean; unresolved: boolean; pending: boolean; absence: boolean }>();
   const passedCodes = passedProgramCourseCodes(attempts, courses, programCode);
   const curriculumReviewCourses: CurriculumReviewCourse[] = [];
   const reviewKeys = new Set<string>();

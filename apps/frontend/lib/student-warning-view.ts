@@ -79,7 +79,32 @@ export function visibleWarningReasons(reasons: ProfileWarningReason[]) {
     return code !== "EARLY_FAILED_CREDIT_RATIO" || observed === null || !breachedRatios.has(observed);
   });
 }
+const SEQUENCE_RULE = "ACADEMIC_WARNING_SEQUENCE_REVIEW";
+/** A saved sequence explanation opens with its count: "Chuỗi cảnh báo: 2 lần theo quyết định + 1 dự kiến (…)." */
+function sequenceSentence(reason: ProfileWarningReason) {
+  if (warningRuleCode(reason) !== SEQUENCE_RULE) return null;
+  return /^Chuỗi cảnh báo: [^.]*\./.exec(String(reason.details.explanation || ""))?.[0] ?? null;
+}
+/** Decided and expected warnings stay apart: the saved level adds a system result to the School's decisions. */
+export function warningSequenceMetric(reason: ProfileWarningReason) {
+  const match = /: (\d+) lần theo quyết định([^.]*)/.exec(sequenceSentence(reason) || "");
+  if (!match) return null;
+  const decided = Number(match[1]) ? `${match[1]} theo quyết định` : "";
+  if (!match[2].includes("1 dự kiến")) return decided || null;
+  return match[2].includes("chưa cộng dồn")
+    ? [decided, "1 dự kiến chưa cộng dồn"].filter(Boolean).join("; ")
+    : [decided, "1 dự kiến"].filter(Boolean).join(" + ");
+}
+/** Set by the API when the saved reason used a dismissal threshold the rule has since moved. */
+export function warningOutdatedThresholdNote(reason: ProfileWarningReason) {
+  const saved = numericWarningValue(reason.details.thresholdValue);
+  if (saved === null || numericWarningValue(reason.details.currentThresholdValue) === null) return null;
+  return `Kết quả này được lưu theo mốc cũ (từ ${saved} kỳ liên tiếp). Cần chạy lại đánh giá cảnh báo để cập nhật.`;
+}
 export function warningReasonSummary(reason: ProfileWarningReason) {
+  // The rest of an outdated explanation quotes the old rule.
+  const outdated = warningOutdatedThresholdNote(reason) ? sequenceSentence(reason) : null;
+  if (outdated) return outdated;
   const details = reason.details;
   const code = warningRuleCode(reason);
   const observed = numericWarningValue(details.observedValue);
@@ -89,7 +114,7 @@ export function warningReasonSummary(reason: ProfileWarningReason) {
     return `Học kỳ này ghi nhận ${observed} lượt vắng thi (VT)${credits === null ? "" : `, tổng cộng ${credits} tín chỉ`}. Kết quả đạt hoặc không đạt được giữ theo ghi nhận của Trường. Cần kiểm tra từng học phần để hướng dẫn thi bổ sung hoặc học lại theo quy định.`;
   }
   if (code.includes("PROGRESS") && observed === 0 && missing > 0) {
-    return `Đã đủ tổng tín chỉ theo lộ trình, nhưng còn ${missing} học phần bắt buộc đến hạn chưa hoàn thành (${numericWarningValue(details.missingRequiredCredits) ?? "—"} TC).`;
+    return `Đã đủ tổng tín chỉ theo lộ trình, nhưng còn ${missing} học phần bắt buộc của các học kỳ đã qua chưa hoàn thành (${numericWarningValue(details.missingRequiredCredits) ?? "—"} TC).`;
   }
   return typeof details.explanation === "string" ? academicExplanation(details.explanation) : "Xem số liệu và bảng điểm của tiêu chí này để xác nhận nguyên nhân.";
 }
@@ -97,7 +122,7 @@ export function warningThresholdLabel(reason: ProfileWarningReason) {
   const code = warningRuleCode(reason);
   if (code === "EARLY_EXAM_ABSENCE") return "Có lượt vắng thi trong kỳ";
   if (code === "EARLY_MISSING_TERM_DATA" || code === "ACADEMIC_REPRIEVE_FOLLOWUP") return "Cần đối chiếu hồ sơ";
-  const value = numericWarningValue(reason.details.thresholdValue);
+  const value = numericWarningValue(reason.details.currentThresholdValue) ?? numericWarningValue(reason.details.thresholdValue);
   if (value == null) return "Chưa có ngưỡng";
   if (code === "EARLY_NO_REGISTRATION") return "Chưa ghi nhận đăng ký";
   if (code.includes("NO_REGISTRATION_CONSECUTIVE") || code === "ACADEMIC_WARNING_SEQUENCE_REVIEW") return `từ ${value} kỳ liên tiếp`;
@@ -105,6 +130,9 @@ export function warningThresholdLabel(reason: ProfileWarningReason) {
   if (code.includes("DROP")) return `giảm từ ${String(value).replace(".", ",")}${code.includes("CONDUCT") ? " điểm" : " GPA"}`;
   if (code.includes("CONDUCT")) return `< ${value} điểm`;
   if (code.includes("REPEATED")) return `từ ${value} lần`;
+  const margin = numericWarningValue(reason.details.margin);
+  // An early-warning band sits above the regulation threshold, so the measured value is not below it.
+  if (code.includes("GPA") && code.includes("NEAR_THRESHOLD") && margin !== null) return `từ ${decimal(value)} đến dưới ${decimal(value + margin)}`;
   if (code.includes("GPA")) return `< ${decimal(value)}`;
   if (code.includes("PROGRESS") || code === "ACCUMULATED_DEBT_CREDIT_RISK") return `từ ${value} tín chỉ`;
   return `> ${value} tín chỉ`;

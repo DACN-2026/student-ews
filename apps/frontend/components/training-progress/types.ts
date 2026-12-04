@@ -1,3 +1,10 @@
+export type CertificateOverview = { state: "PASSED" | "RECOGNIZED" | "PENDING" | "NOT_PASSED" | "NOT_AVAILABLE"; remainingParts: number; totalParts: number };
+export type StudentStanding = {
+  cumulativeGpa4: number | null;
+  gpaTerm: { termCode: string; academicYear: string } | null;
+  physical: CertificateOverview;
+  defense: CertificateOverview;
+};
 export interface ListResponse<T> {
   items: T[];
   total: number;
@@ -332,6 +339,8 @@ export interface StudentProgressSemesterItem {
 }
 
 export interface StudentTrainingProgressData {
+  /** Cumulative GPA and certificates; sent with the single-student view. */
+  standing?: StudentStanding;
   assessmentContext?: { academicYear: string; termCode: string; termOrder: number; boundary: "END_OF_TERM" | "BEFORE_TERM"; programCode: string };
   reconciliation?: { status: "READY" | "REVIEW_REQUIRED"; issues: Array<{ code: string; message: string; courseCodes: string[] }>;
     recognizedCourses: Array<{ courseCode: string; credits: number; academicYear: string; termCode: string; kind?: "UNDATED_CERTIFICATE" }> };

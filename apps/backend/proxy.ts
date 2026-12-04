@@ -28,7 +28,6 @@ export function hasInvalidUuidSegment(pathname: string): boolean {
     /^\/api\/v1\/academic-warnings\/runs\/([^/]+)/,
     /^\/api\/v1\/academic-warnings\/terms\/([^/]+)/,
     /^\/api\/v1\/academic-warnings\/interventions\/(?!(?:summary|close)(?:\/|$))([^/]+)/,
-    /^\/api\/v1\/graduation-evaluations\/(?!blocking-courses(?:\/|$))([^/]+)/,
     /^\/api\/v1\/rbac\/(?:users|roles|advisors|advisor-assignments)\/([^/]+)/,
     /^\/api\/v1\/sync\/runs\/([^/]+)/,
   ];
