@@ -94,6 +94,7 @@ export function forecastLines(forecast: TermForecast | null, signals: TermSignal
   }
   // The debt signal states the same distance to 24 credits.
   const debtSaid = signals.some(signal => signal.code === "DEBT_NEAR_LIMIT");
-  if (forecast.debtOver24From !== null && !debtSaid) lines.push(`Không đạt thêm ${forecast.debtOver24From} tín chỉ thì nợ trên 24 tín chỉ.`);
+  // More credits than are registered cannot be failed this term.
+  if (forecast.debtOver24From !== null && forecast.debtOver24From <= forecast.registeredCredits && !debtSaid) lines.push(`Không đạt thêm ${forecast.debtOver24From} tín chỉ thì nợ trên 24 tín chỉ.`);
   return lines;
 }

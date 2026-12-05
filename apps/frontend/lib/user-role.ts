@@ -17,19 +17,19 @@ export const roleLabel = (role?: Role) => role ? ROLE_LABELS[role] : "";
 
 export function dashboardHeading(user: RoleOwner) {
   if (user?.role === "CLASS_ADVISOR") return {
-    title: user.className ? `Dashboard Lớp ${user.className}` : "Dashboard lớp phụ trách",
+    title: user.className ? `Tổng quan Lớp ${user.className}` : "Tổng quan lớp phụ trách",
     subtitle: "Theo dõi kết quả học tập, tiến độ và cảnh báo sớm học vụ của lớp phụ trách",
   };
   if (user?.role === "FACULTY_BOARD") return {
-    title: "Dashboard Ban chủ nhiệm Khoa",
+    title: "Tổng quan Ban chủ nhiệm Khoa",
     subtitle: "Theo dõi kết quả, tiến độ CTĐT và cảnh báo sớm học vụ theo phạm vi Khoa",
   };
   if (user?.role === "SYSTEM_ADMIN") return {
-    title: "Dashboard Quản trị Hệ thống",
+    title: "Tổng quan Quản trị Hệ thống",
     subtitle: "Theo dõi kết quả đào tạo, tiến độ và cảnh báo học vụ trong dữ liệu hiện có",
   };
   return {
-    title: user?.role === "STUDENT_AFFAIRS_ASSISTANT" ? "Dashboard Công tác sinh viên" : "Dashboard",
+    title: user?.role === "STUDENT_AFFAIRS_ASSISTANT" ? "Tổng quan Công tác sinh viên" : "Tổng quan",
     subtitle: "Theo dõi kết quả học tập, tiến độ và cảnh báo học vụ trong phạm vi được cấp",
   };
 }

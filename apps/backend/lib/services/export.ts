@@ -509,7 +509,9 @@ async function studentProfilePdf(studentId: string, studentScope: Prisma.Student
       );
     });
     section("3. Tiến độ chương trình đào tạo");
-    document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(progress
+    document.font("Noto").fontSize(8.5).fillColor("#0f172a").text(progress?.student.awaitingTransferCredit
+      ? progress.scheduleProgress.statusReason ?? ""
+      : progress
       ? `Mốc ${progress.assessmentContext?.termCode || ""} ${progress.assessmentContext?.academicYear || ""}; ${progress.scheduleProgress.latestCompletedSemester ? `kế hoạch đến hết ${studySemesterLabel(progress.scheduleProgress.latestCompletedSemester)}` : "chưa có kỳ kế hoạch kết thúc"}: thiếu học phần bắt buộc ${progress.scheduleProgress.missingRequiredCourses.length}; thiếu ${progress.scheduleProgress.missingRequiredCredits} TC bắt buộc. ${progress.reconciliation?.status === "REVIEW_REQUIRED" ? "Cần đối chiếu ánh xạ học phần; chưa kết luận đầy đủ." : "Theo đối chiếu CTĐT của hệ thống."}`
       : "Chưa có kết quả đánh giá tiến độ CTĐT.");
     section("4. Cảnh báo và quyết định");

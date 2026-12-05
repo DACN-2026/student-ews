@@ -41,7 +41,7 @@ test("screens name the scope being viewed and offer no editing that does not exi
   const dashboard = read("app/(dashboard)/dashboard/page.tsx");
   const roles = read("lib/user-role.ts");
   const students = read("app/(dashboard)/students/page.tsx");
-  assert.ok(dashboard.includes("Tỷ lệ xếp loại học lực trong phạm vi đang xem"));
+  assert.ok(dashboard.includes("Xếp loại theo GPA tích lũy mới nhất của từng sinh viên"));
   assert.ok(dashboard.includes("Các chỉ số là số liệu mô tả và có thể không đại diện cho cả phạm vi đang xem."));
   assert.ok(roles.includes("Theo dõi kết quả đào tạo, tiến độ và cảnh báo học vụ trong dữ liệu hiện có"));
   assert.ok(students.includes('"Hồ sơ Sinh viên";'));

@@ -3,32 +3,28 @@
 import LoadingState from "@/components/ui/LoadingState";
 
 import TextLabel from "@/components/ui/TextLabel";
-import { Suspense, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Line, PieChart, Pie, Cell, LineChart,
-} from "recharts";
+import { Suspense, useState, useEffect, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import FilterBar from "@/components/ui/FilterBar";
 import ContactToday from "@/components/dashboard/ContactToday";
+import BarRows from "@/components/dashboard/BarRows";
+import { shortYear, TermTick } from "@/components/students/GpaTrendChart";
 import TermSelect from "@/components/TermSelect";
-import { formatTermParam, latestOptionLabel, shortTerm, termTitle, withTerm } from "@/lib/term-choice";
+import { formatTermParam, latestOptionLabel, termDot, withTerm } from "@/lib/term-choice";
 import { useTermChoice } from "@/lib/use-term-choice";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { dashboardHeading } from "@/lib/user-role";
 import { readApiJson } from "@/lib/api-data";
 import { lockedClassName } from "@/lib/class-filter-options";
 import { classLabel } from "@/lib/academic-labels";
-import { dashboardLatestTerm, progressCardTerm, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
-import { ACADEMIC_BANDS, academicBandColor, warningChartLayout } from "@/lib/dashboard-charts";
+import { dashboardFilterQuery, dashboardLatestTerm, progressCardTerm, progressListLink, studentListLink, warningCardView, type PeriodAnchor } from "@/lib/dashboard-cards";
+import { academicBandColor, bandRows, gpaDomain, progressRows, warningRows } from "@/lib/dashboard-charts";
 import { useAuthStore } from "@/stores/authStore";
 import { decimal } from "@/lib/format-number";
 
-interface FilterState {
-  programCode?: string;
-  classId?: string;
-  gpaScope: "cumulative" | "term";
-  gpaAggregation: "average" | "median";
-}
 interface DashboardMetric {
   value: number | null;
   numerator?: number;
@@ -39,32 +35,47 @@ interface DashboardMetric {
 interface FilterOption {
   value: string;
   label: string;
-  isSummer?: boolean;
 }
 
-interface ProgressPoint {
-  code: string;
-  name: string;
-  total: number;
-  pass: number;
-  fail: number;
-  pending: number;
-  error: number;
+type GpaPoint = { academicYear: string; termCode: string; average: number | null; studentCount: number };
+
+const selectClass = "min-w-0 max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]";
+
+/** One figure; with `href` the whole card opens the list behind it. */
+function StatCard({ label, value, caption, href, action, children }: {
+  label: string; value: ReactNode; caption: string; href?: string; action?: string; children?: ReactNode;
+}) {
+  const body = (
+    <>
+      <span className="block text-xs font-semibold text-slate-600">{label}</span>
+      <span className="mt-1 block text-2xl font-bold tabular-nums text-slate-900">{value}</span>
+      <span className="mt-1 block text-xs text-slate-500">{caption}</span>
+      {href && <span className="mt-auto flex items-center gap-1 pt-2 text-xs font-semibold text-emerald-800">{action}<ArrowRight className="size-3.5" aria-hidden="true" /></span>}
+      {children}
+    </>
+  );
+  const surface = "flex min-w-0 flex-1 basis-[130px] flex-col rounded-2xl border border-slate-200 bg-white p-4";
+  return href
+    ? <Link href={href} className={`${surface} transition-colors hover:border-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]`}>{body}</Link>
+    : <div className={surface}>{body}</div>;
 }
 
-const THEME_COLORS = {
-  primary: "#4D7C0F",
-  active: "#F97316",
-  red: "#EF4444",
-  yellow: "#F59E0B",
-  green: "#10B981",
-  blue: "#3B82F6",
-  purple: "#8B5CF6",
-  slate: "#94A3B8",
-};
+function Panel({ title, note, aside, wide, children }: { title: string; note?: string; aside?: ReactNode; wide?: boolean; children: ReactNode }) {
+  return (
+    <section className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 ${wide ? "xl:col-span-2" : ""}`}>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+          {note && <p className="text-xs text-slate-500">{note}</p>}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-/** Chart labels stay on one line; the tooltip still shows the full name. */
-const shortTick = (name: string) => name.length > 14 ? `${name.slice(0, 13)}…` : name;
+const Empty = ({ children }: { children: ReactNode }) => <p className="py-6 text-center text-xs text-slate-500">{children}</p>;
 
 export default function DashboardPage() {
   return (
@@ -76,35 +87,34 @@ export default function DashboardPage() {
 
 function DashboardContent() {
   const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
   const term = useTermChoice();
   const { ready: termReady, selected: selectedTerm } = term;
   const { user, can } = useAuthStore();
   const canReadWarnings = can("academic_warning.read");
+  const canReadStudents = can("student.read");
+  const canReadProgress = can("progress.read");
 
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
   const isFacultyBoard = user?.role === "FACULTY_BOARD";
 
   const { title: dashboardTitle, subtitle: dashboardSubtitle } = dashboardHeading(user);
+  const scopeText = isFacultyBoard ? ` · Phạm vi: ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}` : "";
 
-  const scopeBadgeText = isClassAdvisor
-    ? null
-    : isFacultyBoard
-    ? `Phạm vi: ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}`
-    : null;
-
-  // Filters state
-  const [filters, setFilters] = useState<FilterState>({
-    programCode: "",
-    classId: "",
-    gpaScope: "cumulative",
-    gpaAggregation: "average",
-  });
+  // The chosen programme and class travel in the address, so a reload or a shared link keeps them.
+  const programCode = isClassAdvisor ? "" : params.get("program") ?? "";
+  const classCode = isClassAdvisor ? "" : params.get("class") ?? "";
+  const choose = (changes: Record<string, string>) => {
+    const query = dashboardFilterQuery(params.toString(), changes);
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
 
   const [completionBreakdown, setCompletionBreakdown] = useState<"class" | "cohort">("class");
 
   // Options
-  const [programs, setPrograms] = useState<ApiData[]>([]);
-  const [classes, setClasses] = useState<ApiData[]>([]);
+  const [programs, setPrograms] = useState<FilterOption[]>([]);
+  const [classes, setClasses] = useState<FilterOption[]>([]);
   const [summaryData, setSummaryData] = useState<ApiData>(null);
   // The term choice the figures on screen were loaded for.
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -125,31 +135,20 @@ function DashboardContent() {
     async function loadSummary() {
       setSummaryError(null);
       try {
-        const params = new URLSearchParams({
-          gpaScope: filters.gpaScope,
-          gpaAggregation: filters.gpaAggregation,
-        });
+        const query = new URLSearchParams({ gpaScope: "cumulative", gpaAggregation: "average" });
         if (selectedTerm) {
-          params.set("academicYear", selectedTerm.academicYear);
-          params.set("termCode", selectedTerm.termCode);
+          query.set("academicYear", selectedTerm.academicYear);
+          query.set("termCode", selectedTerm.termCode);
         }
-        if (filters.programCode) params.set("programCode", filters.programCode);
-        if (filters.classId) params.set("classId", filters.classId);
-        const response = await apiFetch(`/api/v1/dashboard/summary?${params.toString()}`, { signal: controller.signal });
+        if (programCode) query.set("programCode", programCode);
+        if (classCode) query.set("classId", classCode);
+        const response = await apiFetch(`/api/v1/dashboard/summary?${query.toString()}`, { signal: controller.signal });
         const data = await readApiJson<ApiData>(response);
         setSummaryData(data);
         setLoadedFor(selectedTerm ? formatTermParam(selectedTerm) : "");
         const options = data.filterOptions || {};
-        setPrograms((options.programs || []).map((item: FilterOption) => ({
-          id: item.value,
-          programCode: item.value,
-          programName: item.label,
-        })));
-        setClasses((options.classes || []).map((item: FilterOption) => ({
-          id: item.value,
-          classId: item.label,
-          className: item.label,
-        })));
+        setPrograms(options.programs || []);
+        setClasses(options.classes || []);
       } catch (err) {
         if (!(err instanceof Error && err.name === "AbortError")) {
           // Figures of another filter must not stay on screen as if they answered this one.
@@ -157,13 +156,11 @@ function DashboardContent() {
           setSummaryData(null);
           setSummaryError(err instanceof Error ? err.message : "Không thể tải dữ liệu tổng quan");
         }
-      } finally {
-        // Loading placeholders are driven by the presence of summary data.
       }
     }
     void loadSummary();
     return () => controller.abort();
-  }, [filters, summaryReload, termReady, selectedTerm]);
+  }, [programCode, classCode, summaryReload, termReady, selectedTerm]);
 
   // Derived metrics
   const totalStudents = summaryData?.totalStudents ?? 0;
@@ -173,147 +170,67 @@ function DashboardContent() {
   const gpaMetric = summaryData?.metrics?.averageGpa as DashboardMetric | undefined;
   const completionMetric = summaryData?.metrics?.completionRate as DashboardMetric | undefined;
   const conductMetric = summaryData?.metrics?.averageConductScore as DashboardMetric | undefined;
-  const selectedClass = classes.find((item) => item.id === filters.classId);
-  const lockedClass = lockedClassName(isClassAdvisor, classes, user?.className);
-  const metricPercent = (metric?: DashboardMetric) => metric?.status === "available" && typeof metric.value === "number"
-    ? `${decimal(metric.value, 1)}%`
-    : "—";
-  const metricRatio = (metric: DashboardMetric | undefined, unavailableLabel: string, suffix?: string) => metric?.status === "available"
-    ? `${metric.numerator ?? 0}/${metric.denominator ?? 0} SV${suffix ? ` · ${suffix}` : ""}`
-    : unavailableLabel;
+  const ownClasses = classes.map((item) => ({ classId: item.value, className: item.label }));
+  const lockedClass = isClassAdvisor ? lockedClassName(isClassAdvisor, ownClasses, user?.className) : null;
+  const shownClass = isClassAdvisor ? ownClasses[0]?.classId ?? "" : classCode;
+  const metricNumber = (metric: DashboardMetric | undefined, digits?: number) =>
+    metric?.status === "available" && typeof metric.value === "number" ? decimal(metric.value, digits) : "—";
 
-  const gradeDistributionData = Array.isArray(summaryData?.gradeDistribution) ? summaryData.gradeDistribution : [];
-  const gpaTrendData = Array.isArray(summaryData?.gpaTrend) ? summaryData.gpaTrend : [];
-  const conductDistributionData = Array.isArray(summaryData?.conductDistribution)
-    ? summaryData.conductDistribution.filter((item: { count: number }) => item.count > 0)
-    : [];
-  const toPercentages = (items: ProgressPoint[]) => items
-    .filter((item) => item.code !== "all" && Number(item.total) > 0)
-    .map((item) => ({
-      ...item,
-      pass: (Number(item.pass || 0) * 100) / Number(item.total),
-      fail: (Number(item.fail || 0) * 100) / Number(item.total),
-      pending: (Number(item.pending || 0) * 100) / Number(item.total),
-      error: (Number(item.error || 0) * 100) / Number(item.total),
-    }));
-  const programProgressData = toPercentages(summaryData?.programProgress || []);
-  const classProgressData = toPercentages(summaryData?.classProgress || []);
-  const cohortProgressData = toPercentages(summaryData?.cohortProgress || []);
-  const warningChart = warningChartLayout<ApiData>(Array.isArray(summaryData?.warningByClass) ? summaryData.warningByClass : []);
-  const warningByClassData = warningChart.rows;
+  const byClass = isClassAdvisor || completionBreakdown === "class";
+  const progress = progressRows((byClass ? summaryData?.classProgress : summaryData?.cohortProgress) ?? [], byClass);
+  const warnings = warningRows(summaryData?.warningByClass ?? []);
+  const academic = bandRows(summaryData?.gradeDistribution ?? [], academicBandColor);
+  const conduct = bandRows(summaryData?.conductDistribution ?? [], () => "#7C3AED");
+  const gpaPoints = ((summaryData?.gpaTrend ?? []) as GpaPoint[]).map((point) => ({ ...point, term: termDot(point.termCode, point.academicYear) }));
+  const gpaRange = gpaDomain(gpaPoints.flatMap((point) => point.average == null ? [] : [point.average]));
+  const currentTerm = summaryData?.currentTerm;
+  const termText = currentTerm?.academicYear ? termDot(currentTerm.termCode, currentTerm.academicYear) : "";
   const summerContext = summaryData?.summerContext;
+  // A summer term has no warnings of its own; its main term is named the way this page writes terms.
+  const warningCaption = warningCard.anchor ? `Xét theo kỳ chính ${termDot(warningCard.anchor.termCode, warningCard.anchor.academicYear)}` : warningCard.caption;
   const anchorButton = (anchor?: PeriodAnchor | null) => anchor ? (
     <button
       type="button"
-      onClick={(e) => { e.stopPropagation(); term.select(formatTermParam(anchor)); }}
-      onKeyDown={(e) => e.stopPropagation()}
-      className="mt-1 cursor-pointer text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900"
+      onClick={() => term.select(formatTermParam(anchor))}
+      className="mt-1 min-h-8 cursor-pointer self-start text-xs font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
     >
-      Xem {anchor.label}
+      Xem {termDot(anchor.termCode, anchor.academicYear)}
     </button>
   ) : null;
 
   if (!summaryData && !summaryError && term.state !== "failed") return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải thống kê tổng quan…" /><div className="mt-5"><LoadingState variant="chart" label="Đang tải biểu đồ…" /></div></div>;
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
-            <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
-              {summaryData?.currentTerm
-                ? shortTerm(summaryData.currentTerm.termCode, summaryData.currentTerm.academicYear)
-                : summaryData ? "TOÀN BỘ DỮ LIỆU HIỆN CÓ" : "CHƯA TẢI ĐƯỢC DỮ LIỆU"}
-            </span>
-            {scopeBadgeText && (
-              <>
-                <span className="text-xs text-slate-300">•</span>
-                <TextLabel className="inline-flex items-center text-xs font-semibold text-slate-700">
-                  {scopeBadgeText}
-                </TextLabel>
-              </>
-            )}
-          </div>
-          <h1
-            className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight"
-            style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
-          >
-            {dashboardTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            {dashboardSubtitle}
-          </p>
-        </div>
-
+    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+          {dashboardTitle}
+        </h1>
+        <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{dashboardSubtitle}{scopeText}</p>
       </div>
 
-      {/* 1. Filter Bar */}
-      <ContactToday />
-
-      <FilterBar
-        onReset={() => {
-          setFilters({
-            programCode: "",
-            classId: "",
-            gpaScope: "cumulative",
-            gpaAggregation: "average",
-          });
-          term.select("");
-        }}
-        actions={summaryData &&
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
-            <span>Dữ liệu:</span>
-            <span className="font-semibold text-slate-800">
-              {summaryData?.currentTerm
-                ? shortTerm(summaryData.currentTerm.termCode, summaryData.currentTerm.academicYear)
-                : selectedTerm ? termTitle(selectedTerm) : "Tất cả dữ liệu hiện có"}
-              {filters.programCode ? ` · ${filters.programCode}` : ""}
-              {isClassAdvisor ? ` · ${user?.className || classes[0]?.className || "Lớp phụ trách"}` : (filters.classId ? ` · ${selectedClass?.classId || selectedClass?.className || filters.classId}` : "")}
-            </span>
-          </div>
-        }
-      >
+      <FilterBar onReset={() => choose({ term: "", program: "", class: "" })}>
         <TermSelect id="dashboard-term" label="Học kỳ" options={term.options} value={term.value} state={term.state}
           onChange={term.select} onRetry={term.retry} latestLabel={latestOptionLabel(latestTerm)} />
 
         {isClassAdvisor && programs.length <= 1 ? (
           <TextLabel className="inline-flex items-center text-xs font-semibold text-slate-700">
-            CTĐT: {programs[0]?.programName || programs[0]?.programCode || "—"}
+            CTĐT: {programs[0]?.label || programs[0]?.value || "—"}
           </TextLabel>
         ) : (
-          <select aria-label="Chương trình đào tạo"
-            value={filters.programCode}
-            onChange={(e) => setFilters({ ...filters, programCode: e.target.value })}
-            className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-          >
+          <select aria-label="Chương trình đào tạo" value={programCode} className={selectClass}
+            onChange={(e) => choose({ program: e.target.value, class: "" })}>
             <option value="">Tất cả CTĐT</option>
-            {programs.map((p) => (
-              <option key={p.id} value={p.programCode}>
-                {p.programCode} - {p.programName}
-              </option>
-            ))}
+            {programs.map((item) => <option key={item.value} value={item.value}>{classLabel(item.value, item.label)}</option>)}
           </select>
         )}
 
         {lockedClass ? (
-          <TextLabel className="inline-flex items-center gap-1.5 text-emerald-800 text-xs font-bold">
-
-            <span>Lớp: {lockedClass}</span>
-          </TextLabel>
+          <TextLabel className="inline-flex items-center text-xs font-bold text-emerald-800">Lớp: {lockedClass}</TextLabel>
         ) : (
-          <select aria-label="Lớp học"
-            value={filters.classId}
-            onChange={(e) => setFilters({ ...filters, classId: e.target.value })}
-            className="min-w-0 max-w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-          >
+          <select aria-label="Lớp học" value={classCode} className={selectClass} onChange={(e) => choose({ class: e.target.value })}>
             <option value="">Tất cả lớp học</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {classLabel(c.classId, c.className)}
-              </option>
-            ))}
+            {classes.map((item) => <option key={item.value} value={item.value}>{classLabel(item.value, item.label)}</option>)}
           </select>
         )}
       </FilterBar>
@@ -343,7 +260,7 @@ function DashboardContent() {
               <p className="mt-0.5 text-xs leading-5 text-amber-800">
                 Có <strong>{summerContext.participantStudents}/{summerContext.scopedStudents} sinh viên</strong> trong phạm vi tham gia ({decimal(Number(summerContext.coverage || 0) * 100, 1)}%).
                 Các chỉ số là số liệu mô tả và có thể không đại diện cho cả phạm vi đang xem.
-                {summerContext.anchor && <> Cảnh báo xét theo kỳ chính {summerContext.anchor.label}.</>}
+                {summerContext.anchor && <> Cảnh báo xét theo kỳ chính {termDot(summerContext.anchor.termCode, summerContext.anchor.academicYear)}.</>}
               </p>
               {anchorButton(summerContext.anchor)}
             </div>
@@ -352,333 +269,84 @@ function DashboardContent() {
       )}
 
       {summaryData && (
-        <>
-      {/* 2. 6 KPI Metric Cards */}
-      <div>
-        <div className="mb-3">
-          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            Tổng quan chỉ số chính
-          </h2>
-          <p className="text-xs text-slate-500">Các chỉ số học vụ và tiến độ đào tạo trong phạm vi đang chọn</p>
-        </div>
+        <section aria-label="Chỉ số chính" className="flex flex-wrap gap-3">
+          <StatCard label="Sinh viên" value={totalStudents} caption="Không tính người đã rời lớp, nghỉ học"
+            href={canReadStudents ? studentListLink(shownClass) : undefined} action="Danh sách" />
+          <StatCard label="Điểm rèn luyện TB" value={metricNumber(conductMetric, 1)} caption={`${conductMetric?.numerator ?? 0}/${totalStudents} SV đã công nhận`} />
+          <StatCard label="GPA tích lũy TB" value={metricNumber(gpaMetric)}
+            caption={gpaMetric?.status === "available" ? `${gpaMetric.denominator}/${totalStudents} SV · Hệ 4` : "Chưa có dữ liệu GPA"} />
+          <StatCard label="Tiến độ CTĐT" value={metricNumber(completionMetric, 1) === "—" ? "—" : `${metricNumber(completionMetric, 1)}%`}
+            caption={completionMetric?.status === "available" ? `${completionMetric.numerator ?? 0}/${completionMetric.denominator ?? 0} SV · ${"Đúng tiến độ"}` : "Chưa có lần tính tiến độ"}
+            href={canReadProgress ? progressListLink(progressTerm, shownClass) : undefined} action="Chi tiết" />
+          {canReadWarnings && (
+            <StatCard label="Cảnh báo học tập" value={<span className="text-amber-700">{warningCard.value}</span>} caption={warningCaption}
+              href={warningCard.value === "—" ? undefined : shownClass && canReadStudents ? studentListLink(shownClass) : withTerm("/reports", progressTerm)} action="Chi tiết">
+              {anchorButton(warningCard.anchor)}
+            </StatCard>
+          )}
+        </section>
+      )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-none xl:grid-flow-col xl:auto-cols-fr gap-3">
-          {/* Card 1: Sinh viên */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs hover:border-[var(--color-primary)] transition-all">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Sinh viên</span>
-            <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              {totalStudents}
-            </div>
-            <p className="text-xs text-slate-400 mt-1">Không tính người đã rời lớp, nghỉ học</p>
-          </div>
+      <ContactToday />
 
-          {/* Card 2: Rèn luyện */}
-          <div className="bg-violet-50/20 border border-violet-200/90 rounded-2xl p-4 shadow-xs hover:border-violet-400 transition-all">
-            <span className="text-xs font-semibold text-violet-800 uppercase tracking-wider block">Điểm rèn luyện TB</span>
-            <div className="text-2xl font-bold text-violet-700 mt-1 font-mono">
-              {conductMetric?.status === "available" && typeof conductMetric.value === "number" ? decimal(conductMetric.value, 1) : "—"}
-            </div>
-            <p className="text-xs text-violet-700/80 mt-1">{conductMetric?.numerator ?? 0}/{totalStudents} SV đã công nhận</p>
-          </div>
-
-          {/* Card 3: GPA tích lũy TB */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs hover:border-[var(--color-primary)] transition-all">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
-              GPA {filters.gpaScope === "term" ? "học kỳ" : "tích lũy"} {filters.gpaAggregation === "average" ? "TB" : "trung vị"}
-            </span>
-            <div className="text-2xl font-bold text-blue-600 mt-1" style={{ fontFamily: "JetBrains Mono, monospace" }}>
-              {gpaMetric?.status === "available" && typeof gpaMetric.value === "number" ? decimal(gpaMetric.value) : "—"}
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              {gpaMetric?.status === "available" ? `${gpaMetric.denominator}/${totalStudents} SV · Hệ 4` : "Chưa có dữ liệu GPA"}
-            </p>
-          </div>
-
-          {/* Card 4: Tiến độ CTĐT */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => router.push(withTerm("/training-progress", progressTerm))}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") router.push(withTerm("/training-progress", progressTerm)); }}
-            className="group cursor-pointer bg-white border border-emerald-200/80 rounded-2xl p-4 shadow-xs bg-emerald-50/20 hover:border-emerald-400 hover:shadow-md transition-all relative"
-            title="Nhấn để xem chi tiết Tiến độ CTĐT"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-800 uppercase tracking-wider block">Tiến độ CTĐT</span>
-              <span className="text-xs text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity flex items-center font-medium">
-                Chi tiết →
-              </span>
-            </div>
-            <div className="text-2xl font-bold text-emerald-600 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              {metricPercent(completionMetric)}
-            </div>
-            <p className="text-xs text-emerald-700/80 mt-1">
-              {metricRatio(completionMetric, "Chưa có lần tính tiến độ", "Đúng tiến độ")}
-            </p>
-          </div>
-
-          {/* Card 5: Cảnh báo học tập */}
-          {canReadWarnings && <div className="bg-white border border-amber-200/80 rounded-2xl p-4 shadow-xs bg-amber-50/20 hover:border-amber-400 transition-all">
-            <span className="text-xs font-semibold text-amber-800 uppercase tracking-wider block">Cảnh báo học tập</span>
-            <div className="text-2xl font-bold text-amber-600 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-              {warningCard.value}
-            </div>
-            <p className="text-xs text-amber-700/80 mt-1">{warningCard.caption}</p>
-            {anchorButton(warningCard.anchor)}
-          </div>}
-
-        </div>
-      </div>
-
-      {/* 4. Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Chart 1: Phân bổ học lực (Pie Chart) - Col 5 */}
-        <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Phân bổ Học lực
-              </h3>
-              <p className="text-xs text-slate-500">Tỷ lệ xếp loại học lực trong phạm vi đang xem</p>
-            </div>
-            <TextLabel className="text-xs font-semibold text-slate-600">
-              {ACADEMIC_BANDS.length} mức
-            </TextLabel>
-          </div>
-
-          <div className="h-[260px] w-full">
-            {!mounted ? (
-              <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
-            ) : gradeDistributionData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">Chưa có dữ liệu GPA cho phạm vi đã chọn</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={gradeDistributionData}
-                    dataKey="count"
-                    nameKey="name"
-                    innerRadius={55}
-                    outerRadius={90}
-                    paddingAngle={3}
-                  >
-                    {gradeDistributionData.map((item: { name: string }) => (
-                      <Cell key={item.name} fill={academicBandColor(item.name)} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value: unknown, name: unknown) => {
-                      const item = gradeDistributionData.find((group: { name: string }) => group.name === name);
-                      return [`${value} SV (${decimal(Number(item?.rate || 0), 1)}%)`, String(name)];
-                    }}
-                    contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 mt-2 pt-3 border-t border-slate-100 text-xs text-slate-600 sm:grid-cols-2">
-            {gradeDistributionData.map((item: { name: string; count: number; rate: number }) => (
-              <div key={item.name} className="flex items-center gap-2">
-                <span
-                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: academicBandColor(item.name) }}
-                />
-                <span>{item.name}: {item.count} SV ({decimal(Number(item.rate || 0), 1)}%)</span>
+      {summaryData && (
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+          <Panel title="Tiến độ hoàn thành CTĐT" wide={!canReadWarnings}
+            note={[summaryData.dataContext?.progress?.label, termText].filter(Boolean).join(" · ")}
+            aside={!isClassAdvisor && (
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs" role="group" aria-label="Gộp tiến độ theo">
+                {([["class", "Lớp"], ["cohort", "Khóa"]] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={completionBreakdown === value} onClick={() => setCompletionBreakdown(value)}
+                    className={`min-h-8 cursor-pointer rounded-lg px-3 font-semibold ${completionBreakdown === value ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}>
+                    {label}
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
+            )}>
+            {progress.length === 0 ? <Empty>Chưa có lần tính tiến độ phù hợp</Empty>
+              : <BarRows rows={progress} scale="row" legend hrefFor={byClass && canReadProgress ? (row) => progressListLink(progressTerm, row.key) : undefined} />}
+          </Panel>
+
+          {canReadWarnings && (
+            <Panel title={isClassAdvisor ? "Cảnh báo của lớp phụ trách" : "Sinh viên cảnh báo theo lớp"} note="Lớp nhiều sinh viên nguy cơ cao xếp trên">
+              {warnings.length === 0 ? <Empty>{warningCard.value === "—" ? warningCaption : "Chưa có cảnh báo theo lớp trong phạm vi đã chọn"}</Empty>
+                : <BarRows rows={warnings} scale="max" legend hrefFor={canReadStudents ? (row) => studentListLink(row.key) : undefined} />}
+            </Panel>
+          )}
+
+          <Panel title="Phân bổ học lực" note="Xếp loại theo GPA tích lũy mới nhất của từng sinh viên, không đổi theo học kỳ">
+            {academic.every((row) => row.total === 0) ? <Empty>Chưa có dữ liệu GPA cho phạm vi đã chọn</Empty> : <BarRows rows={academic} scale="max" />}
+          </Panel>
+
+          <Panel title="Xu hướng GPA nhiều học kỳ" note="GPA học kỳ trung bình hệ 4, tối đa 8 kỳ gần nhất, không gồm HK3">
+            {gpaPoints.length === 0 ? <Empty>Chọn một học kỳ có dữ liệu để xem GPA</Empty> : (
+              <>
+                <div className="h-[230px] w-full" aria-hidden="true">
+                  {mounted && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={gpaPoints} margin={{ top: 10, right: 8, left: -20, bottom: 0 }} accessibilityLayer={false}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                        <XAxis dataKey="term" tick={TermTick} tickFormatter={shortYear} height={40} minTickGap={2} padding={{ left: 18, right: 18 }} tickLine={false} />
+                        <YAxis domain={gpaRange} tickCount={(gpaRange[1] - gpaRange[0]) * 2 + 1} tickFormatter={(value) => decimal(value, 1)} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                        <Tooltip formatter={(value, _name, item) => [`${decimal(Number(value))} · ${item?.payload?.studentCount || 0} SV`, "GPA trung bình"]}
+                          contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }} />
+                        <Line dataKey="average" stroke="#4D7C0F" strokeWidth={3} dot={{ r: 4, fill: "#4D7C0F" }} activeDot={{ r: 6 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+                <table className="sr-only">
+                  <caption>GPA học kỳ trung bình</caption>
+                  <tbody>{gpaPoints.map((point) => <tr key={point.term}><th scope="row">{point.term}</th><td>{decimal(Number(point.average))}</td><td>{point.studentCount} SV</td></tr>)}</tbody>
+                </table>
+              </>
+            )}
+          </Panel>
+
+          <Panel title="Phân bố điểm rèn luyện" note="Chỉ tính điểm rèn luyện đã được công nhận trong học kỳ, thang 100" wide>
+            {conduct.every((row) => row.total === 0) ? <Empty>Chưa có điểm rèn luyện đã công nhận trong kỳ</Empty> : <BarRows rows={conduct} scale="max" />}
+          </Panel>
         </div>
-
-        {/* Chart 2: Xu hướng GPA tích lũy trung bình (Line Chart) - Col 7 */}
-        <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Xu hướng GPA nhiều học kỳ
-              </h3>
-              <p className="text-xs text-slate-500">GPA học kỳ trung bình, tối đa 8 kỳ gần nhất theo phạm vi, không gồm HK3</p>
-            </div>
-            <TextLabel className="text-xs font-semibold text-blue-700">
-              Thang 4.0
-            </TextLabel>
-          </div>
-
-          <div className="h-[280px] w-full">
-            {!mounted ? (
-              <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
-            ) : gpaTrendData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">Chọn một học kỳ có dữ liệu để xem GPA</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={gpaTrendData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#64748B" }} />
-                  <YAxis domain={[0, 4]} tick={{ fontSize: 12, fill: "#64748B" }} />
-                  <Tooltip
-                    formatter={(val: ApiData, name: ApiData, item: ApiData) => [`${decimal(Number(val))} · ${item?.payload?.studentCount || 0} SV`, String(name)]}
-                    contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-                  <Line
-                    dataKey="average"
-                    name="GPA trung bình học kỳ"
-                    stroke={THEME_COLORS.primary}
-                    strokeWidth={3}
-                    dot={{ r: 4, fill: THEME_COLORS.primary }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        {/* Chart 3: Tiến độ CTĐT (Stacked Bar Chart) - Col 12 */}
-        <div className="lg:col-span-12 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Tiến độ Hoàn thành CTĐT
-              </h3>
-              <p className="text-xs text-slate-500">{summaryData?.dataContext?.progress?.label} · {summaryData?.dataContext?.progress?.periodLabel}</p>
-            </div>
-
-            {!isClassAdvisor && (
-              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setCompletionBreakdown("class")}
-                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${completionBreakdown === "class"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-900"
-                    }`}
-                >
-                  Lớp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCompletionBreakdown("cohort")}
-                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${completionBreakdown === "cohort"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-900"
-                    }`}
-                >
-                  Khóa
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className={`w-full ${isClassAdvisor ? "h-[160px]" : "h-[290px]"}`}>
-            {!mounted ? (
-              <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
-            ) : (isClassAdvisor ? classProgressData : (completionBreakdown === "class" ? classProgressData : cohortProgressData)).length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">Chưa có lần tính tiến độ phù hợp</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={isClassAdvisor ? classProgressData : (completionBreakdown === "class" ? classProgressData : cohortProgressData)}
-                  layout="vertical"
-                  margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 12, fill: "#64748B" }} />
-                  <YAxis type="category" dataKey="name" tickFormatter={shortTick} interval={0} tick={{ fontSize: 12, fill: "#64748B" }} width={96} />
-                  <Tooltip
-                    formatter={(val: ApiData) => [`${val}%`, ""]}
-                    contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} />
-                  <Bar dataKey="pass" name="Đúng tiến độ" stackId="a" fill={THEME_COLORS.green} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
-                  <Bar dataKey="fail" name="Chậm tiến độ" stackId="a" fill={THEME_COLORS.red} maxBarSize={36} barSize={isClassAdvisor ? 28 : undefined} />
-                  <Bar dataKey="pending" name="Chờ kết quả" stackId="a" fill={THEME_COLORS.yellow} maxBarSize={36} />
-                  <Bar dataKey="error" name="Chưa thể kết luận / chưa đến kỳ đánh giá" stackId="a" fill={THEME_COLORS.slate} maxBarSize={36} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        {/* Chart 4: Phân bố Cảnh báo theo Lớp - Col 6 */}
-        {canReadWarnings && <div className="lg:col-span-6 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                {isClassAdvisor ? "Tình hình Cảnh báo Lớp phụ trách" : "Phân bố Sinh viên Cảnh báo theo Lớp"}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {isClassAdvisor ? "Số sinh viên nguy cơ cao và cần chú ý trong lớp" : "Số sinh viên nguy cơ cao và cần chú ý theo từng lớp"}
-              </p>
-            </div>
-          </div>
-
-          <div className="w-full" style={{ height: warningChart.height }}>
-            {!mounted ? (
-              <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
-            ) : warningByClassData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">{warningCard.value === "—" ? warningCard.caption : "Chưa có cảnh báo theo lớp trong phạm vi đã chọn"}</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={warningByClassData} layout="vertical" margin={{ top: 10, right: 20, left: 20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis type="number" tick={{ fontSize: 12, fill: "#64748B" }} />
-                  <YAxis type="category" dataKey="classId" interval={0} tick={{ fontSize: 12, fill: "#64748B" }} width={70} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="red" name="Nguy cơ cao" fill={THEME_COLORS.red} stackId="a" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="yellow" name="Cần chú ý" fill={THEME_COLORS.yellow} stackId="a" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>}
-
-        {/* Chart 5: Conduct distribution - Col 6 */}
-        <div className="lg:col-span-6 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Phân bố điểm rèn luyện
-              </h3>
-              <p className="text-xs text-slate-500">Chỉ tính điểm rèn luyện đã được công nhận trong học kỳ</p>
-            </div>
-            <TextLabel className="text-xs font-semibold text-violet-700">Thang 100</TextLabel>
-          </div>
-
-          <div className="h-[250px] w-full">
-            {!mounted ? (
-              <div className="h-full w-full bg-slate-50/70 animate-pulse rounded-xl" />
-            ) : conductDistributionData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">Chưa có điểm rèn luyện đã công nhận trong kỳ</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={conductDistributionData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                  <XAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: "#64748B" }} />
-                  <YAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "#64748B" }} />
-                  <Tooltip
-                    formatter={(val: ApiData) => [val, "Sinh viên"]}
-                    contentStyle={{ borderRadius: 12, border: "1px solid #E2E8F0", fontSize: 12 }}
-                  />
-                  <Bar dataKey="count" name="Sinh viên" fill={THEME_COLORS.purple} radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-      </div>
-
-
-      {/* Footer Meta */}
-      <div className="text-center text-xs text-slate-400 pt-2" suppressHydrationWarning>
-        {summaryData?.updatedAt ? `Dữ liệu tạo lúc ${new Date(summaryData.updatedAt).toLocaleString("vi-VN")} · ` : ""}
-        Tổng hợp từ hồ sơ học vụ trong phạm vi được cấp
-      </div>
-        </>
       )}
     </div>
   );

@@ -88,6 +88,35 @@ async function discoverClasses(call: SourceCall, recorded: string[]) {
   }
 }
 
+async function transcript(call: SourceCall, studentId: string, programCode: string) {
+  return list(await call("LayBangDiemSinhVien", { p1: studentId, p2: programCode, p3: "ALL", p4: "ALL" }), `grades of ${studentId}`);
+}
+
+function gradeEntries(studentId: string, years: SourceRecord[]) {
+  return years.flatMap(year => list(year.DanhSachDiem, `terms of ${studentId}`).flatMap(term =>
+    list(term.DanhSachDiemHK, `grades of ${studentId}`).map(grade => ({ year: year.NamHoc, term: clean(term.HocKy) || clean(term.TermID), grade }))));
+}
+
+/**
+ * The source can answer nothing under a student's recorded common programme (CQ23CT) while holding the
+ * registrations under its specialisation codes. They are kept under the recorded programme only when
+ * at least two specialisations answer exactly the same; otherwise every row is held for reconciliation.
+ */
+async function specialisationTranscript(call: SourceCall, studentId: string, recorded: string, variants: string[]) {
+  const answers: Array<{ program: string; years: SourceRecord[] }> = [];
+  for (const program of variants) answers.push({ program, years: await transcript(call, studentId, program) });
+  const signature = (years: SourceRecord[]) => JSON.stringify(gradeEntries(studentId, years)
+    .map(({ year, term, grade }) => JSON.stringify([year, term, Object.entries({ ...grade, StudyProgramID: "" }).sort(([a], [b]) => a.localeCompare(b))])).sort());
+  const found = answers.filter(answer => gradeEntries(studentId, answer.years).length);
+  if (!found.length) return { years: [] as SourceRecord[], conflicting: [] as SourceRecord[] };
+  if (variants.length < 2 || found.length !== variants.length || new Set(found.map(answer => signature(answer.years))).size !== 1) {
+    return { years: [] as SourceRecord[], conflicting: found.flatMap(answer => gradeEntries(studentId, answer.years).map(entry => entry.grade)) };
+  }
+  const provenance = { StudyProgramID: recorded, SEWS_QueriedPrograms: variants.join(",") };
+  return { conflicting: [] as SourceRecord[], years: found[0].years.map((year): SourceRecord => ({ ...year, DanhSachDiem: list(year.DanhSachDiem, `terms of ${studentId}`)
+    .map(term => ({ ...term, DanhSachDiemHK: list(term.DanhSachDiemHK, `grades of ${studentId}`).map(grade => ({ ...grade, ...provenance })) })) })) };
+}
+
 /** Reads everything from the source before anything is compared or written.
  * With `discover` (every recorded class code) it also looks for classes not recorded yet. */
 export async function fetchSourceData(call: SourceCall, classCodes: string[], onProgress: (message: string) => void = () => {},
@@ -130,19 +159,24 @@ export async function fetchSourceData(call: SourceCall, classCodes: string[], on
   let done = 0;
   const perStudent = await mapLimit(students, 8, async student => {
     const studentId = clean(student.StudentID);
-    const [grades, decisions, feePolicies] = await Promise.all([
-      call("LayBangDiemSinhVien", { p1: studentId, p2: clean(student.StudyProgramID), p3: "ALL", p4: "ALL" }),
+    const program = clean(student.StudyProgramID);
+    const [recorded, decisions, feePolicies] = await Promise.all([
+      transcript(call, studentId, program),
       call("LayDanhSachQuyetDinh", { p1: studentId }),
       call("LayDanhSachMienGiamHocPhi", { p1: studentId }),
     ]);
+    const variants = program ? studentPrograms.filter(code => code.startsWith(`${program}-`)).sort() : [];
+    const fallback = !gradeEntries(studentId, recorded).length && variants.length
+      ? await specialisationTranscript(call, studentId, program, variants) : null;
     if (++done % 50 === 0 || done === students.length) onProgress(`Đã lấy ${done}/${students.length} sinh viên`);
-    return { studentId, grades: list(grades, `grades of ${studentId}`), decisions: list(decisions, `decisions of ${studentId}`),
+    return { studentId, grades: fallback?.years.length ? fallback.years : recorded, conflicting: fallback?.conflicting ?? [], decisions: list(decisions, `decisions of ${studentId}`),
       feePolicies: list(feePolicies, `fee policies of ${studentId}`) };
   });
 
   const gradeRows: SourceData["gradeRows"] = [];
   const unscopedGradeRows: SourceData["unscopedGradeRows"] = [];
   for (const item of perStudent) {
+    for (const grade of item.conflicting) unscopedGradeRows.push({ studentId: item.studentId, reason: "API_PROGRAM_SCOPE_CONFLICT", grade });
     for (const year of item.grades) {
       for (const term of list(year.DanhSachDiem, `terms of ${item.studentId}`)) {
         const grades = list(term.DanhSachDiemHK, `grades of ${item.studentId}`);

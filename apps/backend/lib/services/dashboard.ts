@@ -108,6 +108,23 @@ type GpaHistoryRow = {
   s_year_code: string; s_term_code: string; s_term_order: number; s_is_summer: boolean;
 };
 
+/** A class named in the address is its School code; older links name its id. */
+export function classFilterWhere(value: string) {
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? { id: value } : { classId: value };
+}
+
+/**
+ * What the filter lists offer. They are read from everyone in reach, so choosing a class never
+ * leaves it as the only one on offer; a chosen programme narrows the classes only.
+ */
+export function filterOptionCodes(students: Array<{ sClassStudentId: string | null; sStudyProgramId: string | null }>, programCode: string | undefined) {
+  const codes = (values: Array<string | null>) => new Set(values.filter((value): value is string => Boolean(value)));
+  return {
+    classes: codes(students.filter((student) => !programCode || student.sStudyProgramId === programCode).map((student) => student.sClassStudentId)),
+    programs: codes(students.map((student) => student.sStudyProgramId)),
+  };
+}
+
 /**
  * Average term GPA of the students in scope, for the eight latest main terms up to the selected one.
  * Summer terms are left out: few students and few credits would swing the line.
@@ -166,7 +183,7 @@ export class DashboardService {
           where: {
             deletedAt: null,
             isActive: true,
-            ...(filters.classId ? { id: filters.classId } : {}),
+            ...(filters.classId ? classFilterWhere(filters.classId) : {}),
             ...(filters.cohortId ? { cohortId: filters.cohortId } : {}),
           },
         })
@@ -249,6 +266,16 @@ export class DashboardService {
       select: { id: true, sClassStudentId: true, sStudyProgramId: true },
     });
     const scopedStudentIds = scopedStudents.map((student) => student.id);
+    const reachableStudents = filters.classId || filters.programCode
+      ? await prisma.student.findMany({
+          where: { AND: [
+            monitoredStudentWhere(selectedTerm && selectedYear ? { yearCode: selectedYear.sYearCode, termOrder: selectedTerm.sTermOrder } : undefined),
+            studentScope,
+            ...(admittedLater.length ? [{ OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: admittedLater } }] }] : []),
+          ] },
+          select: { sClassStudentId: true, sStudyProgramId: true },
+        })
+      : scopedStudents;
 
     const hasExplicitTermFilter = Boolean(filters.academicTermId || filters.termCode);
     const summer = hasExplicitTermFilter && selectedTerm?.sIsSummer
@@ -571,7 +598,7 @@ export class DashboardService {
     const regRows = calcRows.length > 0 ? calcRows : latestWarnings;
 
     const classCodes = new Set(scopedStudents.map((student) => student.sClassStudentId).filter(Boolean));
-    const programCodes = new Set(scopedStudents.map((student) => student.sStudyProgramId).filter(Boolean));
+    const offered = filterOptionCodes(reachableStudents, filters.programCode);
     const classes = allVisibleClasses.filter((item) => classCodes.has(item.classId));
     const red = liveWarningReport.counts.high;
     const yellow = liveWarningReport.counts.medium;
@@ -771,9 +798,11 @@ export class DashboardService {
           nextMainTermId: termLinks.get(term.id)?.nextMainTermId || null,
         })),
         programs: programs
-          .filter((program) => programCodes.has(program.sProgramCode))
+          .filter((program) => offered.programs.has(program.sProgramCode))
           .map((program) => ({ value: program.sProgramCode, label: program.sProgramName })),
-        classes: classes.map((item) => ({ value: item.id, label: item.className })),
+        classes: allVisibleClasses
+          .filter((item) => offered.classes.has(item.classId))
+          .map((item) => ({ value: item.classId, label: item.className })),
         warningLevels: [
           { value: "high", label: "Nguy cơ cao" },
           { value: "medium", label: "Cần chú ý" },

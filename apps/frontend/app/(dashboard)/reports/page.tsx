@@ -29,7 +29,7 @@ import type { WarningHistoryEvent } from "@/lib/warning-history";
 import TermSelect from "@/components/TermSelect";
 import EarlySignals from "@/components/warnings/EarlySignals";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { advisorGapText, advisorText, canRecordSupport, caseActionLabel, closeResultText, followUpText, interventionPeriodText } from "@/lib/intervention-queue";
+import { advisorGapText, advisorText, canRecordSupport, caseActionLabel, closeResultText, followUpText, interventionPeriodText, overdueText } from "@/lib/intervention-queue";
 import { readCaseLink } from "@/lib/contact-today";
 import Link from "next/link";
 import { useTermChoice } from "@/lib/use-term-choice";
@@ -1498,6 +1498,7 @@ function ReportsContent() {
                       <div className="flex flex-col gap-1">
                         <InterventionStatusBadge status={record.interventionStatus} />
                         {record.overdue && <OverdueBadge />}
+                        {record.overdue && <span className="whitespace-nowrap text-xs font-semibold text-red-700">{overdueText(record.nextFollowUpAt)}</span>}
                         {followUp && <span className={`whitespace-nowrap text-xs ${record.overdue ? "font-bold text-red-600" : "text-slate-600"}`}>{followUp}</span>}
                       </div>
                     );

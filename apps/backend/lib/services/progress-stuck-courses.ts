@@ -86,7 +86,10 @@ export function stuckHoldings(progress: {
   failedCourses: EvaluatedCourse[];
   missingRequiredCourses: EvaluatedCourse[];
   electiveGroups: EvaluatedBlock[];
+  /** Transferred in with nothing recognised yet: nothing can be called owed. */
+  awaitingTransferCredit?: boolean;
 }): StuckHolding[] {
+  if (progress.awaitingTransferCredit) return [];
   const compulsory = (course: EvaluatedCourse) => course.requirementType === "mandatory" && !course.isConditional;
   const held = (course: EvaluatedCourse, reason: Pick<StuckHolding, "absent" | "unregistered">): StuckHolding => ({
     kind: "course", key: `course:${course.courseCode}`, code: course.courseCode, name: course.courseName || course.courseCode,

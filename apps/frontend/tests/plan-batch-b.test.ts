@@ -97,8 +97,9 @@ test("E26: each page has its own browser tab title", () => {
 
 test("E27: long class names stay inside charts and filters", () => {
   const dashboard = read("app/(dashboard)/dashboard/page.tsx");
-  assert.match(dashboard, /dataKey="name" tickFormatter=\{shortTick\}/);
-  assert.match(dashboard, /value=\{filters\.classId\}[\s\S]{0,200}max-w-full/);
+  assert.match(read("components/dashboard/BarRows.tsx"), /className="truncate[^"]*" title=\{row\.label\}/);
+  assert.match(dashboard, /const selectClass = "min-w-0 max-w-full/);
+  assert.match(dashboard, /value=\{classCode\} className=\{selectClass\}/);
 });
 
 test("E18: no screen text is smaller than twelve pixels", () => {

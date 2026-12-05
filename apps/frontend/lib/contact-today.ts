@@ -1,8 +1,8 @@
 import { canRecordSupport } from "./intervention-queue";
 
-/** The two lists the block counts, and the screen that shows each one in full. */
-export const CONTACT_OVERDUE_PATH = "/api/v1/academic-warnings/interventions?overdue=true&pageSize=5";
-export const CONTACT_URGENT_PATH = "/api/v1/academic-warnings/signals?level=URGENT&pageSize=5";
+/** The two lists the dashboard counts, and the screen that shows each one in full. */
+export const CONTACT_OVERDUE_PATH = "/api/v1/academic-warnings/interventions?overdue=true&pageSize=1";
+export const CONTACT_URGENT_PATH = "/api/v1/academic-warnings/signals?level=URGENT&pageSize=1";
 export const CONTACT_OVERDUE_LINK = "/reports?tab=queue&overdue=true";
 export const CONTACT_URGENT_LINK = "/reports?tab=signals&level=URGENT";
 

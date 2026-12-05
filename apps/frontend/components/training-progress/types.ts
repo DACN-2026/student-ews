@@ -359,6 +359,8 @@ export interface StudentTrainingProgressData {
     isInClass?: boolean;
     historicalReason?: "STUDY_SUSPENSION" | "LEFT_CLASS";
     historyCutoff?: string;
+    /** Transferred in with nothing recognised yet; progress is not judged against the cohort plan. */
+    awaitingTransferCredit?: { decisionNumber: string; signedAt: string; academicYear: string; termCode: string } | null;
     suspension?: { decisionNumber: string; fromYear: string; fromTerm: number } | null;
   };
   curriculum: {
@@ -368,6 +370,8 @@ export interface StudentTrainingProgressData {
     totalCourses: number;
     totalCurriculumCredits?: number;
     totalCreditsInCurriculum?: number;
+    /** First semester without a confirmed course list while no specialisation is recorded. */
+    specialisationFromSemester?: number | null;
   };
   summary: {
     requiredCredits: number | null;

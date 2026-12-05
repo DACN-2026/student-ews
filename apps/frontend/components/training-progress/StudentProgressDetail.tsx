@@ -12,7 +12,7 @@ import { studentProgressEndpoint } from "@/lib/student-progress-context";
 import { studySemesterLabel } from "@/lib/study-semester";
 import { academicExplanation } from "@/lib/academic-explanation";
 import { dueElectiveShortfalls, surplusInOtherBlocks } from "@/lib/elective-shortfall";
-import { reachedSemesters, semesterMilestoneCredits, semesterProgressDisplay } from "@/lib/semester-progress-display";
+import { awaitsSpecialisation, listedSemesterCourses, reachedSemesters, semesterMilestoneCredits, semesterProgressDisplay, awaitingCreditSemester } from "@/lib/semester-progress-display";
 import { courseResultLabel } from "@/lib/student-academic-display";
 import { standingCards } from "@/lib/student-standing-view";
 import type {
@@ -236,6 +236,7 @@ export default function StudentProgressDetail({
     Math.max(0, benchmarkSemesterNo - 1);
 
   // Normalized progress indicators
+  const awaiting = student.awaitingTransferCredit ?? null;
   const progressStatus = scheduleProgress.progressStatus ?? (scheduleProgress.isOnTrack && !scheduleProgress.isBehind ? "ON_TRACK" : "BEHIND");
   const isOnTrack = progressStatus === "ON_TRACK";
   const isBehind = progressStatus === "BEHIND";
@@ -320,7 +321,7 @@ export default function StudentProgressDetail({
       {data.standing && <section aria-label="Toàn chương trình đào tạo" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Toàn chương trình đào tạo</h3>
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {standingCards({ completedCredits, requiredCredits }, data.standing).map(card => (
+          {standingCards({ completedCredits, requiredCredits }, data.standing, Boolean(awaiting)).map(card => (
             <div key={card.label} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
               <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{card.label}</dt>
               <dd className="mt-1 text-sm font-bold text-slate-900">{card.value}</dd>
@@ -360,13 +361,13 @@ export default function StudentProgressDetail({
                 Đúng tiến độ
               </TextLabel>
             ) : (
-              <TextLabel className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-800">
+              <TextLabel className={`inline-flex items-center gap-1.5 text-xs font-bold ${awaiting ? "text-slate-600" : "text-rose-800"}`}>
 
                 {progressStatus === "UNKNOWN" ? "Chưa thể kết luận tiến độ" : "Chậm tiến độ"}
               </TextLabel>
             )}
 
-            {creditDifference > 0 && (
+            {!awaiting && creditDifference > 0 && (
               <TextLabel className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-800">
 
                 Học vượt (+{creditDifference} TC)
@@ -375,102 +376,109 @@ export default function StudentProgressDetail({
           </div>
         </div>
 
-        <p className="text-xs leading-5 text-slate-500">Tiến độ xét cả môn bắt buộc và số tín chỉ cần hoàn thành của từng nhóm. Chênh lệch bên dưới so với kế hoạch đến học kỳ đánh giá; số âm chỉ thể hiện thiếu so với kế hoạch, chưa phải số tín chỉ còn thiếu để tốt nghiệp.</p>
-        {/* 4 Minimalist Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
-            <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">Kế hoạch đến mốc</span>
-            <span className="text-xl font-bold font-mono text-slate-900 mt-1 block">{expectedCreditsToDate} TC</span>
+        {awaiting ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-6 text-slate-700">
+            <p className="font-semibold text-slate-900">Chuyển trường đến từ {shortTerm(awaiting.termCode, awaiting.academicYear)}, theo quyết định {awaiting.decisionNumber}.</p>
+            <p>Hệ thống chưa nhận được môn hay tín chỉ nào được Trường công nhận, nên chưa đối chiếu thiếu tín chỉ hoặc nợ học phần với kế hoạch của khóa.</p>
           </div>
-
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
-            <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">Đã đạt đến mốc</span>
-            <span className="text-xl font-bold font-mono text-slate-900 mt-1 block">{earnedCreditsToDate} TC</span>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
-            <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">Chênh lệch tín chỉ</span>
-            <span className={`text-xl font-bold font-mono mt-1 block ${creditDifference < 0 ? "text-rose-600" : creditDifference > 0 ? "text-blue-700" : "text-emerald-700"}`}>
-              {creditDifference < 0 ? `-${Math.abs(creditDifference)} TC` : creditDifference > 0 ? `+${creditDifference} TC` : "0 TC"}
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
-            <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">HP bắt buộc còn thiếu</span>
-            <span className={`text-xl font-bold font-mono mt-1 block ${missingRequiredCount > 0 ? "text-rose-600" : "text-emerald-700"}`}>
-              {missingRequiredCount > 0 ? `${missingRequiredCount} môn (${missingRequiredCredits} TC)` : "0 môn (Đạt 100%)"}
-            </span>
-          </div>
-        </div>
-
-        {/* Missing Required Courses Callout Section (if any) */}
-        {missingRequiredCourses.length > 0 && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-rose-800">
-              <AlertCircle size={15} className="text-rose-600 shrink-0" />
-              <h4 className="text-xs font-bold uppercase tracking-wider">
-                Học phần bắt buộc chưa hoàn thành thuộc các học kỳ đã qua ({missingRequiredCourses.length} môn)
-              </h4>
+        ) : (<>
+          <p className="text-xs leading-5 text-slate-500">Tiến độ xét cả môn bắt buộc và số tín chỉ cần hoàn thành của từng nhóm. Chênh lệch bên dưới so với kế hoạch đến học kỳ đánh giá; số âm chỉ thể hiện thiếu so với kế hoạch, chưa phải số tín chỉ còn thiếu để tốt nghiệp.</p>
+          {/* 4 Minimalist Metric Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+              <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">Kế hoạch đến mốc</span>
+              <span className="text-xl font-bold font-mono text-slate-900 mt-1 block">{expectedCreditsToDate} TC</span>
             </div>
-            <p className="text-xs text-rose-700 leading-relaxed">
-              Sinh viên chưa hoàn thành học phần bắt buộc của các học kỳ đã qua được xếp loại <strong>Chậm tiến độ</strong> dù tổng số tín chỉ có thể đủ hoặc vượt.
-            </p>
-            <div className="overflow-x-auto rounded-lg border border-rose-200 bg-white shadow-2xs">
-              <table className="table-cards table-compact w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-rose-100 bg-rose-50/70 text-xs font-bold uppercase tracking-wider text-rose-800">
-                    <th scope="col" className="py-2 px-3 text-left table-cell-left">Mã HP</th>
-                    <th scope="col" className="py-2 px-3 text-left table-cell-left">Tên học phần</th>
-                    <th scope="col" className="py-2 px-2 text-center table-cell-center">TC</th>
-                    <th scope="col" className="py-2 px-3 text-center table-cell-center">Thuộc kỳ</th>
-                    <th scope="col" className="py-2 px-3 text-center table-cell-center">Tình trạng</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-rose-100">
-                  {missingRequiredCourses.map((mc) => (
-                    <tr key={mc.courseCode} className="hover:bg-rose-50/30">
-                      <td className="py-2 px-3 font-mono font-bold text-slate-900 text-left table-cell-left">{mc.courseCode}</td>
-                      <td className="py-2 px-3 font-medium text-slate-800 text-left table-cell-left">{mc.courseName}</td>
-                      <td data-label="TC" className="py-2 px-2 font-mono text-center text-slate-700 table-cell-center">{mc.credits}</td>
-                      <td data-label="Thuộc kỳ" className="py-2 px-3 text-center text-slate-700 whitespace-nowrap table-cell-center">{studySemesterLabel(mc.semesterNo)}</td>
-                      <td data-label="Tình trạng" className="py-2 px-3 text-center table-cell-center">
-                        <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-rose-800">
-                          {mc.reason ? academicExplanation(mc.reason) : "Chưa hoàn thành"}
-                        </TextLabel>
-                      </td>
+
+            <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+              <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">Đã đạt đến mốc</span>
+              <span className="text-xl font-bold font-mono text-slate-900 mt-1 block">{earnedCreditsToDate} TC</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+              <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">Chênh lệch tín chỉ</span>
+              <span className={`text-xl font-bold font-mono mt-1 block ${creditDifference < 0 ? "text-rose-600" : creditDifference > 0 ? "text-blue-700" : "text-emerald-700"}`}>
+                {creditDifference < 0 ? `-${Math.abs(creditDifference)} TC` : creditDifference > 0 ? `+${creditDifference} TC` : "0 TC"}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70">
+              <span className="text-xs font-semibold text-slate-500 block uppercase tracking-wider">HP bắt buộc còn thiếu</span>
+              <span className={`text-xl font-bold font-mono mt-1 block ${missingRequiredCount > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                {missingRequiredCount > 0 ? `${missingRequiredCount} môn (${missingRequiredCredits} TC)` : "0 môn (Đạt 100%)"}
+              </span>
+            </div>
+          </div>
+
+          {/* Missing Required Courses Callout Section (if any) */}
+          {missingRequiredCourses.length > 0 && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-rose-800">
+                <AlertCircle size={15} className="text-rose-600 shrink-0" />
+                <h4 className="text-xs font-bold uppercase tracking-wider">
+                  Học phần bắt buộc chưa hoàn thành thuộc các học kỳ đã qua ({missingRequiredCourses.length} môn)
+                </h4>
+              </div>
+              <p className="text-xs text-rose-700 leading-relaxed">
+                Sinh viên chưa hoàn thành học phần bắt buộc của các học kỳ đã qua được xếp loại <strong>Chậm tiến độ</strong> dù tổng số tín chỉ có thể đủ hoặc vượt.
+              </p>
+              <div className="overflow-x-auto rounded-lg border border-rose-200 bg-white shadow-2xs">
+                <table className="table-cards table-compact w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-rose-100 bg-rose-50/70 text-xs font-bold uppercase tracking-wider text-rose-800">
+                      <th scope="col" className="py-2 px-3 text-left table-cell-left">Mã HP</th>
+                      <th scope="col" className="py-2 px-3 text-left table-cell-left">Tên học phần</th>
+                      <th scope="col" className="py-2 px-2 text-center table-cell-center">TC</th>
+                      <th scope="col" className="py-2 px-3 text-center table-cell-center">Thuộc kỳ</th>
+                      <th scope="col" className="py-2 px-3 text-center table-cell-center">Tình trạng</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-rose-100">
+                    {missingRequiredCourses.map((mc) => (
+                      <tr key={mc.courseCode} className="hover:bg-rose-50/30">
+                        <td className="py-2 px-3 font-mono font-bold text-slate-900 text-left table-cell-left">{mc.courseCode}</td>
+                        <td className="py-2 px-3 font-medium text-slate-800 text-left table-cell-left">{mc.courseName}</td>
+                        <td data-label="TC" className="py-2 px-2 font-mono text-center text-slate-700 table-cell-center">{mc.credits}</td>
+                        <td data-label="Thuộc kỳ" className="py-2 px-3 text-center text-slate-700 whitespace-nowrap table-cell-center">{studySemesterLabel(mc.semesterNo)}</td>
+                        <td data-label="Tình trạng" className="py-2 px-3 text-center table-cell-center">
+                          <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-rose-800">
+                            {mc.reason ? academicExplanation(mc.reason) : "Chưa hoàn thành"}
+                          </TextLabel>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Elective blocks that have fallen due and are still short: the reason a student can be behind with every required course passed. */}
-        {electiveDeficit > 0 && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-rose-800">
-              <AlertCircle size={15} className="text-rose-600 shrink-0" />
-              <h4 className="text-xs font-bold uppercase tracking-wider">Tín chỉ tự chọn còn thiếu của các học kỳ đã qua ({electiveDeficit} TC)</h4>
+          {/* Elective blocks that have fallen due and are still short: the reason a student can be behind with every required course passed. */}
+          {electiveDeficit > 0 && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-rose-800">
+                <AlertCircle size={15} className="text-rose-600 shrink-0" />
+                <h4 className="text-xs font-bold uppercase tracking-wider">Tín chỉ tự chọn còn thiếu của các học kỳ đã qua ({electiveDeficit} TC)</h4>
+              </div>
+              {electiveShortfalls.length > 0 ? (
+                <ul className="space-y-1 text-xs leading-5 text-slate-700">
+                  {electiveShortfalls.map((block) => (
+                    <li key={block.label}>
+                      <strong className="font-semibold text-slate-900">Khối {block.label}</strong>: cần ít nhất {block.requiredCredits} TC, đã đạt {block.passedCredits} TC, thiếu{" "}
+                      <strong className="font-mono text-rose-700">{block.shortCredits} TC</strong>
+                      {block.dueSemesterNo ? `; cần đủ khi hết ${studySemesterLabel(block.dueSemesterNo)}` : ""}.
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs leading-5 text-slate-700">Còn thiếu {electiveDeficit} TC tự chọn so với yêu cầu của chương trình đào tạo.</p>
+              )}
+              <p className="text-xs leading-5 text-rose-700">
+                Mỗi khối tự chọn có mức tối thiểu riêng. Tín chỉ đạt dư ở khối khác{electiveSurplus > 0 ? ` (${electiveSurplus} TC)` : ""} vẫn tính vào tổng tín chỉ nhưng không bù cho khối còn thiếu, nên sinh viên vẫn <strong>Chậm tiến độ</strong> dù học vượt kế hoạch.
+              </p>
             </div>
-            {electiveShortfalls.length > 0 ? (
-              <ul className="space-y-1 text-xs leading-5 text-slate-700">
-                {electiveShortfalls.map((block) => (
-                  <li key={block.label}>
-                    <strong className="font-semibold text-slate-900">Khối {block.label}</strong>: cần ít nhất {block.requiredCredits} TC, đã đạt {block.passedCredits} TC, thiếu{" "}
-                    <strong className="font-mono text-rose-700">{block.shortCredits} TC</strong>
-                    {block.dueSemesterNo ? `; cần đủ khi hết ${studySemesterLabel(block.dueSemesterNo)}` : ""}.
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs leading-5 text-slate-700">Còn thiếu {electiveDeficit} TC tự chọn so với yêu cầu của chương trình đào tạo.</p>
-            )}
-            <p className="text-xs leading-5 text-rose-700">
-              Mỗi khối tự chọn có mức tối thiểu riêng. Tín chỉ đạt dư ở khối khác{electiveSurplus > 0 ? ` (${electiveSurplus} TC)` : ""} vẫn tính vào tổng tín chỉ nhưng không bù cho khối còn thiếu, nên sinh viên vẫn <strong>Chậm tiến độ</strong> dù học vượt kế hoạch.
-            </p>
-          </div>
-        )}
+          )}
+        </>)}
       </section>
 
       {/* ========================================================================= */}
@@ -524,7 +532,14 @@ export default function StudentProgressDetail({
             const academicCourses = sem.courses.filter(c => !c.isConditional && c.requirementType !== "conditional");
             const isUnregisteredSemester = !isCurrentStudying && academicCourses.length > 0 &&
               academicCourses.every(c => c.attemptCount === 0);
-            const semesterLabel = isUnregisteredSemester ? "Chưa đăng ký"
+            const specialisationFrom = isCurrentStudying ? null : curriculum.specialisationFromSemester;
+            const noSpecialisation = awaitsSpecialisation(sem, specialisationFrom);
+            const listed = listedSemesterCourses(sem, specialisationFrom);
+            // Waiting for recognition: no semester but the one being studied is judged.
+            const waiting = awaiting && !isCurrentStudying && !noSpecialisation ? awaitingCreditSemester(sem) : null;
+            const semesterLabel = noSpecialisation ? "Chưa phân chuyên ngành"
+              : waiting ? waiting.label
+              : isUnregisteredSemester ? "Chưa đăng ký"
               : isCurrentPlan ? (sem.statusLabel || "Chưa đăng ký") : display.label;
 
             const isCompletedSemester = isPastSemester && display.isCompleted;
@@ -560,18 +575,18 @@ export default function StudentProgressDetail({
                             Đang theo học
                           </TextLabel>
                         )}
-                        {isFutureSemester && !isUnregisteredSemester && (
+                        {!waiting && isFutureSemester && !isUnregisteredSemester && (
                           <TextLabel className="text-xs font-medium text-slate-600">
                             Học trước
                           </TextLabel>
                         )}
-                        {(isCurrentPlan || isUnregisteredSemester) && <TextLabel className="text-xs font-medium text-slate-600">{semesterLabel}</TextLabel>}
-                        {isPastSemester && !isUnregisteredSemester && isCompletedSemester && (
+                        {(waiting || isCurrentPlan || isUnregisteredSemester || noSpecialisation) && <TextLabel className="text-xs font-medium text-slate-600">{semesterLabel}</TextLabel>}
+                        {!waiting && isPastSemester && !isUnregisteredSemester && isCompletedSemester && (
                           <TextLabel className="text-xs font-bold text-emerald-800">
                             {display.label}
                           </TextLabel>
                         )}
-                        {isPastSemester && !isUnregisteredSemester && !isCompletedSemester && (
+                        {!waiting && isPastSemester && !isUnregisteredSemester && !isCompletedSemester && (
                           <TextLabel className="text-xs font-bold text-rose-800">
                             {display.label}
                           </TextLabel>
@@ -587,7 +602,7 @@ export default function StudentProgressDetail({
                         </span>
                       ) : (
                         <span className="text-xs text-slate-500">
-                          {sem.courses.length} học phần • Kế hoạch: {display.plannedCreditsLabel} TC
+                          {listed.length} học phần • Kế hoạch: {display.plannedCreditsLabel} TC
                         </span>
                       )}
                     </div>
@@ -598,7 +613,7 @@ export default function StudentProgressDetail({
                     <div className="text-right">
                       <div className={`font-mono text-xs font-bold ${isCurrentStudying ? "text-blue-900" : isFutureSemester && !isUnregisteredSemester ? "text-slate-500" : "text-slate-900"}`}>
                         {isCurrentStudying ? (currentStudyingCredits > 0 ? `${currentStudyingCredits} TC đang học` : "Đang theo học")
-                          : sem.ahead ? `${sem.completedCredits} TC đã đạt` : `${sem.completedCredits} / ${display.plannedCreditsLabel} TC`}
+                          : sem.ahead ? `${sem.completedCredits} TC đã đạt` : noSpecialisation ? "— TC" : waiting ? waiting.credits : `${sem.completedCredits} / ${display.plannedCreditsLabel} TC`}
                       </div>
                       {isCurrentStudying && <div className="text-xs text-blue-600">Chưa có kết quả kỳ này</div>}
                     </div>
@@ -609,7 +624,7 @@ export default function StudentProgressDetail({
                           className={`h-full rounded-full transition-all ${
                             isCurrentStudying
                               ? "bg-blue-400"
-                              : isCurrentPlan || isUnregisteredSemester
+                              : waiting || isCurrentPlan || isUnregisteredSemester
                               ? "bg-slate-200"
                               : isCompletedSemester
                               ? "bg-emerald-500"
@@ -643,14 +658,14 @@ export default function StudentProgressDetail({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {sem.courses.length === 0 ? (
+                          {listed.length === 0 ? (
                             <tr>
                               <td colSpan={8} className="py-4 text-center text-slate-400">
-                                Không có môn học nào trong học kỳ này.
+                                {noSpecialisation ? "Chưa phân chuyên ngành, chưa có danh sách môn." : "Không có môn học nào trong học kỳ này."}
                               </td>
                             </tr>
                           ) : (
-                            sem.courses.map((c) => (
+                            listed.map((c) => (
                               <tr
                                 key={c.courseId || c.courseCode}
                                 className={`transition-colors hover:bg-slate-50 ${
@@ -692,6 +707,7 @@ export default function StudentProgressDetail({
                                     requirementType={c.requirementType}
                                     isConditional={c.isConditional}
                                     isUnregistered={c.attemptCount === 0}
+                                    awaitingCredit={Boolean(awaiting)}
                                   />
                                 </td>
 
@@ -736,6 +752,7 @@ function CourseStatusBadge({
   requirementType,
   isConditional,
   isUnregistered,
+  awaitingCredit,
 }: {
   status: CourseProgressStatus;
   mark?: string | null;
@@ -746,6 +763,7 @@ function CourseStatusBadge({
   requirementType?: string;
   isConditional?: boolean;
   isUnregistered?: boolean;
+  awaitingCredit?: boolean;
 }) {
   if (status === "PASSED") {
     return (
@@ -770,6 +788,10 @@ function CourseStatusBadge({
   }
 
   // NOT_COMPLETED
+  // Studied before the transfer or not at all: until the School recognises something, neither can be said.
+  if (awaitingCredit && isUnregistered) {
+    return <TextLabel className="inline-flex text-xs font-medium text-slate-500">Chưa có kết quả</TextLabel>;
+  }
   if (isUnregistered) {
     return (
       <TextLabel className="inline-flex text-xs font-medium text-slate-500">

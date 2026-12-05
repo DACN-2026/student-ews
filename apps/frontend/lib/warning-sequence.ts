@@ -9,9 +9,12 @@ export type StudentWarningSequenceView = {
   evaluatedTermLabel: string | null;
   insufficientTermLabels: string[];
   appealedTermLabels: string[];
+  arrivedTermLabel?: string | null;
 };
 
 export function warningSequenceText(view: StudentWarningSequenceView) {
+  if (!view.sequence && view.arrivedTermLabel) return { headline: "Chưa có kỳ để xét", badge: null,
+    notes: [`Chuyển trường đến từ ${view.arrivedTermLabel}, từ đó chưa có học kỳ chính nào kết thúc.`] };
   const sequence = view.sequence;
   const official = sequence?.official ? `${sequence.official} lần theo quyết định` : "";
   const provisional = sequence?.provisional ? "1 dự kiến" : "";

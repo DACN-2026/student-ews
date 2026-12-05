@@ -44,8 +44,8 @@ test("the contact block is for people who act on it and have a class to act for"
 });
 
 test("the contact block opens the same list it counted", () => {
-  assert.equal(CONTACT_OVERDUE_PATH, "/api/v1/academic-warnings/interventions?overdue=true&pageSize=5");
-  assert.equal(CONTACT_URGENT_PATH, "/api/v1/academic-warnings/signals?level=URGENT&pageSize=5");
+  assert.equal(CONTACT_OVERDUE_PATH, "/api/v1/academic-warnings/interventions?overdue=true&pageSize=1");
+  assert.equal(CONTACT_URGENT_PATH, "/api/v1/academic-warnings/signals?level=URGENT&pageSize=1");
   assert.equal(CONTACT_OVERDUE_LINK, "/reports?tab=queue&overdue=true");
   assert.equal(CONTACT_URGENT_LINK, "/reports?tab=signals&level=URGENT");
   assert.deepEqual(readCaseLink(CONTACT_OVERDUE_LINK.split("?")[1]), { overdue: true });
@@ -57,7 +57,7 @@ test("the contact block opens the same list it counted", () => {
   const block = read("components/dashboard/ContactToday.tsx");
   assert.match(block, /canSeeContactToday/);
   assert.match(block, /Thử lại/);
-  assert.match(block, /tel:/);
+  assert.match(block, /href=\{CONTACT_URGENT_LINK\}/);
   const cases = read("app/(dashboard)/reports/page.tsx");
   assert.match(cases, /readCaseLink\(window\.location\.search\)/);
   assert.match(cases, /canRecordSupport\(/);

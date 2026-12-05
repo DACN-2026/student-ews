@@ -12,13 +12,13 @@ import { useAuthStore } from "../stores/authStore";
 const read = (file: string) => fs.readFileSync(file, "utf8");
 
 test("each role is greeted by its own name, and nobody is called administrator while loading", () => {
-  assert.equal(dashboardHeading({ role: "SYSTEM_ADMIN" }).title, "Dashboard Quản trị Hệ thống");
-  assert.equal(dashboardHeading({ role: "FACULTY_BOARD" }).title, "Dashboard Ban chủ nhiệm Khoa");
-  assert.equal(dashboardHeading({ role: "CLASS_ADVISOR", className: "CTK46" }).title, "Dashboard Lớp CTK46");
-  assert.equal(dashboardHeading({ role: "CLASS_ADVISOR" }).title, "Dashboard lớp phụ trách");
-  assert.equal(dashboardHeading({ role: "STUDENT_AFFAIRS_ASSISTANT" }).title, "Dashboard Công tác sinh viên");
-  assert.equal(dashboardHeading({ role: "OTHER" }).title, "Dashboard");
-  assert.equal(dashboardHeading(null).title, "Dashboard");
+  assert.equal(dashboardHeading({ role: "SYSTEM_ADMIN" }).title, "Tổng quan Quản trị Hệ thống");
+  assert.equal(dashboardHeading({ role: "FACULTY_BOARD" }).title, "Tổng quan Ban chủ nhiệm Khoa");
+  assert.equal(dashboardHeading({ role: "CLASS_ADVISOR", className: "CTK46" }).title, "Tổng quan Lớp CTK46");
+  assert.equal(dashboardHeading({ role: "CLASS_ADVISOR" }).title, "Tổng quan lớp phụ trách");
+  assert.equal(dashboardHeading({ role: "STUDENT_AFFAIRS_ASSISTANT" }).title, "Tổng quan Công tác sinh viên");
+  assert.equal(dashboardHeading({ role: "OTHER" }).title, "Tổng quan");
+  assert.equal(dashboardHeading(null).title, "Tổng quan");
   assert.equal(roleLabel("STUDENT_AFFAIRS_ASSISTANT"), "Trợ lý CTSV");
   assert.equal(roleLabel("OTHER"), "Người dùng");
   assert.equal(roleLabel(undefined), "");

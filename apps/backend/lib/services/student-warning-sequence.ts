@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { compareAcademicTerms } from "../academic-terms";
 import { buildWarningSequence, dismissalThreshold, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
-import { studentWarningTermSets, type StandingDecision, type StandingTerm } from "./academic-standing-rules";
+import { incomingTransfers, studentWarningTermSets, type StandingDecision, type StandingTerm } from "./academic-standing-rules";
 import { standingDecisionRecords, WARNING_DECISION_WHERE } from "./academic-standing";
 import { regulatoryAssessment } from "./warning-regulatory-assessment";
 
@@ -12,6 +12,8 @@ export type StudentWarningSequenceView = {
   evaluatedTermLabel: string | null;
   insufficientTermLabels: string[];
   appealedTermLabels: string[];
+  /** Set when the student transferred in and no main term since has anything to count. */
+  arrivedTermLabel: string | null;
   systemResult: { runId: string; completedAt: string | null } | null;
 };
 
@@ -33,11 +35,15 @@ export function buildStudentWarningSequence(input: {
 }): StudentWarningSequenceView {
   const sets = studentWarningTermSets(input.studentDecisions, input.terms);
   const issued = new Set([...input.issuedTermIds, ...sets.official]);
-  const end = sequenceEndTerm(input.terms, issued, input.closedTermId);
-  if (!end) return { sequence: null, lastIssuedTermLabel: null, evaluatedTermLabel: null, insufficientTermLabels: [], appealedTermLabels: [], systemResult: null };
-  const sequence = buildWarningSequence({ terms: input.terms, endTermId: end.id, officialTermIds: sets.official, issuedTermIds: issued,
+  // A term before a transfer into the School is not the student's: it is neither a warning nor missing evidence.
+  const arrival = incomingTransfers(input.studentDecisions, input.terms)[0]?.term;
+  const terms = arrival ? input.terms.filter(term => compareAcademicTerms(term, arrival) >= 0) : input.terms;
+  const end = sequenceEndTerm(terms, issued, input.closedTermId);
+  if (!end) return { sequence: null, lastIssuedTermLabel: null, evaluatedTermLabel: null, insufficientTermLabels: [], appealedTermLabels: [],
+    arrivedTermLabel: arrival?.label ?? null, systemResult: null };
+  const sequence = buildWarningSequence({ terms, endTermId: end.id, officialTermIds: sets.official, issuedTermIds: issued,
     leaveTermIds: sets.leave, appealedTermIds: sets.appealed, endTermOutcome: input.systemResult?.outcome, threshold: dismissalThreshold(end) });
-  const main = input.terms.filter(term => !term.isSummer && compareAcademicTerms(term, end) <= 0).sort(compareAcademicTerms);
+  const main = terms.filter(term => !term.isSummer && compareAcademicTerms(term, end) <= 0).sort(compareAcademicTerms);
   const label = (id: string | null) => main.find(term => term.id === id)?.label ?? null;
   const from = main.findIndex(term => term.id === (sequence.terms[0]?.termId ?? end.id));
   const evaluated = !issued.has(end.id);
@@ -47,6 +53,7 @@ export function buildStudentWarningSequence(input: {
     evaluatedTermLabel: evaluated ? end.label : null,
     insufficientTermLabels: sequence.insufficientTermIds.map(id => label(id)!),
     appealedTermLabels: main.slice(from).filter(term => sets.appealed.has(term.id)).map(term => term.label),
+    arrivedTermLabel: null,
     systemResult: evaluated && input.systemResult ? { runId: input.systemResult.runId, completedAt: input.systemResult.completedAt } : null,
   };
 }

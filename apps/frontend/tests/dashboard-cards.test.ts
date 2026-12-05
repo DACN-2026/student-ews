@@ -48,5 +48,6 @@ test("the progress card opens the term it counted", () => {
   assert.equal(progressCardTerm("2024-2025-HK01", latest), "2024-2025-HK01");
   assert.equal(progressCardTerm("", null), "");
   const dashboard = fs.readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8");
-  assert.equal(dashboard.match(/withTerm\("\/training-progress", progressTerm\)/g)?.length, 2);
+  // The card and every class bar.
+  assert.equal(dashboard.match(/progressListLink\(progressTerm, /g)?.length, 2);
 });

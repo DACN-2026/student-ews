@@ -1,4 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
+import { specialisationStartSemester } from "./specialisation-start";
+import { loadAwaitingTransferCredits, transferAwaitingReason, type AwaitingTransferCredit } from "./transfer-credit";
 import { monitoredStudentWhere, departedStudentIds, studentIsInClass, studentSuspension, suspensionInfo } from "../student-monitoring-scope";
 import { loadSemesterCreditPlans } from "./semester-credit-plans";
 import { courseOutcome, sourcePassOutcome, isConditionalCourse, normalizeProgramCourseCode, curriculumElectiveGroup, isK44StandardProgram, K44_ELECTIVE_GROUPS, normalizeCourseCode } from "../academic-course-rules";
@@ -148,6 +150,8 @@ export type StudentTrainingProgressOutput = {
     suspension?: ReturnType<typeof suspensionInfo>;
     historicalReason?: "STUDY_SUSPENSION" | "LEFT_CLASS";
     historyCutoff?: string;
+    /** Transferred in with nothing recognised yet; progress is not judged against the cohort plan. */
+    awaitingTransferCredit?: AwaitingTransferCredit | null;
     programCode: string | null;
   };
   curriculum: {
@@ -156,6 +160,8 @@ export type StudentTrainingProgressOutput = {
     programName: string | null;
     totalCourses: number;
     totalCurriculumCredits: number;
+    /** First semester without a confirmed course list while no specialisation is recorded. */
+    specialisationFromSemester?: number | null;
   };
   summary: {
     requiredCredits: number | null;
@@ -698,14 +704,21 @@ export function evaluateStudentTrainingProgress(input: {
   const isCreditDeficient = recognizedCreditDeficit > 0;
   const isElectiveDeficient = electiveCreditDeficit > 0;
 
+  // Registrations alone prove nothing about courses never registered: with no result at all, as for a
+  // student who has just transferred in, those cannot be read as falling behind.
+  const onlyWaiting = input.grades.length > 0 && input.grades.every(grade => courseOutcome(grade) === "pending")
+    && missingRequiredCourses.some(course => !course.attemptCount);
+  const isShort = isMissingMandatory || isCreditDeficient || isElectiveDeficient;
+
   const progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN" =
     (!deduplicatedCurriculum.length || !input.grades.length) ? "UNKNOWN" :
-    (!isMissingMandatory && !isCreditDeficient && !isElectiveDeficient)
-      ? (hasUnknownElectiveRequirement ? "UNKNOWN" : "ON_TRACK")
-      : "BEHIND";
+    !isShort ? (hasUnknownElectiveRequirement ? "UNKNOWN" : "ON_TRACK")
+      : onlyWaiting ? "UNKNOWN" : "BEHIND";
 
   // Status reason
-  let statusReason = progressStatus === "UNKNOWN" ? "Chưa đủ dữ liệu hoặc yêu cầu CTĐT để xác nhận tiến độ; cần đối soát." : "Đáp ứng yêu cầu học phần đến mốc";
+  let statusReason = progressStatus !== "UNKNOWN" ? "Đáp ứng yêu cầu học phần đến mốc"
+    : isShort && onlyWaiting ? "Mới có đăng ký chờ điểm, chưa có kết quả học phần nào; cần đối soát."
+    : "Chưa đủ dữ liệu hoặc yêu cầu CTĐT để xác nhận tiến độ; cần đối soát.";
   if (progressStatus === "BEHIND") {
     const reasons: string[] = [];
     if (isCreditDeficient) {
@@ -1417,6 +1430,12 @@ export class StudentTrainingProgressService {
       result.scheduleProgress.statusReason = "Chưa hoàn tất đối chiếu ánh xạ học phần hoặc mốc công nhận trong hệ thống.";
       result.warnings.push(...result.reconciliation!.issues.map(issue => issue.message));
     }
+    const arrival = (batch ? batch.awaitingTransfers : await loadAwaitingTransferCredits([student.id])).get(student.id) ?? null;
+    if (arrival && !configuredStudyCohort) {
+      result.student.awaitingTransferCredit = arrival;
+      result.scheduleProgress.progressStatus = "UNKNOWN";
+      result.scheduleProgress.statusReason = transferAwaitingReason(arrival);
+    }
     result.student.isInClass = studentIsInClass(student);
     result.student.historicalOnly = historicalOnly;
     result.student.historicalReason = historicalReason;
@@ -1432,6 +1451,7 @@ export class StudentTrainingProgressService {
     if (program) {
       result.curriculum.programId = program.id;
       result.curriculum.programName = program.sProgramName;
+      result.curriculum.specialisationFromSemester = await specialisationStartSemester(program);
     }
 
     result.student.studyCohortCode = studyCohortCode;
@@ -1608,7 +1628,7 @@ export class StudentTrainingProgressService {
                 statusReason: sp.statusReason || "",
                 holdings: stuckHoldings({ programCode: res.curriculum.programCode || res.student.programCode || null,
                   failedCourses: res.courseStatus?.failed ?? [], missingRequiredCourses: sp.missingRequiredCourses ?? [],
-                  electiveGroups: res.electiveGroups ?? [] }),
+                  electiveGroups: res.electiveGroups ?? [], awaitingTransferCredit: Boolean(res.student.awaitingTransferCredit) }),
               };
               return item;
             } catch (error) {

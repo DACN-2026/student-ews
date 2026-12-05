@@ -46,7 +46,8 @@ test("the dashboard shows no figures when the summary failed", () => {
   const page = read("app/(dashboard)/dashboard/page.tsx");
   assert.match(page, /readApiJson<ApiData>\(response\)/);
   assert.match(page, /setSummaryData\(null\);\s*setSummaryError\(/);
-  assert.match(page, /\{summaryData && \(\s*<>/);
+  assert.match(page, /\{summaryData && \(\s*<section aria-label="Chỉ số chính"/);
+  assert.match(page, /\{summaryData && \(\s*<div/);
 });
 
 test("a failed progress load is not shown as zero students or as still loading", () => {

@@ -3,6 +3,7 @@ import { StudentsService } from "@/lib/services/students";
 import { jsonResponse, errorResponse } from "@/lib/utils/api-response";
 import { requireStudentPermission } from "@/lib/auth/data-scope";
 import { hasPermission } from "@/lib/auth/types";
+import { loadAwaitingTransferCredits } from "@/lib/services/transfer-credit";
 
 export async function GET(
   req: NextRequest,
@@ -17,7 +18,10 @@ export async function GET(
       return errorResponse("Không tìm thấy sinh viên.", "NOT_FOUND", 404);
     }
     const { cumulative, termSummaries, ...profile } = student;
-    return jsonResponse(hasPermission(auth.actor, "grade.read") ? { ...profile, cumulative, termSummaries } : profile);
+    if (!hasPermission(auth.actor, "grade.read")) return jsonResponse(profile);
+    const awaitingTransferCredit = hasPermission(auth.actor, "decision.read")
+      ? (await loadAwaitingTransferCredits([student.id])).get(student.id) ?? null : null;
+    return jsonResponse({ ...profile, cumulative, termSummaries, awaitingTransferCredit });
   } catch (err) {
     console.error("Get student error:", err);
     return errorResponse("Internal server error", "INTERNAL_ERROR", 500);

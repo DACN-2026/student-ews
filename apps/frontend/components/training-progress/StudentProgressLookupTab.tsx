@@ -6,6 +6,7 @@ import TextLabel from "@/components/ui/TextLabel";
 import Modal from "@/components/ui/Modal";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Filter, RotateCcw, Search, User, Users, X } from "lucide-react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
@@ -45,10 +46,13 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
   const { user } = useAuthStore();
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
 
+  // A class named in the address, as the dashboard links to it, starts as the chosen class.
+  const addressClass = useSearchParams().get("class") ?? "";
+
   // Filters State
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCohort, setSelectedCohort] = useState("");
-  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedClass, setSelectedClass] = useState(addressClass);
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<"ALL" | "ON_TRACK" | "BEHIND">("ALL");
 
@@ -81,7 +85,7 @@ export default function StudentProgressLookupTab({ term: periodTerm }: { term: T
   const pageRequest = useRef<AbortController | null>(null);
   const summaryRequest = useRef<AbortController | null>(null);
   const appliedQuery = useRef(new URLSearchParams());
-  const lastRequest = useRef<[number, number, string, string, string, string, "ALL" | "ON_TRACK" | "BEHIND"]>([1, 20, "", "", "", "", "ALL"]);
+  const lastRequest = useRef<[number, number, string, string, string, string, "ALL" | "ON_TRACK" | "BEHIND"]>([1, 20, "", "", addressClass, "", "ALL"]);
   const summaryScope = useRef<string | null>(null);
   const summaryReady = useRef(false);
   const [students, setStudents] = useState<DepartmentProgressStudentItem[]>([]);

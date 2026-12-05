@@ -14,9 +14,12 @@ export function certificateText(certificate: CertificateOverview): string {
   return "Chưa có dữ liệu";
 }
 
-export function standingCards(credits: { completedCredits: number; requiredCredits: number | null }, standing: StudentStanding): StandingCard[] {
+export function standingCards(credits: { completedCredits: number; requiredCredits: number | null }, standing: StudentStanding,
+  awaitingTransferCredit = false): StandingCard[] {
   return [
-    credits.requiredCredits
+    awaitingTransferCredit && !credits.completedCredits
+      ? { label: "Tín chỉ đã đạt", value: credits.requiredCredits ? `— / ${credits.requiredCredits} TC` : "—", note: "Chưa có tín chỉ được công nhận" }
+      : credits.requiredCredits
       ? { label: "Tín chỉ đã đạt", value: `${credits.completedCredits} / ${credits.requiredCredits} TC`, note: null }
       : { label: "Tín chỉ đã đạt", value: `${credits.completedCredits} TC`, note: "CTĐT chưa ghi tổng tín chỉ yêu cầu" },
     { label: "GPA tích lũy (hệ 4)", value: standing.cumulativeGpa4 === null ? "Chưa xác định" : decimal(standing.cumulativeGpa4),

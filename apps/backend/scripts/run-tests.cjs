@@ -17,6 +17,7 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/backend.test.ts",
   "tests/dashboard-historical-scope.test.ts",
   "tests/dashboard-period.test.ts",
+  "tests/dashboard-filters.test.ts",
   "tests/final-cohort.test.ts",
   "tests/term-options.test.ts",
   "tests/student-standing.test.ts",
@@ -82,6 +83,8 @@ const testFiles = requestedTests.length ? requestedTests : [
   "tests/actual-study-semester.test.ts",
   "tests/student-progress-cohort.test.ts",
   "tests/export-wording.test.ts",
+  "tests/specialisation-start.test.ts",
+  "tests/transfer-credit.test.ts",
 ];
 const result = spawnSync(process.execPath, [
   cli,

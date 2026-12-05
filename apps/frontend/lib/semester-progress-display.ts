@@ -47,3 +47,20 @@ export function semesterMilestoneCredits(semesters: StudentProgressSemesterItem[
   const earnedCreditsToDate = pastSemesters.reduce((sum, semester) => sum + semester.completedCredits, 0);
   return { expectedCreditsToDate, earnedCreditsToDate, creditDifference: earnedCreditsToDate - expectedCreditsToDate };
 }
+
+/** A semester of a student waiting for transfer recognition: only what was earned is stated, never a shortfall. */
+export function awaitingCreditSemester(semester: StudentProgressSemesterItem) {
+  const earned = semester.completedCredits;
+  return { label: earned > 0 ? `${earned} TC đã đạt` : "Chưa có kết quả",
+    credits: `${earned > 0 ? earned : "—"} / ${semesterProgressDisplay(semester).plannedCreditsLabel} TC` };
+}
+
+/** A semester past the common part, with nothing studied in it, has no course list until a specialisation is recorded. */
+export function awaitsSpecialisation(semester: { semesterNo: number; courses: Array<{ attemptCount?: number }> }, from?: number | null) {
+  return from != null && semester.semesterNo >= from && semester.courses.every(course => !course.attemptCount);
+}
+
+/** Such a semester lists no course, not even a shared elective: nothing there is settled yet. */
+export function listedSemesterCourses<T extends { attemptCount?: number }>(semester: { semesterNo: number; courses: T[] }, from?: number | null): T[] {
+  return awaitsSpecialisation(semester, from) ? [] : semester.courses;
+}

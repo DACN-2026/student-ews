@@ -46,7 +46,8 @@ test("headings and cards carry no leftover numbering or made-up role list", () =
 });
 
 test("no class dropdown writes the same code twice", () => {
-  for (const page of ["dashboard", "students", "rbac"]) {
+  assert.match(read("app/(dashboard)/dashboard/page.tsx"), /classLabel\(item\.value, item\.label\)/);
+  for (const page of ["students", "rbac"]) {
     const source = read(`app/(dashboard)/${page}/page.tsx`);
     assert.doesNotMatch(source, /\{c\.classId\} - \{c\.className\}/, page);
     assert.match(source, /classLabel\(c\.classId, c\.className\)/, page);
@@ -182,5 +183,4 @@ test("without a current term the urgent column says so instead of reporting nobo
 test("the dashboard does not call figures from the last source update real-time", () => {
   const page = read("app/(dashboard)/dashboard/page.tsx");
   assert.doesNotMatch(page, /thời gian thực/);
-  assert.match(page, /Các chỉ số học vụ và tiến độ đào tạo trong phạm vi đang chọn/);
 });

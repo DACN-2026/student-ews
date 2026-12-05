@@ -309,7 +309,9 @@ export default function StudentDetailPage() {
       score: record.scores.recognized,
       classification: record.classification,
     }));
-  const progressStatus = failedResources.includes("dashboard")
+  const progressStatus = student?.awaitingTransferCredit
+    ? "Chưa xét (chuyển trường đến)"
+    : failedResources.includes("dashboard")
     ? "Chưa tải được"
     : dashboardData?.completion?.available
     ? scheduleLabel(dashboardData.completion.scheduleStatus)
@@ -377,12 +379,13 @@ export default function StudentDetailPage() {
               <span>Khoa: <strong className="text-slate-800">{student?.program?.facultyCode || "Chưa cập nhật"}</strong></span>
             </div>
             <p className="mt-1 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
+            {student?.awaitingTransferCredit && <p className="mt-2 text-xs leading-5 text-slate-600">Chuyển trường đến từ {shortTerm(student.awaitingTransferCredit.termCode, student.awaitingTransferCredit.academicYear)}, theo quyết định {student.awaitingTransferCredit.decisionNumber}. Chưa có kết quả công nhận tín chỉ.</p>}
             {student?.isSuspended && <p className="mt-2 text-xs leading-5 text-slate-600">Hồ sơ được đóng băng từ {shortTerm(student.suspension?.fromTerm, student.suspension?.fromYear)}, theo quyết định {student.suspension?.decisionNumber}. Kết quả học tập, rèn luyện và cảnh báo trước kỳ nghỉ được giữ để tra cứu. Chờ quyết định tiếp nhận học lại có hiệu lực.</p>}
           </div>
         </div>
 
         {/* Mini stats */}
-        <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 md:w-auto">
+        <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 md:w-auto md:shrink-0">
           <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
             <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (4)</div>
             <div className="text-xl font-black text-slate-800 font-mono">
@@ -417,7 +420,7 @@ export default function StudentDetailPage() {
               {latestConduct?.scores.recognized ?? "—"}
             </div>
             <div className="truncate text-xs font-semibold text-lime-700">
-              {latestConduct?.classification || (conductData ? "Chưa công nhận" : conductFailed ? "Chưa tải được" : "Chưa tải")}
+              {latestConduct?.classification || (conductData ? conductItems.length ? "Chưa công nhận" : "Chưa có" : conductFailed ? "Chưa tải được" : "Chưa tải")}
             </div>
           </button>
         </div>
@@ -524,7 +527,7 @@ export default function StudentDetailPage() {
                   </button>
                 </div>
                 <div className="flex justify-between py-2">
-                  <span className="text-slate-500">Số quyết định xử lý:</span>
+                  <span className="text-slate-500">Số quyết định:</span>
                   <span className="font-semibold text-slate-800">{failedResources.includes("decisions") ? "Chưa tải được" : `${decisionsData.length} quyết định`}</span>
                 </div>
               </div>

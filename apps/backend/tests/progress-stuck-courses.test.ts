@@ -193,3 +193,23 @@ test("the export names the courses to retake, and sums a shared block over every
   assert.deepEqual(table.extraSheets?.[0].rows.map(row => [row.studentCode, row.retake]).sort(), [["S1", "Môn A; Môn B (VT)"], ["S2", "Chưa rớt môn nào trong khối"]]);
   assert.deepEqual(table.summary, [["Tự chọn: Toán học, Tin học, Khoa học tự nhiên", 2]]);
 });
+
+test("registrations still waiting for scores are not read as falling behind", () => {
+  const waiting = attempt("MOT", { academicYear: "2026-2027", scoreStatus: "pending", notScore: true, isPass: null, letterCode: null });
+  const judge = (grades: StudentGradeAttempt[], semesterNo = 7) => evaluateStudentTrainingProgress({
+    student: { id: "s", studentCode: "S1", fullName: "Sinh viên 1", classCode: "L", cohortCode: "K47", programCode: "TEST" },
+    timeline: { currentAcademicYear: "2026-2027", currentTermCode: "HK01", expectedYear: 4, expectedSemester: "HK1", expectedSemesterNo: semesterNo },
+    curriculum: [lesson("MOT", 1), lesson("HAI", 2)], grades,
+  }).scheduleProgress;
+  const unjudged = judge([waiting]);
+  assert.equal(unjudged.progressStatus, "UNKNOWN");
+  assert.match(unjudged.statusReason ?? "", /chờ điểm/);
+  assert.equal(judge([waiting, attempt("HAI")]).progressStatus, "BEHIND");
+  assert.equal(judge([waiting], 1).progressStatus, "ON_TRACK");
+});
+
+test("a student waiting for transfer recognition holds nothing back", () => {
+  const owed = { programCode: "CQ23CT", failedCourses: [course("A")], missingRequiredCourses: [course("B", { attemptCount: 0 })], electiveGroups: [] };
+  assert.equal(stuckHoldings(owed).length, 2);
+  assert.deepEqual(stuckHoldings({ ...owed, awaitingTransferCredit: true }), []);
+});

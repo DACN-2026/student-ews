@@ -39,6 +39,9 @@ export function shortTerm(term?: string | number | null, year?: string | null, m
   return [code, year].filter(Boolean).join(" ") || missing;
 }
 
+/** "HK2 • 2025-2026", as the student transcript writes a term. */
+export const termDot = (termCode: string, academicYear: string) => `HK${Number(termCode.slice(-1))} • ${academicYear}`;
+
 /** "Học kỳ 2 · 2025–2026"; HK03 is the summer term. */
 export const termName = (term: Pick<TermOption, "academicYear" | "termCode">) =>
   `${term.termCode === "HK03" ? "Học kỳ hè" : `Học kỳ ${Number(term.termCode.slice(-1))}`} · ${term.academicYear.replace("-", "–")}`;

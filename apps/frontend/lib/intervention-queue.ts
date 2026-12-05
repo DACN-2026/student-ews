@@ -24,6 +24,14 @@ export const followUpText = (nextFollowUpAt: string | null) => {
     : null;
 };
 
+/** Whole days since the follow-up date, counted on Vietnam's calendar; null while not yet past. */
+export function overdueText(nextFollowUpAt: string | null, now = new Date()) {
+  const day = (date: Date) => Math.floor((date.getTime() + 7 * 3_600_000) / 86_400_000);
+  const due = nextFollowUpAt ? new Date(nextFollowUpAt) : null;
+  const days = due && !Number.isNaN(due.getTime()) ? day(now) - day(due) : 0;
+  return days > 0 ? `Quá hạn ${days} ngày` : null;
+}
+
 /**
  * What the current cases of a chosen term stand for. A current case belongs to the term of the
  * student's newest assessment, so an old term can hold none although students were at risk then.

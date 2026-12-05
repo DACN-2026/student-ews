@@ -92,6 +92,17 @@ export function standingDecisionPeriod(decision: StandingDecision, terms: Standi
   return { from, to, explicit: false, appliesToTermIds: null, basis: "RECORDED_TERM_ONLY" as const, reprieveTermIds: [] as string[] };
 }
 
+/** Signed transfers into the School that still stand, earliest effect first: the student's own admission. */
+export function incomingTransfers(decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
+  return decisions.flatMap(decision => {
+    const title = normalized(`${decision.typeName} ${decision.name} ${decision.fullText || ""}`);
+    if (!/tiep nhan chuyen truong|chuyen truong den/.test(title) || isRevokedStandingDecision(decision)
+      || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt)) || Date.parse(decision.signedAt) > now.getTime()) return [];
+    const term = standingDecisionPeriod(decision, terms).from;
+    return term ? [{ decision, term }] : [];
+  }).sort((a, b) => compareAcademicTerms(a.term, b.term));
+}
+
 /** An individual signed admission can establish the first main semester even
  * when the administrative cohort predates that student's arrival. */
 export function resolveFirstMainSemester(source: StandingSources | undefined, firstRecordedTermId?: string): boolean | null {
@@ -180,14 +191,8 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
   // Incoming transfer is an individual admission boundary, not an exemption
   // from later study. A cohort's earlier semesters are not this student's
   // missing registrations before their signed admission to the School.
-  const incomingTransfers = source.decisions.flatMap(decision => {
-    const title = normalized(`${decision.typeName} ${decision.name} ${decision.fullText || ""}`);
-    if (!/tiep nhan chuyen truong|chuyen truong den/.test(title) || isRevokedStandingDecision(decision)
-      || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt)) || Date.parse(decision.signedAt) > Date.now()) return [];
-    const period = standingDecisionPeriod(decision, source.terms);
-    return period.from ? [period.from] : [];
-  }).sort(compareAcademicTerms);
-  if (incomingTransfers[0] && compareAcademicTerms(assessment, incomingTransfers[0]) < 0) { result.excluded = true; return result; }
+  const arrival = incomingTransfers(source.decisions, source.terms)[0]?.term;
+  if (arrival && compareAcademicTerms(assessment, arrival) < 0) { result.excluded = true; return result; }
   const decisions = source.decisions.flatMap(decision => {
     const effect = standingDecisionEffect(decision);
     const period = standingDecisionPeriod(decision, source.terms, effect);

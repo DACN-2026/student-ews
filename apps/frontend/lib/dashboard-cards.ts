@@ -1,4 +1,4 @@
-import { formatTermParam } from "./term-choice";
+import { formatTermParam, withTerm } from "./term-choice";
 
 export type PeriodAnchor = { academicTermId?: string; academicYear: string; termCode: string; label: string };
 export type CardView = { value: string; unit?: string; caption: string; anchor?: PeriodAnchor };
@@ -37,3 +37,15 @@ export function warningCardView(summary: DashboardCardSource): CardView {
   const missing = metric.unassessed ? ` · ${metric.unassessed} chưa đánh giá` : "";
   return { value: String(metric.value), caption: `${summary?.counts?.red ?? 0} nguy cơ cao · ${summary?.counts?.yellow ?? 0} cần chú ý${missing}` };
 }
+
+/** The dashboard's choices as an address query; an empty value drops the choice. */
+export function dashboardFilterQuery(query: string, changes: Record<string, string>) {
+  const params = new URLSearchParams(query);
+  for (const [name, value] of Object.entries(changes)) if (value) params.set(name, value); else params.delete(name);
+  return params.toString();
+}
+
+const classQuery = (path: string, classCode: string) => classCode ? `${path}?class=${encodeURIComponent(classCode)}` : path;
+
+export const studentListLink = (classCode: string) => classQuery("/students", classCode);
+export const progressListLink = (term: string, classCode: string) => withTerm(classQuery("/training-progress", classCode), term);

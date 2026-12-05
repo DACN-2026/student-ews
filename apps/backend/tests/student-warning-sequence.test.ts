@@ -41,6 +41,19 @@ test("an issued latest term shows no system result and labels appeals", () => {
   assert.deepEqual(view.appealedTermLabels, ["2025-2026:1"]);
 });
 
+test("terms before a transfer into the School are not read as missing evidence", () => {
+  const withSummer = [...terms, { id: "2025-2026:3", label: "2025-2026:3", academicYearId: "2025-2026", academicYearCode: "2025-2026", termOrder: 3, isSummer: true, isCurrent: false }];
+  const arrival = { id: "t", termId: "2025-2026:3", number: "t", signedAt: "2026-06-25", name: "Tiếp nhận Chuyển trường", typeName: "Khác", fullText: "Chuyển trường đến" };
+  const view = buildStudentWarningSequence({ terms: withSummer, studentDecisions: [arrival], issuedTermIds, closedTermId: "2025-2026:2", systemResult: null });
+  assert.equal(view.sequence, null);
+  assert.deepEqual(view.insufficientTermLabels, []);
+  assert.equal(view.arrivedTermLabel, "2025-2026:3");
+  // Once a main term after the arrival has closed, the streak is read from the arrival on.
+  const later = buildStudentWarningSequence({ terms: withSummer, studentDecisions: [arrival], issuedTermIds, closedTermId: "2026-2027:1", systemResult: null });
+  assert.deepEqual(later.insufficientTermLabels, ["2026-2027:1"]);
+  assert.equal(later.arrivedTermLabel, null);
+});
+
 /** Two made-up students: one with a signed warning, one only breached in the saved official run. */
 function fakeDatabase(t: { after: (fn: () => void) => void }) {
   const calls = new Map<string, number>();
