@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import ExcelJS from "exceljs";
-import { workbookBuffer } from "../lib/services/export";
-import { stuckExportTable, stuckHoldings, stuckRows } from "../lib/services/progress-stuck-courses";
+import { stuckHoldings, stuckRows } from "../lib/services/progress-stuck-courses";
 import { evaluateStudentTrainingProgress, type StudentGradeAttempt, type TrainingProgressCourse } from "../lib/services/student-training-progress";
 
 // Made-up students and courses.
@@ -111,34 +109,6 @@ test("students without holdings, or evaluated without the list, give no rows", (
   assert.deepEqual(stuckRows([{ id: "x", studentId: "S9", fullName: "Sinh viên 9", className: "Lớp A", cohortCode: "K47" }]), []);
 });
 
-test("the export has one line per student and requirement, saying why, and sums each row as a number", () => {
-  const rows = stuckRows([
-    student(1, stuckHoldings({ programCode: "P", failedCourses: [course("A1")], missingRequiredCourses: [], electiveGroups: [block("A6:9", 3)] })),
-    student(2, failedOf(course("A1", { failedByAbsence: true }))),
-    student(3, stuckHoldings({ programCode: "P", failedCourses: [], electiveGroups: [],
-      missingRequiredCourses: [course("A1", { status: "NOT_COMPLETED", attemptCount: 0 })] })),
-  ]);
-  const table = stuckExportTable("Học kỳ 1 năm 2026-2027", "Khóa K47", rows);
-  assert.equal(table.sheetName, "Môn đang kẹt");
-  assert.deepEqual(table.rows.map(row => [row.studentCode, row.state]), [["S1", "Rớt môn"], ["S2", "Vắng thi (VT)"], ["S3", "Chưa đăng ký học"]]);
-  assert.deepEqual(table.summary, [["A1 Học phần A1", 3], ["Tự chọn: Nhóm tự chọn A6, K47, P", 1]]);
-  assert.match(table.subtitle ?? "", /Học kỳ 1 năm 2026-2027/);
-  assert.match(table.subtitle ?? "", /Khóa K47/);
-});
-
-test("the workbook keeps compulsory courses and short elective credits on separate sheets", async () => {
-  const rows = stuckRows([student(1, stuckHoldings({ programCode: "CQ22CT-PM", failedCourses: [course("A1")], missingRequiredCourses: [], electiveGroups: [block("A6:9", 3)] }))]);
-  const book = new ExcelJS.Workbook();
-  const body = await workbookBuffer(stuckExportTable("Học kỳ 1 năm 2026-2027", "Khóa K47", rows));
-  await book.xlsx.load(body as unknown as Parameters<typeof book.xlsx.load>[0]);
-  assert.deepEqual(book.worksheets.map(sheet => sheet.name), ["Môn đang kẹt", "Thiếu TC tự chọn", "Tổng hợp"]);
-  const line = (name: string, number: number) => (book.getWorksheet(name)!.getRow(number).values as unknown[]).slice(1);
-  assert.deepEqual(line("Môn đang kẹt", 4), ["Mã HP", "Học phần", "Học kỳ CTĐT", "MSSV", "Họ tên", "Lớp", "Tình trạng"]);
-  assert.equal(book.getWorksheet("Môn đang kẹt")!.rowCount, 5);
-  assert.deepEqual(line("Thiếu TC tự chọn", 4), ["Khóa, chuyên ngành", "Khối kiến thức", "MSSV", "Họ tên", "Lớp", "Tình trạng", "Môn cần học lại"]);
-  assert.deepEqual(line("Thiếu TC tự chọn", 5), ["K47, Kỹ thuật phần mềm", "Toán học, Tin học, Khoa học tự nhiên", "S1", "Sinh viên 1", "Lớp A", "Thiếu 3 TC", "Chưa rớt môn nào trong khối"]);
-});
-
 const studying = (courseCode: string, credits: number, extra: object = {}) =>
   course(courseCode, { credits, requirementType: "elective", status: "NO_SCORE", isCurrentlyStudying: true, ...extra });
 const shortBlock = (short: number, courses: ReturnType<typeof course>[]) =>
@@ -152,8 +122,6 @@ test("a short elective block is not held when the credits being studied or await
 test("a student studying too few elective credits still needs the rest", () => {
   const [part] = shortBlock(6, [studying("E1", 2)]);
   assert.deepEqual([part.shortCredits, part.pendingCredits], [6, 2]);
-  assert.deepEqual(stuckExportTable("HK", "K", stuckRows([student(1, [part])])).extraSheets?.[0].rows.map(row => row.state),
-    ["Thiếu 6 TC, đang học hoặc chờ điểm 2 TC"]);
 });
 
 test("passed courses being improved and failed courses not retaken fill nothing", () => {
@@ -181,17 +149,6 @@ test("a short elective block says which of its courses the student failed or mis
     electiveGroups: [block("A6:9", 3, { courses: [choice("E1", "Môn A"), choice("E2", "Môn B"), choice("E3", "Môn C")] })] });
   assert.deepEqual(held.failed, [{ code: "E2", absent: true }, { code: "E3" }]);
   assert.deepEqual(stuckRows([student(1, [held])])[0].students[0].failed, held.failed);
-});
-
-test("the export names the courses to retake, and sums a shared block over every program that is short of it", () => {
-  const holdings = (programCode: string, failed: ReturnType<typeof course>[]) => stuckHoldings({ programCode, missingRequiredCourses: [], failedCourses: failed,
-    electiveGroups: [block("A6:9", 3, { courses: [choice("E1", "Môn A"), choice("E2", "Môn B")] })] });
-  const table = stuckExportTable("HK", "K", stuckRows([
-    student(1, holdings("CQ22CT-PM", [failedElective("E1"), failedElective("E2", { failedByAbsence: true })])),
-    student(2, holdings("CQ23CT-MMT", [])),
-  ]));
-  assert.deepEqual(table.extraSheets?.[0].rows.map(row => [row.studentCode, row.retake]).sort(), [["S1", "Môn A; Môn B (VT)"], ["S2", "Chưa rớt môn nào trong khối"]]);
-  assert.deepEqual(table.summary, [["Tự chọn: Toán học, Tin học, Khoa học tự nhiên", 2]]);
 });
 
 test("registrations still waiting for scores are not read as falling behind", () => {

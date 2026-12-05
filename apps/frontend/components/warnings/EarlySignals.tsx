@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 import TableAction from "@/components/ui/TableAction";
-import { downloadFile } from "@/lib/download-file";
 import { useRouter } from "next/navigation";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import FilterBar from "@/components/ui/FilterBar";
@@ -14,7 +13,7 @@ import { loadCatalogs } from "@/lib/catalog-load";
 import { classFilterOptions } from "@/lib/class-filter-options";
 import {
   readSignalLevel, SIGNAL_FILTERS, SIGNAL_LEVEL_LABELS, SIGNAL_LEVEL_STYLES, signalColumnKeys, signalCount, signalFreshness,
-  signalsExportPath, signalsPath, type SignalListResponse, type SignalRow,
+  signalsPath, type SignalListResponse, type SignalRow,
 } from "@/lib/term-signals";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -24,13 +23,10 @@ const CONTROL = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs t
 /** Students with support signals in the term in progress, within the viewer's scope. */
 export default function EarlySignals() {
   const role = useAuthStore((state) => state.user?.role);
-  const can = useAuthStore((state) => state.can);
   const router = useRouter();
   // A link from another screen may ask for one level.
   const [filters, setFilters] = useState(() => ({ ...NO_FILTERS,
     level: typeof window === "undefined" ? "" : readSignalLevel(window.location.search) as string }));
-  const [exporting, setExporting] = useState("");
-  const [exportError, setExportError] = useState("");
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
@@ -77,18 +73,6 @@ export default function EarlySignals() {
     setFilters((previous) => ({ ...previous, ...next }));
   };
 
-  const exportList = async (format: "xlsx" | "pdf") => {
-    setExporting(format);
-    setExportError("");
-    try {
-      await downloadFile(signalsExportPath(filters, format), `Tin_hieu_can_chu_y.${format}`);
-    } catch (error) {
-      setExportError(error instanceof Error ? error.message : "Không thể xuất danh sách tín hiệu.");
-    } finally {
-      setExporting("");
-    }
-  };
-
   const everyColumn: Record<string, Column<SignalRow>> = {
     student: {
       key: "student", title: "Sinh viên", render: (_, row) => (
@@ -129,25 +113,12 @@ export default function EarlySignals() {
 
   return (
     <section aria-label="Tín hiệu sớm" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-600">
-          {data && <>
-            {data.term ? <>Học kỳ đang học: <strong className="text-slate-900">{data.term.label}</strong></> : "Chưa xác định được học kỳ đang học"}
-            {" · "}{signalFreshness(data.dataUpdatedAt)}{!loading && ` · ${data.total} sinh viên theo bộ lọc`}
-          </>}
-        </p>
-        {can("report.export") && (
-          <div className="flex gap-2">
-            {([["xlsx", "Xuất Excel"], ["pdf", "Xuất PDF"]] as const).map(([format, label]) => (
-              <button key={format} type="button" disabled={Boolean(exporting) || loading || !data?.total} onClick={() => void exportList(format)}
-                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-                {exporting === format ? "Đang xuất…" : label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      {exportError && <p role="alert" className="text-xs text-red-700">{exportError}</p>}
+      <p className="text-xs text-slate-600">
+        {data && <>
+          {data.term ? <>Học kỳ đang học: <strong className="text-slate-900">{data.term.label}</strong></> : "Chưa xác định được học kỳ đang học"}
+          {" · "}{signalFreshness(data.dataUpdatedAt)}{!loading && ` · ${data.total} sinh viên theo bộ lọc`}
+        </>}
+      </p>
       <FilterBar onReset={() => { setSearchText(""); setPage(1); setFilters(NO_FILTERS); }}>
         <select aria-label="Mức" className={CONTROL} value={filters.level} onChange={(event) => change({ level: event.target.value })}>
           {/* With a kind chosen and no level, the list holds every level of that kind. */}

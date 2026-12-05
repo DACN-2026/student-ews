@@ -31,7 +31,6 @@ export interface User {
 export const ROLE_PERMISSIONS: Record<Role, string[]> = {
   SYSTEM_ADMIN: [
     "student.read",
-    "student.export",
     "academic_term.manage",
     "progress.read",
     "progress.plan.manage",
@@ -46,15 +45,11 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "advisor_assignment.manage",
     "data.sync",
     "decision.read",
-    "decision.export",
     "fee_policy.read",
-    "fee_policy.export",
     "grade.read",
-    "grade.export",
   ],
   FACULTY_BOARD: [
     "student.read",
-    "student.export",
     "grade.read",
     "decision.read",
     "fee_policy.read",
@@ -65,7 +60,6 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "academic_warning.action.create",
     "academic_warning.action.update",
     "academic_warning.case.assign",
-    "report.export",
   ],
   CLASS_ADVISOR: [
     "student.read",
@@ -76,7 +70,6 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "academic_warning.read",
     "academic_warning.action.create",
     "academic_warning.action.update",
-    "report.export",
   ],
   FACULTY_STAFF: [
     "student.read",
@@ -92,12 +85,9 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
   ],
   STUDENT_AFFAIRS_ASSISTANT: [
     "student.read",
-    "student.export",
     "grade.read",
     "decision.read",
-    "decision.export",
     "fee_policy.read",
-    "fee_policy.export",
     "academic_warning.read",
     "academic_warning.action.create",
     "academic_warning.action.update",

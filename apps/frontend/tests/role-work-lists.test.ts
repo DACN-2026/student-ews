@@ -8,7 +8,7 @@ import { commonMilestone, earnedVersusPlanText, electiveShortText, owedRequiredT
 import { progressStatusView } from "../lib/progress-status";
 import { readStudentList, studentListParams, studentRowView, EMPTY_STUDENT_LIST } from "../lib/student-list-query";
 import { WARNING_STATE_LABELS } from "../lib/student-warning-view";
-import { readSignalLevel, signalColumnKeys, signalsExportPath } from "../lib/term-signals";
+import { readSignalLevel, signalColumnKeys } from "../lib/term-signals";
 
 const read = (file: string) => fs.readFileSync(file, "utf8");
 const may = (...granted: string[]) => (permission: string | string[]) => [permission].flat().some(item => granted.includes(item));
@@ -73,17 +73,11 @@ test("the signal table drops columns that repeat the viewer's own class", () => 
     ["student", "class", "level", "signals", "actions"]);
 });
 
-test("the signal file follows the filters on screen, not the page", () => {
-  assert.equal(signalsExportPath({ level: "URGENT", search: " an ", page: 3 }, "xlsx"),
-    "/api/v1/academic-warnings/signals/export?level=URGENT&search=an&format=xlsx");
-  assert.equal(signalsExportPath({}, "pdf"), "/api/v1/academic-warnings/signals/export?format=pdf");
-  const screen = read("components/warnings/EarlySignals.tsx");
-  assert.match(screen, /can\("report\.export"\)/);
-  assert.match(screen, /signalsExportPath/);
-  assert.match(screen, /\bcards\b/);
+test("the signal list turns into cards on a small screen", () => {
+  assert.match(read("components/warnings/EarlySignals.tsx"), /\bcards\b/);
 });
 
-test("the student list can be narrowed to paused students, on screen and in the file", () => {
+test("the student list can be narrowed to paused students", () => {
   const paused = studentListParams({ ...EMPTY_STUDENT_LIST, filterInClass: "suspended" }, true);
   assert.equal(paused.toString(), "status=suspended");
   assert.equal(studentListParams({ ...EMPTY_STUDENT_LIST, filterInClass: "false", search: " an ", filterClass: "K1", filterGender: "Nữ", filterWarning: "red" }, true).toString(),
@@ -93,16 +87,15 @@ test("the student list can be narrowed to paused students, on screen and in the 
 });
 
 test("a student without a current result shows a dash, never zero", () => {
-  const base = { isInClass: true, isSuspended: false, cumulativeGpa4: 0, debtCredits: 0 };
-  assert.deepEqual(studentRowView(base), { status: "Trong lớp", gpa: "0,00", debt: "0", followed: null });
-  assert.deepEqual(studentRowView({ ...base, cumulativeGpa4: null, debtCredits: null }), { status: "Trong lớp", gpa: "—", debt: "—", followed: null });
-  assert.deepEqual(studentRowView({ ...base, cumulativeGpa4: 3.456, debtCredits: 12 }), { status: "Trong lớp", gpa: "3,46", debt: "12", followed: null });
-  assert.deepEqual(studentRowView({ ...base, isInClass: false }), { status: "Đã rời lớp", gpa: "—", debt: "—", followed: "Đã ngừng theo dõi" });
-  assert.deepEqual(studentRowView({ ...base, isSuspended: true }), { status: "Đang nghỉ tạm thời", gpa: "—", debt: "—", followed: "Tạm dừng đánh giá" });
+  const base = { isInClass: true, isSuspended: false, cumulativeGpa4: 0 };
+  assert.deepEqual(studentRowView(base), { status: "Trong lớp", gpa: "0,00", followed: null });
+  assert.deepEqual(studentRowView({ ...base, cumulativeGpa4: null }), { status: "Trong lớp", gpa: "—", followed: null });
+  assert.deepEqual(studentRowView({ ...base, cumulativeGpa4: 3.456 }), { status: "Trong lớp", gpa: "3,46", followed: null });
+  assert.deepEqual(studentRowView({ ...base, isInClass: false }), { status: "Đã rời lớp", gpa: "—", followed: "Đã ngừng theo dõi" });
+  assert.deepEqual(studentRowView({ ...base, isSuspended: true }), { status: "Đang nghỉ tạm thời", gpa: "—", followed: "Tạm dừng đánh giá" });
   const list = read("app/(dashboard)/students/page.tsx");
   assert.match(list, /"Đang nghỉ tạm thời"|>Đang nghỉ tạm thời</);
   assert.match(list, /warningTermLabel/);
-  assert.match(list, /advisorName/);
   assert.match(list, /\bcards\b/);
 });
 

@@ -81,7 +81,7 @@ async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit):
 function cacheKey(input: RequestInfo | URL, init?: RequestInit): string | null {
   if (typeof window === "undefined" || input instanceof Request || (init?.method || "GET").toUpperCase() !== "GET") return null;
   const url = new URL(input.toString(), window.location.origin);
-  if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/v1/auth/") || /\/export(?:\/|$)/.test(url.pathname) || url.searchParams.has("format")) return null;
+  if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/v1/auth/") || url.searchParams.has("format")) return null;
   url.searchParams.sort();
   return `${url.pathname}${url.search}|${JSON.stringify([...new Headers(init?.headers).entries()])}|${init?.credentials || "same-origin"}`;
 }

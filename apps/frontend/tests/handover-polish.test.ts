@@ -61,14 +61,6 @@ test("the intervention queue keeps its action in view by writing class and phone
   assert.match(reports, /queueData\.canViewPhone && record\.phone && \(/);
 });
 
-test("a refused record export says why instead of saving the server's answer as a file", () => {
-  const profile = read("app/(dashboard)/students/[id]/page.tsx");
-  assert.doesNotMatch(profile, /href=\{`\/api\/v1\//);
-  assert.match(profile, /exportRecords\("decisions", "quyet_dinh"\)/);
-  assert.match(profile, /exportRecords\("fee-policies", "mien_giam_hoc_phi"\)/);
-  assert.match(profile, /await downloadFile\(/);
-});
-
 test("on a phone a work list shows each student as a card, headed by the name beside the tick box", () => {
   const html = renderToStaticMarkup(createElement(DataTable<Record<string, unknown>>, {
     cards: true, rowKey: () => "1", data: [{}],
@@ -97,12 +89,10 @@ test("the next follow-up cannot be set in the past", () => {
   assert.match(read("components/warnings/StudentWarningWorkspace.tsx"), /id="profile-follow-up" type="datetime-local" min=\{localDateTime\(\)\}/);
 });
 
-test("every file download renews an expired session and says why it was refused", () => {
-  // A plain link to the API shows the raw refusal once the 15-minute access token has run out.
+test("no screen links straight to the API, which would show a raw refusal once the session has run out", () => {
   const links = ["app", "components"].flatMap(sources)
     .filter((file) => /href=\{\s*(`\/api\/|stuckUrl)/.test(read(file)));
   assert.deepEqual(links, []);
-  assert.match(read("components/ui/DownloadButton.tsx"), /await downloadFile\(path, fileName\)/);
 });
 
 test("the remaining wide tables become cards on a phone, each figure under its column name", () => {
@@ -164,7 +154,6 @@ test("the student list names the assessed term over every figure taken from it",
   const page = read("app/(dashboard)/students/page.tsx");
   assert.match(page, /title: termTitle\("Mức cảnh báo"\)/);
   assert.match(page, /title: termTitle\("GPA tích lũy"\)/);
-  assert.match(page, /title: termTitle\("Tín chỉ nợ"\)/);
   assert.match(page, /const termTitle = \(name: string\) => <>\{name\}\{warningTermLabel &&/);
 });
 

@@ -69,7 +69,7 @@ const text = (props: Partial<Parameters<typeof TermTranscript>[0]>) => renderToS
   .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 test("each term is a table of what was studied in it, closed by the School's figures", () => {
-  const seen = text({ attempts: [attempt("20CT1201", "2023-2024", "HK01", 1), attempt("20CT1201", "2023-2024", "HK03", 4)],
+  const seen = text({ open: { "2023-2024|HK01": true }, attempts: [attempt("20CT1201", "2023-2024", "HK01", 1), attempt("20CT1201", "2023-2024", "HK03", 4)],
     termSummaries: [summary("2023-2024", "HK01"), summary("2023-2024", "HK03", { creditsEarned: 3, gpa10: 4, conductScore: null })] });
   assert.match(seen, /HK1 • 2023-2024 12 TC đạt/);
   assert.doesNotMatch(seen, /Năm \d|\d+ học phần/);
@@ -77,6 +77,22 @@ test("each term is a table of what was studied in it, closed by the School's fig
   assert.match(seen, /HK3 • 2023-2024 3 TC đạt[\s\S]*20CT1201 Môn 20CT1201 3 Bắt buộc Đã đạt 4,0 1,0 D Học lại, điểm được tính Tổng kết HK03 2023-2024 \(hè\)/);
   assert.match(seen, /Mã HP Tên học phần TC Loại HP Trạng thái Điểm 10 Điểm 4 Chữ Ghi chú/);
   assert.doesNotMatch(seen, /Kỳ hoàn thành|Chưa đăng ký/);
+});
+
+test("the newest term comes first and is the only one open; a closed one says how it went", () => {
+  const seen = text({ attempts: [attempt("A1", "2023-2024", "HK01", 1), attempt("B1", "2023-2024", "HK02", 8)],
+    termSummaries: [summary("2023-2024", "HK01"), summary("2023-2024", "HK02")] });
+  assert.ok(seen.indexOf("HK2 • 2023-2024") < seen.indexOf("HK1 • 2023-2024"));
+  assert.match(seen, /Môn B1/);
+  assert.doesNotMatch(seen, /Môn A1/);
+  assert.match(seen, /HK1 • 2023-2024 12 TC đạt GPA 1,56 1 môn chưa đạt/);
+});
+
+test("a term the School has not closed says so, and the classification is named as cumulative", () => {
+  const seen = text({ attempts: [attempt("A1", "2026-2027", "HK01", null)],
+    termSummaries: [summary("2026-2027", "HK01", { gpa4: null, gpa10: null, creditsEarned: 0 })] });
+  assert.match(seen, /Trường chưa tổng kết điểm học kỳ này\./);
+  assert.match(seen, /Xếp loại tích lũy/);
 });
 
 test("a conditional course and a missed exam are named briefly", () => {

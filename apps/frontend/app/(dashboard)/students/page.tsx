@@ -1,13 +1,11 @@
 "use client";
 
-import TableAction from "@/components/ui/TableAction";
-import { UserRound } from "lucide-react";
+import Link from "next/link";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { downloadFile } from "@/lib/download-file";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
-import { formatDate, localDateStamp } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import { loadCatalogs } from "@/lib/catalog-load";
 import { lockedClassName } from "@/lib/class-filter-options";
 import { classLabel } from "@/lib/academic-labels";
@@ -27,12 +25,10 @@ interface StudentItem {
   birthDate?: string;
   className?: string;
   classRoleId?: number;
-  advisorName?: string | null;
   isInClass?: boolean;
   isSuspended?: boolean;
   warningLevel?: WarningLevel;
   cumulativeGpa4?: number | null;
-  debtCredits?: number | null;
 }
 export default function StudentsPage() {
   const router = useRouter();
@@ -139,12 +135,10 @@ export default function StudentsPage() {
           birthDate: s.birthDate ? formatDate(s.birthDate) : "",
           className: s.sClassStudentId || s.className || "Chưa xếp lớp",
           classRoleId: s.nClassRoleId ?? s.classRoleId ?? 0,
-          advisorName: s.advisorName ?? null,
           isInClass: s.bIsInClass !== undefined ? s.bIsInClass : s.isInClass !== undefined ? s.isInClass : true,
           isSuspended: s.isSuspended === true,
           warningLevel: (s.warningLevel || "insufficient") as WarningLevel,
           cumulativeGpa4: s.cumulativeGpa4 ?? null,
-          debtCredits: s.debtCredits ?? null,
         }));
         setStudents(items);
         setWarningTermLabel(json.warningTermLabel ?? null);
@@ -171,18 +165,7 @@ export default function StudentsPage() {
     };
   }, [restored, fetchStudents]);
 
-  // Handle Export
-  const handleExport = async () => {
-    try {
-      const params = studentListParams({ search, filterClass, filterGender, filterInClass, filterWarning }, canReadWarnings);
-      params.set("format", "xlsx");
-      await downloadFile(`/api/v1/students/export?${params}`, `Danh_sach_sinh_vien_${localDateStamp(new Date())}.xlsx`);
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Lỗi khi xuất danh sách sinh viên");
-    }
-  };
-
-  // Warning level, GPA and debt come from one assessed term, so each heading names it.
+  // Warning level and GPA come from one assessed term, so each heading names it.
   const termTitle = (name: string) => <>{name}{warningTermLabel && <span className="block normal-case tracking-normal text-slate-500">{warningTermLabel}</span>}</>;
 
   // Table Columns
@@ -192,7 +175,7 @@ export default function StudentsPage() {
       title: "Sinh viên",
       render: (_, r) => (
         <div>
-          <div className="font-semibold text-slate-900">{r.fullName}</div>
+          <Link href={`/students/${r.id}`} onClick={(e) => e.stopPropagation()} className="block font-semibold text-slate-900 hover:underline">{r.fullName}</Link>
           <div className="mt-0.5 text-slate-500"><span className="font-mono">{r.studentCode}</span>{r.birthDate && ` · ${r.birthDate}`}</div>
           {r.classRoleId === 1 && <span className="mt-0.5 block font-medium text-blue-700">Lớp trưởng</span>}
         </div>
@@ -201,13 +184,7 @@ export default function StudentsPage() {
     {
       key: "className",
       title: "Lớp",
-      render: (_, r) => (
-        <div>
-          <div className="font-medium text-slate-800">{r.className}</div>
-          {/* An advisor would read their own name on every row. */}
-          {!isClassAdvisor && <div className="mt-0.5 text-slate-500">{r.advisorName ? `CV: ${r.advisorName}` : "Chưa phân công cố vấn"}</div>}
-        </div>
-      ),
+      render: (_, r) => <span className="font-medium text-slate-800">{r.className}</span>,
     },
     {
       key: "isInClass",
@@ -227,27 +204,7 @@ export default function StudentsPage() {
       key: "cumulativeGpa4",
       title: termTitle("GPA tích lũy"),
       render: (_: ApiData, r: StudentItem) => <span className="font-mono">{studentRowView(r).gpa}</span>,
-    }, {
-      key: "debtCredits",
-      title: termTitle("Tín chỉ nợ"),
-      render: (_: ApiData, r: StudentItem) => <span className={`font-mono ${Number(studentRowView(r).debt) > 0 ? "font-semibold text-red-700" : ""}`}>{studentRowView(r).debt}</span>,
     }] as Column<StudentItem>[] : []),
-    {
-      key: "actions",
-      title: "Thao tác",
-      width: 96,
-      align: "center",
-      render: (_, r) => (
-        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <TableAction
-            icon={UserRound}
-            label="Hồ sơ"
-            tone="emerald"
-            onClick={() => router.push(`/students/${r.id}`)}
-          />
-        </div>
-      ),
-    },
   ];
 
   if (status !== "loading" && status !== "idle" && !can("student.read")) {
@@ -257,44 +214,24 @@ export default function StudentsPage() {
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1
-              className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight"
-              style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
-            >
-              {pageTitle}
-            </h1>
-            {scopeBadgeText && (
-              <TextLabel className="inline-flex items-center text-xs font-medium text-emerald-700">
-                {scopeBadgeText}
-              </TextLabel>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            {pageSubtitle}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
-        </div>
-
+      <div>
         <div className="flex items-center gap-2 flex-wrap">
-          {can("student.export") && (
-            <button
-              type="button"
-              onClick={handleExport}
-              className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Xuất Excel (theo bộ lọc)</span>
-            </button>
+          <h1
+            className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight"
+            style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
+          >
+            {pageTitle}
+          </h1>
+          {scopeBadgeText && (
+            <TextLabel className="inline-flex items-center text-xs font-medium text-emerald-700">
+              {scopeBadgeText}
+            </TextLabel>
           )}
-
         </div>
+        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+          {pageSubtitle}
+        </p>
+        <p className="mt-0.5 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
       </div>
 
       {/* Filter Bar */}

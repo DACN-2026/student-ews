@@ -23,11 +23,11 @@ test("equivalent queries reuse one read; refresh and writes fetch new data", asy
     await apiFetch("/api/v1/students?page=1&pageSize=20"); assert.equal(calls.length, 4);
   }, () => Response.json({ serial: ++serial }));
 });
-test("auth, exports, no-store bypass caching and request headers isolate cached reads", async () => {
+test("auth and no-store bypass caching and request headers isolate cached reads", async () => {
   await mockBrowser(async (calls) => {
-    for (const url of ["/api/v1/auth/me", "/api/v1/students/export?format=xlsx"]) { await apiFetch(url); await apiFetch(url); }
-    await apiFetch("/api/v1/academic-warnings/interventions/x/evidence", { cache: "no-store" }); await apiFetch("/api/v1/academic-warnings/interventions/x/evidence", { cache: "no-store" }); assert.equal(calls.length, 6);
-    await apiFetch("/api/v1/students", { headers: { "X-Test-Scope": "a" } }); await apiFetch("/api/v1/students", { headers: { "X-Test-Scope": "b" } }); assert.equal(calls.length, 8);
+    await apiFetch("/api/v1/auth/me"); await apiFetch("/api/v1/auth/me");
+    await apiFetch("/api/v1/academic-warnings/interventions/x/evidence", { cache: "no-store" }); await apiFetch("/api/v1/academic-warnings/interventions/x/evidence", { cache: "no-store" }); assert.equal(calls.length, 4);
+    await apiFetch("/api/v1/students", { headers: { "X-Test-Scope": "a" } }); await apiFetch("/api/v1/students", { headers: { "X-Test-Scope": "b" } }); assert.equal(calls.length, 6);
   }, () => Response.json({ ok: true }));
 });
 test("a failed student search is not cached and retry receives the recovered result", async () => {

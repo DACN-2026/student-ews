@@ -196,7 +196,7 @@ export default function StudentProgressDetail({
 
   if (!data) {
     return (
-      <div className="p-8 text-center text-slate-400 border border-dashed rounded-2xl">
+      <div className="p-8 text-center text-slate-600 border border-dashed rounded-2xl">
         Chưa có dữ liệu tiến độ đào tạo của sinh viên.
       </div>
     );
@@ -219,6 +219,8 @@ export default function StudentProgressDetail({
   const studyingSemesterNos = scheduleProgress.studyingSemesterNos ?? semesters
     .filter(semester => semester.courses.some(course => course.isCurrentlyStudying))
     .map(semester => semester.semesterNo);
+  // A view bounded to an earlier term leaves this term's registrations out, so their absence means nothing.
+  const pastView = Boolean(warningResultId || academicTermId);
   const studyingSemesterLabel = studyingSemesterNos.map(no => semesters.find(semester => semester.semesterNo === no)?.name || studySemesterLabel(no)).join(", ");
 
   const benchmarkSemesterNo =
@@ -348,9 +350,9 @@ export default function StudentProgressDetail({
               {student.historicalOnly ? "Mốc lịch sử: " : student.studyScheduleSource === "REGISTRATION_SEQUENCE" ? `Mốc theo chuỗi đăng ký (tương ứng ${student.studyCohortCode}): `
                 : student.studyCohortCode ? `Mốc kế hoạch đang theo học (${student.studyCohortCode}): ` : "Mốc chuẩn của khóa: "}<strong className="text-slate-800 font-semibold">{student.historicalOnly ? student.historyCutoff : benchmarkLabel}</strong>
             </p>
-            <p className="text-xs text-slate-500 mt-1">
+            {(student.historicalOnly || studyingSemesterLabel || !pastView) && <p className="text-xs text-slate-500 mt-1">
               {student.historicalOnly ? "Các chỉ số bên dưới phản ánh mốc lịch sử, không phải tình trạng tiến độ hiện tại." : studyingSemesterLabel ? <>Đang học các học phần: <strong className="text-slate-800 font-semibold">{studyingSemesterLabel}</strong></> : "Chưa ghi nhận học phần đang học trong kỳ hiện tại."}
-            </p>
+            </p>}
           </div>
 
           {/* Status Badges */}
@@ -491,7 +493,7 @@ export default function StudentProgressDetail({
               <Layers size={16} className="text-indigo-600" />
               Tiến độ chi tiết theo từng học kỳ
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Đối chiếu học phần với chương trình đào tạo{student.historicalOnly ? ", đến mốc lịch sử." : ", đến học kỳ sinh viên đang học."}
             </p>
           </div>
@@ -562,7 +564,7 @@ export default function StudentProgressDetail({
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-slate-400">
+                    <span className="text-slate-600">
                       {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                     </span>
                     <div>
@@ -660,7 +662,7 @@ export default function StudentProgressDetail({
                         <tbody className="divide-y divide-slate-100">
                           {listed.length === 0 ? (
                             <tr>
-                              <td colSpan={8} className="py-4 text-center text-slate-400">
+                              <td colSpan={8} className="py-4 text-center text-slate-600">
                                 {noSpecialisation ? "Chưa phân chuyên ngành, chưa có danh sách môn." : "Không có môn học nào trong học kỳ này."}
                               </td>
                             </tr>

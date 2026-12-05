@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
 import { warningSequenceText, type StudentWarningSequenceView } from "@/lib/warning-sequence";
+import { getLegalInfo } from "@/lib/warning-rule-details";
 
-export default function StudentWarningSequenceCard({ studentId }: { studentId: string }) {
+const sequenceRule = getLegalInfo({ reasonCode: "ACADEMIC_WARNING_SEQUENCE_REVIEW" });
+
+export default function StudentWarningSequenceCard({ studentId, frozen }: { studentId: string; frozen?: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; view: StudentWarningSequenceView | null } | null>(null);
   const key = `${studentId}:${attempt}`;
@@ -36,15 +39,22 @@ export default function StudentWarningSequenceCard({ studentId }: { studentId: s
         )}
         {text && <strong className="text-sm text-slate-900">{text.headline}</strong>}
         {text?.badge && (
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${current?.view?.sequence?.status === "DISMISSAL_RISK" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${frozen ? "bg-slate-100 text-slate-700" : current?.view?.sequence?.status === "DISMISSAL_RISK" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
             {text.badge}
           </span>
         )}
       </div>
+      {text && frozen && <p className="mt-1 text-xs leading-5 text-slate-600">Kết quả giữ lại để tra cứu; hiện không xét tiếp.</p>}
       {text && text.notes.length > 0 && (
         <ul className="mt-1 space-y-0.5 text-xs leading-5 text-slate-600">
           {text.notes.map((note) => <li key={note}>{note}</li>)}
         </ul>
+      )}
+      {current?.view?.sequence && (
+        <details className="mt-1 text-xs leading-5 text-slate-600">
+          <summary className="cursor-pointer py-1 max-md:min-h-11 font-semibold text-emerald-800">Căn cứ: QĐ 600 và TB 1270</summary>
+          <p>{sequenceRule.summary}</p>
+        </details>
       )}
     </section>
   );

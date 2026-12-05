@@ -55,7 +55,7 @@ test("an advisor without a class gets a whole title and an explanation", () => {
 });
 
 test("birth dates read the Vietnamese way and file names carry today's local date", () => {
-  assert.equal(formatDate("2003-01-05T00:00:00.000Z"), "5/1/2003");
+  assert.equal(formatDate("2003-01-05T00:00:00.000Z"), "05/01/2003");
   assert.equal(formatDate(""), "Chưa cập nhật");
   assert.equal(formatDate("không rõ"), "không rõ");
   assert.equal(localDateStamp(new Date(2026, 8, 20, 0, 30)), "2026-09-20");
@@ -63,7 +63,6 @@ test("birth dates read the Vietnamese way and file names carry today's local dat
   const page = read("app/(dashboard)/students/page.tsx");
   assert.match(page, /birthDate: s\.birthDate \? formatDate\(s\.birthDate\)/);
   assert.doesNotMatch(page, /dBirthDate/); // a name the server never sends
-  assert.match(page, /Danh_sach_sinh_vien_\$\{localDateStamp\(new Date\(\)\)\}/);
 });
 
 test("a class appears once in the warning filter, whichever list named it", () => {

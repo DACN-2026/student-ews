@@ -38,9 +38,15 @@ test("the list, the profile and the breadcrumb use the kept filters", () => {
   assert.match(read("components/Breadcrumb.tsx"), /studentListHref\(\)/);
 });
 
-test("the filtered list downloads as an Excel file", () => {
+test("the student list is read on screen: it offers no file download", () => {
+  assert.doesNotMatch(read("app/(dashboard)/students/page.tsx"), /Xuất Excel|downloadFile|students\/export|xlsx/);
+  assert.doesNotMatch(read("app/(dashboard)/rbac/page.tsx"), /Xuất danh sách sinh viên ra Excel/);
+});
+
+test("the student list shows who, which class and how they are doing, and nothing else", () => {
   const list = read("app/(dashboard)/students/page.tsx");
-  assert.match(list, /params\.set\("format", "xlsx"\)/);
-  assert.match(list, /\.xlsx`/);
-  assert.doesNotMatch(list, /JSON\)|\.json`/);
+  assert.doesNotMatch(list, /Tín chỉ nợ|Thao tác|CV: |Chưa phân công cố vấn|TableAction/);
+  // Without the action button, the name is a real link and the whole row still opens the profile.
+  assert.match(list, /<Link href=\{`\/students\/\$\{r\.id\}`\} onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+  assert.match(list, /onRowClick=\{\(st\) => router\.push\(`\/students\/\$\{st\.id\}`\)\}/);
 });

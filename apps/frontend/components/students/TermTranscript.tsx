@@ -34,15 +34,25 @@ function kind(course: CurriculumCourse | undefined) {
   return course.requirementType === "mandatory" ? <span className="font-semibold text-slate-700">Bắt buộc</span> : <span className="font-medium text-purple-700">Tự chọn</span>;
 }
 
+/** What a closed term shows beside its name: the School's term GPA and the courses not passed. */
+function highlights(term: Term) {
+  const gpa4 = term.summaries[0]?.gpa4;
+  const failed = term.courses.filter(attempt => displayedCourseOutcome(attempt) === "failed").length;
+  return [gpa4 == null ? "chưa có GPA" : `GPA ${decimal(gpa4, 2)}`, failed ? `${failed} môn chưa đạt` : ""].filter(Boolean);
+}
+
 function TermCard({ term, curriculum, expanded, onToggle }: { term: Term; curriculum: Map<string, CurriculumCourse>; expanded: boolean; onToggle: () => void }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
       <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full cursor-pointer flex-col gap-3 bg-white px-4 py-3.5 text-left transition hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-center gap-3">
-          <span className="text-slate-400">{expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</span>
+          <span className="text-slate-500">{expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</span>
           <strong className="text-sm font-bold text-slate-900">{term.name}</strong>
         </span>
-        {term.earnedCredits != null && <span className="self-end font-mono text-xs font-bold text-slate-900 sm:self-auto">{term.earnedCredits} TC đạt</span>}
+        <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 self-end text-xs sm:self-auto">
+          {term.earnedCredits != null && <span className="font-mono font-bold text-slate-900">{term.earnedCredits} TC đạt</span>}
+          {!expanded && highlights(term).map(item => <span key={item} className={item.endsWith("chưa đạt") ? "font-semibold text-rose-800" : "text-slate-600"}>{item}</span>)}
+        </span>
       </button>
       {expanded && (
         <div className="space-y-3 border-t border-slate-100 px-4 py-3">
@@ -81,13 +91,21 @@ function TermCard({ term, curriculum, expanded, onToggle }: { term: Term; curric
 }
 
 /** The transcript term by term, as the School records it: a course studied again appears in each term it was taken. */
-export default function TermTranscript({ data, attempts, termSummaries = [] }: { data: StudentTrainingProgressData; attempts: TermAttempt[]; termSummaries?: TermSummary[] }) {
-  // Terms start open; only the ones closed by the reader are remembered.
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
+export default function TermTranscript({ data, attempts, termSummaries = [], open, onOpenChange }: {
+  data: StudentTrainingProgressData; attempts: TermAttempt[]; termSummaries?: TermSummary[];
+  /** Terms the reader opened or closed; a page that holds them keeps them across its tabs. */
+  open?: Record<string, boolean>; onOpenChange?: (next: Record<string, boolean>) => void;
+}) {
+  const [own, setOwn] = useState<Record<string, boolean>>({});
+  const chosen = open ?? own;
+  const choose = onOpenChange ?? setOwn;
   const { student } = data;
-  const terms = termTranscript(attempts, termSummaries, student.historicalOnly ? student.historyCutoff : undefined);
+  // Newest first: the term being asked about is at the top, and only it starts open.
+  const terms = termTranscript(attempts, termSummaries, student.historicalOnly ? student.historyCutoff : undefined).reverse();
+  const latest = (terms.find(term => term.courses.length) ?? terms[0])?.key;
+  const expanded = (key: string) => chosen[key] ?? key === latest;
   const curriculum = new Map<string, CurriculumCourse>(data.semesters.flatMap(semester => semester.courses).map(course => [code(course.courseCode), course]));
-  const control = "cursor-pointer text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900";
+  const control = "cursor-pointer text-xs font-semibold max-md:min-h-11 max-md:px-2 text-slate-600 underline underline-offset-2 hover:text-slate-900";
 
   return (
     <div className="space-y-4">
@@ -102,17 +120,17 @@ export default function TermTranscript({ data, attempts, termSummaries = [] }: {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 id="section-terms" className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-600"><Layers size={16} className="text-indigo-600" />Bảng điểm theo từng học kỳ</h3>
-            <p className="mt-0.5 text-xs text-slate-400">Mỗi lần học nằm ở học kỳ đã học.</p>
+            <p className="mt-0.5 text-xs text-slate-600">Học kỳ mới nhất ở trên. Mỗi lần học nằm ở học kỳ đã học.</p>
           </div>
           {terms.length > 0 && <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setClosed({})} className={control}>Mở tất cả</button>
+            <button type="button" onClick={() => choose(Object.fromEntries(terms.map(term => [term.key, true])))} className={control}>Mở tất cả</button>
             <span className="text-slate-300">•</span>
-            <button type="button" onClick={() => setClosed(Object.fromEntries(terms.map(term => [term.key, true])))} className={control}>Thu gọn</button>
+            <button type="button" onClick={() => choose(Object.fromEntries(terms.map(term => [term.key, false])))} className={control}>Thu gọn</button>
           </div>}
         </div>
         {terms.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-500">Chưa có học phần nào trong dữ liệu của Trường.</p>}
-        {terms.map(term => <TermCard key={term.key} term={term} curriculum={curriculum} expanded={!closed[term.key]}
-          onToggle={() => setClosed(previous => ({ ...previous, [term.key]: !previous[term.key] }))} />)}
+        {terms.map(term => <TermCard key={term.key} term={term} curriculum={curriculum} expanded={expanded(term.key)}
+          onToggle={() => choose({ ...chosen, [term.key]: !expanded(term.key) })} />)}
       </section>
     </div>
   );

@@ -26,7 +26,7 @@ test("missing evidence is never shown as zero", () => {
   assert.equal(unknown.headline, "Chưa đủ căn cứ");
   assert.ok(unknown.notes.includes("HK02 2025-2026: chưa đủ căn cứ."));
   assert.equal(warningSequenceText(view({ endTermOutcome: "NOT_BREACHED" })).headline, "Không có cảnh báo liên tiếp");
-  assert.ok(warningSequenceText(view({ official: 1, level: 1 }, { appealedTermLabels: ["HK01 2025-2026"] })).notes.includes("Đã cứu xét: HK01 2025-2026."));
+  assert.ok(warningSequenceText(view({ official: 1, level: 1 }, { appealedTermLabels: ["HK01 2025-2026"] })).notes.includes("Có quyết định cứu xét ở HK01 2025-2026; số lần cảnh báo không đổi."));
 });
 
 test("a provisional term after a gap is not added to the decided count", () => {

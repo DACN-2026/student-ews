@@ -18,16 +18,16 @@ export type WarningHistoryEvent = {
 };
 
 const EVENT_LABELS: Record<string, string> = {
-  CASE_CREATED: "Tạo hồ sơ can thiệp", WARNING_DETECTED: "Phát hiện cảnh báo mới",
-  RISK_STATUS_CHANGED: "Thay đổi mức nguy cơ", ASSIGNED: "Phân công người phụ trách",
+  CASE_CREATED: "Tạo hồ sơ can thiệp", WARNING_DETECTED: "Ghi nhận cảnh báo",
+  RISK_STATUS_CHANGED: "Mức nguy cơ ở lần đánh giá mới", ASSIGNED: "Phân công người phụ trách",
   REASSIGNED: "Đổi người phụ trách", STATUS_CHANGED: "Thay đổi trạng thái",
   NOTE_ADDED: "Thêm ghi chú", INTERVENTION_RECORDED: "Ghi nhận can thiệp",
   FOLLOW_UP_SCHEDULED: "Đặt lịch theo dõi", CASE_RESOLVED: "Hoàn tất can thiệp",
   CASE_REOPENED: "Mở lại can thiệp",
 };
 const RISK_LABELS: Record<string, string> = {
-  NORMAL: "Bình thường", PARTIAL_NO_RISK: "Bình thường", MONITORING: "Cần chú ý",
-  HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Chạm ngưỡng cần xác minh", INSUFFICIENT_DATA: "Chưa đủ dữ liệu",
+  NORMAL: "Chưa ghi nhận nguy cơ", PARTIAL_NO_RISK: "Chưa ghi nhận nguy cơ", MONITORING: "Cần chú ý",
+  HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Cần xác minh", INSUFFICIENT_DATA: "Chưa đủ dữ liệu",
 };
 const STATUS_LABELS: Record<string, string> = {
   OPEN: "Chưa xử lý", IN_PROGRESS: "Đang xử lý", RESOLVED: "Hoàn tất",
@@ -126,7 +126,8 @@ export function formatWarningHistoryEvent(event: WarningHistoryEvent) {
   const details = event.details || {};
   let detail = "";
   if (event.eventType === "WARNING_DETECTED") detail = label(RISK_LABELS, details.businessStatus);
-  else if (event.eventType === "RISK_STATUS_CHANGED") detail = `${label(RISK_LABELS, details.from)} → ${label(RISK_LABELS, details.to)}`;
+  // The two levels may come from different terms, so the earlier one is named as an earlier evaluation, not as a trend.
+  else if (event.eventType === "RISK_STATUS_CHANGED") detail = `${label(RISK_LABELS, details.to)} (lần đánh giá trước: ${label(RISK_LABELS, details.from)})`;
   else if (event.eventType === "STATUS_CHANGED") detail = `${label(STATUS_LABELS, details.from)} → ${label(STATUS_LABELS, details.to)}`;
   else if (event.eventType === "INTERVENTION_RECORDED") {
     detail = [label(TYPE_LABELS, details.interventionType), details.content, details.result, details.note].filter(Boolean).join(" · ");

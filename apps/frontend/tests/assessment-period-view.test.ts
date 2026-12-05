@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { warningPeriodView, warningsExportable } from "../lib/assessment-period-view";
+import { warningPeriodView } from "../lib/assessment-period-view";
 import type { TermOption } from "../lib/term-choice";
 
 const anchor = { academicTermId: "b", academicYear: "2025-2026", termCode: "HK02", label: "HK02 2025-2026" };
@@ -15,10 +15,4 @@ test("warnings are not assessed in summer, and an unassessed term is not zero wa
   assert.deepEqual(warningPeriodView(options[0], null), { kind: "RESULTS" });
   assert.deepEqual(warningPeriodView(options[1], 622), { kind: "RESULTS" });
   assert.deepEqual(warningPeriodView(null, 0), { kind: "RESULTS" });
-});
-
-test("no file is offered for a term without warning results, which would read as zero warnings", () => {
-  assert.equal(warningsExportable(warningPeriodView(options[0], 0)), false);
-  assert.equal(warningsExportable(warningPeriodView(options[3], null)), false);
-  assert.equal(warningsExportable(warningPeriodView(options[1], 622)), true);
 });

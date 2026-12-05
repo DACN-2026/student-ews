@@ -1,20 +1,10 @@
 import React from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { shortYear, TermTick } from "@/components/students/TermTick";
 import { decimal } from "@/lib/format-number";
 import type { gpaTrend } from "@/lib/gpa-trend";
 
-/** "2023-2024" as "23-24": short enough for every term to keep its label on a desktop. */
-export const shortYear = (term: string) => term.split(" • ")[1]?.replace(/\d\d(\d\d)/g, "$1") ?? "";
-
-/** The term above its School year, so neighbouring terms fit side by side. */
-export function TermTick({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value: string } }) {
-  return (
-    <text x={x} y={y} textAnchor="middle" fontSize={11} fill="#64748B">
-      <tspan x={x} dy="0.9em" fontWeight={600}>{payload?.value.split(" • ")[0]}</tspan>
-      <tspan x={x} dy="1.25em">{shortYear(payload?.value ?? "")}</tspan>
-    </text>
-  );
-}
+export { shortYear, TermTick };
 
 export default function GpaTrendChart({ points }: { points: ReturnType<typeof gpaTrend> }) {
   return (

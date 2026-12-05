@@ -40,13 +40,12 @@ export function studentListParams(state: Omit<StudentListState, "page">, canRead
 }
 
 /** A student who left or is paused has no current figures, even if an old result remains. */
-export function studentRowView(student: { isInClass?: boolean; isSuspended?: boolean; cumulativeGpa4?: number | null; debtCredits?: number | null }) {
+export function studentRowView(student: { isInClass?: boolean; isSuspended?: boolean; cumulativeGpa4?: number | null }) {
   const left = student.isInClass === false;
   const current = !left && !student.isSuspended;
   return {
     status: left ? "Đã rời lớp" : student.isSuspended ? "Đang nghỉ tạm thời" : "Trong lớp",
     gpa: current && student.cumulativeGpa4 != null ? decimal(student.cumulativeGpa4) : "—",
-    debt: current && student.debtCredits != null ? String(student.debtCredits) : "—",
     /** Replaces the warning level of a student the system no longer assesses. */
     followed: left ? "Đã ngừng theo dõi" : student.isSuspended ? "Tạm dừng đánh giá" : null,
   };

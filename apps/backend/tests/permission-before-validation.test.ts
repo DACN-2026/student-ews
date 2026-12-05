@@ -5,7 +5,6 @@ import { NextRequest } from "next/server";
 import { signAccessToken } from "../lib/auth/jwt";
 import { prisma } from "../lib/prisma";
 import { POST as warningRun } from "../app/api/v1/academic-warnings/runs/route";
-import { GET as warningExport } from "../app/api/v1/academic-warnings/runs/[runId]/export/route";
 import { POST as completionRun } from "../app/api/v1/training-progress/completion/runs/route";
 import { POST as completionPreview } from "../app/api/v1/training-progress/completion-runs/preview/route";
 import { POST as planCreate } from "../app/api/v1/training-progress/plans/route";
@@ -18,7 +17,6 @@ const params = { id: "bad", runId: "bad", termId: "bad" };
 
 const cases: Array<[string, string, unknown]> = [
   ["warning run", "POST", warningRun],
-  ["warning export", "GET", warningExport],
   ["completion run", "POST", completionRun],
   ["completion preview", "POST", completionPreview],
   ["plan create", "POST", planCreate],

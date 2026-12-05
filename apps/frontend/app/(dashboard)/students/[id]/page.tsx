@@ -1,38 +1,43 @@
 "use client";
 
-import { shortTerm } from "@/lib/term-choice";
+import { shortTerm, termDot } from "@/lib/term-choice";
 import LoadingState from "@/components/ui/LoadingState";
 
 import TableAction from "@/components/ui/TableAction";
 import { FileText } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
+import FeeTermNote from "@/components/students/FeeTermNote";
+import { DISCARD_CHANGES_MESSAGE } from "@/lib/use-unsaved-changes";
 import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
 import StudentTermSignalsCard from "@/components/warnings/StudentTermSignalsCard";
+import NeedsActionPanel from "@/components/students/NeedsActionPanel";
+import ProfileFigures from "@/components/students/ProfileFigures";
+import { actionPanel, isOneLine, supportLine } from "@/lib/profile-attention";
+import { useStudentAttention } from "@/lib/use-student-attention";
 import { decisionKindLabel, decisionSummary, decisionTermLabel } from "@/lib/decision-label";
-import { hasConductScore, PROFILE_TAB_PERMISSION, profileTabs, type ProfileTab } from "@/lib/student-profile";
+import { beforeLeave, frozenProfile, hasConductScore, PROFILE_TAB_PERMISSION, nextTab, parseProfileTab, conductTone, headerResources, profileResources, profileTabs, resourcesToLoad, type ProfileTab } from "@/lib/student-profile";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
-import WarningBadge from "@/components/WarningBadge";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { formatDate } from "@/lib/dates";
 import { studentListHref } from "@/lib/student-list-query";
 import { apiFetch } from "@/lib/api-client";
-import { downloadFile } from "@/lib/download-file";
 import { fetchAllApiItems, loadIssueSummary, readApiJson } from "@/lib/api-data";
 import type { FeePolicyItem } from "@/lib/fee-policy-types";
 import dynamic from "next/dynamic";
 const TranscriptTab = dynamic(() => import("@/components/students/TranscriptTab"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
 const StudentWarningWorkspace = dynamic(() => import("@/components/warnings/StudentWarningWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết cảnh báo…" /> });
-import { isMainConductTerm, studentWarningEndpoint } from "@/lib/student-warning-view";
+import { isMainConductTerm, studentWarningEndpoint, visibleWarningReasons, warningRuleCode, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
 import { latestTermWithGpa } from "@/lib/student-academic-display";
 import { decimal } from "@/lib/format-number";
 import DataTable from "@/components/ui/DataTable";
-import { gpaTrend } from "@/lib/gpa-trend";
+import { gpaGaps, gpaTrend } from "@/lib/gpa-trend";
+import { TermTick } from "@/components/students/TermTick";
 const GpaTrendChart = dynamic(() => import("@/components/students/GpaTrendChart"), { loading: () => <LoadingState variant="detail" label="Đang tải biểu đồ…" /> });
 
 
@@ -101,14 +106,29 @@ const conductApprovalStyle = (code: ConductRecord["approval"]["code"]) => {
 };
 
 export default function StudentDetailPage() {
-  const { can, status } = useAuthStore();
+  const { user, can, status } = useAuthStore();
   const params = useParams();
   const studentId = params?.id as string;
   const router = useRouter();
-  const requestedWarnings = useSearchParams().get("tab") === "warnings";
+  const requestedTab = parseProfileTab(useSearchParams().get("tab"));
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>(requestedWarnings ? "warnings" : "overview");
-  const [warningWorkspaceOpened, setWarningWorkspaceOpened] = useState(requestedWarnings);
+  const [activeTab, setActiveTab] = useState<ProfileTab>(requestedTab);
+  const [warningWorkspaceOpened, setWarningWorkspaceOpened] = useState(requestedTab === "warnings");
+  const [supportDraft, setSupportDraft] = useState(false);
+  /** The overview asked for the intervention form; the warning workspace opens it when it can. */
+  const [recordRequested, setRecordRequested] = useState(false);
+  /** Which transcript terms the reader opened or closed, kept while they look at other tabs. */
+  const [openTerms, setOpenTerms] = useState<{ studentId: string; terms: Record<string, boolean> }>({ studentId: "", terms: {} });
+  const showTab = (tab: ProfileTab) => { setActiveTab(tab); if (tab === "warnings") setWarningWorkspaceOpened(true); else setRecordRequested(false); };
+  /** The address keeps the tab, so a reload or a shared link opens the same one. */
+  const selectTab = (tab: ProfileTab) => {
+    showTab(tab);
+    window.history.replaceState(null, "", tab === "overview" ? window.location.pathname : `${window.location.pathname}?tab=${tab}`);
+  };
+  useEffect(() => {
+    setActiveTab(requestedTab);
+    if (requestedTab === "warnings") setWarningWorkspaceOpened(true);
+  }, [requestedTab]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [student, setStudent] = useState<ApiData>(null);
@@ -119,10 +139,9 @@ export default function StudentDetailPage() {
   const [feePoliciesData, setFeePoliciesData] = useState<FeePolicyItem[]>([]);
   const [dashboardData, setDashboardData] = useState<ApiData>(null);
   const [conductData, setConductData] = useState<ConductResponse | null>(null);
-  const [loadIssues, setLoadIssues] = useState<string[]>([]);
-  const [failedResources, setFailedResources] = useState<string[]>([]);
-  const [profileExporting, setProfileExporting] = useState(false);
-  const [profileExportError, setProfileExportError] = useState("");
+  const [failures, setFailures] = useState<Array<{ resource: string; message: string }>>([]);
+  const loadIssues = failures.map(failure => failure.message);
+  const failedResources = failures.map(failure => failure.resource);
 
   // Decision & Fee Policy interactive states
   const [selectedDecisionDetail, setSelectedDecisionDetail] = useState<ApiData | null>(null);
@@ -132,51 +151,20 @@ export default function StudentDetailPage() {
   const canReadFees = can("fee_policy.read");
 
   const canReadWarnings = can("academic_warning.read");
-
-  const exportProfilePdf = async () => {
-    try {
-      setProfileExporting(true);
-      setProfileExportError("");
-      const response = await apiFetch(`/api/v1/reports/export?format=pdf&type=student-profile&studentId=${encodeURIComponent(studentId)}`);
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error?.message || "Không thể tạo PDF hồ sơ");
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      const disposition = response.headers.get("content-disposition") || "";
-      const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-      link.download = encodedName ? decodeURIComponent(encodedName) : `ho_so_${studentId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      setProfileExportError(error instanceof Error ? error.message : "Không thể tạo PDF hồ sơ");
-    } finally {
-      setProfileExporting(false);
-    }
-  };
-
-  const exportRecords = async (kind: "decisions" | "fee-policies", stem: string) => {
-    try {
-      setProfileExportError("");
-      await downloadFile(`/api/v1/students/${studentId}/${kind}/export`, `${stem}.xlsx`);
-    } catch (error) {
-      setProfileExportError(error instanceof Error ? error.message : "Không thể xuất danh sách");
-    }
-  };
+  const attention = useStudentAttention(studentId, canReadWarnings);
 
   const loadedResources = useRef(new Set<string>());
   const [tabLoading, setTabLoading] = useState(false);
   const [tabRetry, setTabRetry] = useState(0);
+  const retryResources = useRef<string[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
     loadedResources.current.clear();
-    setWarningWorkspaceOpened(requestedWarnings);
-    setActiveTab(requestedWarnings ? "warnings" : "overview");
+    const opening = parseProfileTab(new URLSearchParams(window.location.search).get("tab"));
+    setWarningWorkspaceOpened(opening === "warnings");
+    setActiveTab(opening);
+    setRecordRequested(false);
     setStudent(null);
     setDashboardData(null);
     setWarningData(null);
@@ -185,8 +173,8 @@ export default function StudentDetailPage() {
     setDecisionsData([]);
     setFeePoliciesData([]);
     setConductData(null);
-    setLoadIssues([]);
-    setFailedResources([]);
+    setFailures([]);
+    retryResources.current = [];
     setLoadError("");
     setLoading(true);
     async function loadProfile() {
@@ -203,55 +191,52 @@ export default function StudentDetailPage() {
     }
     if (studentId) void loadProfile();
     return () => controller.abort();
-  }, [studentId, requestedWarnings, profileRetry]);
+  }, [studentId, profileRetry]);
 
   useEffect(() => {
     if (!student || student.id !== studentId && student.studentId !== studentId && student.studentCode !== studentId) return;
     const controller = new AbortController();
-    const needed = activeTab === "overview"
-      ? ["dashboard", "grades/summary", "decisions", "conduct", "fee-policies", ...(canReadWarnings ? ["warnings"] : [])]
-      : activeTab === "grades" ? ["grades/summary"]
-      : activeTab === "warnings" ? (canReadWarnings ? ["warnings", "decisions", "grades/summary", "conduct"] : [])
-      : [activeTab === "fee_policies" ? "fee-policies" : activeTab];
-    const resourcePermission: Record<string, boolean> = { "grades/summary": canReadGrades, decisions: canReadDecisions, "fee-policies": canReadFees, warnings: canReadWarnings };
-    const missing = needed.filter(resource => resourcePermission[resource] !== false && !loadedResources.current.has(resource));
+    const resourcePermission: Record<string, boolean> = { "grades/summary": canReadGrades, decisions: canReadDecisions, "fee-policies": canReadFees, warnings: canReadWarnings, interventions: canReadWarnings };
+    const missing = resourcesToLoad({ needed: [...profileResources(activeTab, canReadWarnings), ...headerResources(canReadWarnings)], retry: retryResources.current,
+      loaded: loadedResources.current, allowed: resource => resourcePermission[resource] !== false });
+    retryResources.current = [];
     if (!missing.length) { setTabLoading(false); return; }
     setTabLoading(true);
-    setLoadIssues([]);
-    setFailedResources([]);
+    setFailures(list => list.filter(failure => !missing.includes(failure.resource)));
+    async function loadInterventions() {
+      const studentCode = String(student.studentCode || student.studentId || "").trim();
+      if (!studentCode) return;
+      const response = await apiFetch(`/api/v1/academic-warnings/interventions?view=all&search=${encodeURIComponent(studentCode)}&pageSize=100`, { signal: controller.signal });
+      if (!response.ok) throw new Error("Không thể tải hồ sơ can thiệp hiện tại");
+      const interventions = await response.json();
+      if (controller.signal.aborted) return;
+      const studentCases = (interventions.items || []).filter((item: ApiData) => item.student?.id === student.id);
+      setActiveInterventionCase(studentCases.find((item: ApiData) => ["OPEN", "IN_PROGRESS", "ESCALATED", "REOPENED"].includes(item.interventionStatus))
+        || studentCases[0] || null);
+    }
+    async function loadData(resource: string) {
+      const endpoint = resource === "warnings"
+        ? studentWarningEndpoint(studentId)
+        : `/api/v1/students/${studentId}/${resource}`;
+      const data = ["decisions", "fee-policies"].includes(resource)
+        ? { items: await fetchAllApiItems<ApiData>(`/api/v1/students/${studentId}/${resource}`, { signal: controller.signal }) }
+        : await readApiJson<ApiData>(await apiFetch(endpoint, { signal: controller.signal }));
+      if (controller.signal.aborted) return;
+      if (resource === "dashboard") setDashboardData(data);
+      if (resource === "grades/summary") setSummariesData(data);
+      if (resource === "decisions") setDecisionsData(data.items || data || []);
+      if (resource === "fee-policies") setFeePoliciesData(data.items || data || []);
+      if (resource === "conduct") setConductData(data);
+      if (resource === "warnings") setWarningData(data);
+    }
     async function loadResource(resource: string) {
       try {
-        const endpoint = resource === "warnings"
-          ? studentWarningEndpoint(studentId)
-          : `/api/v1/students/${studentId}/${resource}`;
-        const data = ["decisions", "fee-policies"].includes(resource)
-          ? { items: await fetchAllApiItems<ApiData>(`/api/v1/students/${studentId}/${resource}`, { signal: controller.signal }) }
-          : await readApiJson<ApiData>(await apiFetch(endpoint, { signal: controller.signal }));
-        if (controller.signal.aborted) return;
-        if (resource === "dashboard") setDashboardData(data);
-        if (resource === "grades/summary") setSummariesData(data);
-        if (resource === "decisions") setDecisionsData(data.items || data || []);
-        if (resource === "fee-policies") setFeePoliciesData(data.items || data || []);
-        if (resource === "conduct") setConductData(data);
-        if (resource === "warnings") {
-          setWarningData(data);
-          const studentCode = String(student.studentCode || student.studentId || "").trim();
-          if (studentCode) {
-            const interventionResponse = await apiFetch(`/api/v1/academic-warnings/interventions?view=all&search=${encodeURIComponent(studentCode)}&pageSize=100`, { signal: controller.signal });
-            if (!interventionResponse.ok) throw new Error("Không thể tải hồ sơ can thiệp hiện tại");
-            const interventions = await interventionResponse.json();
-            if (controller.signal.aborted) return;
-            const studentCases = (interventions.items || []).filter((item: ApiData) => item.student?.id === student.id);
-            setActiveInterventionCase(studentCases.find((item: ApiData) =>
-              item.student?.id === student.id && ["OPEN", "IN_PROGRESS", "ESCALATED", "REOPENED"].includes(item.interventionStatus),
-            ) || studentCases[0] || null);
-          }
-        }
-        loadedResources.current.add(resource);
+        await (resource === "interventions" ? loadInterventions() : loadData(resource));
+        if (!controller.signal.aborted) loadedResources.current.add(resource);
       } catch (error) {
         if (controller.signal.aborted) return;
-        setLoadIssues((issues) => [...issues, error instanceof Error ? error.message : `Không thể tải ${resource}`]);
-        setFailedResources((failed) => [...failed, resource]);
+        const message = error instanceof Error ? error.message : `Không thể tải ${resource}`;
+        setFailures((list) => [...list, { resource, message }]);
       }
     }
     void Promise.all(missing.map(loadResource)).finally(() => {
@@ -259,6 +244,16 @@ export default function StudentDetailPage() {
     });
     return () => controller.abort();
   }, [student, studentId, activeTab, canReadWarnings, canReadGrades, canReadDecisions, canReadFees, tabRetry]);
+
+  const titleName = student?.fullName, titleCode = student?.studentCode;
+  // Several records open side by side are told apart by their browser tabs.
+  useEffect(() => {
+    if (!titleName) return;
+    const previous = document.title;
+    document.title = `${titleName} (${titleCode}) · SEWS`;
+    const own = document.title;
+    return () => { if (document.title === own) document.title = previous; };
+  }, [titleName, titleCode]);
 
   if (status !== "loading" && status !== "idle" && !can("student.read")) {
     return <ForbiddenState />;
@@ -269,17 +264,24 @@ export default function StudentDetailPage() {
   }
 
   if (loading) {
-    return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label={`Đang tải hồ sơ sinh viên ${studentId}…`} /></div>;
+    return <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải hồ sơ sinh viên…" /></div>;
   }
 
-  if (loadError && !["403", "404"].includes(loadError)) return <div role="alert" className="mx-auto max-w-3xl space-y-4 p-6"><p className="text-sm text-red-700">{loadError}</p><button type="button" onClick={() => setProfileRetry(value => value + 1)} className="rounded-lg border px-4 py-2 text-sm hover:bg-slate-50">Thử lại</button></div>;
+  if (loadError && !["403", "404"].includes(loadError)) return <div className="mx-auto max-w-3xl space-y-4 p-6">
+    <h1 className="text-lg font-bold text-slate-900">Chưa mở được hồ sơ sinh viên</h1>
+    <p role="alert" className="text-sm text-red-700">{loadError}</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => setProfileRetry(value => value + 1)} className="cursor-pointer rounded-lg border px-4 py-2 text-sm hover:bg-slate-50">Thử lại</button>
+      <button type="button" onClick={() => router.push(studentListHref())} className="cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">Quay lại danh sách</button>
+    </div>
+  </div>;
   if (student && !can(PROFILE_TAB_PERMISSION[activeTab])) return <ForbiddenState />;
 
   if (!student) {
     return (
       <div className="p-12 text-center text-slate-500">
-        <div className="text-base font-semibold text-slate-800">Không tìm thấy hồ sơ sinh viên</div>
-        <p className="text-xs text-slate-400 mt-1">Sinh viên không tồn tại hoặc không thuộc phạm vi quản lý của tài khoản hiện tại.</p>
+        <h1 className="text-base font-semibold text-slate-800">Không tìm thấy hồ sơ sinh viên</h1>
+        <p className="text-xs text-slate-600 mt-1">Sinh viên không tồn tại hoặc không thuộc phạm vi quản lý của tài khoản hiện tại.</p>
         <button
           onClick={() => router.push(studentListHref())}
           className="mt-4 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition cursor-pointer"
@@ -295,17 +297,20 @@ export default function StudentDetailPage() {
   const sClass = student?.className || student?.classStudentId || dashboardData?.student?.className || "Chưa phân lớp";
   const sProgram = student?.program?.code || student?.studyProgramId || dashboardData?.student?.programCode || "Chưa xác định";
   const cumulative = summariesData?.cumulative || student?.cumulative || dashboardData?.cumulative;
-  const latestTerm = latestTermWithGpa<ApiData>(summariesData?.terms || [], student?.studyProgramId);
+  const frozen = frozenProfile(student);
+  // A paused record ends where the leave began.
+  const leave = frozen === "SUSPENDED" ? student?.suspension : null;
+  const recordTerms: ApiData[] = (summariesData?.terms || []).filter((term: ApiData) => beforeLeave(term, leave));
+  const latestTerm = latestTermWithGpa<ApiData>(recordTerms, student?.studyProgramId);
   const conductItems = (conductData?.items || []).filter(isMainConductTerm).filter(hasConductScore);
   const approvedConductCount = conductItems.filter(record => record.approval.code === "approved").length;
   const pendingConductCount = conductItems.filter(record => ["pending", "pending_evaluation"].includes(record.approval.code)).length;
-  const latestConduct = conductItems
-    .filter((record) => record.scores.recognized != null)
-    .at(-1);
-  const conductTrend = conductItems
-    .filter((record) => record.scores.recognized != null)
+  const recognizedConduct = conductItems.filter((record) => record.scores.recognized != null && beforeLeave(record, leave));
+  const latestConduct = recognizedConduct.at(-1);
+  const conductTrend = recognizedConduct
     .map((record) => ({
-      semester: conductPeriodLabel(record),
+      semester: record.termCode && record.academicYear ? termDot(record.termCode, record.academicYear) : conductPeriodLabel(record),
+      label: conductPeriodLabel(record),
       score: record.scores.recognized,
       classification: record.classification,
     }));
@@ -318,220 +323,178 @@ export default function StudentDetailPage() {
     : "Chưa có kỳ đánh giá";
   // A conduct record that did not arrive says nothing about whether the student has one.
   const conductFailed = failedResources.includes("conduct");
-  const gpaPoints = gpaTrend(summariesData?.terms || []);
+  const gpaPoints = gpaTrend(recordTerms);
+  const missingGpa = gpaGaps(recordTerms);
 
-  const warningPresentationLabel = warningData?.presentationState === "VERIFY_REQUIRED"
-    ? "Chạm ngưỡng cần xác minh"
-    : warningData?.presentationState === "HIGH_RISK"
-      ? "Nguy cơ cao"
-      : warningData?.presentationState === "MONITORING"
-        ? "Cần chú ý"
-        : warningData?.presentationState === "INSUFFICIENT_DATA"
-          ? "Chưa đủ dữ liệu"
-          : warningData?.presentationState === "NORMAL" ? "Bình thường" : "Chưa tải được kết quả";
+  // The level comes from one stored evaluation; the history entry with its id says which term that was.
+  const warningTerm = (warningData?.warningHistory as ProfileWarningScan[] | undefined)?.find(scan => scan.id === warningData?.warningInfo?.id);
+  const warningPresentationLabel = WARNING_STATE_LABELS[warningData?.presentationState]
+    ?? (failedResources.includes("warnings") ? "Chưa tải được kết quả" : "Chưa có kết quả");
+  const warningReasons = visibleWarningReasons((warningData?.warningReasons || []) as ProfileWarningReason[]);
+  const support = !frozen && activeInterventionCase
+    ? { ...supportLine(activeInterventionCase), open: activeInterventionCase.interventionStatus !== "RESOLVED" } : null;
+  const needsAction = actionPanel({
+    sequence: attention.sequence, signals: attention.signals, frozen,
+    warning: { state: warningData?.presentationState ?? null, reasons: warningReasons.map(reason => reason.title || "Tiêu chí cần theo dõi"),
+      failed: failedResources.includes("warnings"), loading: !warningData && !failedResources.includes("warnings") },
+    openCase: Boolean(support?.open), caseFailed: failedResources.includes("interventions"),
+  });
+  // A card shares the row with the chart; a single line stays above it.
+  const sideBySide = canReadWarnings && !isOneLine(needsAction, Boolean(support?.open));
+  const canRecordSupport = Boolean(support?.open && !activeInterventionCase?.readOnly
+    && (user?.role === "SYSTEM_ADMIN" || user?.role === "CLASS_ADVISOR") && can("academic_warning.action.create"));
+
+  const retryFailed = () => { retryResources.current = failedResources; setTabRetry((value) => value + 1); };
+
+  const tabList = profileTabs({
+    can, feeCount: feePoliciesData.length, feeFailed: failedResources.includes("fee-policies"), activeTab,
+    warningFlag: !frozen && ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"].includes(warningData?.presentationState),
+  });
+  // The two summaries of the term: shown where the reader judges the student, not above every tab.
+  const termSummaryCards = canReadWarnings && <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+    <StudentWarningSequenceCard studentId={studentId} frozen={Boolean(frozen)} />
+    <StudentTermSignalsCard studentId={studentId} suspended={frozen === "SUSPENDED"} />
+  </div>;
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 space-y-4 max-w-7xl mx-auto">
       {/* Top Breadcrumb / Back Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
         <button
-          onClick={() => router.push(studentListHref())}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors cursor-pointer"
+          onClick={() => { if (!supportDraft || window.confirm(DISCARD_CHANGES_MESSAGE)) router.push(studentListHref()); }}
+          className="inline-flex items-center gap-1.5 max-md:min-h-11 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors cursor-pointer"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polyline points="15 18 9 12 15 6" />
           </svg>
           <span>Quay lại Danh sách Sinh viên</span>
         </button>
-
-        {["report.export", "academic_warning.read", "grade.read", "decision.read", "progress.read"].every(permission => can(permission)) && (
-          <button type="button" disabled={profileExporting} onClick={() => void exportProfilePdf()} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50">
-            {profileExporting ? "Đang tạo PDF..." : "Xuất PDF hồ sơ"}
-          </button>
-        )}
       </div>
 
       {/* Header Profile Card */}
-      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div className="flex min-w-0 items-center gap-4">
-          <div
-            className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-800 flex items-center justify-center text-white text-2xl font-black shadow-md flex-shrink-0"
-            style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
-          >
-            {sName.split(" ").pop()?.charAt(0) || "S"}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-8">
+          <div className="min-w-0 xl:max-w-[24rem] xl:shrink-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <h1 className="text-2xl font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
                 {sName}
               </h1>
-              <span className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-500">
-                MSSV: <strong className="font-mono font-semibold text-slate-800">{sCode}</strong>
-              </span>
               {student?.isInClass === false && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Đã rời lớp</span>}
               {student?.isSuspended && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Đang nghỉ học tạm thời</span>}
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 font-medium">
-              <span>Lớp: <strong className="text-slate-800">{sClass}</strong></span>
-              <span>•</span>
-              <span>Chương trình: <strong className="text-slate-800">{student?.program?.name || sProgram}</strong></span>
-              <span>•</span>
-              <span>Khoa: <strong className="text-slate-800">{student?.program?.facultyCode || "Chưa cập nhật"}</strong></span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-600">
+              <span>MSSV <strong className="font-mono text-slate-800">{sCode}</strong></span>
+              <span>Lớp <strong className="text-slate-800">{sClass}</strong></span>
+              <span>Chương trình <strong className="text-slate-800">{student?.program?.name || sProgram}</strong></span>
             </div>
-            <p className="mt-1 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
-            {student?.awaitingTransferCredit && <p className="mt-2 text-xs leading-5 text-slate-600">Chuyển trường đến từ {shortTerm(student.awaitingTransferCredit.termCode, student.awaitingTransferCredit.academicYear)}, theo quyết định {student.awaitingTransferCredit.decisionNumber}. Chưa có kết quả công nhận tín chỉ.</p>}
-            {student?.isSuspended && <p className="mt-2 text-xs leading-5 text-slate-600">Hồ sơ được đóng băng từ {shortTerm(student.suspension?.fromTerm, student.suspension?.fromYear)}, theo quyết định {student.suspension?.decisionNumber}. Kết quả học tập, rèn luyện và cảnh báo trước kỳ nghỉ được giữ để tra cứu. Chờ quyết định tiếp nhận học lại có hiệu lực.</p>}
           </div>
+
+          <ProfileFigures
+            gpa4={cumulative?.cumulativeGpa4 != null ? decimal(Number(cumulative.cumulativeGpa4)) : "—"}
+            gpa10={cumulative?.cumulativeGpa10 != null ? decimal(Number(cumulative.cumulativeGpa10)) : "—"}
+            credits={String(cumulative?.cumulativeCredits ?? "—")}
+            conduct={frozen === "SUSPENDED" ? null : {
+              score: latestConduct ? formatScore(latestConduct.scores.recognized) : "—",
+              grade: latestConduct ? latestConduct.classification || "Chưa phân loại" : "",
+              note: latestConduct ? conductPeriodLabel(latestConduct)
+                : conductData ? conductItems.length ? "Chưa công nhận" : "Chưa có" : conductFailed ? "Chưa tải được" : "Chưa tải",
+              tone: conductTone(latestConduct?.classification).text,
+            }}
+            progress={frozen === "SUSPENDED" ? null : {
+              status: progressStatus,
+              note: dashboardData?.completion?.assessmentTermCode ? `Theo đợt đánh giá ${shortTerm(dashboardData.completion.assessmentTermCode, dashboardData.completion.assessmentAcademicYear)}` : "",
+            }}
+            onConduct={() => selectTab("conduct")}
+          />
         </div>
 
-        {/* Mini stats */}
-        <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 md:w-auto md:shrink-0">
-          <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
-            <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (4)</div>
-            <div className="text-xl font-black text-slate-800 font-mono">
-              {cumulative?.cumulativeGpa4 != null ? decimal(Number(cumulative.cumulativeGpa4)) : "—"}
-            </div>
-          </div>
-
-          <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
-            <div className="text-xs uppercase font-bold text-slate-400">GPA Tích lũy (10)</div>
-            <div className="text-xl font-black text-slate-800 font-mono">
-              {cumulative?.cumulativeGpa10 != null ? decimal(Number(cumulative.cumulativeGpa10)) : "—"}
-            </div>
-          </div>
-
-          <div className="bg-[var(--color-surface2)]/70 px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-center min-w-[90px]">
-            <div className="text-xs uppercase font-bold text-slate-400">TC Đạt</div>
-            <div className="text-xl font-black text-emerald-600 font-mono">
-              {cumulative?.cumulativeCredits ?? "—"}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("conduct")}
-            className="min-w-[90px] cursor-pointer rounded-xl border border-lime-200 bg-[var(--color-primary-light)] px-4 py-2.5 text-center transition-colors hover:border-[var(--color-primary)] hover:bg-lime-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-            aria-label={latestConduct
-              ? `Xem điểm rèn luyện, ${formatScore(latestConduct.scores.recognized)} điểm`
-              : conductData ? "Xem thông tin điểm rèn luyện, chưa có điểm được công nhận" : "Xem thông tin điểm rèn luyện"}
-          >
-            <div className="text-xs font-bold uppercase text-lime-700">ĐRL gần nhất</div>
-            <div className="font-mono text-xl font-black text-lime-800">
-              {latestConduct?.scores.recognized ?? "—"}
-            </div>
-            <div className="truncate text-xs font-semibold text-lime-700">
-              {latestConduct?.classification || (conductData ? conductItems.length ? "Chưa công nhận" : "Chưa có" : conductFailed ? "Chưa tải được" : "Chưa tải")}
-            </div>
-          </button>
-        </div>
+        {student?.departure && <p className="text-xs leading-5 text-slate-600">{student.isInClass ? "Dự kiến rời lớp" : "Ngừng theo dõi"} từ {shortTerm(student.departure.fromTerm, student.departure.fromYear)}, theo quyết định trong hồ sơ. Dữ liệu lịch sử được giữ nguyên.</p>}
+        {student?.awaitingTransferCredit && <p className="text-xs leading-5 text-slate-600">Chuyển trường đến từ {shortTerm(student.awaitingTransferCredit.termCode, student.awaitingTransferCredit.academicYear)}, theo quyết định {student.awaitingTransferCredit.decisionNumber}. Chưa có kết quả công nhận tín chỉ.</p>}
+        {student?.isSuspended && <p className="text-xs leading-5 text-slate-600">Hồ sơ được đóng băng từ {shortTerm(student.suspension?.fromTerm, student.suspension?.fromYear)}, theo quyết định {student.suspension?.decisionNumber}.{student.suspension?.endTermLabel ? ` Quyết định cho nghỉ đến hết ${student.suspension.endTermLabel}.` : ""} Kết quả học tập, rèn luyện và cảnh báo trước kỳ nghỉ được giữ để tra cứu. Chờ quyết định tiếp nhận học lại có hiệu lực.</p>}
       </div>
 
-      {canReadWarnings && <StudentWarningSequenceCard studentId={studentId} />}
-      {canReadWarnings && <StudentTermSignalsCard studentId={studentId} />}
-
       {loadIssues.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">
-          <strong>Một số phần chưa tải được:</strong> {loadIssueSummary(loadIssues)}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">
+          <span><strong>Một số phần chưa tải được:</strong> {loadIssueSummary(loadIssues)}</span>
+          {!tabLoading && <button type="button" onClick={retryFailed} className="cursor-pointer font-semibold underline underline-offset-2">Thử tải lại dữ liệu</button>}
         </div>
       )}
-      {profileExportError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800" role="alert">{profileExportError}</div>}
 
       {/* Profile tabs */}
-      <div role="tablist" className="flex items-center space-x-1 border-b border-[var(--color-border)] overflow-x-auto scrollbar-hide">
-        {profileTabs({
-          can, feeCount: feePoliciesData.length, feeFailed: failedResources.includes("fee-policies"), activeTab,
-          warningFlag: ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"].includes(warningData?.presentationState),
-        }).map((t) => (
+      <div role="tablist" aria-label="Các phần của hồ sơ" className="flex flex-wrap items-center gap-x-1 border-b border-[var(--color-border)] bg-[var(--color-bg)] md:sticky md:top-0 md:z-20">
+        {tabList.map((t) => (
           <button
             key={t.id}
+            id={`tab-${t.id}`}
             role="tab"
             aria-selected={activeTab === t.id}
-            onClick={() => { setActiveTab(t.id); if (t.id === "warnings") setWarningWorkspaceOpened(true); }}
-            className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            aria-controls="profile-panel"
+            tabIndex={activeTab === t.id ? 0 : -1}
+            onClick={() => selectTab(t.id)}
+            onKeyDown={(event) => {
+              const target = nextTab(tabList.map(item => item.id), t.id, event.key);
+              if (!target) return;
+              event.preventDefault();
+              selectTab(target);
+              document.getElementById(`tab-${target}`)?.focus();
+            }}
+            className={`flex items-center gap-2 px-3 sm:px-4 py-3 max-md:min-h-11 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === t.id
                 ? "border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-primary-light)]/40 rounded-t-xl"
-                : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
+                : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
             }`}
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
           >
             <span>{t.label}</span>
             {t.badge && (
               <TextLabel className="text-red-700 text-xs font-bold leading-none">
-                {t.badge}
+                <span aria-hidden="true">{t.badge}</span><span className="sr-only">cần chú ý</span>
               </TextLabel>
             )}
           </button>
         ))}
       </div>
 
+      <div role="tabpanel" id="profile-panel" aria-labelledby={`tab-${activeTab}`} className="space-y-6">
       {tabLoading && <LoadingState variant="detail" label="Đang tải dữ liệu tab…" />}
-      {loadIssues.length > 0 && !tabLoading && <button type="button" onClick={() => setTabRetry((value) => value + 1)} className="text-sm font-semibold text-emerald-700">Thử tải lại dữ liệu</button>}
       {/* Tab Content Areas */}
 
       {/* 1. Overview Tab */}
       {activeTab === "overview" && !tabLoading && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* GPA Trend Chart (2 cols) */}
-            <div className="lg:col-span-2 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs">
-              <h3 className="text-base font-bold text-slate-900 mb-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Diễn biến Điểm trung bình (GPA) qua các Học kỳ
-              </h3>
-              <p className="text-xs text-slate-500 mb-4">Theo dõi GPA học kỳ và GPA tích lũy hệ 4, không gồm HK3</p>
+          <div className={sideBySide ? "grid grid-cols-1 gap-6 xl:grid-cols-5" : "space-y-6"}>
+          {canReadWarnings && <div className={sideBySide ? "grid min-w-0 xl:col-span-2" : undefined}><NeedsActionPanel
+            panel={needsAction}
+            evaluationLabel={warningData ? warningPresentationLabel : null}
+            evaluationTerm={warningTerm ? shortTerm(warningTerm.termCode, warningTerm.academicYear) : null}
+            previous={Boolean(frozen)}
+            support={support}
+            hasDebtCourses={warningReasons.some(reason => warningRuleCode(reason).includes("ACCUMULATED_DEBT"))}
+            canRecord={canRecordSupport}
+            onRecord={() => { setRecordRequested(true); selectTab("warnings"); }}
+            onOpenWarnings={() => selectTab("warnings")}
+            onRetry={() => { attention.retry(); retryFailed(); }}
+          /></div>}
+          {/* GPA Trend Chart */}
+          <div className={`flex min-w-0 flex-col bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 shadow-xs ${sideBySide ? "xl:col-span-3" : ""}`}>
+            <h3 className="text-base font-bold text-slate-900 mb-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+              Diễn biến Điểm trung bình (GPA) qua các Học kỳ
+            </h3>
+            <p className="text-xs text-slate-600 mb-4">GPA học kỳ và GPA tích lũy hệ 4, không gồm HK3.{missingGpa.length > 0 && ` Chưa có GPA nên không vẽ: ${missingGpa.join(", ")}.`}</p>
 
-              <div className="h-72 w-full">
-                {gpaPoints.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-                    {failedResources.includes("grades/summary") ? "Chưa tải được điểm học kỳ." : "Chưa có đủ dữ liệu điểm học kỳ để vẽ biểu đồ"}
-                  </div>
-                ) : <GpaTrendChart points={gpaPoints} />}
+            {/* Takes whatever height the row gives it, and never less than 18rem. */}
+            <div className="relative min-h-72 w-full flex-1">
+              <div className="absolute inset-0">
+              {gpaPoints.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-slate-600 text-xs">
+                  {failedResources.includes("grades/summary") ? "Chưa tải được điểm học kỳ." : "Chưa có đủ dữ liệu điểm học kỳ để vẽ biểu đồ"}
+                </div>
+              ) : <div role="group" className="h-full" aria-label={`GPA học kỳ và GPA tích lũy hệ 4: ${gpaPoints.map(point => `${point.term} ${point.gpa4} và ${point.cumulativeGpa4 ?? "chưa có"}`).join("; ")}`}>
+                <GpaTrendChart points={gpaPoints} />
+              </div>}
               </div>
             </div>
-
-            {/* Academic Info & Warning Status */}
-            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 shadow-xs space-y-4">
-              <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Tình trạng Học vụ Hiện tại
-              </h3>
-
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Trạng thái sinh viên:</span>
-                  <span className={`font-semibold ${student?.isInClass ? "text-emerald-600" : "text-slate-600"}`}>
-                    {student?.isInClass ? "Đang trong lớp" : "Đã rời lớp"}
-                  </span>
-                </div>
-                {student?.departure && <p className="text-xs leading-5 text-slate-500">{student.isInClass ? "Dự kiến rời lớp" : "Ngừng theo dõi"} từ {shortTerm(student.departure.fromTerm, student.departure.fromYear)}, theo quyết định trong hồ sơ. Dữ liệu lịch sử được giữ nguyên.</p>}
-                <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Cố vấn học tập (GVCN):</span>
-                  <span className="font-semibold text-slate-800 text-right">{student?.advisor?.fullName || "Chưa phân công"}</span>
-                </div>
-                {canReadWarnings && <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Mức độ cảnh báo:</span>
-                  <WarningBadge level={warningData?.warningLevel || "insufficient"} label={warningPresentationLabel} />
-                </div>}
-                <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Tiến độ đào tạo:</span>
-                  <span className="text-right"><span className="block font-semibold text-slate-800">{progressStatus}</span>{dashboardData?.completion?.assessmentTermCode && <span className="block text-xs text-slate-500">Theo đợt đánh giá {shortTerm(dashboardData.completion.assessmentTermCode, dashboardData.completion.assessmentAcademicYear)}</span>}</span>
-                </div>
-                <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Rèn luyện gần nhất:</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("conduct")}
-                    className="cursor-pointer text-right font-semibold text-slate-800 hover:text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-                  >
-                    {latestConduct
-                      ? `${formatScore(latestConduct.scores.recognized)}/100 - ${latestConduct.classification || "Chưa phân loại"}`
-                      : conductFailed ? "Chưa tải được" : "Chưa có điểm công nhận"}
-                  </button>
-                </div>
-                <div className="flex justify-between py-2">
-                  <span className="text-slate-500">Số quyết định:</span>
-                  <span className="font-semibold text-slate-800">{failedResources.includes("decisions") ? "Chưa tải được" : `${decisionsData.length} quyết định`}</span>
-                </div>
-              </div>
-            </div>
+          </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -543,7 +506,6 @@ export default function StudentDetailPage() {
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">Dữ liệu hồ sơ đang lưu trong hệ thống</p>
                 </div>
-                <span className="text-xs font-mono text-slate-400">{sCode}</span>
               </div>
               <dl className="grid grid-cols-[minmax(7rem,0.8fr)_minmax(0,1.2fr)] gap-x-4 text-xs">
                 {[
@@ -551,9 +513,8 @@ export default function StudentDetailPage() {
                   ["Giới tính", student?.gender || "Chưa cập nhật"],
                   ["Nơi sinh", student?.birthPlace || "Chưa cập nhật"],
                   ["Nơi thường trú", student?.permanentResidence || "Chưa cập nhật"],
-                  ["Lớp sinh viên", sClass],
                   ["Khóa", student?.cohort?.name || student?.cohort?.code || "Chưa xác định"],
-                  ["Vai trò trong lớp", student?.classRoleId === 1 ? "Lớp trưởng" : "Sinh viên"],
+                  ...(student?.classRoleId === 1 ? [["Vai trò trong lớp", "Lớp trưởng"]] : []),
                 ].map(([label, value]) => (
                   <div key={label} className="contents">
                     <dt className="py-2.5 border-b border-slate-100 text-slate-500">{label}</dt>
@@ -579,7 +540,8 @@ export default function StudentDetailPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
                 <dl className="text-xs">
                   {[
-                    ["Tên chương trình", student?.program?.name || "Chưa cập nhật"],
+                    // Some programmes carry their code as their name; the badge above already shows it.
+                    ...(student?.program?.name && student.program.name === student.program.code ? [] : [["Tên chương trình", student?.program?.name || "Chưa cập nhật"]]),
                     ["Ngành/Chuyên ngành", student?.program?.major || "Chưa cập nhật"],
                     ["Trình độ đào tạo", student?.program?.degreeLevel || "Chưa cập nhật"],
                     ["Hình thức đào tạo", student?.program?.studyType || "Chưa cập nhật"],
@@ -595,7 +557,7 @@ export default function StudentDetailPage() {
                   <div className="flex justify-between gap-4 py-2.5 border-b border-slate-100">
                     <dt className="text-slate-500">Kỳ gần nhất có GPA</dt>
                     <dd className="font-semibold text-slate-800 text-right">
-                      {latestTerm ? shortTerm(latestTerm.termCode, latestTerm.academicYear) : "Chưa có"}
+                      {latestTerm ? shortTerm(latestTerm.termCode, latestTerm.academicYear) : failedResources.includes("grades/summary") ? "Chưa tải được" : "Chưa có"}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5 border-b border-slate-100">
@@ -606,12 +568,6 @@ export default function StudentDetailPage() {
                     <dt className="text-slate-500">Tín chỉ đăng ký / đạt</dt>
                     <dd className="font-mono font-bold text-slate-900">
                       {latestTerm ? `${latestTerm.registeredCredits ?? "—"} / ${latestTerm.creditsEarned ?? "—"}` : "—"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-slate-500">Điểm rèn luyện gần nhất</dt>
-                    <dd className="font-mono font-bold text-slate-900">
-                      {latestConduct?.scores.recognized ?? "—"}
                     </dd>
                   </div>
                 </dl>
@@ -630,12 +586,14 @@ export default function StudentDetailPage() {
                 <p className="mt-1 text-xs text-slate-500">Chỉ gồm điểm đã được công nhận theo từng học kỳ</p>
               </div>
 
-              <div className="h-64 w-full">
+              <div className="h-64 w-full overflow-x-auto">
                 {conductTrend.length > 0 ? (
+                  <div role="group" aria-label={`Điểm rèn luyện được công nhận theo học kỳ: ${conductTrend.map(point => `${point.label} ${point.score}`).join("; ")}`}
+                    className="h-full" style={{ minWidth: conductTrend.length * 44 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={conductTrend} margin={{ top: 12, right: 18, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                      <XAxis dataKey="semester" tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
+                      <XAxis dataKey="semester" tick={TermTick} interval={0} height={40} padding={{ left: 14, right: 14 }} tickLine={false} axisLine={false} />
                       <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 12, fill: "#64748B" }} tickLine={false} axisLine={false} />
                       <Tooltip
                         formatter={(value) => [`${value}/100`, "Điểm công nhận"]}
@@ -647,7 +605,7 @@ export default function StudentDetailPage() {
                         }}
                       />
                       <Line
-                        type="monotone"
+                        type="linear"
                         dataKey="score"
                         name="Điểm công nhận"
                         stroke="#65A30D"
@@ -657,6 +615,7 @@ export default function StudentDetailPage() {
                       />
                     </LineChart>
                   </ResponsiveContainer>
+                  </div>
                 ) : (
                   <div className="flex h-full items-center justify-center rounded-xl bg-slate-50 px-6 text-center text-xs text-slate-500">
                     {conductFailed ? "Chưa tải được điểm rèn luyện. Hãy bấm Thử tải lại dữ liệu." : "Chưa có điểm rèn luyện được công nhận để hiển thị biểu đồ."}
@@ -665,15 +624,15 @@ export default function StudentDetailPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-lime-200 bg-[var(--color-primary-light)] p-5 sm:p-6">
-              <p className="text-xs font-semibold text-lime-800">Kết quả được công nhận gần nhất</p>
+            <div className={`rounded-2xl border p-5 sm:p-6 ${conductTone(latestConduct?.classification).box}`}>
+              <p className="text-xs font-semibold text-slate-700">Kết quả được công nhận gần nhất</p>
               <div className="mt-3 flex items-end gap-2">
-                <span className="font-mono text-4xl font-black leading-none text-lime-900">
+                <span className={`font-mono text-4xl font-black leading-none ${conductTone(latestConduct?.classification).text}`}>
                   {latestConduct?.scores.recognized ?? "—"}
                 </span>
-                {latestConduct && <span className="pb-0.5 text-sm font-semibold text-lime-700">/ 100</span>}
+                {latestConduct && <span className="pb-0.5 text-sm font-semibold text-slate-700">/ 100</span>}
               </div>
-              <p className="mt-2 text-xs font-medium text-lime-800">{conductPeriodLabel(latestConduct)}</p>
+              <p className="mt-2 text-xs font-medium text-slate-700">{conductPeriodLabel(latestConduct)}</p>
 
               <div className="mt-5 flex flex-wrap gap-2">
                 {latestConduct?.classification && (
@@ -686,14 +645,14 @@ export default function StudentDetailPage() {
                 </TextLabel>
               </div>
 
-              <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-lime-200 pt-4 text-xs">
+              <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-300/70 pt-4 text-xs">
                 <div>
-                  <dt className="text-lime-700">Đã công nhận</dt>
-                  <dd className="mt-1 font-mono text-xl font-black text-lime-900">{conductFailed ? "—" : approvedConductCount}</dd>
+                  <dt className="text-slate-700">Đã công nhận</dt>
+                  <dd className="mt-1 font-mono text-xl font-black text-slate-900">{conductFailed ? "—" : approvedConductCount}</dd>
                 </div>
                 <div>
-                  <dt className="text-lime-700">Đang chờ</dt>
-                  <dd className="mt-1 font-mono text-xl font-black text-lime-900">{conductFailed ? "—" : pendingConductCount}</dd>
+                  <dt className="text-slate-700">Đang chờ</dt>
+                  <dd className="mt-1 font-mono text-xl font-black text-slate-900">{conductFailed ? "—" : pendingConductCount}</dd>
                 </div>
               </dl>
             </div>
@@ -705,7 +664,7 @@ export default function StudentDetailPage() {
               <p className="mt-0.5 text-xs text-slate-500">Điểm chính thức chỉ hiển thị khi kết quả của học kỳ đã được công nhận.</p>
             </div>
             <DataTable<ApiData>
-              cards
+              cards="lg"
               columns={[
                 {
                   key: "period",
@@ -717,6 +676,7 @@ export default function StudentDetailPage() {
                         <span className="whitespace-nowrap">{conductPeriodLabel(record)}</span>
                         {record.isSummer && <TextLabel className="text-xs font-bold text-amber-800">Hè</TextLabel>}
                       </div>
+                      {!beforeLeave(record, leave) && <p className="mt-1 text-xs font-normal text-slate-600">Trong thời gian nghỉ</p>}
                       {record.isSummer && (
                         <p className="mt-1 max-w-sm text-xs font-normal leading-4 text-amber-700">
                           {record.note}{record.evaluationTerm ? ` Đánh giá trong ${record.evaluationTerm.termCode} ${record.evaluationTerm.yearCode}.` : " Chưa xác định kỳ đánh giá tiếp theo."}
@@ -749,24 +709,15 @@ export default function StudentDetailPage() {
       {/* 3. Decisions Tab */}
       {activeTab === "decisions" && !tabLoading && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Danh sách Quyết định Quản lý
-              </h3>
-              <p className="text-xs text-slate-500">Các quyết định học vụ, khen thưởng, kỷ luật, cảnh báo học tập</p>
-            </div>
-            {can("decision.export") && <button
-              type="button"
-              onClick={() => void exportRecords("decisions", "quyet_dinh")}
-              className="shrink-0 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
-            >
-              Xuất Excel
-            </button>}
+          <div>
+            <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+              Danh sách Quyết định Quản lý
+            </h3>
+            <p className="text-xs text-slate-500">Các quyết định học vụ, khen thưởng, kỷ luật, cảnh báo học vụ</p>
           </div>
 
           <DataTable<ApiData>
-            cards
+            cards="lg"
             columns={[
               {
                 key: "decision",
@@ -779,21 +730,20 @@ export default function StudentDetailPage() {
                   </div>
                 ),
               },
-              { key: "signDate", title: "Ngày ký", render: (_, d) => d.signDate ? new Date(d.signDate).toLocaleDateString("vi-VN") : "—" },
-              { key: "term", title: "Học kỳ áp dụng", render: (_, d) => decisionTermLabel(d.termId, d.yearStudy) },
+              { key: "signDate", title: "Ngày ký", render: (_, d) => d.signDate ? formatDate(d.signDate) : "—" },
+              { key: "term", title: "Học kỳ ghi nhận", render: (_, d) => decisionTermLabel(d.termId, d.yearStudy) },
               {
                 key: "kind",
                 title: "Loại",
-                render: (_, d) => d.isAcademicWarning
-                  ? <TextLabel className="text-xs font-semibold text-red-700">Cảnh báo học vụ</TextLabel>
-                  : <TextLabel className="text-xs font-semibold text-slate-600">Khác</TextLabel>,
+                render: (_, d) => <TextLabel className={`text-xs font-semibold ${d.isAcademicWarning ? "text-red-700" : "text-slate-700"}`}>{decisionKindLabel(d.isAcademicWarning, d)}</TextLabel>,
               },
-              { key: "summary", title: "Nội dung tóm tắt", cardFull: true, render: (_, d) => <div className="line-clamp-2 max-w-xs">{decisionSummary(d.title, d.reason || d.fullText) || "—"}</div> },
-              { key: "actions", title: "Thao tác", render: (_, d) => <TableAction icon={FileText} label="Xem toàn văn quyết định" tone="emerald" onClick={() => setSelectedDecisionDetail(d)} /> },
+              ...(decisionsData.some((d: ApiData) => decisionSummary(d.title, d.reason || d.fullText))
+                ? [{ key: "summary", title: "Nội dung tóm tắt", cardFull: true, render: (_: ApiData, d: ApiData) => <div className="line-clamp-2 max-w-xs">{decisionSummary(d.title, d.reason || d.fullText) || "—"}</div> }] : []),
+              { key: "actions", title: "Thao tác", render: (_, d) => <TableAction icon={FileText} label={`Xem toàn văn quyết định ${d.decisionNumber || ""}`.trim()} tone="emerald" onClick={() => setSelectedDecisionDetail(d)} /> },
             ]}
             data={decisionsData}
             rowKey={(d) => d.id}
-            emptyText={loadIssues.length ? "Chưa tải được quyết định. Hãy bấm Thử tải lại dữ liệu." : "Sinh viên chưa có quyết định xử lý hoặc khen thưởng nào."}
+            emptyText={failedResources.includes("decisions") ? "Chưa tải được quyết định. Hãy bấm Thử tải lại dữ liệu." : "Sinh viên chưa có quyết định xử lý hoặc khen thưởng nào."}
           />
         </div>
       )}
@@ -801,26 +751,17 @@ export default function StudentDetailPage() {
       {/* 4. Fee Policies Tab */}
       {activeTab === "fee_policies" && !tabLoading && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                Chính sách Miễn giảm Học phí
-              </h3>
-              <p className="text-xs text-slate-500">Đối tượng chính sách, tỷ lệ miễn giảm và quyết định phê duyệt</p>
-            </div>
-            <div className="flex items-center gap-2">
-              {can("fee_policy.export") && <button
-                type="button"
-                onClick={() => void exportRecords("fee-policies", "mien_giam_hoc_phi")}
-                className="shrink-0 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
-              >
-                Xuất Excel
-              </button>}
-            </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
+              Chính sách Miễn giảm Học phí
+            </h3>
+            <p className="text-xs text-slate-500">Đối tượng chính sách, tỷ lệ miễn giảm và quyết định phê duyệt</p>
           </div>
 
+          {!failedResources.includes("fee-policies") && <FeeTermNote rows={feePoliciesData} />}
+
           <DataTable<ApiData>
-            cards
+            cards="lg"
             columns={[
               { key: "policy", title: "Tên chính sách / Đối tượng", align: "left", render: (_, f) => <span className="font-semibold text-slate-900">{f.policyName || "Chưa cập nhật"}</span> },
               { key: "rate", title: "Tỷ lệ miễn giảm", render: (_, f) => <TextLabel className="text-emerald-800 font-bold font-mono">{f.coefficientPercent ?? "—"}%</TextLabel> },
@@ -829,27 +770,37 @@ export default function StudentDetailPage() {
             ]}
             data={feePoliciesData}
             rowKey={(f) => f.id}
-            emptyText={loadIssues.length ? "Chưa tải được chính sách học phí. Hãy bấm Thử tải lại dữ liệu." : "Chưa có chính sách miễn giảm học phí được ghi nhận."}
+            emptyText={failedResources.includes("fee-policies") ? "Chưa tải được chính sách học phí. Hãy bấm Thử tải lại dữ liệu." : "Chưa có chính sách miễn giảm học phí được ghi nhận."}
           />
         </div>
       )}
 
       {/* Semester transcript tab */}
-      {activeTab === "grades" && !tabLoading && <TranscriptTab key={studentId} studentId={studentId} termSummaries={summariesData?.terms} />}
+      {activeTab === "grades" && !tabLoading && <TranscriptTab key={studentId} studentId={studentId} termSummaries={summariesData?.terms}
+        open={openTerms.studentId === studentId ? openTerms.terms : {}} onOpenChange={terms => setOpenTerms({ studentId, terms })} />}
 
       {/* 6. TAB CẢNH BÁO HỌC VỤ & CAN THIỆP */}
       {warningWorkspaceOpened && canReadWarnings && (
         <div hidden={activeTab !== "warnings" || tabLoading}>
         <StudentWarningWorkspace
           key={student.id}
-          student={{ id: student.id, fullName: sName, studentCode: sCode, classCode: sClass, programCode: sProgram, isInClass: student.isInClass, isSuspended: student.isSuspended, suspension: student.suspension }}
+          student={{ id: student.id, fullName: sName, studentCode: sCode, classCode: sClass, programCode: sProgram, advisorName: student.advisor?.fullName ?? null, isInClass: student.isInClass, isSuspended: student.isSuspended, suspension: student.suspension }}
           warning={warningData}
           interventionCase={activeInterventionCase}
           decisions={decisionsData}
+          context={termSummaryCards}
+          onDraftChange={setSupportDraft}
+          recordRequested={recordRequested && activeTab === "warnings" && !tabLoading}
+          onRecordStarted={() => setRecordRequested(false)}
+          warningFailed={failedResources.includes("warnings")}
+          caseFailed={failedResources.includes("interventions")}
+          onRetry={retryFailed}
           onUpdated={(warning, interventionCase) => { setWarningData(warning); setActiveInterventionCase(interventionCase); }}
         />
         </div>
       )}
+
+      </div>
 
       {/* SlideOver Drawer: Toàn văn Quyết định */}
       <SlideOverDrawer
@@ -863,23 +814,23 @@ export default function StudentDetailPage() {
           <div className="space-y-4 text-xs">
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-2 gap-3">
               <div>
-                <span className="text-slate-400 block text-xs uppercase font-bold">Ngày ban hành</span>
+                <span className="text-slate-600 block text-xs uppercase font-bold">Ngày ban hành</span>
                 <span className="font-bold text-slate-800">
-                  {selectedDecisionDetail.signDate ? new Date(selectedDecisionDetail.signDate).toLocaleDateString("vi-VN") : "—"}
+                  {selectedDecisionDetail.signDate ? formatDate(selectedDecisionDetail.signDate) : "—"}
                 </span>
               </div>
               {selectedDecisionDetail.signStaff && <div>
-                <span className="text-slate-400 block text-xs uppercase font-bold">Người ký</span>
+                <span className="text-slate-600 block text-xs uppercase font-bold">Người ký</span>
                 <span className="font-bold text-slate-800">{selectedDecisionDetail.signStaff}</span>
               </div>}
               <div>
-                <span className="text-slate-400 block text-xs uppercase font-bold">Học kỳ áp dụng</span>
+                <span className="text-slate-600 block text-xs uppercase font-bold">Học kỳ ghi nhận</span>
                 <span className="font-bold text-slate-800">{decisionTermLabel(selectedDecisionDetail.termId, selectedDecisionDetail.yearStudy)}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-xs uppercase font-bold">Phân loại</span>
+                <span className="text-slate-600 block text-xs uppercase font-bold">Phân loại</span>
                 <span className={selectedDecisionDetail.isAcademicWarning ? "text-red-700 font-bold" : "text-slate-700 font-bold"}>
-                  {decisionKindLabel(selectedDecisionDetail.isAcademicWarning)}
+                  {decisionKindLabel(selectedDecisionDetail.isAcademicWarning, selectedDecisionDetail)}
                 </span>
               </div>
             </div>
@@ -898,7 +849,7 @@ export default function StudentDetailPage() {
               <div className="p-4 bg-white border border-slate-200 rounded-xl font-mono text-xs text-slate-700 leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
                 {selectedDecisionDetail.fullText}
               </div>
-            </div> : <p className="text-slate-500">Quyết định không ghi thêm nội dung.</p>}
+            </div> : <p className="text-slate-600">Dữ liệu của Trường không kèm nội dung nào ngoài tên quyết định.</p>}
           </div>
         )}
       </SlideOverDrawer>

@@ -64,14 +64,6 @@ export function signalColumnKeys({ isAdvisor, classCount, canViewPhone }: { isAd
     ...(canViewPhone ? ["phone"] : []), "actions"];
 }
 
-/** The file holds every row of the filters, so the page number is left out. */
-export function signalsExportPath(query: SignalQuery, format: "xlsx" | "pdf") {
-  const [path, params] = signalsPath({ ...query, page: undefined }).split("?");
-  const search = new URLSearchParams(params);
-  search.set("format", format);
-  return `${path}/export?${search}`;
-}
-
 export function signalsPath(filters: SignalQuery) {
   const params = new URLSearchParams();
   for (const key of ["level", "code", "classId", "search", "page"] as const) {

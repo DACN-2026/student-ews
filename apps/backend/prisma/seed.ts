@@ -16,13 +16,9 @@ function getSeedPassword(envVar: string, defaultName: string): string {
 
 const permissions = [
   ["student.read", "Xem sinh viên", "student", "read"],
-  ["student.export", "Xuất sinh viên", "student", "export"],
   ["grade.read", "Xem điểm", "grade", "read"],
-  ["grade.export", "Xuất điểm", "grade", "export"],
   ["decision.read", "Xem quyết định", "decision", "read"],
-  ["decision.export", "Xuất quyết định", "decision", "export"],
   ["fee_policy.read", "Xem chính sách học phí", "fee_policy", "read"],
-  ["fee_policy.export", "Xuất chính sách học phí", "fee_policy", "export"],
   ["academic_term.manage", "Chốt điểm học kỳ", "academic_term", "manage"],
   ["data.sync", "Cập nhật dữ liệu từ hệ thống Trường", "data", "sync"],
   ["progress.read", "Xem tiến độ", "progress", "read"],
@@ -34,7 +30,6 @@ const permissions = [
   ["academic_warning.action.create", "Tạo hồ sơ hỗ trợ", "academic_warning_action", "create"],
   ["academic_warning.action.update", "Cập nhật hồ sơ hỗ trợ", "academic_warning_action", "update"],
   ["academic_warning.case.assign", "Phân công hồ sơ can thiệp", "academic_warning_case", "assign"],
-  ["report.export", "Xuất báo cáo", "report", "export"],
   ["user.manage", "Quản lý tài khoản", "user", "manage"],
   ["role.manage", "Quản lý vai trò và quyền", "role", "manage"],
   ["advisor_assignment.manage", "Quản lý phân công cố vấn", "advisor_assignment", "manage"],
@@ -71,7 +66,6 @@ async function seedRbac() {
 
   const facultyManagerCodes = new Set([
     "student.read",
-    "student.export",
     "grade.read",
     "decision.read",
     "fee_policy.read",
@@ -82,7 +76,6 @@ async function seedRbac() {
     "academic_warning.action.create",
     "academic_warning.action.update",
     "academic_warning.case.assign",
-    "report.export",
   ]);
 
   const advisorCodes = new Set([
@@ -94,7 +87,6 @@ async function seedRbac() {
     "academic_warning.read",
     "academic_warning.action.create",
     "academic_warning.action.update",
-    "report.export",
   ]);
 
   await prisma.rolePermission.deleteMany({

@@ -12,7 +12,9 @@ import type { TermAttempt, TermSummary } from "@/lib/term-transcript";
 type Loaded = { data: StudentTrainingProgressData; attempts: TermAttempt[] };
 
 /** Every course attempt in the term it was taken; the progress data adds the course kinds. */
-export default function TranscriptTab({ studentId, termSummaries }: { studentId: string; termSummaries?: TermSummary[] }) {
+export default function TranscriptTab({ studentId, termSummaries, open, onOpenChange }: {
+  studentId: string; termSummaries?: TermSummary[]; open?: Record<string, boolean>; onOpenChange?: (next: Record<string, boolean>) => void;
+}) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -41,5 +43,5 @@ export default function TranscriptTab({ studentId, termSummaries }: { studentId:
     <button type="button" onClick={retry} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
   </div>;
   if (!loaded) return <LoadingState variant="detail" label="Đang tải bảng điểm…" />;
-  return <TermTranscript data={loaded.data} attempts={loaded.attempts} termSummaries={termSummaries} />;
+  return <TermTranscript data={loaded.data} attempts={loaded.attempts} termSummaries={termSummaries} open={open} onOpenChange={onOpenChange} />;
 }

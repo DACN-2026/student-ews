@@ -18,10 +18,10 @@ export function requiredPermission(pathname: string, method: string): string | s
     && !["GET", "HEAD", "OPTIONS"].includes(method)) return "academic_term.manage";
 
   if (pathname.startsWith("/api/v1/students")) {
-    if (pathname.includes("/grades")) return pathname.includes("/export") ? "grade.export" : "grade.read";
-    if (pathname.includes("/decisions")) return pathname.includes("/export") ? "decision.export" : "decision.read";
-    if (pathname.includes("/fee-policies")) return pathname.includes("/export") ? "fee_policy.export" : "fee_policy.read";
-    return pathname.includes("/export") ? "student.export" : "student.read";
+    if (pathname.includes("/grades")) return "grade.read";
+    if (pathname.includes("/decisions")) return "decision.read";
+    if (pathname.includes("/fee-policies")) return "fee_policy.read";
+    return "student.read";
   }
   if (pathname.startsWith("/api/v1/grades")) return "grade.read";
   if (pathname.startsWith("/api/v1/decisions")) return "decision.read";
@@ -33,7 +33,6 @@ export function requiredPermission(pathname: string, method: string): string | s
     pathname.startsWith("/api/v1/training-programs")
   ) return ["academic_term.manage", "progress.read", "student.read"];
   if (pathname.startsWith("/api/v1/training-progress")) {
-    if (pathname.endsWith("/export") && method === "GET") return "student.export";
     if (
       pathname.includes("/calculate") ||
       ((pathname.includes("/completion/runs") || pathname.includes("/completion-runs")) && method === "POST")
@@ -44,7 +43,6 @@ export function requiredPermission(pathname: string, method: string): string | s
     return "progress.read";
   }
   if (pathname.startsWith("/api/v1/academic-warnings")) {
-    if (/\/runs\/[^/]+\/export$/.test(pathname)) return "report.export";
     if (pathname.includes("/students/") && pathname.endsWith("/standing") && method === "POST") return "academic_warning.action.update";
     if (pathname === "/api/v1/academic-warnings/policies/early-warning") return "academic_warning.policy.manage";
     if (pathname.includes("/policies") && method !== "GET") return "academic_warning.policy.manage";
@@ -65,7 +63,6 @@ export function requiredPermission(pathname: string, method: string): string | s
     return "academic_warning.read";
   }
   if (pathname.startsWith("/api/v1/academic-context")) return ["progress.read", "student.read", "academic_warning.read"];
-  if (pathname.startsWith("/api/v1/reports/export")) return "report.export";
   if (pathname.startsWith("/api/v1/dashboard")) return null;
   return null;
 }

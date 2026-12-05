@@ -157,6 +157,18 @@ test("debt signals start at the watch line and name what is not registered again
   assert.match(text("DEBT_NOT_REGISTERED", debt(12, 4)), /và 1 học phần khác$/);
 });
 
+test("the line over 24 is stated only when this term's other courses can reach it", () => {
+  const near = (over: Partial<TermSignalInput>, newCredits?: number) => text("DEBT_NEAR_LIMIT", { ...over, debt: { credits: 23, unregistered: [], newCredits } });
+  assert.equal(near({ courses: [] }), "Đang nợ 23 tín chỉ");
+  assert.equal(near({ onLeaveThisTerm: true, courses: [] }), "Đang nợ 23 tín chỉ");
+  // Failing a course already owed adds no debt.
+  assert.equal(near({}, 0), "Đang nợ 23 tín chỉ");
+  assert.equal(near({}, 1), "Đang nợ 23 tín chỉ");
+  assert.equal(near({}, 6), "Đang nợ 23 tín chỉ; không đạt thêm 2 tín chỉ ở môn chưa nợ thì nợ trên 24");
+  assert.equal(termForecast({ registeredCredits: 15, debtCredits: 23, newCredits: 1 }).debtOver24From, null);
+  assert.equal(termForecast({ registeredCredits: 15, debtCredits: 23, newCredits: 2 }).debtOver24From, 2);
+});
+
 test("signals are ordered by urgency and the student takes the highest level", () => {
   const mixed = signals({ courses: load(8, 6), conductStreak: [{ label: "a", score: 40 }, { label: "b", score: 30 }] });
   assert.deepEqual(mixed.map(signal => [signal.code, signal.level]), [["CONDUCT_WEAK", "ATTENTION"], ["UNDER_MIN", "NOTE"]]);

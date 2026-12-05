@@ -4,8 +4,6 @@ import { compareStudentOrder, compareStudentRows, orderedStudentResultPage } fro
 import { prisma } from "../lib/prisma";
 import { TrainingProgressService } from "../lib/services/training-progress";
 import { AcademicWarningsService } from "../lib/services/academic-warnings";
-import { workbookBuffer } from "../lib/services/export";
-import ExcelJS from "exceljs";
 
 const students = [
   { id: "49", sStudentId: "SV49", sStudentName: "Nguyễn Văn An", sClassStudentId: "ITK49A" },
@@ -58,22 +56,6 @@ test("empty and out-of-range pages do not load detailed student data", async () 
   assert.deepEqual(await orderedStudentResultPage(async () => [], load, 1, 20), { total: 0, items: [] });
   assert.deepEqual(await orderedStudentResultPage(async () => [...students], load, 99, 20), { total: 8, items: [] });
   assert.equal(detailReads, 0);
-});
-
-test("Excel exports retain every sorted student, including the first rows below the report title", async () => {
-  const sorted = [...students].sort(compareStudentRows);
-  const buffer = await workbookBuffer({
-    title: "Danh sách sinh viên", sheetName: "Sinh viên",
-    columns: [{ header: "MSSV", key: "code" }, { header: "Họ và tên", key: "name" }, { header: "Lớp", key: "class" }],
-    rows: sorted.map(row => ({ code: row.sStudentId, name: row.sStudentName, class: row.sClassStudentId })),
-  });
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(Uint8Array.from(buffer).buffer);
-  const sheet = workbook.worksheets[0];
-  assert.equal(sheet.getRow(4).getCell(1).value, "MSSV");
-  assert.equal(sheet.rowCount, sorted.length + 4);
-  assert.deepEqual(sorted.map((_, index) => sheet.getRow(index + 5).getCell(1).value), sorted.map(row => row.sStudentId));
-  assert.deepEqual(sorted.map((_, index) => sheet.getRow(index + 5).getCell(2).value), sorted.map(row => row.sStudentName));
 });
 
 type QueryWhere = { AND?: QueryWhere[]; classId?: { in: string[] }; id?: { in: string[] }; runId?: string };

@@ -202,11 +202,10 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     id: "student",
     name: "Sinh viên",
     hintCode: "student",
-    description: "Xem hồ sơ, danh sách và xuất dữ liệu sinh viên",
+    description: "Xem hồ sơ và danh sách sinh viên",
     icon: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z",
     permissionCodes: [
       "student.read",
-      "student.export",
     ],
   },
   {
@@ -218,11 +217,8 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     permissionCodes: [
       "academic_term.manage",
       "grade.read",
-      "grade.export",
       "decision.read",
-      "decision.export",
       "fee_policy.read",
-      "fee_policy.export",
     ],
   },
   {
@@ -240,8 +236,8 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
   {
     id: "warning",
     name: "Cảnh báo học tập",
-    hintCode: "academic_warning, report",
-    description: "Sàng lọc cảnh báo, lập kế hoạch can thiệp hỗ trợ sinh viên và xuất báo cáo học vụ",
+    hintCode: "academic_warning",
+    description: "Sàng lọc cảnh báo và lập kế hoạch can thiệp hỗ trợ sinh viên",
     icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z",
     permissionCodes: [
       "academic_warning.read",
@@ -249,7 +245,6 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
       "academic_warning.policy.manage",
       "academic_warning.action.create",
       "academic_warning.action.update",
-      "report.export",
     ],
   },
   {
@@ -282,13 +277,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
-  "student.export": {
-    name: "Xuất danh sách sinh viên ra Excel",
-    moduleId: "student",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
 
   // 2. Đào tạo
   "academic_term.manage": {
@@ -305,13 +293,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
-  "grade.export": {
-    name: "Xuất bảng điểm học phần ra file",
-    moduleId: "academic",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
   "decision.read": {
     name: "Xem quyết định khen thưởng / kỷ luật",
     moduleId: "academic",
@@ -319,26 +300,12 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
-  "decision.export": {
-    name: "Xuất danh sách quyết định học vụ",
-    moduleId: "academic",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
   "fee_policy.read": {
     name: "Xem chính sách & diện miễn giảm học phí",
     moduleId: "academic",
     action: "READ",
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
-  },
-  "fee_policy.export": {
-    name: "Xuất danh mục chính sách học phí",
-    moduleId: "academic",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
 
   // 3. Tiến độ đào tạo (3)
@@ -399,13 +366,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     action: "UPDATE",
     actionLabel: "Cập nhật",
     badgeStyle: "bg-amber-50 text-amber-700 border-amber-200",
-  },
-  "report.export": {
-    name: "Xuất báo cáo thống kê học vụ",
-    moduleId: "warning",
-    action: "EXPORT",
-    actionLabel: "Xuất báo cáo",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
 
   // 6. Quản trị hệ thống (3)

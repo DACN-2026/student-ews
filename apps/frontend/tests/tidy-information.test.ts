@@ -37,7 +37,7 @@ test("profile tabs carry no numbers and the fee tab appears only when there is s
   const can = () => true;
   const labels = (input: Partial<Parameters<typeof profileTabs>[0]>) =>
     profileTabs({ can, feeCount: 0, feeFailed: false, activeTab: "overview", warningFlag: false, ...input }).map(tab => tab.label);
-  assert.deepEqual(labels({}), ["Tổng quan", "Rèn luyện", "Bảng điểm", "Quyết định", "Cảnh báo học vụ"]);
+  assert.deepEqual(labels({}), ["Tổng quan", "Rèn luyện", "Bảng điểm", "Quyết định", "Cảnh báo học tập"]);
   assert.ok(labels({ feeCount: 1 }).includes("Chính sách học phí"));
   assert.ok(labels({ feeFailed: true }).includes("Chính sách học phí"));
   assert.ok(labels({ activeTab: "fee_policies" }).includes("Chính sách học phí"));

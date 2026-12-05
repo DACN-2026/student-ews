@@ -36,9 +36,9 @@ interface DataTableProps<T> {
   };
   rowClassName?: (record: T, index: number) => string;
   onRowClick?: (record: T) => void;
-  /** Below 768px each row becomes a card, so no column hides off screen. The first column heads the card;
-   *  a "select" column sits beside that heading. */
-  cards?: boolean;
+  /** Below 768px each row becomes a card, so no column hides off screen; "lg" does so below 1024px, for a
+   *  table that shares a tablet with the sidebar. The first column heads the card; a "select" column sits beside it. */
+  cards?: boolean | "lg";
 }
 
 export default function DataTable<T extends Record<string, ApiData>>({
@@ -71,7 +71,7 @@ export default function DataTable<T extends Record<string, ApiData>>({
     <div aria-busy={loading} className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
       {loading && data.length > 0 && <div className="border-b border-slate-100 px-4 py-2"><LoadingIndicator label="Đang cập nhật danh sách…" /></div>}
       {cards && (
-        <div className="md:hidden">
+        <div className={cards === "lg" ? "lg:hidden" : "md:hidden"}>
           {/* The header row is hidden on a phone, so "select all" comes with the cards. */}
           {data.length > 0 && selection.map(column => (
             <label key={column.key} className="flex items-center gap-2 border-b border-slate-100 px-4 py-2 text-xs text-slate-600">{column.title}Chọn cả trang</label>
@@ -106,7 +106,7 @@ export default function DataTable<T extends Record<string, ApiData>>({
           )}
         </div>
       )}
-      <div className={`overflow-x-auto scrollbar-thin ${cards ? "hidden md:block" : ""}`}>
+      <div className={`overflow-x-auto scrollbar-thin ${cards === "lg" ? "hidden lg:block" : cards ? "hidden md:block" : ""}`}>
         <table className="w-full text-center text-xs border-collapse">
           <thead>
             <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs tracking-wider">

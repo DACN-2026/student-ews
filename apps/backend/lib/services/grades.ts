@@ -409,10 +409,6 @@ export class GradesService {
 
   // ===================== Export =====================
 
-  static async exportGrades(studentId: string) {
-    return this.list(studentId);
-  }
-
   // ===================== REAL Import Engine (ported from SWE grades/service.go) =====================
 
   static async importGrades(

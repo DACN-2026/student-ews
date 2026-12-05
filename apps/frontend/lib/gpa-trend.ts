@@ -1,3 +1,4 @@
+import { shortTerm } from "./term-choice";
 import type { TermSummary } from "./term-transcript";
 
 /**
@@ -11,4 +12,9 @@ export function gpaTrend(summaries: TermSummary[]) {
     gpa4: row.gpa4,
     cumulativeGpa4: row.cumulativeGpa4,
   }));
+}
+
+/** Main terms with a record but no term GPA, which therefore have no point. */
+export function gpaGaps(summaries: TermSummary[]) {
+  return summaries.filter(row => !row.isSummer && row.gpa4 == null).map(row => shortTerm(row.termCode, row.academicYear));
 }

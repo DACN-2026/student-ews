@@ -24,5 +24,5 @@ test("the old address opens the progress page", async () => {
 
 test("the debt card of a warning opens the student's progress", () => {
   const source = read("components/warnings/WarningVerification.tsx");
-  assert.match(source, /Tín chỉ còn nợ: xem chi tiết Tiến độ học tập" onClick=\{onOpenProgress\}/);
+  assert.match(source, /\{debtReason && <button type="button" aria-haspopup="dialog" onClick=\{onOpenProgress\}/);
 });

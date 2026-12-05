@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isBeforeTransferArrival } from "../lib/services/academic-standing-rules";
 import { awaitingTransferCredit, transferAwaitingReason } from "../lib/services/transfer-credit";
 
 // Made-up student and decisions.
@@ -32,4 +33,13 @@ test("only a signed, standing transfer into the School counts", () => {
   none({ signedAt: null });
   none({ fullText: "[Xóa quyết định] Chuyển trường đến" });
   assert.equal(awaitingTransferCredit(student({ decisions: [] })), null);
+});
+
+test("terms before the transfer into the School are not the student's own", () => {
+  const before = (id: string, list = [decision()]) => isBeforeTransferArrival(terms.find(term => term.id === id)!, list, terms);
+  assert.equal(before("2025-2026:2"), true);
+  assert.equal(before("2025-2026:3"), false);
+  assert.equal(before("2026-2027:1"), false);
+  assert.equal(before("2025-2026:2", []), false);
+  assert.equal(before("2025-2026:2", [decision({ signedAt: null })]), false);
 });

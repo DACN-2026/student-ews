@@ -14,7 +14,7 @@ test("student timeline includes the exact case events without duplicating their 
   const timeline = buildStudentWarningTimeline(events, [scan("old", "old-run", "HIGH_RISK"), scan("new", "new-run", "NORMAL")]);
   assert.deepEqual(timeline, events.map(formatWarningHistoryEvent));
   assert.equal(timeline.length, 3);
-  assert.equal(timeline[2].detail, "Nguy cơ cao → Bình thường");
+  assert.equal(timeline[2].detail, "Chưa ghi nhận nguy cơ (lần đánh giá trước: Nguy cơ cao)");
   assert.equal(timeline[2].color, "bg-emerald-500");
   assert.equal(JSON.stringify(events), before);
 });
@@ -22,7 +22,7 @@ test("student timeline includes the exact case events without duplicating their 
 test("normal and insufficient scans are never mislabeled as yellow warnings", () => {
   const timeline = buildStudentWarningTimeline([], [scan("normal", "r1", "NORMAL"), scan("partial", "r2", "PARTIAL_NO_RISK"),
     scan("unknown", "r3", "INSUFFICIENT_DATA"), scan("monitor", "r4", "MONITORING")]);
-  assert.equal(timeline[0].title, "Kết quả đánh giá: Bình thường");
+  assert.equal(timeline[0].title, "Kết quả đánh giá: Chưa ghi nhận nguy cơ");
   assert.equal(timeline[1].color, "bg-emerald-500");
   assert.equal(timeline[2].title, "Kết quả đánh giá: Chưa đủ dữ liệu");
   assert.equal(timeline[3].title, "Kết quả đánh giá: Cần chú ý");

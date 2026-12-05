@@ -10,7 +10,6 @@ import {
 import { studentScopeWhere } from "../auth/data-scope";
 import type { Actor } from "../auth/types";
 import { loadClassAdvisorNames } from "./class-advisors";
-import type { ExportTable } from "./export";
 import { classMembershipWhere, monitoredStudentWhere, studentSuspension, suspensionWhere } from "../student-monitoring-scope";
 import { compareStudentOrder } from "../student-list-order";
 import { studentProgressCohort } from "../student-progress-cohort";
@@ -18,7 +17,7 @@ import { lastDataUpdateAt } from "../sync/sync-service";
 import { ApiError } from "../utils/api-error";
 import { loadAcademicDebt } from "./academic-debt";
 import { isBeforeCohortAdmission } from "./academic-standing";
-import { studentWarningTermSets } from "./academic-standing-rules";
+import { isBeforeTransferArrival, studentWarningTermSets } from "./academic-standing-rules";
 import { findEarlyWarningPolicy } from "./early-warning-policy";
 import { DEFAULT_EARLY_WARNING_SETTINGS } from "./early-warning-settings";
 import { loadProgramCurriculum } from "./program-curriculum";
@@ -32,7 +31,8 @@ export type SignalSnapshot = {
   term: { id: string; label: string; isSummer: boolean } | null; dataUpdatedAt: string | null; students: Map<string, StudentSignals>;
 };
 
-type StudentDebt = NonNullable<TermSignalInput["debt"]>;
+/** `retaking` names the owed courses registered again this term. */
+type StudentDebt = NonNullable<TermSignalInput["debt"]> & { retaking: Set<string> };
 
 /** The list filters of the request, shared by the screen and the file. */
 export function parseSignalFilters(params: URLSearchParams) {
@@ -53,28 +53,6 @@ export async function listSignals(actor: Actor, filters: ReturnType<typeof parse
   const advisors = await loadClassAdvisorNames([...new Set(selected.items.flatMap(item => item.classId ?? []))]);
   return { term: snapshot.term, dataUpdatedAt: snapshot.dataUpdatedAt, ...selected,
     items: selected.items.map(item => ({ ...item, advisorName: (item.classId && advisors.get(item.classId)) || null })) };
-}
-
-const SIGNAL_LEVEL_NAMES: Record<SignalLevel, string> = { URGENT: "Khẩn", ATTENTION: "Cần chú ý", NOTE: "Lưu ý" };
-
-/** The filtered signals as a file. No phone numbers leave the screen. */
-export function signalExportTable(header: { label: string; dataUpdatedAt: string | null },
-  rows: Array<StudentSignals & { advisorName: string | null }>): ExportTable {
-  const updated = header.dataUpdatedAt
-    ? ` · dữ liệu cập nhật lúc ${new Date(header.dataUpdatedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : "";
-  return {
-    title: "TÍN HIỆU CẦN CHÚ Ý",
-    subtitle: `Học kỳ đang học ${header.label} · ${rows.length} sinh viên theo bộ lọc${updated}`,
-    sheetName: "Tín hiệu",
-    columns: [
-      { header: "MSSV", key: "studentCode", width: 14 }, { header: "Họ và tên", key: "studentName", width: 28 },
-      { header: "Lớp", key: "classCode", width: 12 }, { header: "Cố vấn", key: "advisor", width: 24 },
-      { header: "Mức", key: "level", width: 13 }, { header: "Tín hiệu", key: "signals", width: 70 },
-    ],
-    rows: rows.map(row => ({ studentCode: row.studentCode, studentName: row.fullName, classCode: row.classCode ?? "—",
-      advisor: row.advisorName ?? "Chưa phân công", level: SIGNAL_LEVEL_NAMES[row.level!],
-      signals: row.signals.map(signal => signal.text).join("\n") })),
-  };
 }
 
 /** Filters and pages rows already limited to what the actor may see. */
@@ -138,6 +116,7 @@ async function loadDebts(
       const taking = registered.get(studentId);
       const owed = new Map(debt.outstandingCourses.map(code => [normalize(code), code]));
       debts.set(studentId, { credits: debt.accumulatedDebtCredits,
+        retaking: new Set([...owed.keys()].filter(key => taking?.has(key))),
         unregistered: [...owed].filter(([key]) => !taking?.has(key)).map(([key, code]) => ({ code, name: names.get(key) || code })) });
     }
   }
@@ -221,12 +200,19 @@ export async function computeTermSignals(studentIds: string[], now = new Date())
     const progressCohortCode = studentProgressCohort(student, current.academicYearCode);
     const startYear = admissionYear({ cohortName, progressCohortCode });
     const lastSemester = lastSemesters.get(programCode);
-    const debt = debts.get(student.id) ?? null;
+    // Article 18 counts credits without the conditional courses.
+    const countedCredits = new Map(registrations.filter(row => !isConditionalCourse(row.sCurriculumId, row.sCourseName))
+      .map(row => [codeOf(student.id, row.sCurriculumId), row.sCredits]));
+    const registeredCredits = [...countedCredits.values()].reduce((sum, credits) => sum + credits, 0);
+    const owing = debts.get(student.id);
+    // Failing a course already owed adds no debt.
+    const debt = owing ? { ...owing, newCredits: [...countedCredits].reduce((sum, [code, credits]) => sum + (owing.retaking.has(code) ? 0 : credits), 0) } : null;
     const onLeaveThisTerm = leaveTerms.has(current.id);
     const signals = buildTermSignals({
       termLabel: snapshot.term.label, isSummer: current.isSummer, previousMainTermLabel: previousMain ? label(previousMain) : null,
       suspended: Boolean(suspension), leave, onLeaveThisTerm,
-      previousTermExcused: Boolean(previousMain && (leaveTerms.has(previousMain.id) || isBeforeCohortAdmission(previousMain.academicYearCode, cohortName))),
+      previousTermExcused: Boolean(previousMain && (leaveTerms.has(previousMain.id) || isBeforeCohortAdmission(previousMain.academicYearCode, cohortName)
+        || isBeforeTransferArrival(previousMain, ownDecisions, timeline, now))),
       registrationsOpen: Boolean(anyRegistration),
       courses: registrations.map(row => ({ code: codeOf(student.id, row.sCurriculumId), credits: row.sCredits, takenBefore: taken.has(codeOf(student.id, row.sCurriculumId)) })),
       previousCourseCount: own.filter(row => row.academicTermId === previousMain?.id).length,
@@ -235,15 +221,12 @@ export async function computeTermSignals(studentIds: string[], now = new Date())
       conductStreak: weakConductStreak(conductWindow, new Map((conductByStudent.get(student.id) || []).map(row => [row.academicTermId, Number(row.lastScore)]))),
       debt, debtWatchFrom: watchFrom,
     });
-    // Article 18 counts credits without the conditional courses.
-    const countedCredits = new Map(registrations.filter(row => !isConditionalCourse(row.sCurriculumId, row.sCourseName))
-      .map(row => [codeOf(student.id, row.sCurriculumId), row.sCredits]));
     snapshot.students.set(student.id, {
       studentId: student.id, studentCode: student.sStudentId, fullName: student.sFullName,
       classId: studentClass?.id ?? null, classCode: studentClass?.classId ?? student.sClassStudentId ?? null,
       level: signalLevel(signals), signals,
       forecast: suspension || onLeaveThisTerm ? null
-        : termForecast({ registeredCredits: [...countedCredits.values()].reduce((sum, credits) => sum + credits, 0), debtCredits: debt?.credits ?? null }),
+        : termForecast({ registeredCredits, debtCredits: debt?.credits ?? null, newCredits: debt?.newCredits }),
     });
   }
   return snapshot;

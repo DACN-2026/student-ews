@@ -37,6 +37,6 @@ export function warningSequenceText(view: StudentWarningSequenceView) {
   if (sequence?.endTermOutcome === "NOT_BREACHED") notes.push(`${view.evaluatedTermLabel}: hệ thống tính không chạm tiêu chí Điều 18, chưa có quyết định. Chuỗi hiện tại: 0.`);
   else if (view.insufficientTermLabels.length) notes.push(`${view.insufficientTermLabels.join(", ")}: chưa đủ căn cứ.`);
   if (unlinked) notes.push("Còn kỳ chưa đủ căn cứ ở giữa nên dự kiến không cộng vào chuỗi.");
-  if (view.appealedTermLabels.length) notes.push(`Đã cứu xét: ${view.appealedTermLabels.join(", ")}.`);
+  if (view.appealedTermLabels.length) notes.push(`Có quyết định cứu xét ở ${view.appealedTermLabels.join(", ")}; số lần cảnh báo không đổi.`);
   return { headline, badge, notes };
 }

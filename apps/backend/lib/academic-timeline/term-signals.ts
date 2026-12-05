@@ -81,7 +81,7 @@ export type TermSignalInput = {
   termLabel: string; isSummer: boolean; previousMainTermLabel: string | null;
   suspended: boolean; leave: { state: "EXPIRED"; lastTermLabel: string } | { state: "CHECK" } | null;
   onLeaveThisTerm: boolean;
-  /** The previous main term was approved leave or came before admission. */
+  /** The previous main term was approved leave, or came before admission or a transfer into the School. */
   previousTermExcused: boolean;
   /** At least one student has a registration recorded for the term in progress. */
   registrationsOpen: boolean;
@@ -91,8 +91,8 @@ export type TermSignalInput = {
   finalTerm: boolean | null;
   sequence: WarningSequence | null;
   conductStreak: Array<{ label: string; score: number }>;
-  /** Null while the debt calculation is incomplete. */
-  debt: { credits: number; unregistered: Array<{ code: string; name: string }> } | null;
+  /** Null while the debt calculation is incomplete. `newCredits` are this term's credits whose failure would add debt. */
+  debt: { credits: number; unregistered: Array<{ code: string; name: string }>; newCredits?: number } | null;
   debtWatchFrom: number;
 };
 
@@ -124,11 +124,19 @@ export function buildTermSignals(input: TermSignalInput): TermSignal[] {
     if (conductStreak.length) found.set("CONDUCT_WEAK", `Rèn luyện yếu, kém ${conductStreak.length} học kỳ liền: ${
       conductStreak.map(item => `${item.label} (${item.score})`).join(", ")}`);
     if (!input.onLeaveThisTerm) addRegistrationSignals(input, found);
-    if (debt && debt.credits >= input.debtWatchFrom) found.set("DEBT_NEAR_LIMIT", debt.credits > 24
-      ? `Đang nợ ${debt.credits} tín chỉ, đã trên 24`
-      : `Đang nợ ${debt.credits} tín chỉ; không đạt thêm ${25 - debt.credits} tín chỉ thì nợ trên 24`);
+    if (debt && debt.credits >= input.debtWatchFrom) found.set("DEBT_NEAR_LIMIT", debtText(input, debt));
   }
   return SIGNAL_CODES.filter(code => found.has(code)).map(code => ({ code, level: LEVEL_OF[code], text: found.get(code)! }));
+}
+
+/** The distance to more than 24 owed credits, stated only when this term's courses can cover it. */
+function debtText(input: TermSignalInput, debt: NonNullable<TermSignalInput["debt"]>) {
+  if (debt.credits > 24) return `Đang nợ ${debt.credits} tín chỉ, đã trên 24`;
+  const registered = input.onLeaveThisTerm ? 0 : input.courses.reduce((sum, course) => sum + course.credits, 0);
+  const reachable = input.onLeaveThisTerm ? 0 : debt.newCredits ?? registered;
+  const needed = 25 - debt.credits;
+  if (reachable < needed) return `Đang nợ ${debt.credits} tín chỉ`;
+  return `Đang nợ ${debt.credits} tín chỉ; không đạt thêm ${needed} tín chỉ${reachable < registered ? " ở môn chưa nợ" : ""} thì nợ trên 24`;
 }
 
 /** Registration, credit load and retakes, all read from the registrations of the term in progress. */
@@ -166,11 +174,12 @@ export function signalLevel(signals: TermSignal[]): SignalLevel | null {
 }
 
 /** How many more failed credits cross each Article 18 line. */
-export function termForecast(input: { registeredCredits: number; debtCredits: number | null }) {
+export function termForecast(input: { registeredCredits: number; debtCredits: number | null; newCredits?: number }) {
+  const needed = input.debtCredits !== null && input.debtCredits <= 24 ? 25 - input.debtCredits : null;
   return {
     registeredCredits: input.registeredCredits,
     failHalfFrom: input.registeredCredits > 0 ? Math.floor(input.registeredCredits / 2) + 1 : null,
     debtCredits: input.debtCredits,
-    debtOver24From: input.debtCredits !== null && input.debtCredits <= 24 ? 25 - input.debtCredits : null,
+    debtOver24From: needed !== null && needed <= (input.newCredits ?? input.registeredCredits) ? needed : null,
   };
 }

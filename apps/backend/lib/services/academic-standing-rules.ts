@@ -103,6 +103,12 @@ export function incomingTransfers(decisions: StandingDecision[], terms: Standing
   }).sort((a, b) => compareAcademicTerms(a.term, b.term));
 }
 
+/** A term before the student's own transfer into the School is not theirs to answer for. */
+export function isBeforeTransferArrival(term: StandingTerm, decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
+  const arrival = incomingTransfers(decisions, terms, now)[0]?.term;
+  return Boolean(arrival && compareAcademicTerms(term, arrival) < 0);
+}
+
 /** An individual signed admission can establish the first main semester even
  * when the administrative cohort predates that student's arrival. */
 export function resolveFirstMainSemester(source: StandingSources | undefined, firstRecordedTermId?: string): boolean | null {

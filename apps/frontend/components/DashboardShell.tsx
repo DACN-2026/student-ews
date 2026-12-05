@@ -42,6 +42,7 @@ export default function DashboardShell({
 
   return (
     <div className="flex h-screen bg-[var(--color-bg)] overflow-hidden relative">
+      <a href="#noi-dung" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-lime-900 focus:shadow-lg focus:outline-2 focus:outline-lime-700">Bỏ qua tới nội dung chính</a>
       <ToastContainer />
       {/* Mobile Backdrop */}
       {mobileOpen && (
@@ -78,7 +79,7 @@ export default function DashboardShell({
         {/* Content Body */}
         <div className="relative min-h-0 flex-1">
           <NetworkActivity />
-        <main className="h-full overflow-y-auto bg-[var(--color-bg)]">
+        <main id="noi-dung" tabIndex={-1} className="h-full overflow-y-auto bg-[var(--color-bg)] outline-none">
           {readySession !== initialSession || status === "idle" || status === "loading" ? <div className="mx-auto max-w-7xl p-4 sm:p-6"><LoadingState variant="page" label="Đang tải phiên làm việc…" /></div> : (
             <>
               {isAdvisorWithoutClass(user) && (

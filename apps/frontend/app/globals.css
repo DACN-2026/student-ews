@@ -178,3 +178,12 @@ td.table-cell-left {
 [data-unsaved-locked] * {
   cursor: not-allowed !important;
 }
+
+/* A line that opens detail is easy to hit with a thumb. */
+@media (max-width: 767px) {
+  main summary,
+  [role="dialog"] summary {
+    min-height: 2.75rem;
+    align-content: center;
+  }
+}

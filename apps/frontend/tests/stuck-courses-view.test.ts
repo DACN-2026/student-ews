@@ -10,12 +10,6 @@ test("the stuck-courses address carries the term and each chosen filter, and not
   assert.deepEqual(Object.fromEntries(url.searchParams), { academicTermId: "t1", cohortId: "k47", classStudentId: "c1", studyProgramId: "pm" });
 });
 
-test("the Excel address is the export path and names the chosen scope", () => {
-  const url = new URL(stuckUrl("t1", { cohortId: "k47", classId: "", programId: "" }, "Khóa K47"), "http://x");
-  assert.equal(url.pathname, "/api/v1/training-progress/stuck-courses/export");
-  assert.equal(url.searchParams.get("scopeLabel"), "Khóa K47");
-});
-
 test("the scope label names the cohort, the class and the program that were chosen", () => {
   assert.equal(stuckScopeLabel({ cohort: "K47", className: "", program: "" }), "Khóa K47");
   assert.equal(stuckScopeLabel({ cohort: "K47", className: "Lớp A", program: "CQ22CT-PM" }), "Khóa K47 · Lớp A · CQ22CT-PM");

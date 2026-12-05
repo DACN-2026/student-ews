@@ -5,8 +5,6 @@
  */
 import { isK44SpecializationBlock, k44ElectiveBlockName, k44SpecializationName } from "@/lib/k44-elective-blocks";
 import { compareStudentOrder } from "@/lib/student-list-order";
-import { studySemesterLabel } from "@/lib/study-semester";
-import type { ExportTable } from "@/lib/services/export";
 
 /** A course of an elective block. */
 export type StuckOption = { code: string; name: string; credits: number };
@@ -164,72 +162,4 @@ export function stuckRows(students: EvaluatedStudent[]): StuckRow[] {
   }
   return [...rows.values()].sort((left, right) => Number(left.kind === "elective") - Number(right.kind === "elective")
     || right.students.length - left.students.length || byName.compare(left.name, right.name) || byName.compare(left.key, right.key));
-}
-
-function stateText(student: StuckStudent) {
-  if (student.shortCredits) {
-    const pending = student.pendingCredits ? `, đang học hoặc chờ điểm ${student.pendingCredits} TC` : "";
-    return `Thiếu ${student.shortCredits} TC${pending}`;
-  }
-  if (student.unregistered) return "Chưa đăng ký học";
-  return student.absent ? "Vắng thi (VT)" : "Rớt môn";
-}
-
-/** The courses of the block the student has to retake, or that there is none. */
-const retakeText = (row: StuckRow, student: StuckStudent) => student.failed?.map(failure =>
-  `${row.options?.find(option => option.code === failure.code)?.name ?? failure.code}${failure.absent ? " (VT)" : ""}`).join("; ")
-  || "Chưa rớt môn nào trong khối";
-
-/** One line per compulsory course; a block shared between programs is summed over them. */
-function summaryLines(rows: StuckRow[]): [string, number][] {
-  const lines = new Map<string, [string, number]>();
-  for (const row of rows) {
-    const key = row.kind === "course" ? row.key : row.blockKey ?? row.key;
-    const label = row.kind === "course" ? [row.code, row.name].filter(Boolean).join(" ")
-      : `Tự chọn: ${[row.name, key === row.key ? row.groupLabel : row.specialization].filter(Boolean).join(", ")}`;
-    lines.set(key, [label, (lines.get(key)?.[1] ?? 0) + row.students.length]);
-  }
-  return [...lines.values()];
-}
-
-const studentColumns = [
-  { header: "MSSV", key: "studentCode", width: 16 },
-  { header: "Họ tên", key: "studentName", width: 30 },
-  { header: "Lớp", key: "className", width: 20 },
-  { header: "Tình trạng", key: "state", width: 30 },
-];
-const studentCells = (student: StuckStudent) =>
-  ({ studentCode: student.studentCode, studentName: student.fullName, className: student.className, state: stateText(student) });
-
-/** Compulsory courses on the first sheet, short elective credits on their own, as on the screen. */
-export function stuckExportTable(termLabel: string, scopeLabel: string, rows: StuckRow[]): ExportTable {
-  const subtitle = `${termLabel} | ${scopeLabel} | Tính từ tiến độ đào tạo`;
-  const courses = rows.filter(row => row.kind === "course");
-  const electives = rows.filter(row => row.kind === "elective");
-  return {
-    title: "MÔN ĐANG KẸT CỦA SINH VIÊN",
-    subtitle,
-    sheetName: "Môn đang kẹt",
-    columns: [
-      { header: "Mã HP", key: "code", width: 14 },
-      { header: "Học phần", key: "name", width: 40 },
-      { header: "Học kỳ CTĐT", key: "semester", width: 14 },
-      ...studentColumns,
-    ],
-    rows: courses.flatMap(row => row.students.map(student => ({ code: row.code, name: row.name, semester: row.semesterNo ? studySemesterLabel(row.semesterNo) : null, ...studentCells(student) }))),
-    extraSheets: [{
-      title: "SINH VIÊN CÒN THIẾU TÍN CHỈ TỰ CHỌN",
-      subtitle,
-      sheetName: "Thiếu TC tự chọn",
-      columns: [
-        { header: "Khóa, chuyên ngành", key: "group", width: 28 },
-        { header: "Khối kiến thức", key: "block", width: 40 },
-        ...studentColumns,
-        { header: "Môn cần học lại", key: "retake", width: 44 },
-      ],
-      rows: electives.flatMap(row => row.students.map(student => ({ group: row.groupLabel ?? "", block: row.name, ...studentCells(student),
-        retake: retakeText(row, student) }))),
-    }],
-    summary: summaryLines(rows),
-  };
 }

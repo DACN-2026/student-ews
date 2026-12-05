@@ -34,7 +34,7 @@ export default function TranscriptContext({ label = "Thông tin bổ sung cho b�
 
     {recognizedCourses.length > 0 && <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 leading-5 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lime-600 [&::-webkit-details-marker]:hidden">
-        <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-slate-400 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-slate-500 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
         <span className="min-w-0 flex-1 font-medium">Học phần chuyển/miễn đã được Trường công nhận <span className="font-mono tabular-nums">({recognizedCourses.length})</span></span>
         <span className="shrink-0 text-xs text-slate-500"><span className="group-open:hidden">Xem chi tiết</span><span className="hidden group-open:inline">Thu gọn</span></span>
       </summary>

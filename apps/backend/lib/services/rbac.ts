@@ -26,8 +26,8 @@ const ADMIN_ROLE = "admin";
 const ADMIN_PERMISSIONS = ["user.manage", "role.manage"];
 const selfDemotion = () => new ApiError("Bạn không thể tự gỡ vai trò quản trị của chính mình.", "SELF_LOCKOUT", 409);
 
-/** Permissions of the graduation page, which no longer exists. Their stored rows are left alone. */
-const offered = (code: string) => !code.startsWith("graduation.");
+/** Rights over the graduation page and over file downloads, neither of which exists. Their stored rows are left alone. */
+const offered = (code: string) => !code.startsWith("graduation.") && !code.endsWith(".export");
 
 export class RbacService {
   static async listUsers() {

@@ -6,7 +6,7 @@ import { readApiJson } from "@/lib/api-data";
 import { forecastLines, SIGNAL_LEVEL_LABELS, SIGNAL_LEVEL_STYLES, signalFreshness, type StudentSignalsResponse } from "@/lib/term-signals";
 
 /** Support signals of the term in progress, kept apart from the results of finished terms. */
-export default function StudentTermSignalsCard({ studentId }: { studentId: string }) {
+export default function StudentTermSignalsCard({ studentId, suspended }: { studentId: string; suspended?: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; view: StudentSignalsResponse | null } | null>(null);
   const key = `${studentId}:${attempt}`;
@@ -36,7 +36,7 @@ export default function StudentTermSignalsCard({ studentId }: { studentId: strin
         {current && !view && (
           <span className="flex items-center gap-2 text-xs text-red-700" role="alert">
             Chưa tải được tín hiệu.
-            <button type="button" onClick={() => setAttempt((value) => value + 1)} className="cursor-pointer font-semibold underline underline-offset-2">Thử lại</button>
+            <button type="button" onClick={() => setAttempt((value) => value + 1)} className="cursor-pointer max-md:min-h-11 font-semibold underline underline-offset-2">Thử lại</button>
           </span>
         )}
         {view && <span className="text-xs text-slate-500">{signalFreshness(view.dataUpdatedAt)}</span>}
@@ -44,7 +44,7 @@ export default function StudentTermSignalsCard({ studentId }: { studentId: strin
       {view && (
         <div className="mt-1.5 space-y-1.5 text-xs leading-5 text-slate-700">
           {!view.term ? <p>Chưa xác định được học kỳ đang học.</p>
-            : view.signals.length === 0 ? <p>Chưa ghi nhận tín hiệu nào.</p> : (
+            : view.signals.length === 0 ? <p>{suspended ? "Đang nghỉ học tạm thời nên không theo dõi tín hiệu trong kỳ." : "Chưa ghi nhận tín hiệu nào."}</p> : (
               <ul className="space-y-1">
                 {view.signals.map((signal) => (
                   <li key={signal.code} className="flex items-start gap-2">
@@ -58,9 +58,6 @@ export default function StudentTermSignalsCard({ studentId }: { studentId: strin
             <ul className="space-y-0.5 text-slate-600">
               {forecast.map((line) => <li key={line}>{line}</li>)}
             </ul>
-          )}
-          {view.phone && (
-            <p>Số điện thoại: <a href={`tel:${view.phone}`} className="font-mono font-semibold underline-offset-2 hover:underline">{view.phone}</a></p>
           )}
         </div>
       )}

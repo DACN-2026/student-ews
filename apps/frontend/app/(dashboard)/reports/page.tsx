@@ -4,6 +4,7 @@ import TableAction from "@/components/ui/TableAction";
 import { BellRing, ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DISCARD_FORM_MESSAGE } from "@/lib/use-unsaved-changes";
 import { apiFetch, hasApiData, peekApiData, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
 import { percentLabel } from "@/lib/percent";
@@ -34,7 +35,7 @@ import { readCaseLink } from "@/lib/contact-today";
 import Link from "next/link";
 import { useTermChoice } from "@/lib/use-term-choice";
 import { formatTermParam, latestOptionLabel, termTitle } from "@/lib/term-choice";
-import { warningPeriodView, warningsExportable } from "@/lib/assessment-period-view";
+import { warningPeriodView } from "@/lib/assessment-period-view";
 import { INTERVENTION_STATUS_LABELS, type WarningBusinessStatus } from "@/lib/intervention-workflow";
 import { decimal } from "@/lib/format-number";
 
@@ -429,9 +430,6 @@ function ReportsContent() {
   // Opening this page only reads; evaluations run with data updates, threshold changes and term finalization.
   const authReady = authStatus !== "idle" && authStatus !== "loading";
 
-  // Export state
-  const [exporting, setExporting] = useState<"xlsx" | "pdf" | null>(null);
-  const [exportError, setExportError] = useState("");
 
   // ─── QUEUE STATE ─────────────────────────────────────────────────────────
   const [queueData, setQueueData] = useState<InterventionListResponse | null>(() => peekApiData("/api/v1/academic-warnings/interventions?page=1&pageSize=20"));
@@ -678,6 +676,9 @@ function ReportsContent() {
     setDrawerOpen(true);
   };
 
+  const [drawerDraft, setDrawerDraft] = useState(false);
+  /** For the controls outside the drawer's own close button, which asks by itself. */
+  const keepsDraft = () => drawerDraft && !window.confirm(DISCARD_FORM_MESSAGE);
   const closeDrawer = () => {
     drawerLoadController.current?.abort();
     setDrawerSuspended(false);
@@ -692,32 +693,6 @@ function ReportsContent() {
   };
 
   const reloadOverview = () => { invalidateApiCache(); void loadOverview(); void loadSummary(); };
-
-  const handleExport = async (format: "xlsx" | "pdf") => {
-    try {
-      setExporting(format);
-      setExportError("");
-      const type = "warnings";
-      const params = new URLSearchParams({ format, type });
-      if (selectedTermId) params.set("academicTermId", selectedTermId);
-      const response = await apiFetch(`/api/v1/reports/export?${params.toString()}`);
-      if (!response.ok) { const p = await response.json().catch(() => null); throw new Error(p?.error?.message || "Không thể tạo file báo cáo"); }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      const disposition = response.headers.get("content-disposition") || "";
-      const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-      link.download = encodedName ? decodeURIComponent(encodedName) : `bao_cao.${format}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      setExportError(error instanceof Error ? error.message : "Không thể xuất báo cáo");
-    } finally {
-      setExporting(null);
-    }
-  };
 
   // ────────────────────────────────────────────────────────────────────────
   // QUEUE SEARCH with debounce
@@ -917,36 +892,11 @@ function ReportsContent() {
       ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          {/* Term selection and Export controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Term selection */}
+          <div className="flex flex-wrap items-center gap-2">
             <TermSelect id="report-term" label="Kỳ thống kê" options={term.options} value={term.value} state={term.state} onChange={term.select} onRetry={term.retry}
               latestLabel={latestOptionLabel(term.value || awaitingTerm || otherTermShown ? null : report?.latestPeriod)} />
-            {warningsExportable(periodView) && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={Boolean(exporting) || awaitingTerm || !report}
-                  onClick={() => void handleExport("xlsx")}
-                  className="px-3.5 py-2 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 active:scale-[0.98] transition bg-white disabled:opacity-50 cursor-pointer shadow-2xs"
-                >
-                  {exporting === "xlsx" ? "Đang tạo..." : "Xuất Excel"}
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(exporting) || awaitingTerm || !report}
-                  onClick={() => void handleExport("pdf")}
-                  className="px-3.5 py-2 bg-[var(--color-primary)] text-white text-xs font-semibold rounded-xl hover:opacity-90 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer shadow-2xs"
-                >
-                  {exporting === "pdf" ? "Đang tạo..." : "Xuất PDF"}
-                </button>
-              </div>
-            )}
           </div>
-          {exportError && warningsExportable(periodView) && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
-              {exportError}
-            </div>
-          )}
           {summerSelected ? (
             <div role="status" className="rounded-2xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-700 shadow-xs">
               <p>Học kỳ hè không xét cảnh báo.{summerAnchor ? ` Xét theo kỳ chính ${termTitle(summerAnchor)}.` : ""}</p>
@@ -1689,6 +1639,7 @@ function ReportsContent() {
       <SlideOverDrawer
         isOpen={drawerOpen}
         suspended={drawerSuspended}
+        hasUnsavedChanges={drawerDraft}
         onClose={closeDrawer}
         title={drawerCase?.student?.fullName || "Chi tiết can thiệp"}
         subtitle={drawerCase ? `${drawerCase.student?.studentCode || ""} • ${drawerCase.student?.classCode || ""}` : undefined}
@@ -1696,7 +1647,7 @@ function ReportsContent() {
         extra={drawerCase ? (
           <button
             type="button"
-            onClick={() => router.push(`/students/${drawerCase.student.id}?tab=warnings`)}
+            onClick={() => { if (!keepsDraft()) router.push(`/students/${drawerCase.student.id}?tab=warnings`); }}
             className="text-xs font-medium text-[var(--color-primary)] hover:underline cursor-pointer"
           >
             <span className="hidden sm:inline">Xem hồ sơ sinh viên →</span><span className="sm:hidden">Hồ sơ →</span>
@@ -1708,7 +1659,7 @@ function ReportsContent() {
             onClick={() => { const target = drawerActionsRef.current; target?.scrollIntoView({ block: "start", behavior: "smooth" }); target?.focus({ preventScroll: true }); }}
             className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
           >Xem phần xử lý</button>}
-          <button type="button" onClick={closeDrawer} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">Đóng</button>
+          <button type="button" onClick={() => { if (!keepsDraft()) closeDrawer(); }} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">Đóng</button>
         </>}
       >
         {drawerLoading ? (
@@ -1727,7 +1678,7 @@ function ReportsContent() {
         ) : drawerDetail && drawerCase ? (
           <WarningCaseWorkspace key={drawerCase.caseId}
             student={{ id: drawerCase.student.id, fullName: drawerCase.student.fullName || "Sinh viên", studentCode: drawerCase.student.studentCode || "", classCode: drawerCase.student.classCode || "Chưa phân lớp", programCode: drawerCase.student.programCode || "Chưa xác định" }}
-            detail={drawerDetail} onOverlayChange={setDrawerSuspended} overlayContainer={() => drawerOverlayRef.current} interventionRef={drawerActionsRef}
+            detail={drawerDetail} onDraftChange={setDrawerDraft} onOverlayChange={setDrawerSuspended} overlayContainer={() => drawerOverlayRef.current} interventionRef={drawerActionsRef}
             onUpdated={(_warning, updatedCase) => {
               setDrawerDetail(previous => previous ? { ...previous, case: { ...previous.case, ...updatedCase } } : previous);
               void loadSummary();

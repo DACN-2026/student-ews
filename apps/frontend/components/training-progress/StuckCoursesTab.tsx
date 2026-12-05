@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronDown, ChevronRight, FileCheck2 } from "lucide-react";
-import DownloadButton from "@/components/ui/DownloadButton";
 import { TableSkeletonRows } from "@/components/ui/LoadingState";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { loadCatalogs } from "@/lib/catalog-load";
@@ -166,7 +165,7 @@ function Electives({ rows, emptyText, openKey, onToggle }: { rows: StuckRow[] | 
 
 /** Which required courses and elective credits students still have to study, for the cohort, class and program chosen. */
 export default function StuckCoursesTab({ term }: { term: TermOption | null }) {
-  const { user, can } = useAuthStore();
+  const { user } = useAuthStore();
   const [filters, setFilters] = useState<StuckFilters>({ cohortId: "", classId: "", programId: "" });
   const [cohorts, setCohorts] = useState<CohortOption[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
@@ -234,7 +233,7 @@ export default function StuckCoursesTab({ term }: { term: TermOption | null }) {
 
   return (
     <section aria-label="Môn đang kẹt của sinh viên" className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-      <div className="border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5">
         <div>
           <h2 className="text-base font-bold text-slate-900" aria-live="polite">
             {data ? `${data.stuckStudents} trên ${data.totalStudents} sinh viên còn phải học` : "Đang tải danh sách…"}
@@ -245,11 +244,6 @@ export default function StuckCoursesTab({ term }: { term: TermOption | null }) {
               : "Sinh viên còn thiếu tín chỉ tự chọn của các học kỳ đã qua, theo khối kiến thức; không tính sinh viên đang học hoặc chờ điểm đủ số tín chỉ còn thiếu"} • {scopeLabel}
           </p>
         </div>
-        {data && data.rows.length > 0 && can("student.export") && (
-          <DownloadButton path={stuckUrl(term?.id, filters, scopeLabel)} fileName="mon_dang_ket.xlsx" className="inline-flex w-fit shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-emerald-700 cursor-pointer">
-            Xuất Excel
-          </DownloadButton>
-        )}
       </div>
 
       <div className="p-4 sm:p-5 space-y-4">

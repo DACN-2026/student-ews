@@ -113,7 +113,7 @@ test("the latest term with a GPA is a main term", () => {
 test("the profile has no registrations tab, and warnings is the sixth tab", () => {
   const page = readFileSync(join(__dirname, "../app/(dashboard)/students/[id]/page.tsx"), "utf8");
   assert.doesNotMatch(page, /registrations/i);
-  assert.equal(profileTabs({ can: () => true, feeCount: 1, feeFailed: false, activeTab: "overview", warningFlag: false })[5].label, "Cảnh báo học vụ");
+  assert.equal(profileTabs({ can: () => true, feeCount: 1, feeFailed: false, activeTab: "overview", warningFlag: false })[4].label, "Cảnh báo học tập");
 });
 
 test("the transcript tab has one view, term by term, with no switch to another", () => {

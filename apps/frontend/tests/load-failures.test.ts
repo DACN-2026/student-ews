@@ -61,8 +61,8 @@ test("a failed progress load is not shown as zero students or as still loading",
 
 test("a profile part that failed to load is not described as having no data", () => {
   const profile = read("app/(dashboard)/students/[id]/page.tsx");
-  assert.match(profile, /setFailedResources\(\[\]\)/);
-  assert.match(profile, /setFailedResources\(\(failed\) => \[\.\.\.failed, resource\]\)/);
+  assert.match(profile, /setFailures\(\[\]\)/);
+  assert.match(profile, /setFailures\(\(list\) => \[\.\.\.list, \{ resource, message \}\]\)/);
   for (const resource of ["conduct", "decisions", "grades/summary", "dashboard"]) {
     assert.ok(profile.includes(`failedResources.includes("${resource}")`), resource);
   }

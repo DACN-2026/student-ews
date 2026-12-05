@@ -7,14 +7,13 @@ export type StuckOption = { code: string; name: string; credits: number };
 export type StuckResult = { totalStudents: number; stuckStudents: number; rows: StuckRow[]; termId: string | null; termLabel: string | null };
 export type StuckFilters = { cohortId: string; classId: string; programId: string };
 
-export function stuckUrl(termId: string | null | undefined, filters: StuckFilters, exportScope?: string): string {
+export function stuckUrl(termId: string | null | undefined, filters: StuckFilters): string {
   const params = new URLSearchParams();
   if (termId) params.set("academicTermId", termId);
   if (filters.cohortId) params.set("cohortId", filters.cohortId);
   if (filters.classId) params.set("classStudentId", filters.classId);
   if (filters.programId) params.set("studyProgramId", filters.programId);
-  if (exportScope !== undefined) params.set("scopeLabel", exportScope);
-  const path = `/api/v1/training-progress/stuck-courses${exportScope !== undefined ? "/export" : ""}`;
+  const path = "/api/v1/training-progress/stuck-courses";
   return params.size ? `${path}?${params}` : path;
 }
 

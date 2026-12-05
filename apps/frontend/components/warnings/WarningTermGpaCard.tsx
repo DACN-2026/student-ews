@@ -24,9 +24,9 @@ export default function WarningTermGpaCard({ group, children }: {
       <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-2.5"><dt className="text-xs text-slate-600">Theo dõi sớm của hệ thống</dt><dd className="mt-1 font-mono text-sm font-bold text-slate-800">{earlyThreshold === null ? group.earlyReason ? "Chưa xác định" : "Chưa bật" : `< ${gpa(earlyThreshold)}`}</dd></div>
       <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-2.5"><dt className="text-xs text-slate-600">Ngưỡng học vụ · Điều 18</dt><dd className="mt-1 font-mono text-sm font-bold text-slate-800">{regulatoryThreshold === null ? "Chưa xác định" : `< ${gpa(regulatoryThreshold)}`}</dd></div>
     </dl>
-    {regulatoryBreached && earlyThreshold !== null && <p className="text-xs leading-5 text-slate-500">Cùng một GPA được đối chiếu với hai ngưỡng; hiển thị một lần và ưu tiên ngưỡng học vụ. Đây là thông tin đối chiếu, không thay thế quyết định xử lý học vụ.</p>}
+    {regulatoryBreached && <p className="text-xs leading-5 text-slate-600">Thông tin đối chiếu, không thay thế quyết định xử lý học vụ.</p>}
     {children}
-    <details className="border-t border-slate-100 pt-2.5 text-xs"><summary className="min-h-8 cursor-pointer font-medium text-lime-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600">Căn cứ và các ngưỡng đối chiếu</summary>
+    <details className="border-t border-slate-100 pt-2.5 text-xs"><summary className="min-h-8 cursor-pointer font-medium text-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600">Căn cứ và các ngưỡng đối chiếu</summary>
       <div className="mt-2 space-y-3 rounded-lg bg-slate-50 p-3">{[group.regulatoryReason, group.earlyReason].filter(reason => reason !== null).map(reason => {
         const info = getLegalInfo(reason);
         return <div key={reason.reasonCode}><p className="font-semibold text-slate-800">{info.title}</p><p className="mt-1.5 leading-relaxed text-slate-600">{info.summary}</p></div>;

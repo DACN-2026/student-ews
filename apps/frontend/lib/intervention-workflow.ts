@@ -17,6 +17,15 @@ export const TRANSITION_ACTION_LABELS: Record<string, string> = {
   IN_PROGRESS: "Bắt đầu xử lý", RESOLVED: "Đánh dấu hoàn tất",
   ESCALATED: "Chuyển cấp trên", REOPENED: "Mở lại can thiệp",
 };
+/** The value a datetime-local field starts with. A date that has passed is not offered again. */
+export function followUpPrefill(next: string | null | undefined, now = new Date()) {
+  const date = next ? new Date(next) : null;
+  if (!date || !(date.getTime() > now.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+export function hasSupportDraft(state: { formOpen: boolean; note: string; followUpOpen: boolean; followUpDate: string; followUpStart: string }) {
+  return state.formOpen && state.note.trim() !== "" || state.followUpOpen && state.followUpDate !== state.followUpStart;
+}
 /** Still open, and the newest assessment no longer warns about the student. */
 export function isBackToNormal(status: string, latestBusinessStatus?: string | null) {
   return status !== "RESOLVED" && (latestBusinessStatus === "NORMAL" || latestBusinessStatus === "PARTIAL_NO_RISK");

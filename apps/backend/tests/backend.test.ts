@@ -37,13 +37,6 @@ import {
   normalizeAcademicTerms,
 } from "../lib/academic-terms";
 import {
-  buildExportFileName,
-  parseExportParameter,
-  reportPdfBuffer,
-  safeExportStem,
-  workbookBuffer,
-} from "../lib/services/export";
-import {
   evaluateStudentTrainingProgress,
   getStandardSemesterPlannedCredits,
 } from "../lib/services/student-training-progress";
@@ -51,7 +44,6 @@ import { prisma } from "../lib/prisma";
 import { studentScopeWhere, requireStudentPermission, classScopeWhere } from "../lib/auth/data-scope";
 import { GET as getClassesRoute } from "../app/api/v1/classes/route";
 import { GET as getClassDetailRoute } from "../app/api/v1/classes/[id]/route";
-import { ExportService } from "../lib/services/export";
 import type { Actor } from "../lib/auth/types";
 import { GET as getWarningRunRoute } from "../app/api/v1/academic-warnings/runs/[runId]/route";
 import { GET as getStudentWarningsRoute } from "../app/api/v1/academic-warnings/students/[studentId]/route";
@@ -1046,34 +1038,12 @@ test("API permission policy follows the Phase 2 contract", () => {
   assert.equal(requiredPermission("/api/v1/training-progress/plans/x/calculate", "POST"), "progress.calculate");
   assert.equal(requiredPermission("/api/v1/training-progress/runs", "GET"), "progress.read");
   assert.equal(requiredPermission("/api/v1/training-progress/stuck-courses", "GET"), "progress.read");
-  assert.equal(requiredPermission("/api/v1/training-progress/stuck-courses/export", "GET"), "student.export");
   assert.equal(requiredPermission("/api/v1/rbac/roles/x/permissions", "PUT"), "role.manage");
   assert.equal(requiredPermission("/api/v1/rbac/advisor-assignments", "POST"), "advisor_assignment.manage");
   assert.equal(requiredPermission("/api/v1/training-progress/completion-runs/preview", "POST"), "progress.calculate");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${IDS.plan}/assignment`, "PATCH"), "academic_warning.case.assign");
-  assert.equal(requiredPermission("/api/v1/reports/export", "GET"), "report.export");
   assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/plans/clone"), true);
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/actions/not-an-id"), false);
-});
-
-test("Phase 3 export helpers produce real XLSX/PDF files and safe names", async () => {
-  const table = {
-    title: "Báo cáo thử nghiệm",
-    sheetName: "Dữ liệu",
-    columns: [
-      { header: "MSSV", key: "studentCode" },
-      { header: "Họ và tên", key: "studentName" },
-    ],
-    rows: [{ studentCode: "SV001", studentName: "Nguyễn Văn An" }],
-  };
-  const xlsx = await workbookBuffer(table);
-  assert.equal(xlsx.subarray(0, 2).toString("ascii"), "PK");
-  const pdf = await reportPdfBuffer(table);
-  assert.equal(pdf.subarray(0, 4).toString("ascii"), "%PDF");
-  assert.equal(safeExportStem("Hồ sơ: SV/001"), "Ho_so_SV_001");
-  assert.equal(buildExportFileName("warnings", "xlsx", new Date("2026-09-19T00:00:00Z")), "bao_cao_canh_bao_2026-09-19.xlsx");
-  assert.equal(parseExportParameter("pdf", ["xlsx", "pdf"] as const, "format"), "pdf");
-  assert.throws(() => parseExportParameter("csv", ["xlsx", "pdf"] as const, "format"), /Giá trị format không hợp lệ/);
 });
 
 function apiOperations(): Set<string> {
@@ -1659,14 +1629,12 @@ test("a persisted zero GPA remains available data", () => {
 test("warning consumers share the persisted evaluator result instead of rebuilding GPA thresholds", () => {
   const reportsSource = fs.readFileSync(path.join(process.cwd(), "lib/services/reports.ts"), "utf8");
   const dashboardSource = fs.readFileSync(path.join(process.cwd(), "lib/services/dashboard.ts"), "utf8");
-  const exportSource = fs.readFileSync(path.join(process.cwd(), "lib/services/export.ts"), "utf8");
   const warningServiceSource = fs.readFileSync(path.join(process.cwd(), "lib/services/academic-warnings.ts"), "utf8");
 
   assert.match(reportsSource, /academicWarningStudentResult\.findMany/);
   assert.doesNotMatch(reportsSource, /termGpa4\s*[<>=]/);
   assert.match(dashboardSource, /ReportsService\.academicWarningStudents/);
   assert.doesNotMatch(dashboardSource, /LOW_TERM_GPA|LOW_CUMULATIVE_GPA/);
-  assert.match(exportSource, /ReportsService\.academicWarningStudents/);
   assert.match(warningServiceSource, /evaluateAcademicWarning/);
   assert.match(warningServiceSource, /evaluateSummerMonitoring/);
 });
@@ -2321,7 +2289,6 @@ test("Current handler RBAC: class_advisor has GET catalog access but cannot muta
         { role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" },
         { role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.create" },
         { role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.update" },
-        { role: "class_advisor", scope: "assigned_classes", permission: "report.export" },
       ],
     };
     context.after(mockDelegateMethod(prisma, "$queryRaw", async () => actorRows(advisorActor)));
@@ -2379,7 +2346,6 @@ test("Current handler RBAC: faculty_manager can calculate but lacks user/role/as
       fullName: "Ban Chu Nhiem Test",
       grants: [
         { role: "faculty_manager", scope: "faculty", permission: "student.read" },
-        { role: "faculty_manager", scope: "faculty", permission: "student.export" },
         { role: "faculty_manager", scope: "faculty", permission: "grade.read" },
         { role: "faculty_manager", scope: "faculty", permission: "decision.read" },
         { role: "faculty_manager", scope: "faculty", permission: "fee_policy.read" },
@@ -2390,7 +2356,6 @@ test("Current handler RBAC: faculty_manager can calculate but lacks user/role/as
         { role: "faculty_manager", scope: "faculty", permission: "academic_warning.action.create" },
         { role: "faculty_manager", scope: "faculty", permission: "academic_warning.action.update" },
         { role: "faculty_manager", scope: "faculty", permission: "academic_warning.case.assign" },
-        { role: "faculty_manager", scope: "faculty", permission: "report.export" },
       ],
     };
     const adminActor: Actor = {
@@ -2883,56 +2848,6 @@ test("Data Scope: requireStudentPermission enforces detail-by-id scoping for fac
     cleanups.reverse().forEach((c) => c());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = previousSecret;
-  }
-});
-
-test("Data Scope: ExportService enforces studentScope and rejects out-of-scope targets", async () => {
-  const cleanups: Array<() => void> = [];
-  try {
-    cleanups.push(mockDelegateMethod(prisma.student, "findFirst", async (args: { where: { AND: unknown[] } }) => {
-      const str = JSON.stringify(args.where);
-      if (str.includes("IN_SCOPE_SV")) {
-        return {
-          id: "student-1",
-          sStudentId: "IN_SCOPE_SV",
-          sFullName: "Nguyen Van InScope",
-          sClassStudentId: "ITK46A",
-          sStudyProgramId: "CQ22CT-PM",
-          sBirthDate: new Date("2003-01-01"),
-          sGender: "Nam",
-        };
-      }
-      return null;
-    }));
-
-    cleanups.push(mockDelegateMethod(prisma.studentTermSummary, "findMany", async () => []));
-    cleanups.push(mockDelegateMethod(prisma.studentConductRecord, "findMany", async () => []));
-    cleanups.push(mockDelegateMethod(prisma.studentDecision, "findMany", async () => []));
-    cleanups.push(mockDelegateMethod(prisma.academicWarningStudentResult, "findMany", async () => []));
-    cleanups.push(mockDelegateMethod(prisma.warningAction, "findMany", async () => []));
-    cleanups.push(mockDelegateMethod(prisma.trainingProgressCompletionStudentResult, "findFirst", async () => null));
-    cleanups.push(mockDelegateMethod(prisma, "$queryRaw", async () => []));
-
-    // 1. Export inside scope -> returns PDF artifact
-    const inScopeExport = await ExportService.create(
-      "pdf",
-      "student-profile",
-      { studentId: "IN_SCOPE_SV" },
-      { sClassStudentId: { in: ["ITK46A"] } },
-    );
-    assert.ok(inScopeExport !== null);
-    assert.equal(inScopeExport.contentType, "application/pdf");
-
-    // 2. Export outside scope -> returns null (scoped out)
-    const outOfScopeExport = await ExportService.create(
-      "pdf",
-      "student-profile",
-      { studentId: "OUT_OF_SCOPE_SV" },
-      { sClassStudentId: { in: ["ITK46A"] } },
-    );
-    assert.equal(outOfScopeExport, null);
-  } finally {
-    cleanups.reverse().forEach((c) => c());
   }
 });
 
