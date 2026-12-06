@@ -1,155 +1,41 @@
 "use client";
 
-import TableAction from "@/components/ui/TableAction";
-import { BellRing, ClipboardPen, Eye, History, Play, type LucideIcon } from "lucide-react";
+import { BellRing } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DISCARD_FORM_MESSAGE } from "@/lib/use-unsaved-changes";
 import { apiFetch, hasApiData, peekApiData, invalidateApiCache } from "@/lib/api-client";
 import { advisorPageTitle } from "@/lib/user-role";
 import { percentLabel } from "@/lib/percent";
 import { readApiJson } from "@/lib/api-data";
-import { classFilterOptions } from "@/lib/class-filter-options";
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
-import { useRouter } from "next/navigation";
 import { WARNING_TAB_HREF } from "@/lib/settings-tabs";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
 } from "recharts";
 import Tabs, { TabItem } from "@/components/ui/Tabs";
-import FilterBar from "@/components/ui/FilterBar";
-import DataTable, { Column } from "@/components/ui/DataTable";
-import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import dynamic from "next/dynamic";
-const WarningCaseWorkspace = dynamic(() => import("@/components/warnings/WarningCaseWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải hồ sơ can thiệp…" /> });
 const WarningAssessmentListModal = dynamic(() => import("@/components/warnings/WarningAssessmentListModal"), { loading: () => <LoadingState variant="detail" label="Đang tải danh sách sinh viên…" /> });
 import ForbiddenState from "@/components/ui/ForbiddenState";
+import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
-import type { WarningHistoryEvent } from "@/lib/warning-history";
 import TermSelect from "@/components/TermSelect";
 import EarlySignals from "@/components/warnings/EarlySignals";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { advisorGapText, advisorText, canRecordSupport, caseActionLabel, closeResultText, followUpText, interventionPeriodText, overdueText } from "@/lib/intervention-queue";
-import { readCaseLink } from "@/lib/contact-today";
-import Link from "next/link";
+import WarningQueueTab, { type QueueSummary } from "@/components/warnings/WarningQueueTab";
+import { EMPTY_QUEUE_FILTERS, queueFiltersToSearch, type QueueFilters } from "@/lib/warning-queue";
 import { useTermChoice } from "@/lib/use-term-choice";
 import { formatTermParam, latestOptionLabel, termTitle } from "@/lib/term-choice";
 import { warningPeriodView } from "@/lib/assessment-period-view";
-import { INTERVENTION_STATUS_LABELS, type WarningBusinessStatus } from "@/lib/intervention-workflow";
+import type { WarningBusinessStatus } from "@/lib/intervention-workflow";
 import { decimal } from "@/lib/format-number";
 
 // ────────────────────────────────────────────────────────────────────────────
 // TYPES
 // ────────────────────────────────────────────────────────────────────────────
 
-type ReportTab = "overview" | "queue" | "signals" | "history";
+type ReportTab = "overview" | "queue" | "signals";
 
-type InterventionStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "ESCALATED" | "REOPENED";
-
-interface InterventionCaseItem {
-  caseId: string;
-  episodeKey: string;
-  student: {
-    id: string;
-    studentCode: string | null;
-    fullName: string | null;
-    classId: string | null;
-    classCode: string | null;
-    className: string | null;
-    programCode: string | null;
-  };
-  latestBusinessStatus: WarningBusinessStatus | null;
-  regulatoryAssessment?: "BREACHED" | "NOT_BREACHED" | "UNRESOLVED";
-  regulatoryCoverage?: string | null;
-  interventionStatus: InterventionStatus;
-  latestWarningRunId: string | null;
-  latestWarningResultId: string | null;
-  assessmentAcademicTermId: string | null;
-  lastDetectedAt: string | null;
-  nextFollowUpAt: string | null;
-  overdue: boolean;
-  resolvedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  reasons?: string[];
-  advisorName?: string | null;
-  afterSummer?: string | null;
-  phone?: string;
-}
-
-interface InterventionListResponse {
-  canViewPhone?: boolean;
-  items: InterventionCaseItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-}
-
-interface InterventionSummary {
-  total: number;
-  studentCount: number;
-  academicTermId: string | null;
-  allPeriods: { total: number; studentCount: number; otherPeriodCases: number; otherPeriodStudents: number; unlinkedCases: number };
-  history: { total: number; studentCount: number; resolved: number; unlinkedCases: number };
-  closable: number;
-  classesWithoutAdvisor?: Array<{ classCode: string; studentCount: number }>;
-  open: number;
-  inProgress: number;
-  resolved: number;
-  escalated: number;
-  reopened: number;
-  overdue: number;
-  highRisk: number;
-  verifyRequired: number;
-  byClass?: Array<{
-    classId: string;
-    classCode: string | null;
-    open: number;
-    inProgress: number;
-    overdue: number;
-    highRisk: number;
-    verifyRequired: number;
-  }>;
-}
-
-interface WarningReason {
-  reasonCode: string;
-  severity: string;
-  title: string | null;
-  observedValue: string | number | null;
-  thresholdValue: string | number | null;
-  nearThreshold: boolean;
-  thresholdBreached: boolean;
-  sourceType: string | null;
-  articleReference: string | null;
-  notEvaluatedReason: string | null;
-  details: Record<string, ApiData>;
-}
-
-interface InterventionCaseDetail {
-  case: InterventionCaseItem;
-  currentWarning: {
-    resultId: string;
-    businessStatus: string;
-    regulatoryCoverage: string | null;
-    ruleResults: ApiData;
-    reasons: WarningReason[];
-  } | null;
-  history: WarningHistoryEvent[];
-  activities: Array<{
-    eventId: string;
-    interventionType: string | null;
-    occurredAt: string | null;
-    content: string | null;
-    result: string | null;
-    note: string | null;
-    nextFollowUpAt: string | null;
-    actor: { userId: string; displayName: string | null } | null;
-    createdAt: string;
-  }>;
-}
+type InterventionSummary = QueueSummary;
 
 type WarningReport = {
   hasCompletedOfficialRun: boolean;
@@ -184,79 +70,9 @@ type WarningReport = {
 // BUSINESS LABEL MAPS
 // ────────────────────────────────────────────────────────────────────────────
 
-const BUSINESS_STATUS_LABELS: Record<string, string> = {
-  NORMAL: "Bình thường",
-  PARTIAL_NO_RISK: "Bình thường",
-  MONITORING: "Cần chú ý",
-  HIGH_RISK: "Nguy cơ cao",
-  VERIFY_REQUIRED: "Nguy cơ cao",
-  INSUFFICIENT_DATA: "Chưa đủ dữ liệu",
-  NOT_APPLICABLE: "Không thuộc phạm vi đánh giá kỳ này",
-};
-
-const BUSINESS_STATUS_STYLE: Record<string, { bg: string; text: string; border: string; dot: string }> = {
-  NORMAL: { bg: "bg-emerald-50/60", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
-  PARTIAL_NO_RISK: { bg: "bg-emerald-50/60", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
-  MONITORING: { bg: "bg-amber-50/60", text: "text-amber-700", border: "border-amber-200", dot: "bg-amber-500" },
-  HIGH_RISK: { bg: "bg-red-50/60", text: "text-red-700", border: "border-red-200", dot: "bg-red-500" },
-  VERIFY_REQUIRED: { bg: "bg-red-50/60", text: "text-red-700", border: "border-red-200", dot: "bg-red-500" },
-  INSUFFICIENT_DATA: { bg: "bg-slate-50", text: "text-slate-600", border: "border-slate-200", dot: "bg-slate-400" },
-};
-
-const INTERVENTION_STATUS_STYLE: Record<string, { bg: string; text: string; border: string }> = {
-  OPEN: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  IN_PROGRESS: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  RESOLVED: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  ESCALATED: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  REOPENED: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-};
-
 // ────────────────────────────────────────────────────────────────────────────
 // UTILITY COMPONENTS
 // ────────────────────────────────────────────────────────────────────────────
-
-function RegulatoryStatus({ record }: { record: InterventionCaseItem }) {
-  return <div className="max-w-44 text-xs leading-5 text-slate-700"><span>{record.regulatoryAssessment === "BREACHED" ? "Chạm ngưỡng QĐ600" : record.regulatoryAssessment === "NOT_BREACHED" ? "Chưa chạm ngưỡng QĐ600" : "Chưa đối chiếu đủ"}</span>{record.regulatoryCoverage === "PARTIAL" && <p className="text-xs text-slate-500">Còn tiêu chí chưa đánh giá</p>}</div>;
-}
-
-function BusinessStatusBadge({ status }: { status: string | null }) {
-  const isVerify = status === "VERIFY_REQUIRED";
-  const s = BUSINESS_STATUS_STYLE[status || ""] || BUSINESS_STATUS_STYLE.INSUFFICIENT_DATA;
-  const label = BUSINESS_STATUS_LABELS[status || ""] || "Chưa xác định";
-  const description = isVerify
-    ? "Dữ liệu SEWS cho thấy sinh viên đã chạm một tiêu chí định lượng trong chính sách đang đánh giá; cần cán bộ kiểm tra trước khi có kết luận học vụ."
-    : undefined;
-  return (
-    <TextLabel title={description} className={`inline-flex items-center gap-1.5    text-xs font-medium  ${s.bg} ${s.text} ${s.border}`}>
-
-      <span>{label}</span>
-      {isVerify && (
-        <span className="text-xs opacity-75 font-normal ml-0.5" title="Cần xác minh">
-          (Cần xác minh)
-        </span>
-      )}
-    </TextLabel>
-  );
-}
-
-function InterventionStatusBadge({ status }: { status: string }) {
-  const s = INTERVENTION_STATUS_STYLE[status] || INTERVENTION_STATUS_STYLE.OPEN;
-  const label = INTERVENTION_STATUS_LABELS[status] || status;
-  return (
-    <TextLabel className={`inline-flex items-center gap-1    text-xs font-semibold  ${s.bg} ${s.text} ${s.border}`}>
-      {label}
-    </TextLabel>
-  );
-}
-
-function OverdueBadge() {
-  return (
-    <TextLabel className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
-
-      Quá hạn theo dõi
-    </TextLabel>
-  );
-}
 
 function SummaryCard({ label, value, color = "slate", onClick }: { label: string; value: number; color?: string; onClick?: () => void }) {
   const colorMap: Record<string, string> = {
@@ -278,34 +94,6 @@ function SummaryCard({ label, value, color = "slate", onClick }: { label: string
       <span className="text-2xl font-bold font-mono mt-1 block">{value}</span>
     </Tag>
   );
-}
-
-function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-14 text-center text-sm text-slate-500 flex flex-col items-center gap-2">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-slate-300">
-        <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-      </svg>
-      <span>{message}</span>
-    </div>
-  );
-}
-
-function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
-  return <LoadingState rows={rows} />;
-}
-
-const formatDateTime = (v?: string | null) => {
-  if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-};
-
-function getActionCTA(status: string, canRecord: boolean): { label: string; icon: LucideIcon; tone: "emerald" | "slate" } {
-  const label = caseActionLabel(status, canRecord);
-  if (label === "Xử lý") return { label, icon: ClipboardPen, tone: "emerald" };
-  if (label === "Tiếp tục") return { label, icon: Play, tone: "emerald" };
-  return { label, icon: status === "RESOLVED" ? History : Eye, tone: "slate" };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -421,8 +209,6 @@ function ReportsContent() {
   const overviewRequestRef = useRef(0);
   const overviewController = useRef<AbortController | null>(null);
   const summaryController = useRef<AbortController | null>(null);
-  const queueController = useRef<AbortController | null>(null);
-  const historyController = useRef<AbortController | null>(null);
   const [summary, setSummary] = useState<InterventionSummary | null>(() => report?.latestPeriod ? peekApiData(`/api/v1/academic-warnings/interventions/summary?academicTermId=${report.latestPeriod.academicTermId}`, true) : null);
   const [summaryLoading, setSummaryLoading] = useState(() => !report?.latestPeriod || !hasApiData(`/api/v1/academic-warnings/interventions/summary?academicTermId=${report.latestPeriod.academicTermId}`));
   const [assessmentListOpen, setAssessmentListOpen] = useState(false);
@@ -430,53 +216,6 @@ function ReportsContent() {
   // Opening this page only reads; evaluations run with data updates, threshold changes and term finalization.
   const authReady = authStatus !== "idle" && authStatus !== "loading";
 
-
-  // ─── QUEUE STATE ─────────────────────────────────────────────────────────
-  const [queueData, setQueueData] = useState<InterventionListResponse | null>(() => peekApiData("/api/v1/academic-warnings/interventions?page=1&pageSize=20"));
-  const [queueLoading, setQueueLoading] = useState(false);
-  const [queueError, setQueueError] = useState("");
-  const [queuePage, setQueuePage] = useState(1);
-  const [queueFilters, setQueueFilters] = useState<{
-    view: "" | "closable";
-    status: string;
-    businessStatus: string;
-    classId: string;
-    academicTermId: string;
-    overdue: string;
-    search: string;
-  }>({ view: "", status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
-  const [queueSearch, setQueueSearch] = useState("");
-  const queueSearchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [picked, setPicked] = useState<{ source: InterventionListResponse | null; ids: string[] }>({ source: null, ids: [] });
-  const [confirmingClose, setConfirmingClose] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [closeResult, setCloseResult] = useState<{ text: string; failed: boolean } | null>(null);
-
-  // ─── HISTORY STATE ───────────────────────────────────────────────────────
-  const [historyData, setHistoryData] = useState<InterventionListResponse | null>(() => peekApiData("/api/v1/academic-warnings/interventions?page=1&pageSize=20&status=RESOLVED&view=history"));
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState("");
-  const [historyPage, setHistoryPage] = useState(1);
-  const [historyFilters, setHistoryFilters] = useState<{
-    businessStatus: string;
-    classId: string;
-    academicTermId: string;
-    search: string;
-  }>({ businessStatus: "", classId: "", academicTermId: "", search: "" });
-  const [historySearch, setHistorySearch] = useState("");
-  const historySearchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // ─── DRAWER STATE ────────────────────────────────────────────────────────
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerSuspended, setDrawerSuspended] = useState(false);
-  const drawerActionsRef = useRef<HTMLElement>(null);
-  const drawerOverlayRef = useRef<HTMLDivElement>(null);
-  const drawerLoadController = useRef<AbortController | null>(null);
-  const [drawerCaseId, setDrawerCaseId] = useState<string | null>(null);
-  const [drawerDetail, setDrawerDetail] = useState<InterventionCaseDetail | null>(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
-  const [drawerError, setDrawerError] = useState("");
-  const [drawerErrorKind, setDrawerErrorKind] = useState<"" | "forbidden" | "not-found" | "api">("");
 
   const loadSummary = useCallback(async (termIdOverride?: string) => {
     // Without a term (a summer term was chosen) the counts that belong to no term are still read.
@@ -532,87 +271,6 @@ function ReportsContent() {
     }
   }, [selectedTermId, loadSummary]);
 
-  const loadQueue = useCallback(async (page: number, filters: typeof queueFilters) => {
-    queueController.current?.abort();
-    const controller = new AbortController();
-    queueController.current = controller;
-    await Promise.resolve();
-    try {
-      setQueueError("");
-      const params = new URLSearchParams({ page: String(page), pageSize: "20" });
-      if (filters.view) params.set("view", filters.view);
-      if (filters.status) params.set("status", filters.status);
-      if (filters.businessStatus) params.set("businessStatus", filters.businessStatus);
-      if (filters.classId) params.set("classId", filters.classId);
-      if (filters.academicTermId) params.set("academicTermId", filters.academicTermId);
-      if (filters.overdue === "true") params.set("overdue", "true");
-      if (filters.search.trim()) params.set("search", filters.search.trim());
-      setQueueLoading(!hasApiData(`/api/v1/academic-warnings/interventions?${params.toString()}`));
-      const res = await apiFetch(`/api/v1/academic-warnings/interventions?${params.toString()}`, { signal: controller.signal });
-      if (res.status === 403) throw new Error("Không có quyền xem danh sách can thiệp này.");
-      const data = await readApiJson<InterventionListResponse>(res);
-      if (!controller.signal.aborted) setQueueData(data);
-    } catch (error) {
-      if (!controller.signal.aborted) setQueueError(error instanceof Error ? error.message : "Lỗi tải dữ liệu");
-    } finally {
-      if (!controller.signal.aborted) setQueueLoading(false);
-    }
-  }, []);
-
-  const loadHistory = useCallback(async (page: number, filters: typeof historyFilters) => {
-    historyController.current?.abort();
-    const controller = new AbortController();
-    historyController.current = controller;
-    await Promise.resolve();
-    try {
-      setHistoryError("");
-      const params = new URLSearchParams({ page: String(page), pageSize: "20", status: "RESOLVED", view: "history" });
-      if (filters.businessStatus) params.set("businessStatus", filters.businessStatus);
-      if (filters.classId) params.set("classId", filters.classId);
-      if (filters.academicTermId) params.set("academicTermId", filters.academicTermId);
-      if (filters.search.trim()) params.set("search", filters.search.trim());
-      setHistoryLoading(!hasApiData(`/api/v1/academic-warnings/interventions?${params.toString()}`));
-      const res = await apiFetch(`/api/v1/academic-warnings/interventions?${params.toString()}`, { signal: controller.signal });
-      if (res.status === 403) throw new Error("Không có quyền xem lịch sử can thiệp này.");
-      const data = await readApiJson<InterventionListResponse>(res);
-      if (!controller.signal.aborted) setHistoryData(data);
-    } catch (error) {
-      if (!controller.signal.aborted) setHistoryError(error instanceof Error ? error.message : "Lỗi tải dữ liệu");
-    } finally {
-      if (!controller.signal.aborted) setHistoryLoading(false);
-    }
-  }, []);
-
-  const loadDrawerDetail = useCallback(async (caseId: string) => {
-    drawerLoadController.current?.abort();
-    const controller = new AbortController();
-    drawerLoadController.current = controller;
-    await Promise.resolve();
-    try {
-      setDrawerLoading(true);
-      setDrawerError("");
-      setDrawerErrorKind("");
-      const res = await apiFetch(`/api/v1/academic-warnings/interventions/${caseId}`, { signal: controller.signal });
-      if (controller.signal.aborted) return;
-      if (res.status === 403) {
-        setDrawerErrorKind("forbidden");
-        throw new Error("Bạn không có quyền xem hồ sơ can thiệp này.");
-      }
-      if (res.status === 404) {
-        setDrawerErrorKind("not-found");
-        throw new Error("Không tìm thấy hồ sơ can thiệp hoặc hồ sơ nằm ngoài phạm vi dữ liệu của bạn.");
-      }
-      const detail = await readApiJson<InterventionCaseDetail>(res);
-      if (!controller.signal.aborted) setDrawerDetail(detail);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setDrawerErrorKind((current) => current || "api");
-      setDrawerError(error instanceof Error ? error.message : "Lỗi tải dữ liệu");
-    } finally {
-      if (!controller.signal.aborted) setDrawerLoading(false);
-    }
-  }, []);
-
   // ─── EFFECTS ─────────────────────────────────────────────────────────────
   // Summer is never assessed, so there is no report to ask for.
   useEffect(() => {
@@ -625,86 +283,23 @@ function ReportsContent() {
   }, [loadOverview, loadSummary, authReady, termReady, summerSelected]);
 
   useEffect(() => {
-    if (activeTab === "queue" && authReady) queueMicrotask(() => void loadQueue(queuePage, queueFilters));
-  }, [activeTab, queuePage, queueFilters, loadQueue, authReady]);
-
-  useEffect(() => {
-    if (activeTab === "history" && authReady) queueMicrotask(() => void loadHistory(historyPage, historyFilters));
-  }, [activeTab, historyPage, historyFilters, loadHistory, authReady]);
-
-  useEffect(() => {
-    if (drawerCaseId && authReady) queueMicrotask(() => void loadDrawerDetail(drawerCaseId));
-  }, [drawerCaseId, loadDrawerDetail, authReady]);
-
-  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
     const requestedCaseId = params.get("caseId");
     queueMicrotask(() => {
-      if (requestedTab === "overview" || requestedTab === "queue" || requestedTab === "signals" || requestedTab === "history") {
-        setActiveTab(requestedTab);
-      }
-      if (readCaseLink(window.location.search).overdue) setQueueFilters((previous) => ({ ...previous, overdue: "true" }));
-      if (requestedCaseId && /^[0-9a-f-]{36}$/i.test(requestedCaseId)) {
-        setDrawerLoading(true);
-        setDrawerCaseId(requestedCaseId);
-        setDrawerOpen(true);
-      }
+      if (requestedTab === "overview" || requestedTab === "queue" || requestedTab === "signals") setActiveTab(requestedTab);
+      else if (requestedTab === "history" || (requestedCaseId && /^[0-9a-f-]{36}$/i.test(requestedCaseId))) setActiveTab("queue");
     });
   }, []);
 
   useEffect(() => () => {
     overviewController.current?.abort();
     summaryController.current?.abort();
-    queueController.current?.abort();
-    historyController.current?.abort();
-    drawerLoadController.current?.abort();
-    if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
-    if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current);
   }, []);
 
   // ─── HANDLERS ────────────────────────────────────────────────────────────
 
-  const openDrawer = (caseId: string) => {
-    drawerLoadController.current?.abort();
-    setDrawerLoading(true);
-    setDrawerSuspended(false);
-    setDrawerCaseId(caseId);
-    setDrawerDetail(null);
-    setDrawerError("");
-    setDrawerErrorKind("");
-    setDrawerOpen(true);
-  };
-
-  const [drawerDraft, setDrawerDraft] = useState(false);
-  /** For the controls outside the drawer's own close button, which asks by itself. */
-  const keepsDraft = () => drawerDraft && !window.confirm(DISCARD_FORM_MESSAGE);
-  const closeDrawer = () => {
-    drawerLoadController.current?.abort();
-    setDrawerSuspended(false);
-    setDrawerOpen(false);
-    setDrawerCaseId(null);
-    setDrawerDetail(null);
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("caseId")) {
-      params.delete("caseId");
-      window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params.toString()}` : ""}`);
-    }
-  };
-
   const reloadOverview = () => { invalidateApiCache(); void loadOverview(); void loadSummary(); };
-
-  // ────────────────────────────────────────────────────────────────────────
-  // QUEUE SEARCH with debounce
-  // ────────────────────────────────────────────────────────────────────────
-  const handleQueueSearch = (value: string) => {
-    setQueueSearch(value);
-    if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
-    queueSearchDebounce.current = setTimeout(() => {
-      setQueueFilters(prev => ({ ...prev, search: value }));
-      setQueuePage(1);
-    }, 350);
-  };
 
   // ────────────────────────────────────────────────────────────────────────
   // TABS CONFIG
@@ -719,18 +314,13 @@ function ReportsContent() {
       },
       {
         id: "queue",
-        label: "Cần can thiệp",
+        label: "Danh sách cần chú ý",
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>,
       },
       {
         id: "signals",
-        label: "Tín hiệu sớm",
+        label: "Tín hiệu trong kỳ",
         icon: <BellRing size={14} aria-hidden="true" />,
-      },
-      {
-        id: "history",
-        label: "Lịch sử can thiệp",
-        icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>,
       },
     ];
     return items;
@@ -763,25 +353,9 @@ function ReportsContent() {
     ? `Phạm vi: ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}`
     : null;
 
-  const classOptions = classFilterOptions([
-    ...(summary?.byClass ?? []),
-    ...(report?.classBreakdown ?? []),
-    ...[...(queueData?.items ?? []), ...(historyData?.items ?? [])].map((item) => item.student),
-  ]);
-
-  const academicTermOptions = (report?.filterOptions?.terms || []).map((term) => ({
-    value: term.value,
-    label: term.label,
-  }));
-
   const advisorClassCount = report?.classBreakdown?.length ?? (user?.className ? 1 : 0);
   const hideClassContext = isClassAdvisor && advisorClassCount <= 1;
-  const activeQueueFilterCount = Object.entries(queueFilters)
-    .filter(([key, value]) => key !== "search" && key !== "view" && Boolean(value)).length + (queueFilters.search ? 1 : 0);
-  const activeHistoryFilterCount = Object.entries(historyFilters)
-    .filter(([key, value]) => key !== "search" && Boolean(value)).length + (historyFilters.search ? 1 : 0);
 
-  const drawerCase = drawerDetail?.case;
   const otherTermShown = Boolean(loadError && report && reportSelection !== selectedTermId);
   // Figures loaded for another choice are not this term's, so they stay hidden until its report arrives.
   const awaitingTerm = !termReady || (!loadError && reportSelection !== selectedTermId);
@@ -795,51 +369,18 @@ function ReportsContent() {
   const monitoringCount = report?.counts.medium ?? 0;
   const normalCount = Math.max(0, evaluatedStudents - highRiskCount - monitoringCount);
   const insufficientCount = Math.max(0, totalStudents - evaluatedStudents);
-  const openOverviewQueue = (filters: Partial<typeof queueFilters> = {}, allPeriods = false) => {
-    if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
-    setQueueSearch("");
-    setQueuePage(1);
-    setQueueFilters({ view: "", status: "", businessStatus: "", classId: "", academicTermId: allPeriods ? "" : report?.latestPeriod?.academicTermId || "", overdue: "", search: "", ...filters });
+  const openQueue = (filters: Partial<QueueFilters> = {}) => {
+    const params = queueFiltersToSearch({ ...EMPTY_QUEUE_FILTERS, ...filters }, window.location.search);
+    params.set("tab", "queue");
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
     setActiveTab("queue");
   };
-  // Each list starts unfiltered, so the number on "Chờ đóng" is what it shows.
-  const showQueueView = (view: "" | "closable") => {
-    if (view === queueFilters.view) return;
-    if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
-    setQueueSearch("");
-    setQueuePage(1);
-    setCloseResult(null);
-    setQueueData(null);
-    setQueueLoading(true);
-    setQueueFilters({ view, status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" });
-  };
-
-  // A selection belongs to the list it was made on; a reloaded or filtered list starts empty.
-  const pickedCases = picked.source === queueData ? picked.ids : [];
-  const pickCases = (ids: string[]) => setPicked({ source: queueData, ids });
-  const pageCases = queueData?.items.map((item) => item.caseId) ?? [];
-  const pagePicked = pageCases.length > 0 && pageCases.every((caseId) => pickedCases.includes(caseId));
-  const canBulkClose = queueFilters.view === "closable" && (isSystemAdmin || isClassAdvisor) && can("academic_warning.action.update");
-  const advisorGap = advisorGapText(summary?.classesWithoutAdvisor ?? []);
-  const closeCases = async () => {
-    setClosing(true);
-    try {
-      const response = await apiFetch("/api/v1/academic-warnings/interventions/close", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseIds: pickedCases }),
-      });
-      const result = await readApiJson<{ closed: string[]; skipped: Array<{ reason: string }> }>(response);
-      setCloseResult({ text: closeResultText(result), failed: false });
-    } catch (error) {
-      setCloseResult({ text: error instanceof Error ? error.message : "Không thể đóng các hồ sơ đã chọn.", failed: true });
-    } finally {
-      setClosing(false);
-      setConfirmingClose(false);
-      // Some cases may be closed even when the request failed part way, so both are read again.
-      setPicked({ source: null, ids: [] });
-      void loadSummary();
-      if (queuePage !== 1) setQueuePage(1);
-      else void loadQueue(1, queueFilters);
-    }
+  const changeTab = (id: ReportTab) => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", id);
+    if (id !== "queue") for (const key of ["dismissal", "level", "contacted", "classId", "q", "page", "caseId"]) params.delete(key);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    setActiveTab(id);
   };
 
   const distributionChartData = (() => {
@@ -883,7 +424,7 @@ function ReportsContent() {
       </header>
 
       {/* Tabs */}
-      <Tabs tabs={tabItems} activeTab={activeTab} onChange={(id) => setActiveTab(id as ReportTab)} />
+      <Tabs tabs={tabItems} activeTab={activeTab} onChange={(id) => changeTab(id as ReportTab)} />
 
       {activeTab === "signals" && <EarlySignals />}
 
@@ -1009,7 +550,7 @@ function ReportsContent() {
                         {/* 🟡 Cần chú ý */}
                         <button
                           type="button"
-                          onClick={() => openOverviewQueue({ businessStatus: "MONITORING" })}
+                          onClick={() => openQueue({ businessStatus: "MONITORING" })}
                           className="text-left p-4 bg-amber-50/40 border border-amber-200/80 rounded-2xl shadow-xs transition hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 group"
                         >
                           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1032,7 +573,7 @@ function ReportsContent() {
                         {/* 🔴 Nguy cơ cao */}
                         <button
                           type="button"
-                          onClick={() => openOverviewQueue({ businessStatus: report.counts.businessStatus.VERIFY_REQUIRED ? "HIGH_RISK_OR_VERIFY" : "HIGH_RISK" })}
+                          onClick={() => openQueue({ businessStatus: "HIGH_RISK_OR_VERIFY" })}
                           className="text-left p-4 bg-red-50/40 border border-red-200/80 rounded-2xl shadow-xs transition hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 group"
                         >
                           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1130,63 +671,22 @@ function ReportsContent() {
                     </section>
                   )}
 
-                  {/* E. INTERVENTION SUMMARY ("Tình hình can thiệp") */}
+                  {/* E. Liên hệ sinh viên */}
                   {periodView.kind !== "UNEVALUATED" && summary && summary.academicTermId === report.latestPeriod?.academicTermId && (
-                    <section aria-label="Tình hình can thiệp" className="space-y-3 pt-2">
+                    <section aria-label="Liên hệ sinh viên" className="space-y-3 pt-2">
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <h2 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                            Tình hình can thiệp
-                          </h2>
-                          <p className="text-xs leading-5 text-slate-500">{interventionPeriodText(report.latestPeriod?.label || "học kỳ đã chọn", summary.total, summary.allPeriods.otherPeriodStudents).text}</p>
+                          <h2 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>Liên hệ sinh viên</h2>
+                          <p className="text-xs leading-5 text-slate-500">{summary.total ? `${summary.total} sinh viên cần chú ý sau điểm ${report.latestPeriod?.label}; đã liên hệ ${summary.contacted}.` : "Chưa có sinh viên nào cần chú ý."}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => openOverviewQueue()}
-                          className="text-xs font-semibold text-[var(--color-primary)] hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>Đến danh sách can thiệp</span>
-                        </button>
+                        <button type="button" onClick={() => openQueue()} className="cursor-pointer text-xs font-semibold text-[var(--color-primary)] hover:underline">Đến danh sách</button>
                       </div>
-                      {summary.total > 0 && <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                        <SummaryCard
-                          label="Hồ sơ hiện hành"
-                          value={summary.total}
-                          color="slate"
-                          onClick={() => openOverviewQueue()}
-                        />
-                        <SummaryCard
-                          label="Chưa xử lý"
-                          value={summary.open}
-                          color="blue"
-                          onClick={() => openOverviewQueue({ status: "OPEN" })}
-                        />
-                        <SummaryCard
-                          label="Đang xử lý"
-                          value={summary.inProgress + summary.reopened + summary.escalated}
-                          color="amber"
-                          onClick={() => openOverviewQueue({ status: "ACTIVE_PROCESSING" })}
-                        />
-                        <SummaryCard
-                          label="Hoàn tất"
-                          value={summary.resolved}
-                          color="green"
-                          onClick={() => { setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: report.latestPeriod?.academicTermId || "", search: "" }); setActiveTab("history"); }}
-                        />
-                        <SummaryCard
-                          label="Quá hạn"
-                          value={summary.overdue}
-                          color="red"
-                          onClick={() => openOverviewQueue({ overdue: "true" })}
-                        />
+                      {summary.total > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <SummaryCard label="Cần xét thôi học · theo quyết định" value={summary.dismissal.decided} color="red" onClick={() => openQueue({ dismissal: "DECIDED" })} />
+                        <SummaryCard label="Cần xét thôi học · dự kiến" value={summary.dismissal.expected} color="amber" onClick={() => openQueue({ dismissal: "EXPECTED" })} />
+                        <SummaryCard label="Chưa liên hệ" value={Math.max(0, summary.total - summary.contacted)} color="blue" onClick={() => openQueue({ contacted: "false" })} />
+                        <SummaryCard label="Đã liên hệ" value={summary.contacted} color="green" onClick={() => openQueue({ contacted: "true" })} />
                       </div>}
-                      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p>Lịch sử can thiệp: <strong>{summary.history?.resolved ?? 0} đợt hỗ trợ đã hoàn tất</strong>, được lưu riêng để tra cứu.</p>
-                          <button type="button" onClick={() => { if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current); setHistorySearch(""); setHistoryPage(1); setHistoryFilters({ businessStatus: "", classId: "", academicTermId: "", search: "" }); setActiveTab("history"); }} className="font-semibold text-[var(--color-primary)] hover:underline cursor-pointer">Xem lịch sử can thiệp →</button>
-                        </div>
-                        {summary.allPeriods.otherPeriodStudents > 0 && <p className="mt-1 text-xs">{summary.total > 0 ? `Có ${summary.allPeriods.otherPeriodStudents} sinh viên có hồ sơ hiện hành ở học kỳ khác. ` : ""}<button type="button" onClick={() => openOverviewQueue({}, true)} className="font-semibold text-[var(--color-primary)] hover:underline">Xem hồ sơ của mọi học kỳ →</button></p>}
-                      </div>
                     </section>
                   )}
                   {!summaryLoading && summaryError && (
@@ -1203,57 +703,6 @@ function ReportsContent() {
                     </div>
                   )}
 
-                  {/* Faculty Manager: Can thiệp theo lớp */}
-                  {periodView.kind !== "UNEVALUATED" && isFacultyManager && summary?.academicTermId === report.latestPeriod?.academicTermId && summary?.byClass && summary.byClass.length > 0 && (
-                    <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                      <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
-                        <div>
-                          <h2 className="font-bold text-slate-900 text-sm" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                            Can thiệp theo lớp
-                          </h2>
-                        </div>
-                        <TextLabel className="text-xs font-semibold text-slate-600">
-                          {summary.byClass.length} lớp
-                        </TextLabel>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-500 font-semibold uppercase text-xs">
-                              <th scope="col" className="px-2 sm:px-4 py-3 text-center table-cell-center">Lớp</th>
-                              <th scope="col" className="px-2 sm:px-4 py-3 text-center table-cell-center">Chưa xử lý</th>
-                              <th scope="col" className="px-2 sm:px-4 py-3 text-center table-cell-center">Đang xử lý</th>
-                              <th scope="col" className="px-2 sm:px-4 py-3 text-center table-cell-center">Quá hạn</th>
-                              <th scope="col" className="px-2 sm:px-4 py-3 text-center table-cell-center">Nguy cơ cao</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {summary.byClass.map((c) => (
-                              <tr key={c.classId} className="hover:bg-slate-50/80 transition-colors">
-                                <td className="px-2 sm:px-4 py-3 font-semibold text-slate-800 text-center table-cell-center">{c.classCode || c.classId}</td>
-                                <td className="px-2 sm:px-4 py-3 text-center table-cell-center">
-                                  <TextLabel className={`inline-block min-w-6    font-mono font-bold ${c.open > 0 ? "bg-blue-50 text-blue-700  " : "text-slate-400"}`}>
-                                    {c.open}
-                                  </TextLabel>
-                                </td>
-                                <td className="px-2 sm:px-4 py-3 text-center font-mono text-slate-700 table-cell-center">{c.inProgress}</td>
-                                <td className="px-2 sm:px-4 py-3 text-center table-cell-center">
-                                  <span className={`font-mono font-bold ${c.overdue > 0 ? "text-red-600" : "text-slate-400"}`}>
-                                    {c.overdue}
-                                  </span>
-                                </td>
-                                <td className="px-2 sm:px-4 py-3 text-center table-cell-center">
-                                  <TextLabel className={`inline-block min-w-6    font-mono font-bold ${c.highRisk > 0 ? "bg-red-50 text-red-700  " : "text-slate-400"}`}>
-                                    {c.highRisk}
-                                  </TextLabel>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </section>
-                  )}
                 </>
               )}
             </>
@@ -1264,435 +713,18 @@ function ReportsContent() {
       )}
 
       {/* ═══════════════════════════════════════════════════════════════════
-          TAB 2: CẦN CAN THIỆP (WORK QUEUE)
+          TAB 2: DANH SÁCH CẦN CHÚ Ý
       ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === "queue" && (
-        <div className="space-y-4">
-          {summaryError && (
-            <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              {summaryError}
-              <button type="button" onClick={reloadOverview} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
-            </p>
-          )}
-          {advisorGap && (
-            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
-              <span className="min-w-0 flex-1">{advisorGap}</span>
-              {can(["user.manage", "role.manage", "advisor_assignment.manage"]) && <Link href="/rbac?tab=advisors" className="font-semibold underline underline-offset-2">Phân công</Link>}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Danh sách hồ sơ">
-            {([["", "Cần can thiệp"], ["closable", summary ? `Chờ đóng (${summary.closable})` : "Chờ đóng"]] as const).map(([view, label]) => (
-              <button key={view} type="button" aria-pressed={queueFilters.view === view} onClick={() => showQueueView(view)} className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${queueFilters.view === view ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}</button>
-            ))}
-          </div>
-          {queueFilters.view === "closable" && <p className="text-xs leading-5 text-slate-600">Kết quả mới nhất không còn cảnh báo các sinh viên này nhưng hồ sơ vẫn mở.{canBulkClose ? " Chọn nhiều hồ sơ để đóng cùng lúc, hoặc mở từng hồ sơ." : ""}</p>}
-          <p className="text-xs leading-5 text-slate-600">Hồ sơ hiện hành · {queueFilters.academicTermId ? academicTermOptions.find((term) => term.value === queueFilters.academicTermId)?.label || "Học kỳ đã chọn" : "Toàn bộ học kỳ"}{!queueLoading && queueData ? ` · ${queueData.total} hồ sơ phù hợp bộ lọc` : ""}. Mỗi sinh viên được tính một hồ sơ; các đợt hỗ trợ trước được lưu trong Lịch sử can thiệp.</p>
-          {/* Filter Bar */}
-          <FilterBar
-            onReset={() => {
-              if (queueSearchDebounce.current) clearTimeout(queueSearchDebounce.current);
-              setQueueSearch("");
-              setQueueFilters(f => ({ view: f.view, status: "", businessStatus: "", classId: "", academicTermId: "", overdue: "", search: "" }));
-              setQueuePage(1);
-            }}
-            actions={activeQueueFilterCount > 0 ? (
-              <TextLabel className="text-xs font-semibold text-emerald-700">
-                {activeQueueFilterCount} bộ lọc đang dùng
-              </TextLabel>
-            ) : undefined}
-          >
-            <select
-              value={queueFilters.status}
-              onChange={(e) => { setQueueFilters(f => ({ ...f, status: e.target.value })); setQueuePage(1); }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[140px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-              aria-label="Trạng thái xử lý"
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="OPEN">Chưa xử lý</option>
-              <option value="IN_PROGRESS">Đang xử lý</option>
-              <option value="ACTIVE_PROCESSING">Đang xử lý, mở lại hoặc chuyển cấp</option>
-              <option value="RESOLVED">Hoàn tất</option>
-            </select>
-            {queueFilters.view !== "closable" && <select
-              value={queueFilters.businessStatus}
-              onChange={(e) => { setQueueFilters(f => ({ ...f, businessStatus: e.target.value })); setQueuePage(1); }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[160px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-              aria-label="Mức cảnh báo"
-            >
-              <option value="">Tất cả mức cảnh báo</option>
-              <option value="HIGH_RISK_OR_VERIFY">Nguy cơ cao (gồm cần xác minh)</option>
-              <option value="HIGH_RISK">Nguy cơ cao đã xác định</option>
-              <option value="VERIFY_REQUIRED">Chỉ cần xác minh</option>
-              <option value="MONITORING">Cần chú ý</option>
-              <option value="INSUFFICIENT_DATA">Chưa đủ dữ liệu</option>
-            </select>}
-            <select
-              value={queueFilters.academicTermId}
-              onChange={(e) => { setQueueFilters(f => ({ ...f, academicTermId: e.target.value })); setQueuePage(1); }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[150px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-              aria-label="Học kỳ đánh giá"
-            >
-              <option value="">Tất cả học kỳ</option>
-              {academicTermOptions.map((term) => <option key={term.value} value={term.value}>{term.label}</option>)}
-            </select>
-            {!hideClassContext && classOptions.length > 0 && (
-              <select
-                value={queueFilters.classId}
-                onChange={(e) => { setQueueFilters(f => ({ ...f, classId: e.target.value })); setQueuePage(1); }}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[130px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                aria-label="Lớp sinh viên"
-              >
-                <option value="">Tất cả lớp</option>
-                {classOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            )}
-            {queueFilters.overdue === "true" ? (
-              <button type="button" onClick={() => { setQueueFilters(f => ({ ...f, overdue: "" })); setQueuePage(1); }} className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 flex items-center gap-1.5 cursor-pointer">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-                Quá hạn ✕
-              </button>
-            ) : (
-              <button type="button" onClick={() => { setQueueFilters(f => ({ ...f, overdue: "true" })); setQueuePage(1); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer">
-                Quá hạn
-              </button>
-            )}
-            <div className="relative flex-1 min-w-[180px]">
-              <input
-                type="text"
-                placeholder="Tìm MSSV hoặc tên..."
-                value={queueSearch}
-                onChange={(e) => handleQueueSearch(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                aria-label="Tìm kiếm sinh viên"
-              />
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-            </div>
-          </FilterBar>
-
-          {queueFilters.view === "closable" && closeResult && (
-            <p role={closeResult.failed ? "alert" : "status"} className={`rounded-xl border p-3 text-xs ${closeResult.failed ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>{closeResult.text}</p>
-          )}
-          {canBulkClose && !queueLoading && !queueError && pageCases.length > 0 && (
-            <button type="button" disabled={!pickedCases.length || closing} onClick={() => setConfirmingClose(true)} className="cursor-pointer rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
-              Đóng {pickedCases.length} hồ sơ
-            </button>
-          )}
-
-          {/* Queue Table */}
-          {queueLoading || !authReady ? (
-            <LoadingSkeleton rows={5} />
-          ) : queueError ? (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{queueError}<button type="button" onClick={() => { invalidateApiCache(); void loadQueue(queuePage, queueFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
-          ) : !queueData?.items.length ? (
-            <EmptyState message={queueFilters.overdue === "true" ? "Không có trường hợp quá hạn theo dõi." : queueFilters.view === "closable" ? "Không có hồ sơ nào chờ đóng." : "Hiện không có sinh viên nào cần can thiệp trong phạm vi của bạn."} />
-          ) : (
-            <DataTable<InterventionCaseItem & Record<string, ApiData>>
-              cards
-              columns={[
-                ...(canBulkClose ? [{
-                  key: "select",
-                  title: <input type="checkbox" aria-label="Chọn cả trang" className="h-4 w-4 cursor-pointer align-middle" checked={pagePicked} onChange={() => pickCases(pagePicked ? [] : pageCases)} /> as React.ReactNode,
-                  render: (_: ApiData, record: InterventionCaseItem) => (
-                    // Ticking a row must not open its case.
-                    <label className="flex cursor-pointer justify-center p-1" onClick={(event) => event.stopPropagation()}>
-                      <input type="checkbox" aria-label={`Chọn hồ sơ của ${record.student?.fullName || record.student?.studentCode || "sinh viên"}`} className="h-4 w-4 cursor-pointer"
-                        checked={pickedCases.includes(record.caseId)}
-                        onChange={(event) => pickCases(event.target.checked ? [...pickedCases, record.caseId] : pickedCases.filter((caseId) => caseId !== record.caseId))} />
-                    </label>
-                  ),
-                }] : []),
-                {
-                  key: "student",
-                  title: "Sinh viên",
-                  render: (_, record) => (
-                    <div className="min-w-[160px]">
-                      <div className="font-semibold text-slate-900">{record.student?.fullName || "—"}</div>
-                      <div className="text-xs text-slate-500 font-mono">{[record.student?.studentCode, !hideClassContext && record.student?.classCode].filter(Boolean).join(" · ")}</div>
-                      {/* Calling must not open the case. */}
-                      {queueData.canViewPhone && record.phone && (
-                        <a href={`tel:${record.phone}`} onClick={(event) => event.stopPropagation()} className="whitespace-nowrap font-mono text-slate-700 underline-offset-2 hover:underline">{record.phone}</a>
-                      )}
-                    </div>
-                  ),
-                },
-                {
-                  key: "latestBusinessStatus",
-                  title: "Mức cảnh báo",
-                  render: (_, record) => <BusinessStatusBadge status={record.latestBusinessStatus} />,
-                },
-                {
-                  key: "reasons",
-                  title: "Lý do",
-                  align: "left",
-                  cardFull: true,
-                  render: (_, record) => (
-                    <div className="min-w-[200px] space-y-0.5 leading-5">
-                      {record.reasons?.length ? record.reasons.slice(0, 3).map((reason: string) => <div key={reason}>{reason}</div>) : <span className="text-slate-400">—</span>}
-                      {/* The server puts the gravest first; the case holds them all. */}
-                      {record.reasons && record.reasons.length > 3 && <div className="text-slate-500">+{record.reasons.length - 3} lý do khác</div>}
-                      {record.afterSummer && <div className="font-medium text-emerald-700">{record.afterSummer}</div>}
-                    </div>
-                  ),
-                },
-                {
-                  key: "regulatoryAssessment",
-                  title: "Đối chiếu học vụ",
-                  render: (_, record) => <RegulatoryStatus record={record} />,
-                },
-                {
-                  key: "interventionStatus",
-                  title: "Trạng thái xử lý",
-                  render: (_, record) => {
-                    const followUp = followUpText(record.nextFollowUpAt);
-                    return (
-                      <div className="flex flex-col gap-1">
-                        <InterventionStatusBadge status={record.interventionStatus} />
-                        {record.overdue && <OverdueBadge />}
-                        {record.overdue && <span className="whitespace-nowrap text-xs font-semibold text-red-700">{overdueText(record.nextFollowUpAt)}</span>}
-                        {followUp && <span className={`whitespace-nowrap text-xs ${record.overdue ? "font-bold text-red-600" : "text-slate-600"}`}>{followUp}</span>}
-                      </div>
-                    );
-                  },
-                },
-                {
-                  key: "advisorName",
-                  title: "Cố vấn",
-                  render: (_, record) => (
-                    <span className={record.advisorName ? "text-slate-700" : "text-amber-700"}>{advisorText(record.advisorName ?? null)}</span>
-                  ),
-                },
-
-                {
-                  key: "actions",
-                  title: "Thao tác",
-                  align: "center",
-                  render: (_, record) => {
-                    const cta = getActionCTA(record.interventionStatus, canRecordSupport(user?.role, can));
-                    return (
-                      <TableAction
-                        icon={cta.icon}
-                        label={cta.label}
-                        tone={cta.tone}
-                        onClick={(e) => { e.stopPropagation(); openDrawer(record.caseId); }}
-                      />
-                    );
-                  },
-                },
-              ] as Column<InterventionCaseItem & Record<string, ApiData>>[]}
-              data={queueData.items as (InterventionCaseItem & Record<string, ApiData>)[]}
-              rowKey={(r) => r.caseId}
-              pagination={{
-                currentPage: queueData.page,
-                pageSize: queueData.pageSize,
-                total: queueData.total,
-                onChange: (p) => setQueuePage(p),
-              }}
-              onRowClick={(r) => openDrawer(r.caseId)}
-            />
-          )}
-        </div>
+        <WarningQueueTab
+          termId={summary?.academicTermId || ""}
+          termLabel={report?.latestPeriod?.label || "kỳ đã chọn"}
+          summary={summary}
+          isBoard={isFacultyManager || isSystemAdmin}
+          hideClassContext={hideClassContext}
+          onChanged={() => void loadSummary()}
+        />
       )}
-
-      {/* ═══════════════════════════════════════════════════════════════════
-          TAB 3: LỊCH SỬ CAN THIỆP
-      ═══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "history" && (
-        <div className="space-y-4">
-          <FilterBar
-            onReset={() => {
-              if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current);
-              setHistorySearch("");
-              setHistoryFilters({ businessStatus: "", classId: "", academicTermId: "", search: "" });
-              setHistoryPage(1);
-            }}
-            actions={activeHistoryFilterCount > 0 ? (
-              <TextLabel className="text-xs font-semibold text-emerald-700">
-                {activeHistoryFilterCount} bộ lọc đang dùng
-              </TextLabel>
-            ) : undefined}
-          >
-            <select
-              value={historyFilters.academicTermId}
-              onChange={(e) => { setHistoryFilters(f => ({ ...f, academicTermId: e.target.value })); setHistoryPage(1); }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[150px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-              aria-label="Học kỳ đánh giá"
-            >
-              <option value="">Tất cả học kỳ</option>
-              {academicTermOptions.map((term) => <option key={term.value} value={term.value}>{term.label}</option>)}
-            </select>
-            <select
-              value={historyFilters.businessStatus}
-              onChange={(e) => { setHistoryFilters(f => ({ ...f, businessStatus: e.target.value })); setHistoryPage(1); }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[160px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-              aria-label="Mức cảnh báo"
-            >
-              <option value="">Tất cả mức cảnh báo</option>
-              <option value="HIGH_RISK">Nguy cơ cao</option>
-              <option value="MONITORING">Cần chú ý</option>
-              <option value="NORMAL">Bình thường</option>
-              <option value="VERIFY_REQUIRED">Chỉ cần xác minh</option>
-            </select>
-            {!hideClassContext && classOptions.length > 0 && (
-              <select
-                value={historyFilters.classId}
-                onChange={(e) => { setHistoryFilters(f => ({ ...f, classId: e.target.value })); setHistoryPage(1); }}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 min-w-[130px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                aria-label="Lớp sinh viên"
-              >
-                <option value="">Tất cả lớp</option>
-                {classOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            )}
-            <div className="relative flex-1 min-w-[180px]">
-              <input
-                type="text"
-                placeholder="Tìm MSSV hoặc tên..."
-                value={historySearch}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setHistorySearch(val);
-                  if (historySearchDebounce.current) clearTimeout(historySearchDebounce.current);
-                  historySearchDebounce.current = setTimeout(() => { setHistoryFilters(f => ({ ...f, search: val })); setHistoryPage(1); }, 350);
-                }}
-                className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-                aria-label="Tìm kiếm sinh viên"
-              />
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-            </div>
-          </FilterBar>
-
-          {historyLoading || !authReady ? (
-            <LoadingSkeleton rows={5} />
-          ) : historyError ? (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{historyError}<button type="button" onClick={() => { invalidateApiCache(); void loadHistory(historyPage, historyFilters); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
-          ) : !historyData?.items.length ? (
-            <EmptyState message="Chưa có hoạt động can thiệp nào được ghi nhận." />
-          ) : (
-            <DataTable<InterventionCaseItem & Record<string, ApiData>>
-              cards
-              columns={[
-                {
-                  key: "student",
-                  title: "Sinh viên",
-                  render: (_, record) => (
-                    <div>
-                      <div className="font-semibold text-slate-900">{record.student?.fullName || "—"}</div>
-                      <div className="text-xs text-slate-500 font-mono">{record.student?.studentCode || ""}</div>
-                    </div>
-                  ),
-                },
-                ...(!hideClassContext ? [{
-                  key: "classCode",
-                  title: "Lớp" as React.ReactNode,
-                  render: (_: ApiData, record: InterventionCaseItem) => <span className="text-slate-700">{record.student?.classCode || "—"}</span>,
-                }] : []),
-                {
-                  key: "latestBusinessStatus",
-                  title: "Mức cảnh báo",
-                  render: (_, record) => <BusinessStatusBadge status={record.latestBusinessStatus} />,
-                },
-                {
-                  key: "regulatoryAssessment",
-                  title: "Đối chiếu học vụ",
-                  render: (_, record) => <RegulatoryStatus record={record} />,
-                },
-                {
-                  key: "interventionStatus",
-                  title: "Trạng thái",
-                  render: (_, record) => <InterventionStatusBadge status={record.interventionStatus} />,
-                },
-                {
-                  key: "resolvedAt",
-                  title: "Hoàn tất lúc",
-                  render: (_, record) => <span className="text-xs text-slate-500 font-mono">{formatDateTime(record.resolvedAt)}</span>,
-                },
-                {
-                  key: "actions",
-                  title: "Thao tác",
-                  align: "center",
-                  render: (_, record) => (
-                    <TableAction
-                      icon={History}
-                      label="Xem lịch sử"
-                      onClick={(e) => { e.stopPropagation(); openDrawer(record.caseId); }}
-                    />
-                  ),
-                },
-              ] as Column<InterventionCaseItem & Record<string, ApiData>>[]}
-              data={historyData.items as (InterventionCaseItem & Record<string, ApiData>)[]}
-              rowKey={(r) => r.caseId}
-              pagination={{
-                currentPage: historyData.page,
-                pageSize: historyData.pageSize,
-                total: historyData.total,
-                onChange: (p) => setHistoryPage(p),
-              }}
-              onRowClick={(r) => openDrawer(r.caseId)}
-            />
-          )}
-        </div>
-      )}
-
-      {/* ═══════════════════════════════════════════════════════════════════
-          INTERVENTION DRAWER
-      ═══════════════════════════════════════════════════════════════════ */}
-      <SlideOverDrawer
-        isOpen={drawerOpen}
-        suspended={drawerSuspended}
-        hasUnsavedChanges={drawerDraft}
-        onClose={closeDrawer}
-        title={drawerCase?.student?.fullName || "Chi tiết can thiệp"}
-        subtitle={drawerCase ? `${drawerCase.student?.studentCode || ""} • ${drawerCase.student?.classCode || ""}` : undefined}
-        width="3xl"
-        extra={drawerCase ? (
-          <button
-            type="button"
-            onClick={() => { if (!keepsDraft()) router.push(`/students/${drawerCase.student.id}?tab=warnings`); }}
-            className="text-xs font-medium text-[var(--color-primary)] hover:underline cursor-pointer"
-          >
-            <span className="hidden sm:inline">Xem hồ sơ sinh viên →</span><span className="sm:hidden">Hồ sơ →</span>
-          </button>
-        ) : undefined}
-        footer={<>
-          {drawerDetail && drawerCase && canRecordSupport(user?.role, can) && <button
-            type="button"
-            onClick={() => { const target = drawerActionsRef.current; target?.scrollIntoView({ block: "start", behavior: "smooth" }); target?.focus({ preventScroll: true }); }}
-            className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
-          >Xem phần xử lý</button>}
-          <button type="button" onClick={() => { if (!keepsDraft()) closeDrawer(); }} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">Đóng</button>
-        </>}
-      >
-        {drawerLoading ? (
-          <div className="space-y-3"><LoadingSkeleton rows={6} /></div>
-        ) : drawerError ? (
-          <div
-            role="alert"
-            className={`rounded-xl border p-6 text-sm ${drawerErrorKind === "api" ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}
-          >
-            <div className="font-semibold">{drawerErrorKind === "not-found" ? "Không thể mở hồ sơ" : drawerErrorKind === "forbidden" ? "Không có quyền truy cập" : "Không thể tải dữ liệu"}</div>
-            <p className="mt-1 text-xs leading-relaxed">{drawerError}</p>
-            {drawerErrorKind === "api" && drawerCaseId && (
-              <button type="button" onClick={() => { invalidateApiCache(); void loadDrawerDetail(drawerCaseId); }} className="mt-2 cursor-pointer text-xs font-semibold underline">Thử lại</button>
-            )}
-          </div>
-        ) : drawerDetail && drawerCase ? (
-          <WarningCaseWorkspace key={drawerCase.caseId}
-            student={{ id: drawerCase.student.id, fullName: drawerCase.student.fullName || "Sinh viên", studentCode: drawerCase.student.studentCode || "", classCode: drawerCase.student.classCode || "Chưa phân lớp", programCode: drawerCase.student.programCode || "Chưa xác định" }}
-            detail={drawerDetail} onDraftChange={setDrawerDraft} onOverlayChange={setDrawerSuspended} overlayContainer={() => drawerOverlayRef.current} interventionRef={drawerActionsRef}
-            onUpdated={(_warning, updatedCase) => {
-              setDrawerDetail(previous => previous ? { ...previous, case: { ...previous.case, ...updatedCase } } : previous);
-              void loadSummary();
-              if (activeTab === "queue") void loadQueue(queuePage, queueFilters);
-              if (activeTab === "history") void loadHistory(historyPage, historyFilters);
-            }}
-          />
-        ) : null}
-      </SlideOverDrawer>
-      <div ref={drawerOverlayRef} />
-
-      <ConfirmDialog isOpen={confirmingClose} onClose={() => setConfirmingClose(false)} onConfirm={() => void closeCases()} loading={closing}
-        title="Đóng hồ sơ" confirmText="Đóng hồ sơ"
-        message={`Đánh dấu hoàn tất ${pickedCases.length} hồ sơ đã chọn? Hồ sơ nào có cảnh báo mới sẽ được giữ lại.`} />
 
       {assessmentListOpen && report?.latestPeriod && <WarningAssessmentListModal academicTermId={report.latestPeriod.academicTermId} periodLabel={report.latestPeriod.label} onClose={() => setAssessmentListOpen(false)} />}
     </div>

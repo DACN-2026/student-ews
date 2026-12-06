@@ -98,6 +98,8 @@ test("intervention route permission matrix is narrow and validates case UUID seg
   assert.equal(requiredPermission(`/api/v1/academic-warnings/students/${ADVISOR_ID}/standing`, "GET"), "academic_warning.read");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/students/${ADVISOR_ID}/standing`, "POST"), "academic_warning.action.update");
   assert.equal(requiredPermission("/api/v1/academic-warnings/interventions", "GET"), "academic_warning.read");
+  assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${ADVISOR_ID}/contact`, "POST"), "academic_warning.action.update");
+  assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${ADVISOR_ID}/contact`, "DELETE"), "academic_warning.action.update");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${CASE_ID}`, "GET"), "academic_warning.read");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${CASE_ID}/evidence`, "GET"), "academic_warning.read");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${CASE_ID}/activities`, "POST"), "academic_warning.action.create");
@@ -260,6 +262,8 @@ test("work queue list and summary require academic_warning.read and pass scoped 
       classId: undefined,
       academicTermId: undefined,
       overdue: true,
+      dismissal: undefined,
+      contacted: undefined,
       search: "SV001",
       page: 2,
       pageSize: 10,
@@ -269,6 +273,11 @@ test("work queue list and summary require academic_warning.read and pass scoped 
     assert.equal(historical.status, 200);
     assert.equal(captured.filters.view, "history");
     assert.equal(captured.filters.status, "RESOLVED");
+    const split = await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?dismissal=DECIDED&contacted=false"));
+    assert.equal(split.status, 200);
+    assert.equal(captured.filters.dismissal, "DECIDED");
+    assert.equal(captured.filters.contacted, false);
+    assert.equal((await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?dismissal=SOON"))).status, 400);
     assert.equal((await summarizeInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions/summary"))).status, 200);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());

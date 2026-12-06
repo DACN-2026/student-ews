@@ -7,15 +7,15 @@ const TITLE_TONES: Record<ActionTone, string> = { red: "text-red-700", amber: "t
 const link = "shrink-0 cursor-pointer py-1 max-md:min-h-11 text-xs font-semibold text-emerald-800 underline underline-offset-2";
 
 /** The one place on the overview that says what has to be done for this student. */
-export default function NeedsActionPanel({ panel, evaluationLabel, evaluationTerm, previous, support, hasDebtCourses, canRecord, onRecord, onOpenWarnings, onRetry }: {
+export default function NeedsActionPanel({ panel, evaluationLabel, evaluationTerm, previous, support, hasDebtCourses, onOpenWarnings, onRetry }: {
   panel: ActionPanel;
   /** Level of the stored evaluation and the term it was made for; no level while it is not known. */
   evaluationLabel: string | null; evaluationTerm: string | null;
   /** A frozen record keeps its last result for reading only. */
   previous: boolean;
   support: { text: string; overdue: boolean; open: boolean } | null;
-  hasDebtCourses: boolean; canRecord: boolean;
-  onRecord: () => void; onOpenWarnings: () => void; onRetry: () => void;
+  hasDebtCourses: boolean;
+  onOpenWarnings: () => void; onRetry: () => void;
 }) {
   const explained = panel.rows.some(row => row.key === "evaluation");
   const evaluation = evaluationLabel && [`${previous ? "Kết quả trước đó" : "Đánh giá"}${evaluationTerm ? ` ${evaluationTerm}` : ""}`, explained ? "" : evaluationLabel].filter(Boolean).join(": ");
@@ -59,10 +59,8 @@ export default function NeedsActionPanel({ panel, evaluationLabel, evaluationTer
       {quiet && <div className="py-3">{quiet}</div>}
       {/* Stays at the foot of the card when the chart beside it is taller. */}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 py-3">
-        <span className={`text-xs font-semibold ${support?.overdue ? "text-red-700" : "text-slate-700"}`}>{support?.text ?? (panel.failed.length || panel.loading ? "" : "Chưa có hồ sơ hỗ trợ")}</span>
-        {canRecord
-          ? <button type="button" onClick={onRecord} className="cursor-pointer rounded-lg bg-slate-900 px-4 py-2 max-md:min-h-11 text-xs font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600">Ghi nhận can thiệp</button>
-          : <button type="button" onClick={onOpenWarnings} className={link}>Xem cảnh báo và hỗ trợ</button>}
+        <span className={`text-xs font-semibold ${support?.overdue ? "text-red-700" : "text-slate-700"}`}>{support?.text ?? ""}</span>
+        <button type="button" onClick={onOpenWarnings} className={link}>Xem cảnh báo</button>
       </div>
     </section>
   );

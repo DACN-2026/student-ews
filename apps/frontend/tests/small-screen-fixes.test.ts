@@ -77,7 +77,7 @@ test("a class appears once in the warning filter, whichever list named it", () =
     { value: "ITK46A", label: "ITK46A" },
     { value: "id-3", label: "Lớp chưa có mã" },
   ]);
-  assert.match(read("app/(dashboard)/reports/page.tsx"), /classFilterOptions\(/);
+  assert.match(read("components/warnings/EarlySignals.tsx"), /classFilterOptions\(/);
 });
 
 test("error and access messages say only what is known", () => {

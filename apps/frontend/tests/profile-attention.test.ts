@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { actionPanel, isOneLine, supportLine, type ActionPanel } from "../lib/profile-attention";
+import { actionPanel, contactState, isOneLine, type ActionPanel } from "../lib/profile-attention";
 import { nextTab, parseProfileTab, profileTabs } from "../lib/student-profile";
 
 test("every profile tab can be opened from the address", () => {
@@ -71,10 +71,10 @@ test("what is unknown is never worded as nothing to do", () => {
   const quiet = (change: Partial<Parameters<typeof actionPanel>[0]>) => actionPanel({ ...quietStudent, ...change }).quiet;
   assert.deepEqual(quiet({ signals: null }), { tone: "neutral", text: "Chưa kết luận được vì còn phần chưa tải được." });
   assert.deepEqual(actionPanel({ ...quietStudent, signals: null, sequence: null, warning: { state: null, reasons: [], failed: true }, caseFailed: true }).failed,
-    ["chuỗi cảnh báo", "tín hiệu trong kỳ", "kết quả đánh giá", "hồ sơ hỗ trợ"]);
+    ["chuỗi cảnh báo", "tín hiệu trong kỳ", "kết quả đánh giá", "tình trạng liên hệ"]);
   assert.deepEqual(quiet({ warning: { state: "INSUFFICIENT_DATA", reasons: [], failed: false } }), { tone: "neutral", text: "Chưa thấy việc cần xử lý, nhưng kết quả đánh giá chưa đủ dữ liệu." });
   assert.deepEqual(quiet({ sequence: sequence("NONE", 0, ["HK02 2025-2026"]) }), { tone: "neutral", text: "Chưa thấy việc cần xử lý. Chuỗi cảnh báo: chưa đủ căn cứ." });
-  assert.deepEqual(quiet({ openCase: true }), { tone: "neutral", text: "Không có cảnh báo hay tín hiệu mới. Hồ sơ hỗ trợ vẫn đang mở." });
+  assert.deepEqual(quiet({ openCase: true }), { tone: "neutral", text: "Không có cảnh báo hay tín hiệu mới. Sinh viên vẫn nằm trong danh sách cần chú ý." });
   assert.equal(quiet({ caseFailed: true })?.tone, "neutral");
 });
 
@@ -93,12 +93,10 @@ test("a paused or departed record raises nothing new", () => {
   assert.deepEqual(actionPanel({ ...frozen, signals: signals(signal("LEAVE_EXPIRED", "URGENT", "Hết hạn nghỉ sau HK02 2025-2026")) }).rows.map(row => row.key), ["LEAVE_EXPIRED"]);
 });
 
-test("the support line says where the follow-up stands", () => {
-  assert.deepEqual(supportLine({ interventionStatus: "OPEN", nextFollowUpAt: "2026-10-15T04:52:00.000Z", overdue: true }),
-    { text: "Chưa xử lý, quá hạn theo dõi từ 15/10/2026", overdue: true });
-  assert.equal(supportLine({ interventionStatus: "IN_PROGRESS", nextFollowUpAt: "2026-12-20T04:00:00.000Z", overdue: false }).text, "Đang xử lý, hẹn theo dõi 20/12/2026");
-  assert.equal(supportLine({ interventionStatus: "OPEN", nextFollowUpAt: null }).text, "Chưa xử lý, chưa đặt lịch theo dõi");
-  assert.equal(supportLine({ interventionStatus: "RESOLVED", nextFollowUpAt: null }).text, "Hồ sơ hỗ trợ đã hoàn tất");
+test("the contact line says whether the student has been contacted", () => {
+  assert.equal(contactState({ interventionStatus: "OPEN" }).text, "Chưa liên hệ");
+  assert.equal(contactState({ interventionStatus: "OPEN", contactedAt: "2026-12-06T03:00:00.000Z", contactedByName: "Cô Lan" }).text, "Đã liên hệ 06/12 · Cô Lan");
+  assert.equal(contactState({ interventionStatus: "RESOLVED" }).text, "Hồ sơ đã hoàn tất");
 });
 
 test("the panel shares a row with the chart only when it is a card of its own", () => {

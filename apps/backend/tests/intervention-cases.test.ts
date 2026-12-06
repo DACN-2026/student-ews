@@ -1408,3 +1408,103 @@ test("a saved sequence reason says when the dismissal threshold has since moved"
     } finally { restore.reverse().forEach((undo) => undo()); }
   }
 });
+
+const advisorOfA: Actor = {
+  userId: IDS.advisor, username: "advisor", fullName: "Advisor A",
+  grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.update" }],
+};
+const sequenceReason = (resultId: string, explanation: string) => ({ studentResultId: resultId, reasonCode: "ACADEMIC_WARNING_SEQUENCE_REVIEW", severity: "high",
+  title: "Cảnh báo học vụ liên tiếp", details: { ruleCode: "ACADEMIC_WARNING_SEQUENCE_REVIEW", explanation, isThresholdBreached: true } });
+
+test("one tap marks the student contacted, the tap can be undone, and a student not yet contacted comes first", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const cleanupCreate = mockMethod(prisma.warningActionEvent, "create", async ({ data }: any) => {
+    const row = { id: `event-${state.events.length + 1}`, createdAt: new Date(Date.UTC(2026, 11, 6, 8, state.events.length)), ...data };
+    state.events.push(row);
+    return row;
+  });
+  try {
+    state.assignments.push({ id: "assignment-a", userId: IDS.advisor, classId: IDS.classA, academicTermId: "t", status: "active", revokedAt: null });
+    state.users.push({ id: IDS.advisor, fullName: "Advisor A", isActive: true, deletedAt: null });
+    addRun(state, "contact-run", [
+      { studentId: IDS.studentA, status: "HIGH_RISK", code: "SV001" },
+      { studentId: IDS.studentB, status: "HIGH_RISK", code: "SV002" },
+    ]);
+    await InterventionCasesService.syncInterventionCasesForRun("contact-run");
+    const [first, second] = state.cases;
+    const order = async () => (await InterventionCasesService.list({ page: 1, pageSize: 20 }, advisorOfA)).items.map(item => [item.student.studentCode, item.contactedAt !== null, item.contactedByName]);
+    assert.deepEqual(await order(), [["SV001", false, null], ["SV002", false, null]]);
+    const done = await InterventionCasesService.setContacted(first.id, true, advisorOfA);
+    assert.equal(done.contacted, true);
+    assert.deepEqual(await order(), [["SV002", false, null], ["SV001", true, "Advisor A"]]);
+    assert.equal((await InterventionCasesService.list({ page: 1, pageSize: 20, contacted: true }, advisorOfA)).total, 1);
+    assert.equal((await InterventionCasesService.summary(advisorOfA)).contacted, 1);
+    // A second tap changes nothing; the undo takes the mark back.
+    await InterventionCasesService.setContacted(first.id, true, advisorOfA);
+    assert.equal(state.events.filter(event => event.eventType === "CONTACTED").length, 1);
+    await InterventionCasesService.setContacted(first.id, false, advisorOfA);
+    assert.deepEqual(await order(), [["SV001", false, null], ["SV002", false, null]]);
+    // The same term assessed again keeps a contact; a new term starts everyone again.
+    await InterventionCasesService.setContacted(second.id, true, advisorOfA);
+    addRun(state, "contact-run-again", [{ studentId: IDS.studentB, status: "HIGH_RISK", code: "SV002" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("contact-run-again");
+    assert.equal((await InterventionCasesService.list({ page: 1, pageSize: 20, contacted: true }, advisorOfA)).total, 1);
+    addRun(state, "contact-next-term", [{ studentId: IDS.studentB, status: "HIGH_RISK", code: "SV002" }]);
+    state.runs.get("contact-next-term").assessmentAcademicTermId = "next-term";
+    state.terms.push({ id: "next-term", sTermCode: "HK01", academicYearId: "next-year", sTermOrder: 1, sIsSummer: false });
+    await InterventionCasesService.syncInterventionCasesForRun("contact-next-term");
+    assert.equal((await InterventionCasesService.list({ page: 1, pageSize: 20, contacted: true }, advisorOfA)).total, 0);
+  } finally { cleanupCreate(); cleanup(); }
+});
+
+test("only the class advisor and an administrator may tap contacted; the faculty board and another class's advisor may not", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const cleanupCreate = mockMethod(prisma.warningActionEvent, "create", async ({ data }: any) => { state.events.push({ id: `e${state.events.length}`, createdAt: new Date(), ...data }); return state.events.at(-1); });
+  try {
+    state.assignments.push({ id: "assignment-b", userId: IDS.advisor, classId: IDS.classB, academicTermId: "t", status: "active", revokedAt: null });
+    addRun(state, "contact-scope", [{ studentId: IDS.studentA, classId: IDS.classA, status: "HIGH_RISK" }]);
+    await InterventionCasesService.syncInterventionCasesForRun("contact-scope");
+    const caseId = state.cases[0].id;
+    const board: Actor = { userId: "board", username: "board", fullName: "Board", grants: [{ role: "faculty_manager", scope: "faculty", permission: "academic_warning.read" }] };
+    for (const actor of [board, advisorOfA]) {
+      await assert.rejects(InterventionCasesService.setContacted(caseId, true, actor), (error: unknown) => error instanceof ApiError && error.status === 404);
+    }
+    assert.equal((await InterventionCasesService.setContacted(caseId, true, adminActor)).contacted, true);
+    state.cases[0].status = "RESOLVED";
+    await assert.rejects(InterventionCasesService.setContacted(caseId, false, adminActor), (error: unknown) => error instanceof ApiError && error.status === 409);
+  } finally { cleanupCreate(); cleanup(); }
+});
+
+test("the dismissal group is split into decided and expected, in the filter, the counts and the class table", async () => {
+  const state = createMemoryState();
+  const cleanup = installMemoryDatabase(state);
+  const studentC = "77777777-7777-4777-8777-777777777777";
+  try {
+    state.assignments.push({ id: "assignment-a", userId: IDS.advisor, classId: IDS.classA, academicTermId: "t", status: "active", revokedAt: null });
+    state.users.push({ id: IDS.advisor, fullName: "Advisor A", isActive: true, deletedAt: null });
+    const board: Actor = { userId: "board", username: "board", fullName: "Board", grants: [{ role: "faculty_manager", scope: "faculty", permission: "academic_warning.read" }] };
+    state.lecturers.push({ userId: "board", facultyCode: "CNTT" });
+    state.programs.push({ id: "program-a", s_faculty_code: "CNTT", deletedAt: null, isActive: true });
+    addRun(state, "dismissal-run", [
+      { studentId: IDS.studentA, status: "HIGH_RISK", code: "SV001" },
+      { studentId: IDS.studentB, status: "HIGH_RISK", code: "SV002" },
+      { studentId: studentC, status: "MONITORING", code: "SV003" },
+    ]);
+    await InterventionCasesService.syncInterventionCasesForRun("dismissal-run");
+    state.reasons.push(sequenceReason("dismissal-run-result-0", "Chuỗi cảnh báo: 2 lần theo quyết định. Thuộc diện buộc thôi học, cần xét."),
+      sequenceReason("dismissal-run-result-1", "Chuỗi cảnh báo: 1 lần theo quyết định + 1 dự kiến. Dự kiến thuộc diện buộc thôi học nếu tính cả kỳ chưa có quyết định."));
+    const codes = async (dismissal?: "ANY" | "DECIDED" | "EXPECTED") =>
+      (await InterventionCasesService.list({ page: 1, pageSize: 20, dismissal }, board)).items.map(item => item.student.studentCode);
+    assert.deepEqual(await codes("DECIDED"), ["SV001"]);
+    assert.deepEqual(await codes("EXPECTED"), ["SV002"]);
+    assert.deepEqual(await codes("ANY"), ["SV001", "SV002"]);
+    // The decided come before the expected, then the rest.
+    assert.deepEqual(await codes(), ["SV001", "SV002", "SV003"]);
+    const summary = await InterventionCasesService.summary(board, { academicTermId: IDS.term });
+    assert.deepEqual(summary.dismissal, { decided: 1, expected: 1 });
+    assert.deepEqual(summary.byClass?.map(group => [group.classCode, group.total, group.decided, group.expected, group.highRisk, group.monitoring, group.contacted, group.advisorName]),
+      [["CLASS-A", 3, 1, 1, 2, 1, 0, "Advisor A"]]);
+  } finally { cleanup(); }
+});

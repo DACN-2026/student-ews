@@ -18,6 +18,8 @@ import {
 
 import { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
 import { withoutRepeatedSignals } from "@/lib/services/warning-reason-display";
+import { CONTACT_EVENT_TYPES, currentContact } from "./intervention-contact";
+import { dismissalStanding } from "./warning-dismissal";
 export { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
 export const ACTIVE_INTERVENTION_STATUSES = ["OPEN", "IN_PROGRESS", "ESCALATED", "REOPENED"] as const;
 /** current: cần can thiệp · closable: còn mở nhưng sinh viên đã hết cảnh báo · all: hồ sơ hiện hành ở mọi mức · history: đã hoàn tất. */
@@ -44,6 +46,8 @@ export const WARNING_ACTION_EVENT_TYPES = [
   "FOLLOW_UP_SCHEDULED",
   "CASE_RESOLVED",
   "CASE_REOPENED",
+  "CONTACTED",
+  "CONTACT_UNDONE",
 ] as const;
 
 export type InterventionType = (typeof INTERVENTION_TYPES)[number];
@@ -56,6 +60,9 @@ export type InterventionQueueFilters = {
   classId?: string;
   academicTermId?: string;
   overdue?: boolean;
+  /** ANY: the dismissal line is reached by decision or by the expected term; or only one of them. */
+  dismissal?: "ANY" | "DECIDED" | "EXPECTED";
+  contacted?: boolean;
   search?: string;
   page: number;
   pageSize: number;
@@ -588,14 +595,40 @@ async function loadSummerGains(rows: InterventionRow[]) {
 
 const resultIdsOf = (rows: InterventionRow[]) => rows.flatMap(row => row.latestWarningResultId ? [row.latestWarningResultId] : []);
 
+type Standing = { dismissal: "DECIDED" | "EXPECTED" | null; contactedAt: Date | null; contactedBy: string | null };
+
+/** Where each case stands on the dismissal line, and whether the student has been contacted in the term assessed. */
+async function loadStanding(rows: InterventionRow[]) {
+  const resultIds = resultIdsOf(rows);
+  const [reasons, events] = await Promise.all([
+    resultIds.length ? prisma.academicWarningReason.findMany({ where: { studentResultId: { in: resultIds }, reasonCode: "ACADEMIC_WARNING_SEQUENCE_REVIEW" },
+      select: { studentResultId: true, reasonCode: true, details: true } }) : [],
+    rows.length ? prisma.warningActionEvent.findMany({ where: { warningActionId: { in: rows.map(row => row.caseId) }, eventType: { in: [...CONTACT_EVENT_TYPES] } },
+      select: { warningActionId: true, eventType: true, createdAt: true, actorUserId: true, details: true } }) : [],
+  ]);
+  const standing = new Map<string, Standing>();
+  for (const row of rows) {
+    const own = reasons.filter(reason => reason.studentResultId === row.latestWarningResultId);
+    const contact = currentContact(events.filter(event => event.warningActionId === row.caseId), row.assessmentAcademicTermId);
+    standing.set(row.caseId, { dismissal: dismissalStanding(own), contactedAt: contact?.contactedAt ?? null, contactedBy: contact?.contactedBy ?? null });
+  }
+  return standing;
+}
+
 /** Added to the rows of one page only. `titles` is passed when the queue already read them to order by. */
-async function explainQueueRows(rows: InterventionRow[], titles?: Map<string, string[]>) {
-  const [reasons, advisors, gains] = await Promise.all([
+async function explainQueueRows(rows: InterventionRow[], titles?: Map<string, string[]>, known?: Map<string, Standing>) {
+  const [reasons, advisors, gains, standing] = await Promise.all([
     titles ?? loadQueueReasons(resultIdsOf(rows)),
     loadClassAdvisorNames([...new Set(rows.flatMap(row => row.student.classId ? [row.student.classId] : []))]),
     loadSummerGains(rows),
+    known ?? loadStanding(rows),
   ]);
+  const contactedIds = [...new Set([...standing.values()].flatMap(item => item.contactedBy ? [item.contactedBy] : []))];
+  const contactors = contactedIds.length ? new Map((await prisma.user.findMany({ where: { id: { in: contactedIds } }, select: { id: true, fullName: true } })).map(user => [user.id, user.fullName])) : new Map<string, string>();
   return rows.map(row => ({ ...row,
+    dismissal: standing.get(row.caseId)?.dismissal ?? null,
+    contactedAt: standing.get(row.caseId)?.contactedAt ?? null,
+    contactedByName: (standing.get(row.caseId)?.contactedBy && contactors.get(standing.get(row.caseId)!.contactedBy!)) || null,
     reasons: (row.latestWarningResultId && reasons.get(row.latestWarningResultId)) || [],
     advisorName: (row.student.classId && advisors.get(row.student.classId)) || null,
     afterSummer: gains.get(row.caseId) ?? null,
@@ -614,7 +647,7 @@ export class InterventionCasesService {
     // vượt khỏi ngưỡng vẫn được giữ nguyên để tra cứu lịch sử; trạng thái
     // "Hoàn tất" của can thiệp không tự thay đổi kết quả cảnh báo học vụ.
     const view = filters.view ?? "current";
-    const rows = candidates.filter(row => {
+    const matching = candidates.filter(row => {
       if (view === "closable" && !isBackToNormal({ status: row.interventionStatus, latestBusinessStatus: row.latestBusinessStatus })) return false;
       if (filters.academicTermId && row.assessmentAcademicTermId !== filters.academicTermId) return false;
       if (filters.status && (filters.status === "ACTIVE_PROCESSING"
@@ -628,11 +661,20 @@ export class InterventionCasesService {
       } else if (view === "current" && filters.status !== "RESOLVED" && !isInterventionTriggerStatus(row.latestBusinessStatus)) return false;
       return filters.overdue === undefined || row.overdue === filters.overdue;
     });
+    const standing = await loadStanding(matching);
+    const rows = matching.filter(row => {
+      const info = standing.get(row.caseId);
+      if (filters.dismissal && (filters.dismissal === "ANY" ? !info?.dismissal : info?.dismissal !== filters.dismissal)) return false;
+      return filters.contacted === undefined || Boolean(info?.contactedAt) === filters.contacted;
+    });
+    const contactRank = (row: InterventionRow) => standing.get(row.caseId)?.contactedAt ? 1 : 0;
+    const dismissalRank = (row: InterventionRow) => standing.get(row.caseId)?.dismissal === "DECIDED" ? 0 : standing.get(row.caseId)?.dismissal === "EXPECTED" ? 1 : 2;
     // Within one level the queue that asks for action puts more shown reasons first, so it reads them for every row.
     const titles = view === "current" ? await loadQueueReasons(resultIdsOf(rows)) : undefined;
     const reasonCount = (row: InterventionRow) => titles?.get(row.latestWarningResultId ?? "")?.length ?? 0;
     rows.sort((left, right) => (view === "current"
-      ? queueLevel(left.latestBusinessStatus) - queueLevel(right.latestBusinessStatus) || reasonCount(right) - reasonCount(left)
+      ? contactRank(left) - contactRank(right) || dismissalRank(left) - dismissalRank(right)
+        || queueLevel(left.latestBusinessStatus) - queueLevel(right.latestBusinessStatus) || reasonCount(right) - reasonCount(left)
       : 0) || compareStudentOrder(
       { id: left.caseId, classCode: left.student.classCode, fullName: left.student.fullName, studentCode: left.student.studentCode },
       { id: right.caseId, classCode: right.student.classCode, fullName: right.student.fullName, studentCode: right.student.studentCode },
@@ -640,7 +682,7 @@ export class InterventionCasesService {
     const total = rows.length;
     const skip = (filters.page - 1) * filters.pageSize;
     return {
-      items: await explainQueueRows(rows.slice(skip, skip + filters.pageSize), titles),
+      items: await explainQueueRows(rows.slice(skip, skip + filters.pageSize), titles, standing),
       total,
       page: filters.page,
       pageSize: filters.pageSize,
@@ -669,13 +711,19 @@ export class InterventionCasesService {
       highRisk: 0,
       verifyRequired: 0,
     };
+    const standing = await loadStanding(rows);
     const byClass = new Map<string, {
       classId: string;
       classCode: string | null;
+      total: number;
+      decided: number;
+      expected: number;
+      highRisk: number;
+      monitoring: number;
+      contacted: number;
       open: number;
       inProgress: number;
       overdue: number;
-      highRisk: number;
       verifyRequired: number;
     }>();
     for (const row of rows) {
@@ -691,12 +739,23 @@ export class InterventionCasesService {
         const group = byClass.get(row.student.classId) || {
           classId: row.student.classId,
           classCode: row.student.classCode,
+          total: 0,
+          decided: 0,
+          expected: 0,
+          highRisk: 0,
+          monitoring: 0,
+          contacted: 0,
           open: 0,
           inProgress: 0,
           overdue: 0,
-          highRisk: 0,
           verifyRequired: 0,
         };
+        const info = standing.get(row.caseId);
+        group.total++;
+        if (info?.dismissal === "DECIDED") group.decided++;
+        if (info?.dismissal === "EXPECTED") group.expected++;
+        if (row.latestBusinessStatus === "MONITORING") group.monitoring++;
+        if (info?.contactedAt) group.contacted++;
         if (row.interventionStatus === "OPEN") group.open++;
         if (row.interventionStatus === "IN_PROGRESS") group.inProgress++;
         if (row.overdue) group.overdue++;
@@ -711,6 +770,11 @@ export class InterventionCasesService {
       closable: currentRows.filter(row => isBackToNormal({ status: row.interventionStatus, latestBusinessStatus: row.latestBusinessStatus })).length,
       total: rows.length,
       studentCount: new Set(rows.map((row) => row.student.id)).size,
+      dismissal: {
+        decided: rows.filter(row => standing.get(row.caseId)?.dismissal === "DECIDED").length,
+        expected: rows.filter(row => standing.get(row.caseId)?.dismissal === "EXPECTED").length,
+      },
+      contacted: rows.filter(row => standing.get(row.caseId)?.contactedAt).length,
       academicTermId: filters.academicTermId || null,
       history: {
         total: historicalRows.length,
@@ -728,8 +792,12 @@ export class InterventionCasesService {
       // Only those who can see the whole School or faculty can have an advisor appointed.
       ...(actorHasRole(actor, "admin") || actorHasScope(actor, "system") || actorHasRole(actor, "faculty_manager")
         ? { classesWithoutAdvisor: await loadClassesWithoutAdvisor(actor) } : {}),
-      ...(actorHasRole(actor, "faculty_manager") ? {
-        byClass: [...byClass.values()].sort((left, right) => (left.classCode || "").localeCompare(right.classCode || "")),
+      ...(actorHasRole(actor, "faculty_manager") || actorHasRole(actor, "admin") || actorHasScope(actor, "system") ? {
+        byClass: await (async () => {
+          const advisors = await loadClassAdvisorNames([...byClass.keys()]);
+          return [...byClass.values()].map(group => ({ ...group, advisorName: advisors.get(group.classId) || null }))
+            .sort((left, right) => (left.classCode || "").localeCompare(right.classCode || ""));
+        })(),
       } : {}),
     };
   }
@@ -763,7 +831,10 @@ export class InterventionCasesService {
         })
       : [];
     return {
-      case: { ...queueCase, readOnly: !student || !studentIsInClass(student) || Boolean(studentSuspension(student)), assignedUserName: assignedUser?.fullName || null },
+      case: { ...queueCase, ...(await (async () => {
+        const [explained] = await explainQueueRows([queueCase]);
+        return { dismissal: explained.dismissal, contactedAt: explained.contactedAt, contactedByName: explained.contactedByName };
+      })()), readOnly: !student || !studentIsInClass(student) || Boolean(studentSuspension(student)), assignedUserName: assignedUser?.fullName || null },
       currentWarning: result ? {
         resultId: result.id,
         businessStatus: normalizeWarningBusinessStatus(result.businessStatus),
@@ -1019,6 +1090,34 @@ export class InterventionCasesService {
       }
       return tx.warningAction.findUniqueOrThrow({ where: { id: caseId } });
     });
+  }
+
+  /** One tap: the class advisor (or an administrator) has contacted this student about the term now assessed. */
+  static async setContacted(caseId: string, contacted: boolean, actor: Actor) {
+    const scopedCase = await assertCanMutateInterventionCase(caseId, actor);
+    if (scopedCase.status === "RESOLVED") {
+      throw new ApiError("Hồ sơ đã hoàn tất. Hãy mở lại trước khi ghi nhận liên hệ.", "INVALID_STATUS_TRANSITION", 409);
+    }
+    const run = scopedCase.latestWarningRunId ? await prisma.academicWarningRun.findUnique({
+      where: { id: scopedCase.latestWarningRunId }, select: { assessmentAcademicTermId: true },
+    }) : null;
+    if (!run) throw new ApiError("Hồ sơ can thiệp chưa gắn với học kỳ cảnh báo.", "INVALID_ASSIGNMENT", 409);
+    const events = await prisma.warningActionEvent.findMany({
+      where: { warningActionId: caseId, eventType: { in: [...CONTACT_EVENT_TYPES] } },
+      select: { eventType: true, createdAt: true, actorUserId: true, details: true },
+    });
+    const current = currentContact(events, run.assessmentAcademicTermId);
+    if (Boolean(current) === contacted) return { caseId, contacted, contactedAt: current?.contactedAt ?? null };
+    const event = await prisma.warningActionEvent.create({
+      data: {
+        warningActionId: caseId,
+        eventType: contacted ? "CONTACTED" : "CONTACT_UNDONE",
+        actorUserId: actor.userId,
+        systemGenerated: false,
+        details: { assessmentAcademicTermId: run.assessmentAcademicTermId },
+      },
+    });
+    return { caseId, contacted, contactedAt: contacted ? event.createdAt : null };
   }
 
   static async setFollowUp(caseId: string, value: Date | string | null, actor: Actor) {

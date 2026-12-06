@@ -18,8 +18,14 @@ export async function GET(req: NextRequest) {
     if (!auth.authorized) return auth.response;
     const { searchParams } = req.nextUrl;
     let overdue: boolean | undefined;
+    let contacted: boolean | undefined;
+    const dismissal = searchParams.get("dismissal") || undefined;
+    if (dismissal && !["ANY", "DECIDED", "EXPECTED"].includes(dismissal)) {
+      return errorResponse("Bộ lọc dismissal chỉ nhận ANY, DECIDED hoặc EXPECTED.", "INVALID_FILTER", 400);
+    }
     try {
       overdue = optionalBoolean(searchParams.get("overdue"), "overdue");
+      contacted = optionalBoolean(searchParams.get("contacted"), "contacted");
     } catch (error) {
       return errorResponse(error instanceof Error ? error.message : "Bộ lọc không hợp lệ.", "INVALID_FILTER", 400);
     }
@@ -31,6 +37,8 @@ export async function GET(req: NextRequest) {
       classId: searchParams.get("classId") || undefined,
       academicTermId: searchParams.get("academicTermId") || undefined,
       overdue,
+      contacted,
+      dismissal: dismissal as InterventionQueueFilters["dismissal"],
       search: searchParams.get("search") || searchParams.get("q") || undefined,
       page,
       pageSize,

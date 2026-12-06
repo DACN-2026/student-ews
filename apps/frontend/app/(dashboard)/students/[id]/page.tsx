@@ -8,12 +8,11 @@ import { FileText } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
 import FeeTermNote from "@/components/students/FeeTermNote";
-import { DISCARD_CHANGES_MESSAGE } from "@/lib/use-unsaved-changes";
 import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
 import StudentTermSignalsCard from "@/components/warnings/StudentTermSignalsCard";
 import NeedsActionPanel from "@/components/students/NeedsActionPanel";
 import ProfileFigures from "@/components/students/ProfileFigures";
-import { actionPanel, isOneLine, supportLine } from "@/lib/profile-attention";
+import { actionPanel, contactState, isOneLine } from "@/lib/profile-attention";
 import { useStudentAttention } from "@/lib/use-student-attention";
 import { decisionKindLabel, decisionSummary, decisionTermLabel } from "@/lib/decision-label";
 import { beforeLeave, frozenProfile, hasConductScore, PROFILE_TAB_PERMISSION, nextTab, parseProfileTab, conductTone, headerResources, profileResources, profileTabs, resourcesToLoad, type ProfileTab } from "@/lib/student-profile";
@@ -114,12 +113,9 @@ export default function StudentDetailPage() {
 
   const [activeTab, setActiveTab] = useState<ProfileTab>(requestedTab);
   const [warningWorkspaceOpened, setWarningWorkspaceOpened] = useState(requestedTab === "warnings");
-  const [supportDraft, setSupportDraft] = useState(false);
-  /** The overview asked for the intervention form; the warning workspace opens it when it can. */
-  const [recordRequested, setRecordRequested] = useState(false);
   /** Which transcript terms the reader opened or closed, kept while they look at other tabs. */
   const [openTerms, setOpenTerms] = useState<{ studentId: string; terms: Record<string, boolean> }>({ studentId: "", terms: {} });
-  const showTab = (tab: ProfileTab) => { setActiveTab(tab); if (tab === "warnings") setWarningWorkspaceOpened(true); else setRecordRequested(false); };
+  const showTab = (tab: ProfileTab) => { setActiveTab(tab); if (tab === "warnings") setWarningWorkspaceOpened(true); };
   /** The address keeps the tab, so a reload or a shared link opens the same one. */
   const selectTab = (tab: ProfileTab) => {
     showTab(tab);
@@ -164,7 +160,6 @@ export default function StudentDetailPage() {
     const opening = parseProfileTab(new URLSearchParams(window.location.search).get("tab"));
     setWarningWorkspaceOpened(opening === "warnings");
     setActiveTab(opening);
-    setRecordRequested(false);
     setStudent(null);
     setDashboardData(null);
     setWarningData(null);
@@ -332,7 +327,7 @@ export default function StudentDetailPage() {
     ?? (failedResources.includes("warnings") ? "Chưa tải được kết quả" : "Chưa có kết quả");
   const warningReasons = visibleWarningReasons((warningData?.warningReasons || []) as ProfileWarningReason[]);
   const support = !frozen && activeInterventionCase
-    ? { ...supportLine(activeInterventionCase), open: activeInterventionCase.interventionStatus !== "RESOLVED" } : null;
+    ? { ...contactState(activeInterventionCase), open: activeInterventionCase.interventionStatus !== "RESOLVED" } : null;
   const needsAction = actionPanel({
     sequence: attention.sequence, signals: attention.signals, frozen,
     warning: { state: warningData?.presentationState ?? null, reasons: warningReasons.map(reason => reason.title || "Tiêu chí cần theo dõi"),
@@ -341,8 +336,6 @@ export default function StudentDetailPage() {
   });
   // A card shares the row with the chart; a single line stays above it.
   const sideBySide = canReadWarnings && !isOneLine(needsAction, Boolean(support?.open));
-  const canRecordSupport = Boolean(support?.open && !activeInterventionCase?.readOnly
-    && (user?.role === "SYSTEM_ADMIN" || user?.role === "CLASS_ADVISOR") && can("academic_warning.action.create"));
 
   const retryFailed = () => { retryResources.current = failedResources; setTabRetry((value) => value + 1); };
 
@@ -361,7 +354,7 @@ export default function StudentDetailPage() {
       {/* Top Breadcrumb / Back Button */}
       <div>
         <button
-          onClick={() => { if (!supportDraft || window.confirm(DISCARD_CHANGES_MESSAGE)) router.push(studentListHref()); }}
+          onClick={() => router.push(studentListHref())}
           className="inline-flex items-center gap-1.5 max-md:min-h-11 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors cursor-pointer"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -470,8 +463,6 @@ export default function StudentDetailPage() {
             previous={Boolean(frozen)}
             support={support}
             hasDebtCourses={warningReasons.some(reason => warningRuleCode(reason).includes("ACCUMULATED_DEBT"))}
-            canRecord={canRecordSupport}
-            onRecord={() => { setRecordRequested(true); selectTab("warnings"); }}
             onOpenWarnings={() => selectTab("warnings")}
             onRetry={() => { attention.retry(); retryFailed(); }}
           /></div>}
@@ -789,9 +780,7 @@ export default function StudentDetailPage() {
           interventionCase={activeInterventionCase}
           decisions={decisionsData}
           context={termSummaryCards}
-          onDraftChange={setSupportDraft}
-          recordRequested={recordRequested && activeTab === "warnings" && !tabLoading}
-          onRecordStarted={() => setRecordRequested(false)}
+          onContactChanged={next => setActiveInterventionCase((current: ApiData) => current ? { ...current, ...next } : current)}
           warningFailed={failedResources.includes("warnings")}
           caseFailed={failedResources.includes("interventions")}
           onRetry={retryFailed}

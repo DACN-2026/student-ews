@@ -22,20 +22,5 @@ test("only a written note or a changed date counts as unsaved support work", () 
   assert.equal(hasSupportDraft({ ...idle, followUpOpen: true, followUpDate: "2027-01-21T14:30" }), true);
 });
 
-test("leaving with unsaved support work asks first, on the profile and in the drawer", () => {
-  assert.match(workspace, /useUnsavedChanges\(draft && layout === "profile"\)/);
-  assert.match(workspace, /window\.confirm\(DISCARD_FORM_MESSAGE\)/);
-  assert.match(source("app/(dashboard)/students/[id]/page.tsx"), /window\.confirm\(DISCARD_CHANGES_MESSAGE\)/);
-  assert.match(source("app/(dashboard)/reports/page.tsx"), /hasUnsavedChanges=\{drawerDraft\}/);
-});
 
-test("saving a status or a date keeps the note being written", () => {
-  assert.match(workspace, /if \(path === "activities"\)/);
-});
 
-test("the history names the latest evaluated term and a clean student gets no empty blocks", () => {
-  assert.match(workspace, /Kỳ xét gần nhất/);
-  assert.doesNotMatch(workspace, />Hiện tại</);
-  assert.doesNotMatch(workspace, /Xem lý do cụ thể bên dưới/);
-  assert.match(workspace, /hasSupportRecord && <section/);
-});

@@ -1,5 +1,4 @@
-import { formatDate } from "./dates";
-import { INTERVENTION_STATUS_LABELS } from "./intervention-workflow";
+import { contactLine } from "./warning-queue";
 import { WARNING_STATE_LABELS } from "./student-warning-view";
 import type { StudentSignalsResponse, TermSignal } from "./term-signals";
 import { warningSequenceText, type StudentWarningSequenceView } from "./warning-sequence";
@@ -53,7 +52,7 @@ function quietLine({ sequence, warning, frozen, openCase, caseFailed }: Input, f
   const neutral = (text: string) => ({ tone: "neutral" as const, text });
   if (frozen) return neutral(frozen === "LEFT" ? "Đã rời lớp nên không theo dõi tiếp." : "Đang nghỉ học tạm thời nên không theo dõi việc mới.");
   if (failed.length || caseFailed) return neutral("Chưa kết luận được vì còn phần chưa tải được.");
-  if (openCase) return neutral("Không có cảnh báo hay tín hiệu mới. Hồ sơ hỗ trợ vẫn đang mở.");
+  if (openCase) return neutral("Không có cảnh báo hay tín hiệu mới. Sinh viên vẫn nằm trong danh sách cần chú ý.");
   if (warning.state !== "NORMAL" && warning.state !== "PARTIAL_NO_RISK") {
     return neutral("Chưa thấy việc cần xử lý, nhưng kết quả đánh giá chưa đủ dữ liệu.");
   }
@@ -69,7 +68,7 @@ export function actionPanel(input: Input): ActionPanel {
   const { sequence, signals, warning, frozen, caseFailed } = input;
   const loading = sequence === undefined || signals === undefined || Boolean(warning.loading);
   const failed = [sequence === null && "chuỗi cảnh báo", signals === null && "tín hiệu trong kỳ",
-    warning.failed && "kết quả đánh giá", caseFailed && "hồ sơ hỗ trợ"].filter(Boolean) as string[];
+    warning.failed && "kết quả đánh giá", caseFailed && "tình trạng liên hệ"].filter(Boolean) as string[];
 
   const chain = !frozen && sequence ? chainRow(sequence) : null;
   // The chain signals repeat the chain row, and a frozen record is not judged again.
@@ -81,13 +80,10 @@ export function actionPanel(input: Input): ActionPanel {
   return { loading, failed, rows, quiet: loading || rows.length ? null : quietLine(input, failed) };
 }
 
-/** Where the follow-up of the support case stands. */
-export function supportLine(item: { interventionStatus: string; nextFollowUpAt: string | null; overdue?: boolean }) {
-  if (item.interventionStatus === "RESOLVED") return { text: "Hồ sơ hỗ trợ đã hoàn tất", overdue: false };
-  const status = INTERVENTION_STATUS_LABELS[item.interventionStatus] || "Chưa xử lý";
-  if (!item.nextFollowUpAt) return { text: `${status}, chưa đặt lịch theo dõi`, overdue: false };
-  const date = formatDate(item.nextFollowUpAt);
-  return item.overdue ? { text: `${status}, quá hạn theo dõi từ ${date}`, overdue: true } : { text: `${status}, hẹn theo dõi ${date}`, overdue: false };
+/** Whether the student has been contacted about the term now assessed. */
+export function contactState(item: { interventionStatus: string; contactedAt?: string | null; contactedByName?: string | null }) {
+  if (item.interventionStatus === "RESOLVED") return { text: "Hồ sơ đã hoàn tất", overdue: false };
+  return { text: contactLine({ contactedAt: item.contactedAt ?? null, contactedByName: item.contactedByName ?? null }) ?? "Chưa liên hệ", overdue: false };
 }
 
 /** A student with nothing to follow up gets one line instead of a card. */

@@ -55,6 +55,7 @@ export function requiredPermission(pathname: string, method: string): string | s
         return "academic_warning.case.assign";
       }
       if (pathname.includes("/activities") && method === "POST") return "academic_warning.action.create";
+      if (pathname.endsWith("/contact") && (method === "POST" || method === "DELETE")) return "academic_warning.action.update";
       if (pathname === "/api/v1/academic-warnings/interventions/close" && method === "POST") return "academic_warning.action.update";
       if ((pathname.includes("/status") || pathname.includes("/follow-up")) && (method === "PATCH" || method === "PUT")) {
         return "academic_warning.action.update";

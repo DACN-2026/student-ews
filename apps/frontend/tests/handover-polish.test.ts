@@ -35,9 +35,9 @@ test("profile tables become cards on a phone instead of squeezing seven columns"
 });
 
 test("the queue lists the three gravest reasons and says how many more there are", () => {
-  const reports = read("app/(dashboard)/reports/page.tsx");
-  assert.match(reports, /record\.reasons\.slice\(0, 3\)/);
-  assert.match(reports, /\+\{record\.reasons\.length - 3\} lý do khác/);
+  const tab = read("components/warnings/WarningQueueTab.tsx");
+  assert.match(tab, /item\.reasons\.slice\(0, 3\)/);
+  assert.match(tab, /\+\{item\.reasons\.length - 3\} lý do khác/);
 });
 
 test("headings and cards carry no leftover numbering or made-up role list", () => {
@@ -54,11 +54,10 @@ test("no class dropdown writes the same code twice", () => {
   }
 });
 
-test("the intervention queue keeps its action in view by writing class and phone under the name", () => {
-  const reports = read("app/(dashboard)/reports/page.tsx");
-  assert.doesNotMatch(reports, /title: "Số điện thoại"/);
-  assert.match(reports, /\[record\.student\?\.studentCode, !hideClassContext && record\.student\?\.classCode\]\.filter\(Boolean\)\.join\(" · "\)/);
-  assert.match(reports, /queueData\.canViewPhone && record\.phone && \(/);
+test("the warning queue keeps its action in view by writing class under the name and showing the phone only to who may see it", () => {
+  const tab = read("components/warnings/WarningQueueTab.tsx");
+  assert.match(tab, /\[item\.student\.studentCode, !hideClassContext && item\.student\.classCode\]\.filter\(Boolean\)\.join\(" · "\)/);
+  assert.match(tab, /data\?\.canViewPhone \? \[\{ key: "phone"/);
 });
 
 test("on a phone a work list shows each student as a card, headed by the name beside the tick box", () => {
@@ -73,8 +72,8 @@ test("on a phone a work list shows each student as a card, headed by the name be
   const card = html.slice(0, html.indexOf("<table"));
   assert.doesNotMatch(card, /<dt[^>]*>(chọn|Sinh viên)<\/dt>/);
   assert.match(card, /\[x\][\s\S]*Sinh viên thử[\s\S]*<dt[^>]*>Mức<\/dt>/);
-  // Both the work queue and the support history opt in.
-  assert.equal(read("app/(dashboard)/reports/page.tsx").match(/<DataTable<InterventionCaseItem[^\n]*\n\s*cards\r?\n/g)?.length, 2);
+  // The warning queue opts in.
+  assert.match(read("components/warnings/WarningQueueTab.tsx"), /<DataTable<QueueItem & Record<string, ApiData>> cards /);
 });
 
 test("tables marked as cards stack on a phone", () => {
@@ -85,9 +84,6 @@ test("the academic band legend is read in full on a phone", () => {
   assert.doesNotMatch(read("app/(dashboard)/dashboard/page.tsx"), /className="truncate"/);
 });
 
-test("the next follow-up cannot be set in the past", () => {
-  assert.match(read("components/warnings/StudentWarningWorkspace.tsx"), /id="profile-follow-up" type="datetime-local" min=\{localDateTime\(\)\}/);
-});
 
 test("no screen links straight to the API, which would show a raw refusal once the session has run out", () => {
   const links = ["app", "components"].flatMap(sources)
@@ -136,11 +132,11 @@ test("a phone shows each course of the progress detail in a short card, and a se
 });
 
 test("the warnings-by-class table fits a phone without sliding sideways", () => {
-  const page = read("app/(dashboard)/reports/page.tsx");
-  const table = [...page.matchAll(/<table\b[^]*?<\/table>/g)].map((found) => found[0]).find((found) => found.includes(">Nguy cơ cao</th>")) ?? "";
-  const cells = [...table.matchAll(/<t[hd]\b[^>]*?className="([^"]*)"/g)].map((found) => found[1]);
-  assert.equal(cells.length, 10);
-  for (const classes of cells) assert.match(classes, /(^| )px-2 sm:px-4( |$)/);
+  const tab = read("components/warnings/WarningQueueTab.tsx");
+  const table = [...tab.matchAll(/<table\b[^]*?<\/table>/g)].map((found) => found[0]).find((found) => found.includes(">Nguy cơ cao</th>")) ?? "";
+  const cells = [...table.matchAll(/<t[hd]\b[^>]*?className=\{?[`"]([^`"]*)[`"]/g)].map((found) => found[1]);
+  assert.equal(cells.length, 12);
+  for (const classes of cells) assert.match(classes, /(^| )px-2 sm:px-3( |$)/);
 });
 
 test("the sidebar footer states the data scope without a second label that looks like a link", () => {

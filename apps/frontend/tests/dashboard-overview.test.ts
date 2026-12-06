@@ -4,7 +4,6 @@ import test from "node:test";
 import { bandRows, chartLegend, gpaDomain, progressRows, segmentText, warningRows } from "../lib/dashboard-charts";
 import { dashboardFilterQuery, progressListLink, studentListLink } from "../lib/dashboard-cards";
 import { lockedClassName } from "../lib/class-filter-options";
-import { overdueText } from "../lib/intervention-queue";
 import { shortTerm, termDot } from "../lib/term-choice";
 
 const point = (code: string, pass: number, fail: number, pending = 0, error = 0) => ({ code, name: code, total: pass + fail + pending + error, pass, fail, pending, error });
@@ -66,9 +65,3 @@ test("terms on the dashboard read like the student transcript", () => {
   assert.equal(shortTerm("HK02", "2025-2026"), "HK02 2025-2026");
 });
 
-test("an overdue case says how long it has waited", () => {
-  const now = new Date("2026-11-26T15:00:00Z");
-  assert.equal(overdueText("2026-10-15T00:00:00Z", now), "Quá hạn 42 ngày");
-  assert.equal(overdueText("2026-11-26T01:00:00Z", now), null);
-  assert.equal(overdueText(null, now), null);
-});

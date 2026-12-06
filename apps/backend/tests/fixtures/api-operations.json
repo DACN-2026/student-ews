@@ -1,4 +1,5 @@
 [
+  "DELETE /academic-warnings/interventions/{param}/contact",
   "DELETE /rbac/advisor-assignments/{param}",
   "DELETE /rbac/advisors/{param}",
   "DELETE /rbac/users/{param}/roles/{param}",
@@ -92,6 +93,7 @@
   "PATCH /rbac/users/{param}",
   "POST /academic-warnings/interventions/close",
   "POST /academic-warnings/interventions/{param}/activities",
+  "POST /academic-warnings/interventions/{param}/contact",
   "POST /academic-warnings/policies",
   "POST /academic-warnings/policies/early-warning",
   "POST /academic-warnings/runs",

@@ -21,15 +21,8 @@ test("an open case whose student is back to normal can be closed straight away",
   assert.equal(isBackToNormal("OPEN", undefined), false);
 });
 
-test("waiting cases have their own list and the profile finds the case at any level", () => {
-  const reports = read("app/(dashboard)/reports/page.tsx");
-  assert.match(reports, /Chờ đóng/);
-  assert.match(reports, /params\.set\("view", filters\.view\)/);
-  assert.match(reports, /summary\.closable/);
+test("the profile finds the case at any level", () => {
   assert.match(read("app/(dashboard)/students/[id]/page.tsx"), /interventions\?view=all&search=/);
-  assert.match(read("components/warnings/StudentWarningWorkspace.tsx"), /interventionTransitions\(/);
+  assert.match(read("components/warnings/StudentWarningWorkspace.tsx"), /ContactButton/);
 });
 
-test("the activity form does not accept a time after now", () => {
-  assert.match(read("components/warnings/StudentWarningWorkspace.tsx"), /id="profile-iv-date" type="datetime-local" required max=\{localDateTime\(\)\}/);
-});

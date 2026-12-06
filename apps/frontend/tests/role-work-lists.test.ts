@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { canSeeContactToday, CONTACT_OVERDUE_LINK, CONTACT_OVERDUE_PATH, CONTACT_URGENT_LINK, CONTACT_URGENT_PATH, readCaseLink } from "../lib/contact-today";
+import { canMarkContact, queueFiltersFromSearch } from "../lib/warning-queue";
+import { canSeeContactToday, CONTACT_PENDING_LINK, CONTACT_PENDING_PATH, CONTACT_URGENT_LINK, CONTACT_URGENT_PATH } from "../lib/contact-today";
 import { warningCardView } from "../lib/dashboard-cards";
-import { canRecordSupport, caseActionLabel, SUPPORT_BY_OTHERS_TEXT } from "../lib/intervention-queue";
 import { commonMilestone, earnedVersusPlanText, electiveShortText, owedRequiredText, rowNotes } from "../lib/progress-list";
 import { progressStatusView } from "../lib/progress-status";
 import { readStudentList, studentListParams, studentRowView, EMPTY_STUDENT_LIST } from "../lib/student-list-query";
@@ -14,24 +14,12 @@ const read = (file: string) => fs.readFileSync(file, "utf8");
 const may = (...granted: string[]) => (permission: string | string[]) => [permission].flat().some(item => granted.includes(item));
 const recorder = may("academic_warning.read", "academic_warning.action.create", "academic_warning.action.update");
 
-test("only an advisor or an administrator is told to record support", () => {
-  assert.equal(canRecordSupport("CLASS_ADVISOR", recorder), true);
-  assert.equal(canRecordSupport("SYSTEM_ADMIN", recorder), true);
-  assert.equal(canRecordSupport("FACULTY_BOARD", recorder), false);
-  assert.equal(canRecordSupport("STUDENT_AFFAIRS_ASSISTANT", may("academic_warning.read")), false);
-  assert.equal(canRecordSupport("CLASS_ADVISOR", may("academic_warning.read")), false);
-});
-
-test("a case button promises only what the viewer can do", () => {
-  assert.equal(caseActionLabel("OPEN", true), "Xử lý");
-  assert.equal(caseActionLabel("IN_PROGRESS", true), "Tiếp tục");
-  assert.equal(caseActionLabel("REOPENED", true), "Tiếp tục");
-  assert.equal(caseActionLabel("RESOLVED", true), "Xem lịch sử");
-  assert.equal(caseActionLabel("ESCALATED", true), "Xem");
-  assert.equal(caseActionLabel("OPEN", false), "Xem");
-  assert.equal(caseActionLabel("IN_PROGRESS", false), "Xem");
-  assert.equal(caseActionLabel("RESOLVED", false), "Xem lịch sử");
-  assert.match(SUPPORT_BY_OTHERS_TEXT, /Cố vấn của lớp hoặc Quản trị ghi hỗ trợ; Quản trị phân công cố vấn/);
+test("only an advisor or an administrator may tap Đã liên hệ", () => {
+  assert.equal(canMarkContact("CLASS_ADVISOR", recorder), true);
+  assert.equal(canMarkContact("SYSTEM_ADMIN", recorder), true);
+  assert.equal(canMarkContact("FACULTY_BOARD", recorder), false);
+  assert.equal(canMarkContact("STUDENT_AFFAIRS_ASSISTANT", may("academic_warning.read")), false);
+  assert.equal(canMarkContact("CLASS_ADVISOR", may("academic_warning.read")), false);
 });
 
 test("the contact block is for people who act on it and have a class to act for", () => {
@@ -44,12 +32,11 @@ test("the contact block is for people who act on it and have a class to act for"
 });
 
 test("the contact block opens the same list it counted", () => {
-  assert.equal(CONTACT_OVERDUE_PATH, "/api/v1/academic-warnings/interventions?overdue=true&pageSize=1");
+  assert.equal(CONTACT_PENDING_PATH, "/api/v1/academic-warnings/interventions?contacted=false&pageSize=1");
   assert.equal(CONTACT_URGENT_PATH, "/api/v1/academic-warnings/signals?level=URGENT&pageSize=1");
-  assert.equal(CONTACT_OVERDUE_LINK, "/reports?tab=queue&overdue=true");
+  assert.equal(CONTACT_PENDING_LINK, "/reports?tab=queue&contacted=false");
   assert.equal(CONTACT_URGENT_LINK, "/reports?tab=signals&level=URGENT");
-  assert.deepEqual(readCaseLink(CONTACT_OVERDUE_LINK.split("?")[1]), { overdue: true });
-  assert.deepEqual(readCaseLink("tab=queue"), { overdue: false });
+  assert.equal(queueFiltersFromSearch(`?${CONTACT_PENDING_LINK.split("?")[1]}`).contacted, "false");
   assert.equal(readSignalLevel(`?${CONTACT_URGENT_LINK.split("?")[1]}`), "URGENT");
   assert.equal(readSignalLevel("?level=abc"), "");
   const dashboard = read("app/(dashboard)/dashboard/page.tsx");
@@ -58,10 +45,7 @@ test("the contact block opens the same list it counted", () => {
   assert.match(block, /canSeeContactToday/);
   assert.match(block, /Thử lại/);
   assert.match(block, /href=\{CONTACT_URGENT_LINK\}/);
-  const cases = read("app/(dashboard)/reports/page.tsx");
-  assert.match(cases, /readCaseLink\(window\.location\.search\)/);
-  assert.match(cases, /canRecordSupport\(/);
-  assert.match(read("components/warnings/StudentWarningWorkspace.tsx"), /\? "Hồ sơ này chỉ để xem\." : SUPPORT_BY_OTHERS_TEXT/);
+  assert.match(read("components/warnings/WarningQueueTab.tsx"), /queueFiltersFromSearch\(window\.location\.search\)/);
 });
 
 test("the signal table drops columns that repeat the viewer's own class", () => {

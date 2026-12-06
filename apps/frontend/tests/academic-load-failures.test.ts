@@ -69,10 +69,11 @@ test("the changes of an update run can be loaded again", () => {
   assert.match(panel, /setAttempt\(value => value \+ 1\)/);
 });
 
-test("a support case that failed to open can be retried", () => {
-  const page = read("app/(dashboard)/reports/page.tsx");
-  assert.match(page, /drawerErrorKind === "api" && drawerCaseId &&/);
-  assert.match(page, /void loadDrawerDetail\(drawerCaseId\)/);
+test("a warning list that failed to load can be retried", () => {
+  const tab = read("components/warnings/WarningQueueTab.tsx");
+  assert.match(tab, /Thử lại/);
+  assert.match(tab, /await readApiJson<QueueResponse>\(response\)/);
+  assert.match(tab, /await readApiJson<CaseDetail>\(response\)/);
 });
 
 test("figures of another term are hidden when the chosen term failed to load", () => {
