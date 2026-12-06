@@ -21,10 +21,12 @@ export const warningNumber = (value: number) => Number.isFinite(value)
   ? new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value) : "—";
 
 export const signalGroups = [
-  { title: "Điểm học tập", fields: ["termGpaBelow", "cumulativeGpaBelow", "termGpaDrop", "cumulativeGpaDrop"] },
+  { title: "Điểm học tập", fields: ["termGpaBelow", "cumulativeGpaBelow", "termGpaDrop"] },
   { title: "Kết quả học phần", fields: ["failedCreditRatioFrom", "repeatedFailuresFrom"] },
   { title: "Rèn luyện", fields: ["conductScoreBelow", "conductScoreDrop"] },
 ] as const;
+/** Still stored with the policy, but no longer part of the warning level: the credit shortfall against the programme (progress) and a fall in the cumulative GPA. Tiến độ đào tạo shows both. */
+export const retiredFields = ["cumulativeGpaDrop", "progressMonitoringFrom", "progressHighRiskFrom"] as const;
 export const signalFields: Record<OptionalField, {
   label: string; description: string; inputLabel: string; unit: string;
   suggested: number; min: number; max: number; step: number; scale?: number;
@@ -63,14 +65,15 @@ export function validateWarningConfiguration(configuration: WarningConfiguration
   const errors: ConfigurationErrors = {};
   if (!configuration.name.trim() || configuration.name.trim().length > 200) errors.name = "Nhập tên chính sách từ 1 đến 200 ký tự.";
   if (!Number.isFinite(configuration.marginGpa4) || configuration.marginGpa4 < 0 || configuration.marginGpa4 > 4) errors.marginGpa4 = "Nhập khoảng GPA từ 0 đến 4 điểm.";
-  for (const [key, max] of [["debtMonitoringFrom", 24], ["debtHighRiskFrom", 24], ["progressMonitoringFrom", 200], ["progressHighRiskFrom", 200]] as const) {
+  for (const [key, max] of [["debtMonitoringFrom", 24], ["debtHighRiskFrom", 24]] as const) {
     const value = configuration.settings[key];
     if (!Number.isInteger(value) || value < 1 || value > max) errors[key] = `Nhập số nguyên từ 1 đến ${max} tín chỉ.`;
   }
-  for (const [monitoring, high] of [["debtMonitoringFrom", "debtHighRiskFrom"], ["progressMonitoringFrom", "progressHighRiskFrom"]] as const) {
+  for (const [monitoring, high] of [["debtMonitoringFrom", "debtHighRiskFrom"]] as const) {
     if (!errors[monitoring] && !errors[high] && configuration.settings[monitoring] >= configuration.settings[high]) errors[high] = "Ngưỡng nguy cơ cao phải lớn hơn ngưỡng cần chú ý.";
   }
   for (const key of Object.keys(signalFields) as OptionalField[]) {
+    if ((retiredFields as readonly string[]).includes(key)) continue;
     const value = configuration.settings[key];
     if (value === null) continue;
     const field = signalFields[key];

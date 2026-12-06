@@ -119,7 +119,9 @@ test("GPA and failed-credit signals detect risk before a regulatory breach with 
 test("GPA trends require an adjacent main-term value, preserve zero, and tolerate decimal boundaries", () => {
   const settings = parseEarlyWarningSettings({ termGpaDrop: 0.5, cumulativeGpaDrop: 0.2 });
   const sources = { ...EMPTY_EARLY_WARNING_SOURCES, previousTermId: "previous", previousTermGpa4: 2.4, previousCumulativeGpa4: 2.3 };
-  assert.equal(evaluateEarlyWarningSignals({ ...signalInput, settings, sources }).every(rule => rule.isNearThreshold), true);
+  const trends = evaluateEarlyWarningSignals({ ...signalInput, settings, sources });
+  assert.deepEqual(trends.map(rule => rule.ruleCode), ["EARLY_TERM_GPA_DROP"], "a fall in the cumulative GPA is not a warning signal");
+  assert.equal(trends.every(rule => rule.isNearThreshold), true);
   const missing = evaluateEarlyWarningSignals({ ...signalInput, settings });
   assert.equal(missing.every(rule => rule.evaluationStatus === "NOT_EVALUATED" && rule.observedValue === null), true);
   assert.equal(evaluateEarlyWarningSignals({ ...signalInput, settings, sources, termGpa4: 0 })[0].observedValue, 2.4);

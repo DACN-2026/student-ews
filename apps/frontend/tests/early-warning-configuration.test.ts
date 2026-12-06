@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { conductSignalsAvailable, gpaAdvisoryExample, recognizedConductStatuses, signalDisplayValue, signalStoredValue, validateWarningConfiguration, warningConfigurationKey, REGULATION_DOCUMENT, type WarningConfiguration } from "../lib/early-warning-configuration";
+import fs from "node:fs";
+import { conductSignalsAvailable, gpaAdvisoryExample, recognizedConductStatuses, retiredFields, signalGroups, signalDisplayValue, signalStoredValue, validateWarningConfiguration, warningConfigurationKey, REGULATION_DOCUMENT, type WarningConfiguration } from "../lib/early-warning-configuration";
 import { WarningRegulationDocument } from "../components/settings/WarningPolicyReference";
 import ConductSourceNotice from "../components/settings/ConductSourceNotice";
 
@@ -45,10 +46,17 @@ test("an enabled criterion with its numeric input cleared remains an unsaved cha
 
 test("risk ranges stay ordered and backend credit limits are respected", () => {
   const c = configuration(); c.settings.debtHighRiskFrom = c.settings.debtMonitoringFrom;
-  c.settings.progressHighRiskFrom = c.settings.progressMonitoringFrom - 1;
   assert.match(validateWarningConfiguration(c, "").debtHighRiskFrom!, /lớn hơn/);
-  assert.match(validateWarningConfiguration(c, "").progressHighRiskFrom!, /lớn hơn/);
   c.settings.debtHighRiskFrom = 25; assert.match(validateWarningConfiguration(c, "").debtHighRiskFrom!, /1 đến 24/);
+});
+
+test("the progress shortfall and the cumulative GPA fall no longer set the level, so they are not on the form and cannot block saving", () => {
+  const c = configuration();
+  c.settings.progressHighRiskFrom = c.settings.progressMonitoringFrom - 1; c.settings.cumulativeGpaDrop = 99;
+  assert.deepEqual(validateWarningConfiguration(c, ""), {});
+  assert.equal(signalGroups.flatMap(group => group.fields).some(field => retiredFields.includes(field as never)), false);
+  const page = fs.readFileSync("components/settings/EarlyWarningSettingsPage.tsx", "utf8");
+  assert.doesNotMatch(page, /progressMonitoringFrom|Chậm tiến độ học tập/);
 });
 
 test("conduct criteria require verified approval statuses, with trimming and deduplication", () => {

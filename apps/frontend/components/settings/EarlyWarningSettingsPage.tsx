@@ -146,13 +146,12 @@ export default function EarlyWarningSettingsPage() {
         <span className="font-medium text-amber-800">Cần chú ý: {warningNumber(lower)} đến dưới {warningNumber(upper)} TC</span>
         <span className="font-medium text-red-700">Nguy cơ cao: từ {warningNumber(upper)} TC</span>
       </p>}
-      {monitoring === "progressMonitoringFrom" && <p className="text-xs leading-5 text-slate-500">Học phần bắt buộc của các học kỳ đã qua mà chưa hoàn thành vẫn cần chú ý. Nếu số tín chỉ bắt buộc còn thiếu đạt ngưỡng nguy cơ cao, hệ thống ưu tiên mức nguy cơ cao kể cả khi tổng tín chỉ không thiếu.</p>}
     </fieldset>;
   }
 
   const selectedYear = configuration?.regulatory.cumulativeGpaByYear.find(year => year.yearLevel === exampleYear)
     || configuration?.regulatory.cumulativeGpaByYear[0];
-  const enabledSignals = configuration ? (Object.keys(signalFields) as OptionalField[]).filter(key => configuration.settings[key] !== null).length : 0;
+  const enabledSignals = configuration ? signalGroups.flatMap(group => group.fields).filter(key => configuration.settings[key] !== null).length : 0;
   const conductAvailable = configuration ? conductSignalsAvailable(configuration.settings) : false;
   const notice = saved ? savedNotice(saved.version, saved.recalculation) : null;
   const stale = outdated ? outdatedNotice(outdated.label, attempt) : null;
@@ -189,7 +188,6 @@ export default function EarlyWarningSettingsPage() {
             <section className={sectionClass} aria-labelledby="primary-thresholds-title">
               <div className="px-5 py-5 sm:px-6"><h2 id="primary-thresholds-title" className="font-semibold text-slate-900">Ngưỡng hỗ trợ sớm</h2><p className="mt-2 text-xs leading-5 text-slate-600">Xem cách phân mức ngay dưới mỗi tiêu chí. Thống nhất các ngưỡng với khoa và cố vấn học tập trước khi áp dụng.</p></div>
               {creditPair("Tín chỉ nợ tích lũy", "Tín chỉ học phần chưa đạt còn nợ đến hết kỳ xét, sau khi đối chiếu học lại và học phần thay thế hợp lệ.", "debtMonitoringFrom", "debtHighRiskFrom", 24)}
-              {creditPair("Chậm tiến độ học tập", "Số tín chỉ còn thiếu so với lộ trình đến hết kỳ xét của chương trình đào tạo (CTĐT).", "progressMonitoringFrom", "progressHighRiskFrom", 200)}
               <div className="space-y-4 border-t border-slate-100 px-5 py-5 sm:px-6"><div><h3 className="text-sm font-semibold text-slate-900">GPA tích lũy sát ngưỡng học vụ</h3><p className="mt-1.5 text-xs leading-5 text-slate-600">Thêm một khoảng phía trên ngưỡng GPA trong quy chế để phát hiện sinh viên cần hỗ trợ trước khi xuống dưới ngưỡng đó.</p></div>
                 <div className="max-w-xs"><WarningNumberField id="marginGpa4" label="Khoảng theo dõi sớm" value={configuration.marginGpa4} min={0} max={4} step={0.01} unit="điểm / 4" onChange={value => { setConfiguration({ ...configuration, marginGpa4: value }); edited(); }} error={errors.marginGpa4} /></div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5"><div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="gpa-example-year" className="text-xs font-semibold text-slate-700">Ví dụ theo trình độ năm học</label>

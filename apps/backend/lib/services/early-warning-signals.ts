@@ -67,9 +67,7 @@ export function evaluateEarlyWarningSignals(input: {
   signal("EARLY_TERM_GPA_DROP", settings.termGpaDrop, drop(input.termGpa4, source.previousTermGpa4), "FROM",
     `GPA học kỳ giảm từ ${source.previousTermGpa4} xuống ${input.termGpa4} so với kỳ chính liền trước.`, "PREVIOUS_MAIN_TERM_GPA_MISSING",
     { previousValue: source.previousTermGpa4, previousTermId: source.previousTermId, currentValue: input.termGpa4 });
-  signal("EARLY_CUMULATIVE_GPA_DROP", settings.cumulativeGpaDrop, drop(input.cumulativeGpa4, source.previousCumulativeGpa4), "FROM",
-    `GPA tích lũy giảm từ ${source.previousCumulativeGpa4} xuống ${input.cumulativeGpa4} so với kỳ chính liền trước.`, "PREVIOUS_CUMULATIVE_GPA_MISSING",
-    { previousValue: source.previousCumulativeGpa4, previousTermId: source.previousTermId, currentValue: input.cumulativeGpa4 });
+  // A fall in the cumulative GPA is no longer a signal (engine v29, plan 2026-12-06 item 3.1); the term GPA drop and the floors remain.
   signal("EARLY_FAILED_CREDIT_RATIO", settings.failedCreditRatioFrom, input.failedCreditRatio, "FROM",
     `Tỷ lệ tín chỉ không đạt ${input.failedCreditRatio === null ? "—" : Math.round(input.failedCreditRatio * 100) + "%"}; ngưỡng theo dõi sớm là ${Math.round((settings.failedCreditRatioFrom || 0) * 100)}%, trước mốc QĐ600 trên 50%.`, "FAILED_CREDIT_RATIO_INCOMPLETE");
   const repeated = (source.repeatedFailedCourses || []).filter(course => course.failedAttempts >= (settings.repeatedFailuresFrom || Infinity));

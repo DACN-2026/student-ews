@@ -16,7 +16,7 @@ import { regulatoryAssessment } from "./warning-regulatory-assessment";
 import type { CurriculumReviewCourse } from "./academic-debt";
 
 export const QD600_EXECUTION_PROFILE = "QD600_PARTIAL_REGULATORY" as const;
-export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v28" as const;
+export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v29" as const;
 
 export type Qd600RuleCode =
   | "EARLY_EXAM_ABSENCE"
@@ -242,6 +242,10 @@ function summerGate(
   } satisfies Qd600RuleEvaluation;
 }
 
+/**
+ * Not part of the warning level since engine v29 (Faculty decision, plan 2026-12-06 item 3.1): a student behind the
+ * programme is read in Tiến độ đào tạo. The evaluator stays only for the tests that pin how a progress snapshot is read.
+ */
 export function evaluateTrainingProgressCreditDeficit(input: Qd600EvaluationInput): Qd600RuleEvaluation {
   const settings = parseEarlyWarningSettings(input.policyDefinition.advisory.earlyWarning);
   const summerResult = summerGate("TRAINING_PROGRESS_CREDIT_DEFICIT", "OPERATIONAL", input, settings.progressMonitoringFrom, settings.progressHighRiskFrom);
@@ -689,7 +693,6 @@ export function evaluateQd600Article18(input: Qd600EvaluationInput): Qd600Evalua
     evaluateCumulativeGpaAdvisory(input),
     evaluateTermGpa(input),
     debt,
-    evaluateTrainingProgressCreditDeficit(input),
   ];
   // Do not classify advisory debt from an incomplete historical calculation.
   // The regulatory debt rule already explains why evaluation is unavailable.
@@ -717,14 +720,12 @@ export function evaluateQd600Article18(input: Qd600EvaluationInput): Qd600Evalua
   }));
 
   const hasRegulatoryBreach = rules.some((rule) => rule.sourceType === "REGULATORY" && rule.isThresholdBreached);
-  const hasRedProgressRisk = rules.some((rule) => rule.ruleCode === "TRAINING_PROGRESS_CREDIT_DEFICIT" && rule.riskLevel === "RED");
-  const hasYellowProgressRisk = rules.some((rule) => rule.ruleCode === "TRAINING_PROGRESS_CREDIT_DEFICIT" && rule.riskLevel === "YELLOW");
   const hasNearThreshold = rules.some((rule) => rule.sourceType === "ADVISORY" && rule.isNearThreshold);
   const hasRedDebtRisk = rules.some((rule) => rule.ruleCode === "ACCUMULATED_DEBT_CREDIT_RISK" && rule.riskLevel === "RED");
   const hasRedOperationalRisk = rules.some(rule => rule.sourceType === "OPERATIONAL" && rule.riskLevel === "RED");
-  const businessStatus: Qd600BusinessStatus = hasRegulatoryBreach || hasRedProgressRisk || hasRedDebtRisk || hasRedOperationalRisk
+  const businessStatus: Qd600BusinessStatus = hasRegulatoryBreach || hasRedDebtRisk || hasRedOperationalRisk
     ? "HIGH_RISK"
-    : hasNearThreshold || hasYellowProgressRisk
+    : hasNearThreshold
       ? "MONITORING"
         : coverage.status === "INSUFFICIENT"
           ? "INSUFFICIENT_DATA"

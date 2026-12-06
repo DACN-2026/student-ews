@@ -101,7 +101,7 @@ Sinh viên có từ hai đợt hỗ trợ thì **Nhật ký hỗ trợ** và **l
 - Thay đổi quyền, phân công, xóa dữ liệu, ghi hỗ trợ và xuất file đều được ghi audit.
 - Khi dữ liệu nguồn thay đổi, tạo đợt đánh giá mới; không sửa lịch sử run đã hoàn tất.
 
-Tại **Cấu hình Cảnh báo học tập**, tài khoản có quyền `academic_warning.policy.manage` có thể điều chỉnh ngưỡng hỗ trợ sớm và bật riêng các tiêu chí GPA thấp/suy giảm, tỷ lệ tín chỉ không đạt, học phần không đạt nhiều lần và rèn luyện thấp/suy giảm. GPA là điểm trung bình học tập, TC là tín chỉ. Tín hiệu mới mặc định tắt; các ngưỡng hiện tại vẫn là nợ 13 / 19 TC, chậm tiến độ 4 / 12 TC và khoảng GPA tích lũy 0,2.
+Tại **Cấu hình Cảnh báo học tập**, tài khoản có quyền `academic_warning.policy.manage` có thể điều chỉnh ngưỡng hỗ trợ sớm và bật riêng các tiêu chí GPA thấp, GPA học kỳ giảm, tỷ lệ tín chỉ không đạt, học phần không đạt nhiều lần và rèn luyện thấp/suy giảm. GPA là điểm trung bình học tập, TC là tín chỉ. Tín hiệu mới mặc định tắt; các ngưỡng hiện tại vẫn là nợ 13 / 19 TC và khoảng GPA tích lũy 0,2. Từ phiên bản quy tắc 29, việc thiếu tín chỉ so với lộ trình (chậm tiến độ) và GPA tích lũy giảm không còn quyết định mức cảnh báo; hai thông tin này xem ở **Tiến độ đào tạo**.
 
 Phần **Tình hình can thiệp** và danh sách mặc định đếm một hồ sơ hiện hành cho mỗi sinh viên. Các đợt hỗ trợ đã hoàn tất trước đó được giữ tại **Lịch sử can thiệp**, không cộng thêm vào số hồ sơ hiện hành. Bộ lọc trạng thái áp dụng sau khi chọn hồ sơ hiện hành; hồ sơ cũ đã hoàn tất không xuất hiện trong bộ lọc Hoàn tất nếu sinh viên đang có đợt hỗ trợ mới. Hoàn tất hỗ trợ không tự thay đổi mức nguy cơ học tập.
 
@@ -117,7 +117,7 @@ Tiến độ xét các học kỳ đến mốc đánh giá. Lượt học cải 
 
 Ở đầu trang, **Quy chế đào tạo trình độ đại học** giải thích tài liệu đối chiếu của Trường Đại học Đà Lạt, ban hành theo Quyết định 600/QĐ-ĐHĐL. Chọn **Xem Điều 18** để mở đúng trang liên quan trong tab mới hoặc **Tải quy chế PDF** để lưu nguyên bản. Bảng bên cạnh hiển thị các ngưỡng học vụ chỉ để đối chiếu. Các mức hỗ trợ sớm được cấu hình riêng và không tự ban hành quyết định học vụ.
 
-Ví dụ phân mức nợ tín chỉ, chậm tiến độ và khoảng GPA cập nhật ngay theo giá trị đang nhập. Tỷ lệ tín chỉ không đạt nhập theo phần trăm, ví dụ nhập 30 cho 30%. Lỗi hiện dưới từng ô; ngưỡng Nguy cơ cao phải lớn hơn ngưỡng Cần chú ý. **Hủy thay đổi** khôi phục cấu hình vừa tải hoặc vừa lưu. Nút **Lưu cấu hình** chỉ bật khi có thay đổi hợp lệ.
+Ví dụ phân mức nợ tín chỉ và khoảng GPA cập nhật ngay theo giá trị đang nhập. Tỷ lệ tín chỉ không đạt nhập theo phần trăm, ví dụ nhập 30 cho 30%. Lỗi hiện dưới từng ô; ngưỡng Nguy cơ cao phải lớn hơn ngưỡng Cần chú ý. **Hủy thay đổi** khôi phục cấu hình vừa tải hoặc vừa lưu. Nút **Lưu cấu hình** chỉ bật khi có thay đổi hợp lệ.
 
 Theo dõi rèn luyện chỉ dùng nguồn điểm đã được xác nhận là công nhận. Người dùng không phải nhập mã trạng thái kỹ thuật. Khi chưa xác minh được nguồn, giao diện hiển thị **Chưa thể bật tiêu chí rèn luyện** và không cho bật hai tiêu chí này; các ngưỡng học tập vẫn cấu hình và lưu được. Sau khi nguồn được xác nhận và ánh xạ công nhận được cập nhật, người dùng chỉ cần chọn tiêu chí và đặt ngưỡng điểm. So sánh xu hướng cần dữ liệu của hai kỳ chính liền nhau; thiếu dữ liệu thì tiêu chí không được đánh giá. Khi lưu, hệ thống tạo phiên bản chính sách mới dùng cho lượt đánh giá tiếp theo. Mở báo cáo không tự áp dụng chính sách mới lên các kỳ đã hoàn tất; dùng **Chạy lại đánh giá** nếu muốn áp dụng cho một kỳ cũ, kết quả cũ vẫn được giữ trong lịch sử.
 

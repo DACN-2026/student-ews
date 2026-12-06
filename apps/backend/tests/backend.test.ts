@@ -312,34 +312,16 @@ test("QD600 aggregation preserves partial coverage while prioritizing actionable
   }]);
 });
 
-test("early warning classifies the CTĐT credit deficit at the 0-3, 4-11, and 12+ boundaries", () => {
-  for (const creditDeficit of [0, 3]) {
-    const result = evaluateQd600Fixture({ creditDeficit });
-    assert.equal(result.businessStatus, "NORMAL");
-    assert.equal(qd600Rule(result, "TRAINING_PROGRESS_CREDIT_DEFICIT").riskLevel, "GREEN");
+test("a credit deficit against the programme never sets the warning level; Tiến độ đào tạo shows it", () => {
+  for (const creditDeficit of [0, 3, 4, 11, 12, 40, null]) {
+    for (const progressDataStatus of ["COMPLETE", "PARTIAL"] as const) {
+      const result = evaluateQd600Fixture({ creditDeficit, progressDataStatus });
+      assert.equal(result.businessStatus, "NORMAL", `deficit ${creditDeficit} ${progressDataStatus}`);
+      assert.equal(result.rules.some(rule => rule.ruleCode === "TRAINING_PROGRESS_CREDIT_DEFICIT"), false);
+    }
   }
-  for (const creditDeficit of [4, 11]) {
-    const result = evaluateQd600Fixture({ creditDeficit });
-    assert.equal(result.businessStatus, "MONITORING");
-    assert.equal(qd600Rule(result, "TRAINING_PROGRESS_CREDIT_DEFICIT").riskLevel, "YELLOW");
-  }
-  const red = evaluateQd600Fixture({ creditDeficit: 12 });
-  assert.equal(red.businessStatus, "HIGH_RISK");
-  assert.equal(qd600Rule(red, "TRAINING_PROGRESS_CREDIT_DEFICIT").riskLevel, "RED");
-
-  const incomplete = evaluateQd600Fixture({ creditDeficit: null, progressDataStatus: "PARTIAL" });
-  const progressRule = qd600Rule(incomplete, "TRAINING_PROGRESS_CREDIT_DEFICIT");
-  assert.equal(progressRule.evaluationStatus, "NOT_EVALUATED");
-  assert.equal(incomplete.businessStatus, "NORMAL");
-
-  const partialRed = evaluateQd600Fixture({ creditDeficit: 12, progressDataStatus: "PARTIAL" });
-  const partialRedRule = qd600Rule(partialRed, "TRAINING_PROGRESS_CREDIT_DEFICIT");
-  assert.equal(partialRedRule.evaluationStatus, "EVALUATED");
-  assert.equal(partialRedRule.dataStatus, "PARTIAL");
-  assert.equal(partialRed.businessStatus, "HIGH_RISK");
-
-  const partialGreen = evaluateQd600Fixture({ creditDeficit: 3, progressDataStatus: "PARTIAL" });
-  assert.equal(partialGreen.businessStatus, "NORMAL");
+  // Something else still decides the level.
+  assert.equal(evaluateQd600Fixture({ creditDeficit: 40, failedCredits: 6 }).businessStatus, "HIGH_RISK");
 });
 
 test("legacy evaluator signals carry semantic source metadata without becoming QD600 rules", () => {
@@ -465,7 +447,7 @@ test("QD600 persistence projection stores business status, coverage, rules, and 
   assert.equal(breached.businessStatus, "HIGH_RISK");
   assert.equal(breached.regulatoryCoverage, "PARTIAL");
   assert.equal(breached.maxSeverity, "high");
-  assert.equal(breached.ruleResults.length, 6);
+  assert.equal(breached.ruleResults.length, 5);
   assert.ok(breached.ruleResults.some((rule) =>
     rule.ruleCode === "QD600_TERM_GPA" && rule.evaluationStatus === "EVALUATED"));
   const failedReason = breached.reasons.find((reason) => reason.reasonCode === "FAILED_CREDIT_RATIO_THRESHOLD_BREACHED");

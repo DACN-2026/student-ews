@@ -210,6 +210,29 @@ test("verification requires a signed existing decision, an inclusive valid leave
   } finally { cleanups.reverse().forEach(cleanup => cleanup()); }
 });
 
+test("a confirmed zero registration with no explaining decision is the term's own expected warning (TB 1270)", () => {
+  const warned = decision("Cảnh báo học tập", { id: "w", termId: "2024-2025:1" });
+  const absent = source({ summaryPresent: true, summaryRegisteredCredits: 0, registeredOfferings: 0, issuedWarningTermIds: ["2024-2025:1"], decisions: [warned] });
+  const unresolved = { outcome: "UNRESOLVED" as const };
+  const counted = assessAcademicStanding(absent, unresolved).warningSequence!;
+  assert.deepEqual([counted.official, counted.provisional, counted.level, counted.status], [1, 1, 2, "DISMISSAL_RISK"]);
+  const rule = assessAcademicStanding(absent, unresolved).rules.find(item => item.ruleCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")!;
+  assert.match(rule.explanation, /1 lần theo quyết định \+ 1 dự kiến/);
+  assert.match(rule.explanation, /Dự kiến thuộc diện buộc thôi học/, "the School's decision is still what makes it final");
+  // No finalized result yet, so the term cannot be counted.
+  assert.equal(assessAcademicStanding(absent).warningSequence!.provisional, 0);
+  // A missing summary is not proof of absence.
+  assert.equal(assessAcademicStanding({ ...absent, summaryPresent: false, summaryRegisteredCredits: null }, unresolved).warningSequence!.provisional, 0);
+  // Real registrations, or a leave decision, are not an absence.
+  assert.equal(assessAcademicStanding({ ...absent, registeredOfferings: 2 }, unresolved).warningSequence!.provisional, 0);
+  const leave = decision("Nghỉ học tạm thời", { id: "leave", termId: "2024-2025:2" });
+  assert.equal(assessAcademicStanding({ ...absent, decisions: [warned, leave] }, unresolved).warningSequence?.provisional ?? 0, 0);
+  // Before TB 1270 the dismissal line was three warnings and absence was only a support signal.
+  const before = source({ assessmentTermId: "2023-2024:2", previousTermId: "2023-2024:1", summaryPresent: true, summaryRegisteredCredits: 0,
+    issuedWarningTermIds: ["2023-2024:1"], decisions: [decision("Cảnh báo học tập", { id: "old", termId: "2023-2024:1" })] });
+  assert.equal(assessAcademicStanding(before, unresolved).warningSequence!.provisional, 0);
+});
+
 const streakSource = () => source({ assessmentTermId: "2025-2026:2", previousTermId: "2025-2026:1", registeredOfferings: 1, summaryPresent: true,
   issuedWarningTermIds: ["2024-2025:2", "2025-2026:1"],
   decisions: [decision("Cảnh báo học tập", { id: "a", termId: "2024-2025:2" }), decision("Cảnh báo học tập", { id: "b", termId: "2025-2026:1" })] });

@@ -271,10 +271,12 @@ export function assessAcademicStanding(source: StandingSources, current?: { outc
   const issuedTermIds = new Set([...(source.issuedWarningTermIds || []), ...termSets.official]);
   // Without a finalized result an undecided term cannot extend the streak; report it as of the latest decisions.
   const lastIssued = mainTerms.filter(term => issuedTermIds.has(term.id)).at(-1);
+  // TB 1270: a term with confirmed zero registration and no explaining decision is itself a warning, so it is the term's expected one.
+  const unregistered = Boolean(current) && sequenceLimit === 2 && result.absenceEvidence === "CONFIRMED_ZERO" && !result.exemption;
   const sequence = buildWarningSequence({ terms: source.terms,
     endTermId: current || issuedTermIds.has(assessment.id) ? assessment.id : lastIssued?.id || assessment.id,
     officialTermIds: termSets.official, issuedTermIds, leaveTermIds: termSets.leave, appealedTermIds: reprieved,
-    endTermOutcome: current?.outcome, threshold: sequenceLimit });
+    endTermOutcome: unregistered ? "BREACHED" : current?.outcome, threshold: sequenceLimit });
   result.warningSequence = sequence;
   result.consecutiveOfficialWarnings = sequence.official;
   const unknown = sequence.level === 0 && sequence.insufficientTermIds.length > 0;
