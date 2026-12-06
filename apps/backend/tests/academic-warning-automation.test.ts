@@ -3,7 +3,7 @@ import test from "node:test";
 import { prisma } from "../lib/prisma";
 import { ApiError } from "../lib/utils/api-error";
 import { createQd600PolicyDefinition } from "../lib/services/academic-warning-policy";
-import { QD600_RULE_ENGINE_VERSION } from "../lib/services/academic-warning-qd600-rules";
+import { QD600_EXECUTION_PROFILE, QD600_RULE_ENGINE_VERSION } from "../lib/services/academic-warning-qd600-rules";
 import { AcademicWarningsService } from "../lib/services/academic-warnings";
 import { InterventionCasesService } from "../lib/services/intervention-cases";
 import { assertCohortTrainingProgramPair } from "../lib/services/academic-warning-scope";
@@ -325,6 +325,36 @@ test(`term orchestration ${scenario}: ${reuse ? "preserves" : "recalculates"} co
 });
 }
 
+for (const scenario of ["old-rules", "current-rules", "never-evaluated", "no-finalized-term"] as const) {
+test(`results of the latest finalized term ${scenario}: ${scenario === "old-rules" ? "are reported as outdated" : "need nothing"}`, async () => {
+  const definition = createQd600PolicyDefinition({ applicableCohortIds: [IDS.cohort] });
+  const asked: unknown[] = [];
+  const cleanups = [
+    mockMethod(AcademicWarningAutomationService, "latestFinalizedMainTerm", async () => scenario === "no-finalized-term" ? null : { id: IDS.term, label: "HK02 2025-2026" }),
+    mockMethod(prisma.academicWarningPolicy, "findMany", async () => [{ id: IDS.policy, name: "QĐ600", version: 1, status: "draft", createdAt: new Date(), policyDefinition: definition }]),
+    mockMethod(AcademicWarningAutomationService, "evaluationScopes", async () => [
+      { cohortId: IDS.cohort, trainingProgramId: IDS.program, programCode: "CNTT", facultyCode: "CNTT" },
+      { cohortId: IDS.otherCohort, trainingProgramId: IDS.program, programCode: "CNTT", facultyCode: "CNTT" },
+    ]),
+    // The second cohort is the one left behind.
+    mockMethod(prisma.academicWarningRun, "findFirst", async (query: { where: { cohortId: string } }) => {
+      asked.push(query);
+      const behind = query.where.cohortId === IDS.otherCohort;
+      if (behind && scenario === "never-evaluated") return null;
+      return { sourceSnapshot: { engineVersion: behind && scenario === "old-rules" ? "academic-warning-qd600-article18-and-progress-v7" : QD600_RULE_ENGINE_VERSION } };
+    }),
+  ];
+  try {
+    assert.deepEqual(await AcademicWarningAutomationService.outdatedResultsTerm(), scenario === "old-rules" ? { id: IDS.term, label: "HK02 2025-2026" } : null);
+    if (scenario !== "no-finalized-term") assert.deepEqual((asked[0] as { where: unknown; orderBy: unknown }), {
+      where: { cohortId: IDS.cohort, trainingProgramId: IDS.program, assessmentAcademicTermId: IDS.term, runMode: "OFFICIAL", executionProfile: QD600_EXECUTION_PROFILE, status: "completed" },
+      orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }], select: { sourceSnapshot: true },
+    });
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+  }
+});
+}
 test("a scope with no active completed run is retried through the existing AcademicWarningRun service", async () => {
   let createRunCalls = 0;
   const definition = createQd600PolicyDefinition({ applicableCohortIds: [IDS.cohort] });

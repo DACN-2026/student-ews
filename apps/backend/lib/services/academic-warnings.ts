@@ -55,6 +55,7 @@ import { assertCohortTrainingProgramPair } from "@/lib/services/academic-warning
 import { calculateAcademicWarningProgressSignals } from "@/lib/services/academic-warning-progress";
 import { assessmentTermExamAbsences, loadEarlyWarningSources, verifiedRepeatedFailureSource } from "./early-warning-sources";
 import { EMPTY_EARLY_WARNING_SOURCES } from "./early-warning-signals";
+import { shownReasonCount, withoutRepeatedSignals } from "./warning-reason-display";
 import { findEarlyWarningPolicy } from "./early-warning-policy";
 import { loadAcademicStandingSources } from "./academic-standing";
 import { assessAcademicStanding, resolveFirstMainSemester, sequenceThreshold } from "./academic-standing-rules";
@@ -1903,7 +1904,7 @@ export class AcademicWarningsService {
         maxSeverity: latestWarning.maxSeverity,
         termGpa4: latestWarning.termGpa4 != null ? Number(latestWarning.termGpa4) : null,
         cumulativeGpa4: latestWarning.cumulativeGpa4 != null ? Number(latestWarning.cumulativeGpa4) : null,
-        reasonCount: latestWarning.reasonCount,
+        reasonCount: shownReasonCount(latestWarning.reasonCount, latestWarning.ruleResults),
         dataError: latestWarning.dataError,
         businessStatus: normalizeWarningBusinessStatus(latestWarning.businessStatus),
         regulatoryCoverage: latestWarning.regulatoryCoverage,
@@ -1924,7 +1925,7 @@ export class AcademicWarningsService {
           registrationStatus: result.registrationStatus,
           scheduleStatus: result.scheduleStatus,
           academicWarningDecisions: result.academicWarningDecisions,
-          reasonCount: result.reasonCount,
+          reasonCount: shownReasonCount(result.reasonCount, result.ruleResults),
           dataError: result.dataError,
           businessStatus: normalizeWarningBusinessStatus(result.businessStatus),
           regulatoryCoverage: result.regulatoryCoverage,
@@ -1946,7 +1947,7 @@ export class AcademicWarningsService {
               : "Kết quả kỳ chính thức",
         };
       }),
-      warningReasons: reasons.map((reason) => ({
+      warningReasons: withoutRepeatedSignals(reasons).map((reason) => ({
         id: reason.id,
         reasonCode: reason.reasonCode,
         severity: reason.severity,

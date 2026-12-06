@@ -17,6 +17,7 @@ import {
 } from "@/lib/services/warning-actions";
 
 import { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
+import { withoutRepeatedSignals } from "@/lib/services/warning-reason-display";
 export { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
 export const ACTIVE_INTERVENTION_STATUSES = ["OPEN", "IN_PROGRESS", "ESCALATED", "REOPENED"] as const;
 /** current: cần can thiệp · closable: còn mở nhưng sinh viên đã hết cảnh báo · all: hồ sơ hiện hành ở mọi mức · history: đã hoàn tất. */
@@ -539,12 +540,15 @@ async function loadQueueReasons(resultIds: string[]) {
     select: { studentResultId: true, reasonCode: true, severity: true, title: true, details: true } }) : [];
   const rank = (severity: string) => REASON_SEVERITY[severity.toLowerCase()] ?? 0;
   reasons.sort((a, b) => rank(b.severity) - rank(a.severity) || a.reasonCode.localeCompare(b.reasonCode));
+  const byResult = new Map<string, typeof reasons>();
+  for (const reason of reasons) byResult.set(reason.studentResultId, [...(byResult.get(reason.studentResultId) || []), reason]);
   const titles = new Map<string, string[]>();
-  for (const reason of reasons) {
-    const details = jsonObject(reason.details);
-    if (!details.isThresholdBreached && !details.isNearThreshold) continue;
-    const own = titles.get(reason.studentResultId) || [];
-    if (!own.includes(reason.title)) titles.set(reason.studentResultId, [...own, reason.title]);
+  for (const [resultId, own] of byResult) {
+    const listed = withoutRepeatedSignals(own).filter(reason => {
+      const details = jsonObject(reason.details);
+      return details.isThresholdBreached || details.isNearThreshold;
+    });
+    if (listed.length) titles.set(resultId, [...new Set(listed.map(reason => reason.title))]);
   }
   return titles;
 }
@@ -765,7 +769,7 @@ export class InterventionCasesService {
         businessStatus: normalizeWarningBusinessStatus(result.businessStatus),
         regulatoryCoverage: result.regulatoryCoverage,
         ruleResults: result.ruleResults,
-        reasons: reasons.map((reason) => {
+        reasons: withoutRepeatedSignals(reasons).map((reason) => {
           const details = jsonObject(reason.details);
           return {
             reasonCode: reason.reasonCode,

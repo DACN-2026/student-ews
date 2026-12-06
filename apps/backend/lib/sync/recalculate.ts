@@ -84,14 +84,19 @@ export const defaultSteps: RecalculationSteps = {
   },
 };
 
+const warningResultsOutdated = async () => Boolean(await AcademicWarningAutomationService.outdatedResultsTerm());
+
 /** Every step is attempted; the data stays updated whatever happens here.
- * Without changes the results cannot differ, so nothing runs. */
-export async function recalculate(scope: RecalculationScope, actorId: string | null, steps: RecalculationSteps = defaultSteps) {
+ * Without changes, only warning results left behind by newer rules can differ. */
+export async function recalculate(scope: RecalculationScope, actorId: string | null, steps: RecalculationSteps = defaultSteps,
+  outdated: () => Promise<boolean> = warningResultsOutdated) {
   const results: RecalculationResult[] = [];
-  const wanted = scope.any ? ["departures", "progress", "warnings"] as const : [];
+  const stale = await outdated().catch(error => { console.error("Could not tell whether warning results use older rules", error); return false; });
+  const target: RecalculationScope = stale ? { ...scope, latest: true } : scope;
+  const wanted: RecalculationStep[] = scope.any ? ["departures", "progress", "warnings"] : stale ? ["warnings"] : [];
   for (const step of wanted) {
     try {
-      await steps[step](scope, actorId);
+      await steps[step](target, actorId);
       results.push({ step, ok: true });
     } catch (error) {
       results.push({ step, ok: false, message: (error instanceof Error ? error.message : String(error)).slice(0, 500) });

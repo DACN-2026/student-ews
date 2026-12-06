@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { activeSettingsTab, settingsTabs, SETTINGS_PERMISSIONS } from "../lib/settings-tabs";
 import { blocksClick, dimOutside, UNSAVED_ALLOWED, UNSAVED_LOCKED } from "../lib/unsaved-lock";
-import { recalculationAfterRetry, savedNotice, type WarningRecalculation } from "../lib/warning-recalculation";
+import { outdatedNotice, recalculationAfterRetry, savedNotice, type WarningRecalculation } from "../lib/warning-recalculation";
 
 const holder = (...permissions: string[]) => (permission: string) => permissions.includes(permission);
 const ids = (...permissions: string[]) => settingsTabs(holder(...permissions)).map(tab => tab.id);
@@ -129,4 +129,12 @@ test("everything around the form is dimmed, and released afterwards", () => {
   assert.deepEqual([view.form, view.page, view.column, view.shell, view.body, view.toasts].map(dimmed), [false, false, false, false, false, false]);
   release();
   assert.deepEqual([view.menu, view.header, view.pageTitle].map(dimmed), [false, false, false]);
+});
+
+test("results computed under old rules are announced until they are recalculated", () => {
+  assert.deepEqual(outdatedNotice("HK02 2025-2026", null), { message: "Kết quả cảnh báo HK02 2025-2026 đang tính theo quy tắc cũ.", problem: true, canRetry: true });
+  const attempt = { termId: "t", termLabel: "HK02 2025-2026", scopeCount: 7, completed: 7, skipped: 0, failed: 0, error: null };
+  assert.deepEqual(outdatedNotice("HK02 2025-2026", attempt), { message: "Đã tính lại cảnh báo HK02 2025-2026 theo quy tắc mới cho 7 nhóm.", problem: false, canRetry: false });
+  assert.deepEqual(outdatedNotice("HK02 2025-2026", { ...attempt, completed: 5, failed: 2, error: "Thiếu kế hoạch đào tạo." }),
+    { message: "Chưa tính lại xong cảnh báo HK02 2025-2026: Thiếu kế hoạch đào tạo.", problem: true, canRetry: true });
 });

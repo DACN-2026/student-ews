@@ -147,7 +147,7 @@ test("every recalculation step is tried even after one fails", async () => {
     progress: async () => { done.push("progress"); },
     warnings: async () => { done.push("warnings"); },
   };
-  const results = await recalculate({ terms: [], any: true }, null, steps);
+  const results = await recalculate({ terms: [], any: true }, null, steps, async () => false);
   assert.deepEqual(done, ["departures", "progress", "warnings"]);
   assert.deepEqual(results.map(item => item.ok), [false, true, true]);
 });
@@ -210,4 +210,28 @@ test("an update that finds no new class records none", async () => {
   deps.fetch = async () => ({ newClasses: [] as string[] }) as SourceData;
   await run(deps, { actorId: null, mode: "apply" });
   assert.deepEqual([calls.remembered, "newClasses" in (runs[0].summary as object)], [[], false]);
+});
+
+function recorded() {
+  const ran: Array<[string, boolean]> = [];
+  const step = (name: string) => async (scope: { latest?: true }) => { ran.push([name, Boolean(scope.latest)]); };
+  return { ran, steps: { departures: step("departures"), progress: step("progress"), warnings: step("warnings") } as RecalculationSteps };
+}
+
+test("results left behind by changed rules are recalculated even when the update brought no change", async () => {
+  const stale = recorded();
+  await recalculate({ terms: [], any: false }, null, stale.steps, async () => true);
+  assert.deepEqual(stale.ran, [["warnings", true]]);
+  const fresh = recorded();
+  assert.deepEqual(await recalculate({ terms: [], any: false }, null, fresh.steps, async () => false), []);
+  assert.deepEqual(fresh.ran, []);
+});
+
+test("changes elsewhere still reach the latest finalized term while its results are outdated", async () => {
+  const stale = recorded();
+  await recalculate({ terms: ["2026-2027|HK01"], any: true }, null, stale.steps, async () => true);
+  assert.deepEqual(stale.ran.at(-1), ["warnings", true]);
+  const fresh = recorded();
+  await recalculate({ terms: ["2026-2027|HK01"], any: true }, null, fresh.steps, async () => false);
+  assert.deepEqual(fresh.ran.at(-1), ["warnings", false]);
 });

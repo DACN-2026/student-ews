@@ -16,7 +16,7 @@ import { regulatoryAssessment } from "./warning-regulatory-assessment";
 import type { CurriculumReviewCourse } from "./academic-debt";
 
 export const QD600_EXECUTION_PROFILE = "QD600_PARTIAL_REGULATORY" as const;
-export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v27" as const;
+export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v28" as const;
 
 export type Qd600RuleCode =
   | "EARLY_EXAM_ABSENCE"
@@ -331,6 +331,28 @@ function evaluateFailedCreditRatio(input: Qd600EvaluationInput): Qd600RuleEvalua
   }
 
   const data = input.capabilityData.failedCreditCalculation;
+  // Courses still awaiting results can only keep or raise the failed credits. Once those already failed pass the line the
+  // breach is settled, provided the registered total itself is sound.
+  const certainRatio = data.dataStatus === "PARTIAL" && data.registeredCredits > 0
+    && data.reasonCodes.every(code => code === "UNRESOLVED_GRADE_OUTCOMES" || code === "EXAM_ABSENCE_REQUIRES_VERIFICATION")
+    ? data.failedCredits / data.registeredCredits : null;
+  if (certainRatio != null && certainRatio > threshold) {
+    return {
+      ruleCode: "QD600_FAILED_CREDIT_RATIO",
+      sourceType: "REGULATORY",
+      evaluationStatus: "EVALUATED",
+      dataStatus: "PARTIAL",
+      observedValue: certainRatio,
+      thresholdValue: threshold,
+      margin: null,
+      isNearThreshold: false,
+      isThresholdBreached: true,
+      capabilityStatus: capability.status,
+      reasonCode: "FAILED_CREDIT_RATIO_THRESHOLD_BREACHED",
+      explanation: `Ít nhất ${Math.round(certainRatio * 100)}% số tín chỉ đã đăng ký trong học kỳ chưa đạt, dù còn môn chờ kết quả. Mức cảnh báo theo quy định là trên 50%.`,
+      ...policyProvenance(input.policyDefinition),
+    };
+  }
   if (data.dataStatus !== "COMPLETE" || data.registeredCredits <= 0 || data.failedCreditRatio == null) {
     const reasonCode = data.registeredCredits <= 0
       ? "NO_REGISTERED_CREDITS"

@@ -3,7 +3,7 @@
 import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
 
 import TableAction from "@/components/ui/TableAction";
-import { CheckCheck, BookOpen, Eye, LockKeyhole, CircleCheck, Archive } from "lucide-react";
+import { LoaderCircle, BookOpen, Eye, LockKeyhole, CircleCheck, Archive } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { apiFetch } from "@/lib/api-client";
@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { academicsTab, type AcademicsTab } from "@/lib/page-links";
 import { academicsTitle, classLabel, planStatusLabel } from "@/lib/academic-labels";
 import { shortTerm } from "@/lib/term-choice";
+import { termWarningAction } from "@/lib/term-warning-action";
 import { studySemesterLabel } from "@/lib/study-semester";
 
 export default function AcademicsPage() {
@@ -155,25 +156,23 @@ export default function AcademicsPage() {
     if (!selectedYearId || !term.id || term.isSummer || term.bIsSummer) return;
     const year = years.find((item) => String(item.id) === String(selectedYearId));
     const label = shortTerm(term.sTermCode || term.termCode, year?.sYearCode || year?.yearCode);
-    if (!window.confirm(`Xác nhận đã chốt điểm ${label}? Hệ thống sẽ tự động chạy cảnh báo học tập cho toàn bộ phạm vi áp dụng.`)) return;
+    const action = termWarningAction(label, Boolean(term.gradesFinalizedAt));
+    if (!window.confirm(action.confirm)) return;
     try {
       setFinalizingTermId(String(term.id));
       const response = await apiFetch(`/api/v1/academic-years/${selectedYearId}/terms/${term.id}/finalize-grades`, {
         method: "POST",
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error?.message || "Không thể xác nhận chốt điểm học kỳ");
+      if (!response.ok) throw new Error(data?.error?.message || "Không tính được cảnh báo của học kỳ này.");
       const termsResponse = await apiFetch(`/api/v1/academic-years/${selectedYearId}/terms`);
       if (termsResponse.ok) {
         const json = await termsResponse.json();
         setTerms(json.items || json || []);
       }
-      const evaluation = data?.evaluation;
-      alert(evaluation?.failed
-        ? `Đã chốt điểm. Đánh giá tự động còn ${evaluation.failed} phạm vi chưa thành công; bấm “Chạy lại an toàn” ở học kỳ này.`
-        : `Đã chốt điểm và hoàn tất đánh giá tự động cho ${evaluation?.scopeCount || 0} nhóm sinh viên theo kế hoạch đào tạo.`);
+      alert(action.done(data?.evaluation ?? {}));
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Không thể xác nhận chốt điểm học kỳ");
+      alert(error instanceof Error ? error.message : "Không tính được cảnh báo của học kỳ này.");
     } finally {
       setFinalizingTermId(null);
     }
@@ -546,14 +545,16 @@ export default function AcademicsPage() {
                               </td>
                               <td className="py-3.5 px-4 text-center table-cell-center">
                                 {can("academic_term.manage") && !(t.isSummer || t.bIsSummer) && (
-                                  <TableAction
-                                    icon={CheckCheck}
-                                    label={finalizingTermId === t.id ? "Đang xử lý..." : t.gradesFinalizedAt ? "Chạy lại an toàn" : "Xác nhận đã chốt điểm"}
-                                    tone="emerald"
-                                    disabled={finalizingTermId === t.id}
+                                  <button
+                                    type="button"
+                                    disabled={finalizingTermId !== null}
+                                    aria-busy={finalizingTermId === t.id || undefined}
                                     onClick={() => void handleFinalizeTermGrades(t)}
-                                    loading={finalizingTermId === t.id}
-                                  />
+                                    className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:pointer-events-none disabled:opacity-50"
+                                  >
+                                    {finalizingTermId === t.id && <LoaderCircle size={14} aria-hidden="true" className="motion-safe:animate-spin" />}
+                                    {finalizingTermId === t.id ? "Đang tính…" : termWarningAction("", Boolean(t.gradesFinalizedAt)).button}
+                                  </button>
                                 )}
                               </td>
                             </tr>

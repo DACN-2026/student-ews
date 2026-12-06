@@ -30,3 +30,10 @@ export function recalculationAfterRetry(previous: NonNullable<WarningRecalculati
   const error = failed ? results.find((item) => item.status === "failed")?.errorMessage || "Không đánh giá được một phạm vi." : null;
   return { termId: previous.termId, termLabel: previous.termLabel, scopeCount, completed, skipped, failed, error };
 }
+
+/** The latest term still shows results of rules that have since changed; `attempt` is what "Tính lại" did. */
+export function outdatedNotice(termLabel: string, attempt: WarningRecalculation) {
+  if (!attempt) return { message: `Kết quả cảnh báo ${termLabel} đang tính theo quy tắc cũ.`, problem: true, canRetry: true };
+  if (attempt.error) return { message: `Chưa tính lại xong cảnh báo ${termLabel}: ${attempt.error}`, problem: true, canRetry: true };
+  return { message: `Đã tính lại cảnh báo ${termLabel} theo quy tắc mới cho ${attempt.completed + attempt.skipped} nhóm.`, problem: false, canRetry: false };
+}

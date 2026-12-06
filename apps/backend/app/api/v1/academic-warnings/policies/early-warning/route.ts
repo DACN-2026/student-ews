@@ -8,6 +8,16 @@ import { parseEarlyWarningSettings } from "@/lib/services/early-warning-settings
 import { apiErrorResponse, ApiError, readJsonBody } from "@/lib/utils/api-error";
 import { jsonResponse } from "@/lib/utils/api-response";
 
+/** The configuration still opens when this check fails. */
+async function outdatedResults(actor: Actor) {
+  try {
+    return await AcademicWarningAutomationService.outdatedResultsTerm(await AcademicWarningAutomationService.actorFacultyCode(actor));
+  } catch (error) {
+    console.error("Could not tell whether warning results use older rules", error);
+    return null;
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await requirePermission("academic_warning.policy.manage", request);
@@ -15,7 +25,8 @@ export async function GET(request: NextRequest) {
     const { policy, definition } = await findEarlyWarningPolicy();
     return jsonResponse({ id: policy.id, name: policy.name, version: policy.version,
       marginGpa4: definition.advisory.earlyWarningMarginGpa4,
-      settings: parseEarlyWarningSettings(definition.advisory.earlyWarning), regulatory: definition.thresholds });
+      settings: parseEarlyWarningSettings(definition.advisory.earlyWarning), regulatory: definition.thresholds,
+      outdatedResults: await outdatedResults(auth.actor) });
   } catch (error) { return apiErrorResponse(error, "Không thể tải cấu hình theo dõi sớm."); }
 }
 

@@ -340,6 +340,33 @@ export class AcademicWarningAutomationService {
     return term ? { id: term.id, label: `${term.sTermCode} ${term.academicYearCode}`.trim() } : null;
   }
 
+  /** The latest finalized term when any of its groups was last evaluated under other rules; null when nothing is behind. */
+  static async outdatedResultsTerm(facultyCode?: string | null) {
+    const term = await this.latestFinalizedMainTerm();
+    if (!term) return null;
+    const { definition } = await findEarlyWarningPolicy();
+    if (definition.evaluationProfile !== "QD600_ARTICLE_18") return null;
+    for (const scope of await this.evaluationScopes(definition.regulatory.applicableCohortIds, facultyCode)) {
+      const run = await prisma.academicWarningRun.findFirst({
+        where: {
+          cohortId: scope.cohortId,
+          trainingProgramId: scope.trainingProgramId,
+          assessmentAcademicTermId: term.id,
+          runMode: "OFFICIAL",
+          executionProfile: QD600_EXECUTION_PROFILE,
+          status: "completed",
+        },
+        orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
+        select: { sourceSnapshot: true },
+      });
+      if (!run) continue;
+      const snapshot = run.sourceSnapshot;
+      const current = snapshot !== null && !Array.isArray(snapshot) && typeof snapshot === "object" && snapshot.engineVersion === QD600_RULE_ENGINE_VERSION;
+      if (!current) return term;
+    }
+    return null;
+  }
+
   /**
    * Backfill immutable OFFICIAL results for every past MAIN term that already
    * has imported term summaries. The configured current term is never inferred

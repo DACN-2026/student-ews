@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/authStore";
 import { useUnsavedLock } from "@/lib/use-unsaved-lock";
 import { UNSAVED_ALLOWED } from "@/lib/unsaved-lock";
-import { recalculationAfterRetry, savedNotice, type WarningRecalculation } from "@/lib/warning-recalculation";
+import { outdatedNotice, recalculationAfterRetry, savedNotice, type WarningRecalculation } from "@/lib/warning-recalculation";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import LoadingState from "@/components/ui/LoadingState";
 import WarningPolicyReference, { WarningRegulationDocument } from "./WarningPolicyReference";
@@ -31,6 +31,8 @@ export default function EarlyWarningSettingsPage() {
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState<{ version: number; recalculation: WarningRecalculation } | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [outdated, setOutdated] = useState<{ id: string; label: string } | null>(null);
+  const [attempt, setAttempt] = useState<WarningRecalculation>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -49,7 +51,9 @@ export default function EarlyWarningSettingsPage() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error?.message || "Không thể tải cấu hình.");
         if (!controller.signal.aborted) {
-          setConfiguration(data); setSavedConfiguration(data);
+          const { outdatedResults = null, ...loaded } = data;
+          setConfiguration(loaded); setSavedConfiguration(loaded);
+          setOutdated(outdatedResults); setAttempt(null);
         }
       } catch (failure) { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không thể tải cấu hình."); }
       finally { if (!controller.signal.aborted) setLoading(false); }
@@ -90,23 +94,35 @@ export default function EarlyWarningSettingsPage() {
       const stored = { ...configuration, name: configuration.name.trim(), settings: nextSettings, id: data.id, version: data.version };
       setConfiguration(stored); setSavedConfiguration(stored); setConflict(false);
       setSaved({ version: data.version, recalculation: data.recalculation ?? null });
+      // Saving recalculated the same term under the current rules.
+      if (data.recalculation && !data.recalculation.error && data.recalculation.termId === outdated?.id) setOutdated(null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể lưu cấu hình."); }
     finally { setSaving(false); }
+  }
+
+  async function recalculateTerm(previous: NonNullable<WarningRecalculation>) {
+    try {
+      const response = await apiFetch(`/api/v1/academic-warnings/terms/${previous.termId}/retry`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmGradesFinalized: false }),
+      });
+      return recalculationAfterRetry(previous, { ok: response.ok, body: await response.json() });
+    } catch (failure) {
+      return recalculationAfterRetry(previous, { ok: false, body: { error: { message: failure instanceof Error ? failure.message : undefined } } });
+    }
+  }
+
+  async function recalculateOutdated() {
+    if (!outdated || retrying) return;
+    setRetrying(true);
+    setAttempt(await recalculateTerm({ termId: outdated.id, termLabel: outdated.label, scopeCount: 0, completed: 0, skipped: 0, failed: 0, error: null }));
+    setRetrying(false);
   }
 
   async function retryRecalculation() {
     const previous = saved?.recalculation;
     if (!saved || !previous?.termId || retrying) return;
     setRetrying(true);
-    let next: WarningRecalculation;
-    try {
-      const response = await apiFetch(`/api/v1/academic-warnings/terms/${previous.termId}/retry`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmGradesFinalized: false }),
-      });
-      next = recalculationAfterRetry(previous, { ok: response.ok, body: await response.json() });
-    } catch (failure) {
-      next = recalculationAfterRetry(previous, { ok: false, body: { error: { message: failure instanceof Error ? failure.message : undefined } } });
-    }
+    const next = await recalculateTerm(previous);
     // Ignored when the thresholds were edited in the meantime.
     setSaved(current => current?.version === saved.version ? { version: saved.version, recalculation: next } : current);
     setRetrying(false);
@@ -139,6 +155,7 @@ export default function EarlyWarningSettingsPage() {
   const enabledSignals = configuration ? (Object.keys(signalFields) as OptionalField[]).filter(key => configuration.settings[key] !== null).length : 0;
   const conductAvailable = configuration ? conductSignalsAvailable(configuration.settings) : false;
   const notice = saved ? savedNotice(saved.version, saved.recalculation) : null;
+  const stale = outdated ? outdatedNotice(outdated.label, attempt) : null;
 
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
@@ -147,6 +164,12 @@ export default function EarlyWarningSettingsPage() {
       </div>
       <Link href="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:text-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700"><ArrowLeft size={15} aria-hidden="true" />Về Cảnh báo học tập</Link>
     </header>
+    {stale && <div role="status" {...{ [UNSAVED_ALLOWED]: "" }} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm leading-6 ${stale.problem ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
+      <p className="flex min-w-0 items-start gap-2">{stale.problem ? <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0" /> : <Check size={18} aria-hidden="true" className="mt-0.5 shrink-0" />}<span>{retrying && stale.canRetry ? `Đang tính lại cảnh báo ${outdated?.label}. Việc này có thể mất vài phút.` : stale.message}</span></p>
+      {stale.canRetry
+        ? can("academic_warning.calculate") && <button type="button" disabled={retrying} onClick={() => void recalculateOutdated()} className="min-h-11 shrink-0 rounded-lg bg-amber-800 px-4 text-sm font-semibold text-white hover:bg-amber-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700 disabled:cursor-wait disabled:opacity-60">{retrying ? "Đang tính lại…" : "Tính lại"}</button>
+        : <Link href="/reports" className="shrink-0 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700">Mở Cảnh báo học tập</Link>}
+    </div>}
     <WarningRegulationDocument />
     {error && <div id="configuration-error" {...{ [UNSAVED_ALLOWED]: "" }} role="alert" className="scroll-mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{error}
       {(!configuration || conflict) && <button type="button" onClick={() => setRetry(value => value + 1)} className="ml-2 min-h-9 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">{conflict ? "Tải bản mới và bỏ thay đổi đang nhập" : "Thử tải lại"}</button>}

@@ -11,7 +11,7 @@ test("S5: opening the warnings page only reads", () => {
   // A failed evaluation is run again from the term itself, not by visiting another page.
   const academics = read("app/(dashboard)/academics/page.tsx");
   assert.doesNotMatch(academics, /chạy lại an toàn tại trang Cảnh báo học tập/);
-  assert.match(academics, /bấm “Chạy lại an toàn” ở học kỳ này/);
+  assert.match(read("lib/term-warning-action.ts"), /bấm “Tính lại cảnh báo” ở học kỳ này/);
 });
 
 test("S6, E23: a partial share is never shown as all or nothing", () => {
