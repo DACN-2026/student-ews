@@ -50,6 +50,7 @@ export function requiredPermission(pathname: string, method: string): string | s
       return "academic_warning.calculate";
     }
     if (pathname.includes("/runs") && method === "POST") return "academic_warning.calculate";
+    if (pathname.startsWith("/api/v1/academic-warnings/advisor-assignments")) return "academic_warning.case.assign";
     if (pathname.includes("/interventions/")) {
       if (pathname.includes("/assignment") && (method === "PATCH" || method === "PUT")) {
         return "academic_warning.case.assign";

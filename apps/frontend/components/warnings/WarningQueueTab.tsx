@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch, hasApiData, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
-import { advisorGapText, advisorText } from "@/lib/intervention-queue";
+import { advisorGapText } from "@/lib/intervention-queue";
 import { EMPTY_QUEUE_FILTERS, canMarkContact, classProgress, queueApiQuery, queueFiltersFromSearch, queueFiltersToSearch, type QueueFilters } from "@/lib/warning-queue";
 import { useAuthStore } from "@/stores/authStore";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import LoadingState from "@/components/ui/LoadingState";
 import ContactButton, { type ContactState } from "./ContactButton";
+import AdvisorAssignmentDialog from "./AdvisorAssignmentDialog";
 
 export type QueueSummary = {
   total: number;
@@ -106,6 +107,7 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
 }) {
   const { user, can } = useAuthStore();
   const canMark = canMarkContact(user?.role, can);
+  const [assigning, setAssigning] = useState(false);
   const [filters, setFilters] = useState<QueueFilters>(() => typeof window === "undefined" ? EMPTY_QUEUE_FILTERS : queueFiltersFromSearch(window.location.search));
   const [search, setSearch] = useState(filters.search);
   const [data, setData] = useState<QueueResponse | null>(null);
@@ -197,7 +199,14 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
 
   return (
     <div className="space-y-4">
-      {gap && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">{gap}</p>}
+      {isBoard && can("academic_warning.case.assign") && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {gap ? <p role="status" className="min-w-0 flex-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">{gap}</p> : <span />}
+          <button type="button" onClick={() => setAssigning(true)} className="min-h-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700">Phân công cố vấn</button>
+          <AdvisorAssignmentDialog isOpen={assigning} termId={termId} onClose={() => setAssigning(false)} onChanged={onChanged} />
+        </div>
+      )}
+      {gap && !(isBoard && can("academic_warning.case.assign")) && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">{gap}</p>}
       {isBoard && byClass.length > 0 && !filters.classId && (
         <section aria-label="Theo lớp" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">
@@ -208,7 +217,6 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
                 <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Nguy cơ cao</th>
                 <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Cần chú ý</th>
                 <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Đã liên hệ</th>
-                <th scope="col" className="px-2 sm:px-3 py-3 font-semibold">Cố vấn</th>
               </tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {byClass.map(group => {
@@ -220,7 +228,6 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
                       <td className="px-2 sm:px-3 py-2.5 text-center font-mono font-bold text-red-700">{group.highRisk + group.verifyRequired}</td>
                       <td className="px-2 sm:px-3 py-2.5 text-center font-mono font-bold text-amber-700">{group.monitoring}</td>
                       <td className="px-2 sm:px-3 py-2.5 text-center font-mono">{classProgress(group.contacted, group.total)}</td>
-                      <td className={`px-2 sm:px-3 py-2.5 ${group.advisorName ? "text-slate-700" : "text-amber-700"}`}>{advisorText(group.advisorName)}</td>
                     </tr>
                   );
                 })}

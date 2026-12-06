@@ -4,6 +4,7 @@
   "DELETE /rbac/advisors/{param}",
   "DELETE /rbac/users/{param}/roles/{param}",
   "GET /academic-context",
+  "GET /academic-warnings/advisor-assignments",
   "GET /academic-warnings/interventions",
   "GET /academic-warnings/interventions/summary",
   "GET /academic-warnings/interventions/{param}",
@@ -118,6 +119,7 @@
   "POST /training-progress/plans/{param}/calculate",
   "POST /training-progress/plans/{param}/lock",
   "POST /training-progress/plans/{param}/versions",
+  "PUT /academic-warnings/advisor-assignments/{param}",
   "PUT /rbac/roles/{param}/permissions",
   "PUT /rbac/users/{param}",
   "PUT /training-progress/plans/{param}"

@@ -135,7 +135,7 @@ test("the warnings-by-class table fits a phone without sliding sideways", () => 
   const tab = read("components/warnings/WarningQueueTab.tsx");
   const table = [...tab.matchAll(/<table\b[^]*?<\/table>/g)].map((found) => found[0]).find((found) => found.includes(">Nguy cơ cao</th>")) ?? "";
   const cells = [...table.matchAll(/<t[hd]\b[^>]*?className=\{?[`"]([^`"]*)[`"]/g)].map((found) => found[1]);
-  assert.equal(cells.length, 12);
+  assert.equal(cells.length, 10);
   for (const classes of cells) assert.match(classes, /(^| )px-2 sm:px-3( |$)/);
 });
 

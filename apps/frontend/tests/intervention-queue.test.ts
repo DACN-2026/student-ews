@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { advisorGapText, advisorText } from "../lib/intervention-queue";
-
-test("a class without an advisor is said to be unassigned", () => {
-  assert.equal(advisorText(null), "Chưa phân công");
-  assert.equal(advisorText("Cố vấn Thử"), "Cố vấn Thử");
-});
+import { advisorGapText } from "../lib/intervention-queue";
 
 test("classes without an advisor are counted and named", () => {
   assert.equal(advisorGapText([]), null);
@@ -14,9 +9,10 @@ test("classes without an advisor are counted and named", () => {
     "2 lớp chưa có cố vấn (15 sinh viên): A, B.");
 });
 
-test("the queue shows reasons and advisors, and the advisors tab opens from the access page", () => {
+test("the queue shows reasons, and the advisors tab opens from the access page", () => {
   const tab = fs.readFileSync("components/warnings/WarningQueueTab.tsx", "utf8");
-  for (const title of ["Lý do chính", "Cố vấn"]) assert.match(tab, new RegExp(`>${title}<|title: "${title}"`));
+  assert.match(tab, />Lý do chính<|title: "Lý do chính"/);
+  assert.doesNotMatch(tab, />Cố vấn</, "the by-class table has no advisor column; the banner names classes without an account");
   assert.match(tab, /href=\{`tel:\$\{item\.phone\}`\}/);
   assert.match(fs.readFileSync("app/(dashboard)/rbac/page.tsx", "utf8"), /URLSearchParams\(window\.location\.search\)\.get\("tab"\)/);
 });

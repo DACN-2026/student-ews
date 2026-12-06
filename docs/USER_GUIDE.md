@@ -5,7 +5,7 @@
 Đăng nhập tại `/login`. Dữ liệu hiển thị phụ thuộc role và phạm vi được phân:
 
 - Ban chủ nhiệm/quản trị có thể xem toàn hệ thống hoặc toàn khoa.
-- Cố vấn học tập chỉ xem các lớp đã được phân công.
+- Cố vấn học tập chỉ xem các lớp đã được phân công. Ban chủ nhiệm Khoa và quản trị viên phân công ngay trong **Cảnh báo học tập** bằng nút **Phân công cố vấn**: chọn tài khoản cho từng lớp, thay đổi được lưu ngay. Mỗi tài khoản phụ trách một lớp trong một học kỳ; đổi cố vấn thì cố vấn cũ không còn xem được lớp. Lớp mới mỗi năm học cần được chọn lại. Tài khoản cố vấn mới do quản trị viên tạo ở trang Phân quyền.
 - Nút tạo/cập nhật hỗ trợ và xuất báo cáo chỉ xuất hiện khi tài khoản có quyền tương ứng.
 
 Nếu một sinh viên hoặc báo cáo nằm ngoài phạm vi, hệ thống trả `404` để không làm lộ sự tồn tại của hồ sơ.
