@@ -28,7 +28,7 @@
     "db:deploy": "npm run db:deploy --workspace=@sms/backend",
     "db:push": "npm run db:push --workspace=@sms/backend",
     "db:seed": "npm run db:seed --workspace=@sms/backend",
-    "db:sync": "npm run db:sync --workspace=@sms/backend",
+    "db:sync": "npm run db:sync --workspace=@sms/backend --",
     "db:sync-apidog-progress": "npm run db:sync-apidog-progress --workspace=@sms/backend",
     "db:remove-seed-demo": "npm run db:remove-seed-demo --workspace=@sms/backend",
     "db:studio": "npm run db:studio --workspace=@sms/backend"

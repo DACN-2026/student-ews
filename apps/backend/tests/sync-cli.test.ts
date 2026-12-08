@@ -11,6 +11,12 @@ test("the command previews unless told to apply", () => {
   assert.throws(() => parseSyncArgs(["--aply"]));
 });
 
+test("the root command hands its flags on to the script", () => {
+  // Without the trailing "--" npm keeps --apply for itself and the script only previews.
+  const { scripts } = JSON.parse(fs.readFileSync("../../package.json", "utf8")) as { scripts: Record<string, string> };
+  assert.match(scripts["db:sync"], / --$/);
+});
+
 test("no destructive import remains", () => {
   assert.equal(fs.existsSync("scripts/import-apidog-data.cjs"), false);
   assert.doesNotMatch(fs.readFileSync("package.json", "utf8"), /db:import-apidog|db:check-apidog/);
