@@ -21,16 +21,15 @@ export function hasPermission(payload: TokenPayload, permission: string | string
 
 export function hasInvalidUuidSegment(pathname: string): boolean {
   const patterns = [
-    /^\/api\/v1\/training-progress\/plans\/(?!clone(?:-preview)?(?:\/|$))([^/]+)/,
+    /^\/api\/v1\/training-progress\/plans\/([^/]+)/,
     /^\/api\/v1\/training-progress\/runs\/([^/]+)/,
     /^\/api\/v1\/training-progress\/completion\/runs\/([^/]+)/,
     /^\/api\/v1\/training-progress\/completion-runs\/(?!preview(?:\/|$))([^/]+)/,
     /^\/api\/v1\/academic-warnings\/runs\/([^/]+)/,
     /^\/api\/v1\/academic-warnings\/terms\/([^/]+)/,
-    /^\/api\/v1\/academic-warnings\/actions\/([^/]+)/,
-    /^\/api\/v1\/academic-warnings\/interventions\/(?!summary(?:\/|$))([^/]+)/,
-    /^\/api\/v1\/graduation-evaluations\/(?!preview(?:\/|$))([^/]+)/,
+    /^\/api\/v1\/academic-warnings\/interventions\/(?!(?:summary|close)(?:\/|$))([^/]+)/,
     /^\/api\/v1\/rbac\/(?:users|roles|advisors|advisor-assignments)\/([^/]+)/,
+    /^\/api\/v1\/sync\/runs\/([^/]+)/,
   ];
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   return patterns.some((pattern) => {
@@ -74,10 +73,10 @@ export async function proxy(request: NextRequest) {
     : crypto.randomUUID();
 
   if (isApi && isUnsafeCrossOrigin(request)) {
-    return apiError("Cross-origin request rejected", "INVALID_ORIGIN", 403, requestId);
+    return apiError("Yêu cầu bị từ chối vì đến từ địa chỉ không được phép.", "INVALID_ORIGIN", 403, requestId);
   }
   if (isApi && PUBLIC_API_PATHS.has(pathname)) return nextResponse(request, requestId);
-  if (isApi && hasInvalidUuidSegment(pathname)) return apiError("Invalid identifier", "INVALID_ID", 400, requestId);
+  if (isApi && hasInvalidUuidSegment(pathname)) return apiError("Mã định danh không hợp lệ.", "INVALID_ID", 400, requestId);
 
   const bearer = request.headers.get("authorization");
   const token = bearer?.startsWith("Bearer ")
@@ -86,7 +85,7 @@ export async function proxy(request: NextRequest) {
   const payload = token ? await verifyAccessToken(token) : null;
 
   if (!payload) {
-    if (isApi) return apiError("Unauthorized", "UNAUTHORIZED", 401, requestId);
+    if (isApi) return apiError("Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", "UNAUTHORIZED", 401, requestId);
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return withRequestId(NextResponse.redirect(loginUrl), requestId);

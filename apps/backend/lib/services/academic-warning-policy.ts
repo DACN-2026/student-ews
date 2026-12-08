@@ -94,20 +94,20 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function requiredString(value: unknown, field: string) {
-  if (typeof value !== "string" || !value.trim()) throw new PolicyDefinitionError(`${field} is required`);
+  if (typeof value !== "string" || !value.trim()) throw new PolicyDefinitionError(`Thiếu ${field}.`);
   return value.trim();
 }
 
 function numberInRange(value: unknown, field: string, min: number, max?: number) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < min || (max !== undefined && value > max)) {
-    throw new PolicyDefinitionError(`${field} must be between ${min} and ${max ?? "infinity"}`);
+    throw new PolicyDefinitionError(`${field} phải từ ${min} đến ${max ?? "không giới hạn"}.`);
   }
   return value;
 }
 
 function stringArray(value: unknown, field: string) {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
-    throw new PolicyDefinitionError(`${field} must be an array of non-empty strings`);
+    throw new PolicyDefinitionError(`${field} phải là danh sách chuỗi không rỗng.`);
   }
   return [...new Set(value.map((item) => item.trim()))];
 }
@@ -115,7 +115,7 @@ function stringArray(value: unknown, field: string) {
 function parseDefinitionBase(value: Record<string, unknown>) {
   if (value.schemaVersion !== ACADEMIC_WARNING_POLICY_SCHEMA_VERSION) {
     throw new PolicyDefinitionError(
-      `schemaVersion must be ${ACADEMIC_WARNING_POLICY_SCHEMA_VERSION}`,
+      `schemaVersion phải là ${ACADEMIC_WARNING_POLICY_SCHEMA_VERSION}.`,
       "UNSUPPORTED_POLICY_SCHEMA_VERSION",
     );
   }
@@ -128,14 +128,14 @@ function parseDefinitionBase(value: Record<string, unknown>) {
 function parseLegacyPolicyDefinition(value: Record<string, unknown>): LegacyAdvisoryPolicyDefinition {
   const base = parseDefinitionBase(value);
   if (value.executionMode !== "LEGACY_SCALAR_RULES") {
-    throw new PolicyDefinitionError("LEGACY_ADVISORY executionMode must be LEGACY_SCALAR_RULES");
+    throw new PolicyDefinitionError("Với LEGACY_ADVISORY, executionMode phải là LEGACY_SCALAR_RULES.");
   }
-  if (!isObject(value.advisory)) throw new PolicyDefinitionError("advisory metadata is required");
-  if (!isObject(value.thresholds)) throw new PolicyDefinitionError("thresholds must be an object");
+  if (!isObject(value.advisory)) throw new PolicyDefinitionError("Thiếu thông tin advisory.");
+  if (!isObject(value.thresholds)) throw new PolicyDefinitionError("thresholds phải là một đối tượng.");
   const enabledSignals = stringArray(value.enabledSignals, "enabledSignals");
   const missingSignals = LEGACY_WARNING_SIGNALS.filter((signal) => !enabledSignals.includes(signal));
   if (missingSignals.length) {
-    throw new PolicyDefinitionError(`enabledSignals is missing: ${missingSignals.join(", ")}`);
+    throw new PolicyDefinitionError(`enabledSignals còn thiếu: ${missingSignals.join(", ")}.`);
   }
   const requiredCapabilities = stringArray(value.requiredCapabilities, "requiredCapabilities");
   return {
@@ -160,7 +160,7 @@ function parseLegacyPolicyDefinition(value: Record<string, unknown>): LegacyAdvi
 
 function parseGreaterThanThreshold(value: unknown, field: string, max?: number) {
   if (!isObject(value) || value.operator !== ">") {
-    throw new PolicyDefinitionError(`${field}.operator must be >`);
+    throw new PolicyDefinitionError(`${field}.operator phải là >.`);
   }
   return {
     operator: ">" as const,
@@ -171,12 +171,12 @@ function parseGreaterThanThreshold(value: unknown, field: string, max?: number) 
 function parseQd600PolicyDefinition(value: Record<string, unknown>): Qd600PolicyDefinition {
   const base = parseDefinitionBase(value);
   if (value.executionMode !== "NOT_YET_ACTIVE_FOR_EVALUATION") {
-    throw new PolicyDefinitionError("QD600_ARTICLE_18 is not active for evaluation", "QD600_EXECUTION_MODE_INVALID");
+    throw new PolicyDefinitionError("QD600_ARTICLE_18 chưa được bật để đánh giá.", "QD600_EXECUTION_MODE_INVALID");
   }
-  if (!isObject(value.regulatory)) throw new PolicyDefinitionError("regulatory metadata is required");
+  if (!isObject(value.regulatory)) throw new PolicyDefinitionError("Thiếu thông tin regulatory.");
   const sourceCode = requiredString(value.regulatory.sourceCode, "regulatory.sourceCode");
   if (sourceCode !== QD600_SOURCE_CODE) {
-    throw new PolicyDefinitionError(`regulatory.sourceCode must be ${QD600_SOURCE_CODE}`);
+    throw new PolicyDefinitionError(`regulatory.sourceCode phải là ${QD600_SOURCE_CODE}.`);
   }
   const articleRefs = stringArray(value.regulatory.articleRefs, "regulatory.articleRefs");
   if (!articleRefs.includes("Điều 18")) {
@@ -187,26 +187,26 @@ function parseQd600PolicyDefinition(value: Record<string, unknown>): Qd600Policy
     "regulatory.applicableCohortIds",
   );
   if (applicableCohortIds.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
-    throw new PolicyDefinitionError("regulatory.applicableCohortIds must contain UUIDs");
+    throw new PolicyDefinitionError("regulatory.applicableCohortIds phải gồm các mã định danh hợp lệ.");
   }
 
-  if (!isObject(value.thresholds)) throw new PolicyDefinitionError("thresholds must be an object");
+  if (!isObject(value.thresholds)) throw new PolicyDefinitionError("thresholds phải là một đối tượng.");
   const failedCreditRatio = parseGreaterThanThreshold(value.thresholds.failedCreditRatio, "thresholds.failedCreditRatio", 1);
   const accumulatedDebtCredits = parseGreaterThanThreshold(value.thresholds.accumulatedDebtCredits, "thresholds.accumulatedDebtCredits");
-  if (!isObject(value.thresholds.termGpa)) throw new PolicyDefinitionError("thresholds.termGpa must be an object");
+  if (!isObject(value.thresholds.termGpa)) throw new PolicyDefinitionError("thresholds.termGpa phải là một đối tượng.");
   const termGpa = {
     firstSemesterBelow: numberInRange(value.thresholds.termGpa.firstSemesterBelow, "thresholds.termGpa.firstSemesterBelow", 0, 4),
     subsequentSemesterBelow: numberInRange(value.thresholds.termGpa.subsequentSemesterBelow, "thresholds.termGpa.subsequentSemesterBelow", 0, 4),
   };
   if (!Array.isArray(value.thresholds.cumulativeGpaByYear) || !value.thresholds.cumulativeGpaByYear.length) {
-    throw new PolicyDefinitionError("thresholds.cumulativeGpaByYear must be a non-empty array");
+    throw new PolicyDefinitionError("thresholds.cumulativeGpaByYear phải là danh sách có phần tử.");
   }
   const seenYearLevels = new Set<number>();
   const cumulativeGpaByYear = value.thresholds.cumulativeGpaByYear.map((item, index) => {
-    if (!isObject(item)) throw new PolicyDefinitionError(`thresholds.cumulativeGpaByYear[${index}] must be an object`);
+    if (!isObject(item)) throw new PolicyDefinitionError(`thresholds.cumulativeGpaByYear[${index}] phải là một đối tượng.`);
     const yearLevel = numberInRange(item.yearLevel, `thresholds.cumulativeGpaByYear[${index}].yearLevel`, 1);
-    if (!Number.isInteger(yearLevel)) throw new PolicyDefinitionError(`thresholds.cumulativeGpaByYear[${index}].yearLevel must be an integer`);
-    if (seenYearLevels.has(yearLevel)) throw new PolicyDefinitionError(`Duplicate cumulative GPA yearLevel ${yearLevel}`);
+    if (!Number.isInteger(yearLevel)) throw new PolicyDefinitionError(`thresholds.cumulativeGpaByYear[${index}].yearLevel phải là số nguyên.`);
+    if (seenYearLevels.has(yearLevel)) throw new PolicyDefinitionError(`Trùng yearLevel ${yearLevel} trong ngưỡng GPA tích lũy.`);
     seenYearLevels.add(yearLevel);
     return {
       yearLevel,
@@ -214,18 +214,18 @@ function parseQd600PolicyDefinition(value: Record<string, unknown>): Qd600Policy
     };
   });
 
-  if (!isObject(value.advisory)) throw new PolicyDefinitionError("advisory configuration is required");
-  if (value.advisory.advisoryOnly !== true) throw new PolicyDefinitionError("advisory.advisoryOnly must be true");
+  if (!isObject(value.advisory)) throw new PolicyDefinitionError("Thiếu cấu hình advisory.");
+  if (value.advisory.advisoryOnly !== true) throw new PolicyDefinitionError("advisory.advisoryOnly phải là true.");
   let earlyWarning: EarlyWarningSettings | undefined;
   try {
     if (value.advisory.earlyWarning !== undefined) earlyWarning = parseEarlyWarningSettings(value.advisory.earlyWarning);
   } catch (error) {
-    throw new PolicyDefinitionError(error instanceof Error ? error.message : "Invalid early warning settings");
+    throw new PolicyDefinitionError(error instanceof Error ? error.message : "Cấu hình cảnh báo sớm không hợp lệ.");
   }
   const requiredCapabilities = stringArray(value.requiredCapabilities, "requiredCapabilities");
   const missingCapabilities = QD600_REQUIRED_CAPABILITIES.filter((capability) => !requiredCapabilities.includes(capability));
   if (missingCapabilities.length) {
-    throw new PolicyDefinitionError(`requiredCapabilities is missing: ${missingCapabilities.join(", ")}`);
+    throw new PolicyDefinitionError(`requiredCapabilities còn thiếu: ${missingCapabilities.join(", ")}.`);
   }
 
   return {
@@ -256,10 +256,10 @@ function parseQd600PolicyDefinition(value: Record<string, unknown>): Qd600Policy
 }
 
 export function parseAcademicWarningPolicyDefinition(value: unknown): AcademicWarningPolicyDefinition {
-  if (!isObject(value)) throw new PolicyDefinitionError("policyDefinition must be an object");
+  if (!isObject(value)) throw new PolicyDefinitionError("Định nghĩa chính sách phải là một đối tượng.");
   if (value.evaluationProfile === "LEGACY_ADVISORY") return parseLegacyPolicyDefinition(value);
   if (value.evaluationProfile === "QD600_ARTICLE_18") return parseQd600PolicyDefinition(value);
-  throw new PolicyDefinitionError("evaluationProfile must be LEGACY_ADVISORY or QD600_ARTICLE_18");
+  throw new PolicyDefinitionError("evaluationProfile chỉ nhận LEGACY_ADVISORY hoặc QD600_ARTICLE_18.");
 }
 
 export function createLegacyAdvisoryPolicyDefinition(input: {
@@ -368,6 +368,23 @@ export function academicWarningPolicyDefinitionHash(definition: AcademicWarningP
   return sha256Hex(JSON.stringify(definition));
 }
 
+/** Compare the declared effective year with the assessment year, never wall-clock time. */
+export function assertAcademicWarningPolicyEffectiveForYear(
+  definition: Qd600PolicyDefinition,
+  assessmentAcademicYear: string,
+) {
+  function startYear(value: string) {
+    const match = /^(\d{4})-(\d{4})$/.exec(value);
+    if (!match || Number(match[2]) !== Number(match[1]) + 1) {
+      throw new PolicyDefinitionError('Chưa xác định được năm hiệu lực của chính sách hoặc năm đánh giá.', 'REGULATORY_POLICY_EFFECTIVE_YEAR_UNRESOLVED');
+    }
+    return Number(match[1]);
+  }
+  if (startYear(assessmentAcademicYear) < startYear(definition.regulatory.effectiveFromAcademicYear)) {
+    throw new PolicyDefinitionError('Chính sách đã chọn chưa có hiệu lực ở năm học được đánh giá.', 'REGULATORY_POLICY_NOT_YET_EFFECTIVE');
+  }
+}
+
 export function createAcademicWarningPolicySnapshot(input: {
   id: string;
   name: string;
@@ -392,7 +409,7 @@ export function createAcademicWarningPolicySnapshot(input: {
 export function assertPolicyDefinitionMutable(input: { completedOfficialRunCount: number }) {
   if (input.completedOfficialRunCount > 0) {
     throw new PolicyDefinitionError(
-      "A policy used by a completed official run is immutable; create a new version instead",
+      "Chính sách đã dùng cho một đợt chính thức không sửa được; hãy tạo phiên bản mới.",
       "POLICY_VERSION_IMMUTABLE",
     );
   }

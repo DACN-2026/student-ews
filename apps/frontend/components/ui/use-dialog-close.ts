@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
-import { DISCARD_CHANGES_MESSAGE, useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { DISCARD_FORM_MESSAGE, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 
 export function useDialogClose(isOpen: boolean, onClose: () => void, busy: boolean, dirty?: boolean) {
   const [state, setState] = useState({ open: isOpen, edited: false });
@@ -13,7 +13,7 @@ export function useDialogClose(isOpen: boolean, onClose: () => void, busy: boole
   };
   const requestClose = useCallback(() => {
     if (busy) return;
-    if (!(dirty ?? edited) || window.confirm(DISCARD_CHANGES_MESSAGE)) onClose();
+    if (!(dirty ?? edited) || window.confirm(DISCARD_FORM_MESSAGE)) onClose();
   }, [busy, dirty, edited, onClose]);
   return { requestClose, markChanged };
 }

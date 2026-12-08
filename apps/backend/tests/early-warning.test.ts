@@ -92,10 +92,19 @@ test("confirmed VT uses source IsPass for credits while GPA keeps the API aggreg
 });
 
 test("invalid and reversed monitoring settings cannot be applied", () => {
-  for (const settings of [{ termGpaDrop: 0 }, { failedCreditRatioFrom: 0.51 }, { repeatedFailuresFrom: 1 }, { debtMonitoringFrom: 20, debtHighRiskFrom: 19 }, { progressMonitoringFrom: 12, progressHighRiskFrom: 4 }, { conductScoreBelow: 50 }]) {
+  for (const settings of [{ termGpaDrop: 0 }, { failedCreditRatioFrom: 0.51 }, { repeatedFailuresFrom: 1 }, { debtMonitoringFrom: 20, debtHighRiskFrom: 19 }, { progressMonitoringFrom: 12, progressHighRiskFrom: 4 }]) {
     assert.throws(() => parseEarlyWarningSettings(settings));
   }
   assert.equal(parseEarlyWarningSettings({ conductScoreBelow: 50, recognizedConductStatusIds: ["recognized"] }).conductScoreBelow, 50);
+});
+
+test("recognised conduct is the School status unless a policy names others, and nothing turns on by itself", () => {
+  const stored = parseEarlyWarningSettings({ recognizedConductStatusIds: [] });
+  assert.deepEqual(stored.recognizedConductStatusIds, ["1"]);
+  assert.equal(stored.conductScoreBelow, null);
+  assert.equal(stored.conductScoreDrop, null);
+  assert.equal(parseEarlyWarningSettings({ conductScoreBelow: 50 }).conductScoreBelow, 50);
+  assert.deepEqual(parseEarlyWarningSettings({ recognizedConductStatusIds: ["recognized"] }).recognizedConductStatusIds, ["recognized"]);
 });
 
 test("GPA and failed-credit signals detect risk before a regulatory breach with exact boundaries", () => {
@@ -110,7 +119,9 @@ test("GPA and failed-credit signals detect risk before a regulatory breach with 
 test("GPA trends require an adjacent main-term value, preserve zero, and tolerate decimal boundaries", () => {
   const settings = parseEarlyWarningSettings({ termGpaDrop: 0.5, cumulativeGpaDrop: 0.2 });
   const sources = { ...EMPTY_EARLY_WARNING_SOURCES, previousTermId: "previous", previousTermGpa4: 2.4, previousCumulativeGpa4: 2.3 };
-  assert.equal(evaluateEarlyWarningSignals({ ...signalInput, settings, sources }).every(rule => rule.isNearThreshold), true);
+  const trends = evaluateEarlyWarningSignals({ ...signalInput, settings, sources });
+  assert.deepEqual(trends.map(rule => rule.ruleCode), ["EARLY_TERM_GPA_DROP"], "a fall in the cumulative GPA is not a warning signal");
+  assert.equal(trends.every(rule => rule.isNearThreshold), true);
   const missing = evaluateEarlyWarningSignals({ ...signalInput, settings });
   assert.equal(missing.every(rule => rule.evaluationStatus === "NOT_EVALUATED" && rule.observedValue === null), true);
   assert.equal(evaluateEarlyWarningSignals({ ...signalInput, settings, sources, termGpa4: 0 })[0].observedValue, 2.4);

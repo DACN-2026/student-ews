@@ -1,9 +1,12 @@
 "use client";
 
-import TextLabel from "@/components/ui/TextLabel";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { SETTINGS_PERMISSIONS } from "@/lib/settings-tabs";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { withTerm } from "@/lib/term-choice";
 import { useAuthStore, type Role } from "@/stores/authStore";
+import { roleLabel } from "@/lib/user-role";
 
 export type NavItem = {
   id: string;
@@ -48,12 +51,6 @@ const Icons = {
       <line x1="18" y1="20" x2="18" y2="10" />
       <line x1="12" y1="20" x2="12" y2="4" />
       <line x1="6" y1="20" x2="6" y2="14" />
-    </svg>
-  ),
-  graduation: (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-      <path d="M6 12v5c3 3 9 3 12 0v-5" />
     </svg>
   ),
   rbac: (
@@ -112,7 +109,6 @@ const coreNavItems: NavItem[] = [
     icon: Icons.academics,
     permissions: [
       "academic_term.manage",
-      "class.manage",
       "progress.read",
       "progress.plan.manage",
     ],
@@ -123,13 +119,6 @@ const coreNavItems: NavItem[] = [
     label: "Tiến độ đào tạo",
     icon: Icons.progress,
     permission: "progress.read",
-  },
-  {
-    id: "graduation-forecast",
-    href: "/graduation-forecast",
-    label: "Dự kiến tốt nghiệp",
-    icon: Icons.graduation,
-    permission: "graduation.read",
   },
   {
     id: "reports",
@@ -154,48 +143,56 @@ const coreNavItems: NavItem[] = [
     href: "/settings",
     label: "Cấu hình",
     icon: Icons.settings,
-    permission: "academic_warning.policy.manage",
+    permissions: SETTINGS_PERMISSIONS,
   },
 ];
 
-const roleLabels: Record<Role, { label: string; badgeClass: string; avatar: string }> = {
+const roleBadges: Record<Role, { badgeClass: string; avatar: string }> = {
   SYSTEM_ADMIN: {
-    label: "Quản trị hệ thống",
     badgeClass: "bg-purple-100 text-purple-700 border-purple-200",
     avatar: "AD",
   },
   FACULTY_BOARD: {
-    label: "Ban chủ nhiệm Khoa",
     badgeClass: "bg-amber-100 text-amber-700 border-amber-200",
     avatar: "KN",
   },
   CLASS_ADVISOR: {
-    label: "GVCN / CVHT",
     badgeClass: "bg-emerald-100 text-emerald-700 border-emerald-200",
     avatar: "CV",
   },
   FACULTY_STAFF: {
-    label: "Giáo vụ Khoa",
     badgeClass: "bg-blue-100 text-blue-700 border-blue-200",
     avatar: "GV",
   },
   STUDENT_AFFAIRS_ASSISTANT: {
-    label: "Trợ lý CTSV",
     badgeClass: "bg-indigo-100 text-indigo-700 border-indigo-200",
     avatar: "CT",
   },
   COMMS_ASSISTANT: {
-    label: "Truyền thông",
     badgeClass: "bg-teal-100 text-teal-700 border-teal-200",
     avatar: "TT",
   },
+  OTHER: {
+    badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+    avatar: "ND",
+  },
 };
+
+type PageLinkProps = Omit<React.ComponentProps<typeof Link>, "href"> & { href: string };
+
+function TermCarryingLink({ href, ...props }: PageLinkProps) {
+  return <Link {...props} href={withTerm(href, useSearchParams().get("term"))} />;
+}
+
+/** A menu link that keeps the chosen term when moving between the pages that read it. */
+function PageLink(props: PageLinkProps) {
+  return <Suspense fallback={<Link {...props} />}><TermCarryingLink {...props} /></Suspense>;
+}
 
 export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const { user, can } = useAuthStore();
-  const currentRole = user?.role || "SYSTEM_ADMIN";
-  const roleMeta = roleLabels[currentRole] || roleLabels.SYSTEM_ADMIN;
+  const roleMeta = user ? roleBadges[user.role] : null;
 
   // Permission-based menu filtering matching SWE logic
   const filteredItems = coreNavItems.filter((item) => {
@@ -215,7 +212,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
     >
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-4 py-4 border-b border-[var(--color-border)] h-16">
-        <Link href="/dashboard" className="flex items-center gap-3 min-w-0">
+        <PageLink href="/dashboard" className="flex items-center gap-3 min-w-0">
           <div
             className="w-9 h-9 rounded-xl bg-[var(--color-primary)] flex items-center justify-center text-white font-black text-xs flex-shrink-0 shadow-sm tracking-wider"
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
@@ -230,12 +227,12 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
               >
                 PORTAL CNTT
               </div>
-              <div className="text-[11px] text-[var(--color-text-secondary)] truncate">
+              <div className="text-xs text-[var(--color-text-secondary)] truncate">
                 Đại học Đà Lạt
               </div>
             </div>
           )}
-        </Link>
+        </PageLink>
         <button
           onClick={onToggle}
           className="ml-auto text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface2)] transition-colors flex-shrink-0 cursor-pointer p-1.5 rounded-lg"
@@ -247,20 +244,20 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
       </div>
 
       {/* Role Badge Indicator */}
-      {!collapsed && (
+      {!collapsed && roleMeta && (
         <div className="px-3.5 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg)]/40">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-[var(--color-surface)] flex items-center justify-center text-[10px] font-bold text-[var(--color-primary)] border border-[var(--color-border)] shadow-xs">
+            <div className="w-7 h-7 rounded-lg bg-[var(--color-surface)] flex items-center justify-center text-xs font-bold text-[var(--color-primary)] border border-[var(--color-border)] shadow-xs">
               {roleMeta.avatar}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] text-[var(--color-text-secondary)] uppercase tracking-wider font-semibold">
+              <div className="text-xs text-[var(--color-text-secondary)] uppercase tracking-wider font-semibold">
                 Vai trò truy cập
               </div>
               <div
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border mt-0.5 truncate inline-block ${roleMeta.badgeClass}`}
+                className={`text-xs font-semibold px-2 py-0.5 rounded-md border mt-0.5 truncate inline-block ${roleMeta.badgeClass}`}
               >
-                {roleMeta.label}
+                {roleLabel(user?.role)}
               </div>
             </div>
           </div>
@@ -275,7 +272,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
             (item.href !== "/dashboard" && pathname.startsWith(item.href));
 
           return (
-            <Link
+            <PageLink
               key={item.id}
               href={item.href}
               onClick={onCloseMobile}
@@ -302,7 +299,7 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
               {active && !collapsed && (
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] flex-shrink-0" />
               )}
-            </Link>
+            </PageLink>
           );
         })}
       </nav>
@@ -310,14 +307,11 @@ export default function Sidebar({ collapsed, onToggle, onCloseMobile }: SidebarP
       {/* Access context footer */}
       <div className="p-3 border-t border-[var(--color-border)] bg-[var(--color-surface)]">
         {!collapsed ? (
-          <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)] bg-[var(--color-surface2)]/60 px-3 py-2 rounded-xl">
+          <div className="flex items-center text-xs text-[var(--color-text-secondary)] bg-[var(--color-surface2)]/60 px-3 py-2 rounded-xl">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[var(--color-green)] animate-pulse flex-shrink-0" />
-              <span className="font-medium text-[11px]">Dữ liệu theo quyền được cấp</span>
+              <span className="font-medium text-xs">Dữ liệu theo quyền được cấp</span>
             </div>
-            <TextLabel className="text-[10px] font-mono">
-              Phân quyền
-            </TextLabel>
           </div>
         ) : (
           <div className="flex justify-center" title="Dữ liệu theo quyền được cấp">

@@ -230,8 +230,12 @@ test("warning progress endpoint pins term and program and rejects another studen
   mock(context, prisma.academicYear, "findUniqueOrThrow", async () => ({ sYearCode: "2024-2025" }));
   mock(context, StudentTrainingProgressService, "getStudentTrainingProgress", async (_id: string, _scope: unknown, assessment: unknown) => {
     calls++; assert.deepEqual(assessment, { academicYear: "2024-2025", termCode: "HK02", termOrder: 2, boundary: "END_OF_TERM", programCode: "HISTORICAL", cohortId: "old-cohort" });
-    return { assessmentContext: assessment };
+    return { student: { id }, assessmentContext: assessment };
   });
+  // The detail also shows whole-programme figures; here nothing is recorded for them.
+  mock(context, prisma.academicTerm, "findMany", async () => []);
+  mock(context, prisma.academicYear, "findMany", async () => []);
+  mock(context, prisma.studentGraduationRequirement, "findFirst", async () => null);
   const { token } = await signAccessToken(id, "test", actor);
   const request = () => new NextRequest(`http://localhost/api/v1/students/${id}/training-progress?warningResultId=${resultId}`, { headers: { authorization: `Bearer ${token}` } });
   assert.equal((await getProgress(request(), { params: Promise.resolve({ id }) })).status, 200);

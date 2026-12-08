@@ -22,7 +22,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       password?: string;
     }>(req);
 
-    const updated = await RbacService.updateUser(id, body);
+    const updated = await RbacService.updateUser(id, body, access.actor);
     await recordAudit(req, {
       action: "user.update",
       resourceType: "User",

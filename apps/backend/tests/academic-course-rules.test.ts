@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assessCertificateRequirements, courseOutcome, warningCourseOutcome, sourcePassOutcome, curriculumElectiveGroup, type CertificateAttempt } from "../lib/academic-course-rules";
-import { buildGraduationForecast } from "../lib/services/graduation-forecast";
 import { calculateAssessmentTermFailedCredits } from "../lib/services/academic-warning-capabilities";
 import { evaluateProgress } from "../lib/services/training-progress";
 import { gradeImportRowKey, GradesService } from "../lib/services/grades";
@@ -161,7 +160,7 @@ test("HK4: a permitted alternative satisfies the elective quota without deleting
   const display = semesterProgressDisplay(sem);
   assert.equal(display.isCompleted,true);
   assert.equal(display.label,'Đạt kỳ');
-  assert.equal(sem.courses.find(c=>c.courseCode==='20NV0002')?.latestLetterCode,'F');
+  assert.equal(sem.courses.find(c=>c.courseCode==='20NV0002')?.countedLetterCode,'F');
   assert.equal(sem.failedCourses,1);
 });
 
@@ -224,10 +223,17 @@ test("missing degree-total configuration cannot create a two-credit deficit afte
   assert.equal(result.summary.completedCredits, 132);
   assert.equal(result.scheduleProgress.overdueCredits, 0);
   assert.equal(result.scheduleProgress.progressStatus, "ON_TRACK");
+  assert.equal(result.scheduleProgress.electiveCreditDeficit, 0);
 
   // Surplus in another block must never conceal a real elective shortfall.
   const missingElective = evaluateStudentTrainingProgress({ ...input, grades: input.grades.filter(grade => grade.courseCode !== "20CT3107D") });
   assert.equal(missingElective.scheduleProgress.progressStatus, "BEHIND");
+  assert.equal(missingElective.scheduleProgress.electiveCreditDeficit, 6);
+  assert.match(missingElective.scheduleProgress.statusReason ?? "", /Thiếu 6 TC tự chọn/);
+  // The block that is short is named, with the semester it fell due; blocks that are met owe nothing.
+  const dueShortfalls = missingElective.electiveGroups.filter(group => group.dueShortfallCredits > 0);
+  assert.deepEqual(dueShortfalls.map(group => [group.code, group.dueShortfallCredits, group.dueSemesterNo]), [["B3:6", 6, 6]]);
+  assert.deepEqual(result.electiveGroups.filter(group => group.dueShortfallCredits > 0), []);
   assert.equal(missingElective.scheduleProgress.creditDifference, -2);
   assert.equal(missingElective.scheduleProgress.overdueCredits, 6);
   const missingMandatory = evaluateStudentTrainingProgress({ ...input, grades: input.grades.filter(grade => grade.courseCode !== "M") });
@@ -272,20 +278,6 @@ test("VT respects IsPass despite a pending flag; a pending certificate requires 
   const attempts = [pass("QP2101D", 3), pass("QP2102D", 2), pass("QP2103D", 2)];
   assert.equal(assessCertificateRequirements([...attempts, vt]).defense.status, "PASSED");
   assert.equal(assessCertificateRequirements([...attempts, { courseCode: "QP2104D", notScore: true }]).defense.status, "PENDING");
-});
-
-test("forecast excludes conditional credits and a summer D resolves F without modifying either attempt", () => {
-  const grades = [{ courseCode: "HP1", isPassed: false, scoreStatus: "graded", letterGrade: "F" }, { courseCode: "HP1", isPassed: true, scoreStatus: "graded", letterGrade: "D" }];
-  const before = JSON.stringify(grades);
-  const forecast = buildGraduationForecast({
-    courses: [{ courseId: "1", courseCode: "HP1", courseName: "Academic", credits: 3, requirementType: "mandatory", semesterNo: 1 },
-      { courseId: "2", courseCode: "25TC1001", courseName: "GDTC", credits: 1, requirementType: "mandatory", semesterNo: 1 }],
-    grades, requiredCompulsoryCredits: 3, requiredElectiveCredits: 0, requiredTotalCredits: 3,
-  });
-  assert.equal(forecast.summary.completedCredits, 3);
-  assert.equal(forecast.curriculumComplete, true);
-  assert.equal(JSON.stringify(grades), before);
-  assert.equal(buildGraduationForecast({ courses: [{ courseId: "1", courseCode: "HP1", courseName: "Academic", credits: 3, requirementType: "mandatory", semesterNo: 1 }], grades: [{ courseCode: "HP1", isPassed: false, specialCode: "VT", scoreStatus: "special" }], requiredCompulsoryCredits: 3, requiredElectiveCredits: 0, requiredTotalCredits: 3 }).failedCourses.length, 1);
 });
 
 test("semester registration and warning ratio exclude GDTC/GDQP but keep certificate-group completion", () => {
@@ -402,4 +394,28 @@ test("failed or pending blockchain attempts do not satisfy the A6 credit minimum
     assert.equal(result.scheduleProgress.progressStatus, "BEHIND");
     assert.equal(result.semesters.find(s => s.semesterNo === 2)?.completedCredits, 16);
   }
+});
+
+// QĐ600 Điều 13.6: a repeated or improved course counts once, with its highest result.
+test("a repeated course shows its highest result, not the last one", () => {
+  const graded = (courseCode: string, academicYear: string, score10: number, score4: number, letterCode: string) =>
+    ({ courseCode, academicYear, termCode: "HK02", score10, score4, letterCode, isPass: score10 >= 4, scoreStatus: "graded" });
+  const pending = { courseCode: "LC2102D", academicYear: "2026-2027", termCode: "HK01", isPass: false, notScore: true, scoreStatus: "pending" };
+  const sem = evaluateSemester4([
+    graded("20CT2201", "2024-2025", 6.3, 2, "C"), graded("20CT2201", "2025-2026", 0.7, 0, "F"),
+    graded("20CT2203", "2024-2025", 4.5, 1, "D"), graded("20CT2203", "2025-2026", 8, 3, "B"),
+    graded("20CT2204", "2024-2025", 3, 0, "F"), graded("20CT2204", "2025-2026", 1, 0, "F"),
+    graded("LC2102D", "2024-2025", 7, 3, "B"), pending,
+    graded("20NV0002", "2024-2025", 2, 0, "F"), { ...pending, courseCode: "20NV0002" },
+  ]);
+  const shown = (code: string) => {
+    const c = sem.courses.find(course => course.courseCode === code)!;
+    return [c.status, c.countedScore10, c.countedScore4, c.countedLetterCode, c.passedAcademicYear];
+  };
+  assert.deepEqual(shown("20CT2201"), ["PASSED", 6.3, 2, "C", "2024-2025"]);
+  assert.deepEqual(shown("20CT2203"), ["PASSED", 8, 3, "B", "2024-2025"]);
+  assert.deepEqual(shown("20CT2204"), ["FAILED", 3, 0, "F", null]);
+  assert.deepEqual(shown("LC2102D"), ["PASSED", 7, 3, "B", "2024-2025"]);
+  // A failed course being retaken stays blank until the new result arrives.
+  assert.deepEqual(shown("20NV0002"), ["NO_SCORE", null, null, null, null]);
 });

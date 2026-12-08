@@ -45,12 +45,12 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const permitted = await requirePermission("academic_warning.calculate", req);
+    if (!permitted.authorized) return permitted.response;
     const body = await readJsonBody<Record<string, any>>(req, 256 * 1024);
     if (!body.cohortId || !body.trainingProgramId) {
-      return errorResponse("cohortId and trainingProgramId are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn khóa sinh viên và chương trình đào tạo.", "INVALID_REQUEST", 400);
     }
-    const permission = await requirePermission("academic_warning.calculate", req);
-    if (!permission.authorized) return permission.response;
     const resolvedTerm = await AcademicWarningsService.resolveRunAssessmentTerm({
       assessmentAcademicTermId: body.assessmentAcademicTermId,
       runMode: body.runMode,

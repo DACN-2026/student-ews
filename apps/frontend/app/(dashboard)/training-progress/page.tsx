@@ -1,9 +1,54 @@
 "use client";
 
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Tabs from "@/components/ui/Tabs";
+import LoadingState from "@/components/ui/LoadingState";
+import TermSelect from "@/components/TermSelect";
+import { latestOptionLabel, progressPeriodLabel } from "@/lib/term-choice";
+import { useTermChoice } from "@/lib/use-term-choice";
 import TextLabel from "@/components/ui/TextLabel";
 import StudentProgressLookupTab from "@/components/training-progress/StudentProgressLookupTab";
+import LinkedStudentProgress from "@/components/training-progress/LinkedStudentProgress";
+import StuckCoursesTab from "@/components/training-progress/StuckCoursesTab";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import { advisorPageTitle } from "@/lib/user-role";
+
+const SCREEN_TABS = [
+  { id: "lookup", label: "Tra cứu tiến độ" },
+  { id: "stuck", label: "Môn đang kẹt" },
+];
+
+/** The view for the chosen term; it waits until a term named in the address is known. */
+function TermProgress() {
+  const term = useTermChoice();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tabParam = params.get("tab");
+  const activeTab = tabParam === "stuck" ? "stuck" : "lookup";
+  const changeTab = (tab: string) => {
+    const next = new URLSearchParams(params.toString());
+    if (tab === "lookup") next.delete("tab"); else next.set("tab", tab);
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
+  const label = progressPeriodLabel(term.selected, term.options);
+  const current = term.options.find(option => option.isCurrent);
+  return (
+    <>
+      <Tabs tabs={SCREEN_TABS} activeTab={activeTab} onChange={changeTab} />
+      <div className="flex flex-wrap items-center gap-3">
+        <TermSelect id="progress-term" label="Học kỳ" options={term.options} value={term.value} state={term.state}
+          onChange={term.select} onRetry={term.retry} latestLabel={latestOptionLabel(term.value ? null : current, true)} />
+        {label && <p className="text-xs font-medium text-slate-600">{label}</p>}
+      </div>
+      {term.ready ? (activeTab === "stuck" ? <StuckCoursesTab key={term.selected?.id ?? "latest"} term={term.selected} /> : <StudentProgressLookupTab term={term.selected} />)
+        : term.state === "loading" && <LoadingState variant="page" label="Đang tải danh sách học kỳ…" />}
+      {term.ready && activeTab === "lookup" && <LinkedStudentProgress academicTermId={term.selected?.id} />}
+    </>
+  );
+}
 
 export default function TrainingProgressPage() {
   const { user, can, status } = useAuthStore();
@@ -18,13 +63,13 @@ export default function TrainingProgressPage() {
     : null;
 
   const pageTitle = isClassAdvisor
-    ? `Tiến độ Đào tạo • Lớp ${user?.className || ""}`
+    ? advisorPageTitle("Tiến độ Đào tạo", user?.className)
     : isFacultyBoard
     ? "Theo dõi Tiến độ Đào tạo Khoa"
     : "Theo dõi Tiến độ Đào tạo";
 
   if (status !== "loading" && status !== "idle" && !can("progress.read")) {
-    return <ForbiddenState requiredPermission="progress.read" />;
+    return <ForbiddenState />;
   }
 
   return (
@@ -55,7 +100,9 @@ export default function TrainingProgressPage() {
       </div>
 
       {/* Active Main View */}
-      <StudentProgressLookupTab />
+      <Suspense fallback={<LoadingState variant="page" label="Đang tải tiến độ đào tạo…" />}>
+        <TermProgress />
+      </Suspense>
     </main>
   );
 }

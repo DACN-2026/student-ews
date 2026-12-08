@@ -1,5 +1,5 @@
 import type { AcademicDebtCalculation } from "./academic-debt";
-import { isConditionalCourse, warningCourseOutcome } from "../academic-course-rules";
+import { awaitsResult, isConditionalCourse, warningCourseOutcome } from "../academic-course-rules";
 export const ACADEMIC_WARNING_CAPABILITY_STATUSES = ["AVAILABLE", "UNAVAILABLE", "UNVERIFIED"] as const;
 
 export type AcademicWarningCapabilityStatus = typeof ACADEMIC_WARNING_CAPABILITY_STATUSES[number];
@@ -96,6 +96,7 @@ export type AssessmentTermCourseAttempt = {
   hasFinalGrade: boolean;
   isPass: boolean | null;
   specialCode?: string | null;
+  letterCode?: string | null;
   notScore?: boolean | null;
   courseCode?: string | null;
   courseName?: string | null;
@@ -172,7 +173,8 @@ export function calculateAssessmentTermFailedCredits(
       else if (outcome !== "passed") { unresolvedOutcomes += 1; unresolvedAbsences += 1; }
       continue;
     }
-    if (attempt.isPass == null || attempt.notScore === true || attempt.scoreStatus === "pending" || (!attempt.hasFinalGrade && attempt.notScore !== false)) {
+    if (attempt.isPass == null || attempt.notScore === true || attempt.scoreStatus === "pending" || (!attempt.hasFinalGrade && attempt.notScore !== false)
+      || awaitsResult(attempt.specialCode || attempt.letterCode, attempt.isPass)) {
       unresolvedOutcomes += 1;
       continue;
     }

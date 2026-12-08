@@ -4,6 +4,7 @@ import {
   createAcademicWarningPolicySnapshot,
   createLegacyAdvisoryPolicyDefinition,
   createQd600PolicyDefinition,
+  assertAcademicWarningPolicyEffectiveForYear,
 } from "../lib/services/academic-warning-policy";
 import {
   QD600_EXECUTION_PROFILE,
@@ -25,6 +26,21 @@ const qd600DraftPolicy = {
   status: "draft",
   policyDefinition: qd600Definition,
 };
+
+test('policy rejects assessment before its effective academic year, independently of current date', () => {
+  assert.throws(() => assertAcademicWarningPolicyEffectiveForYear(qd600Definition, '2020-2021'), hasErrorCode('REGULATORY_POLICY_NOT_YET_EFFECTIVE'));
+  assert.doesNotThrow(() => assertAcademicWarningPolicyEffectiveForYear(qd600Definition, '2021-2022'));
+  assert.doesNotThrow(() => assertAcademicWarningPolicyEffectiveForYear(qd600Definition, '2025-2026'));
+});
+
+test('unresolved or malformed effective/assessment year cannot silently apply a regulatory policy', () => {
+  for (const year of ['', '2025', '2025-2027']) {
+    assert.throws(() => assertAcademicWarningPolicyEffectiveForYear(qd600Definition, year), hasErrorCode('REGULATORY_POLICY_EFFECTIVE_YEAR_UNRESOLVED'));
+    const definition = structuredClone(qd600Definition);
+    definition.regulatory.effectiveFromAcademicYear = year;
+    assert.throws(() => assertAcademicWarningPolicyEffectiveForYear(definition, '2025-2026'), hasErrorCode('REGULATORY_POLICY_EFFECTIVE_YEAR_UNRESOLVED'));
+  }
+});
 
 function hasErrorCode(code: string) {
   return (error: unknown) => error instanceof Error && "code" in error && error.code === code;

@@ -1,5 +1,6 @@
 "use client";
 
+import { percentLabel } from "@/lib/percent";
 import LoadingState, { TableSkeletonRows } from "@/components/ui/LoadingState";
 
 import TableAction from "@/components/ui/TableAction";
@@ -22,6 +23,7 @@ import type {
 } from "./types";
 import { responseError } from "./types";
 import { completionCoursePresentation } from "@/lib/student-academic-display";
+import { decimal } from "@/lib/format-number";
 
 interface CompletionStudentDetail extends CompletionStudentResult {
   studentUuid: string;
@@ -348,7 +350,7 @@ export default function CompletionProgressTab() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-700 whitespace-nowrap">Khóa tuyển sinh:</span>
             <div className="relative">
-              <select
+              <select aria-label="Khóa sinh viên"
                 value={cohortId}
                 onChange={(e) => setCohortId(e.target.value)}
                 className="h-9.5 rounded-xl border border-slate-200 bg-slate-50/70 pr-8 pl-3 text-xs font-bold text-slate-900 outline-none focus:border-lime-600 focus:bg-white focus:ring-2 focus:ring-lime-100"
@@ -367,7 +369,7 @@ export default function CompletionProgressTab() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-700 whitespace-nowrap">Chương trình:</span>
             <div className="relative">
-              <select
+              <select aria-label="Chương trình đào tạo"
                 value={programId}
                 onChange={(e) => setProgramId(e.target.value)}
                 className="h-9.5 max-w-xs rounded-xl border border-slate-200 bg-slate-50/70 pr-8 pl-3 text-xs font-medium text-slate-800 outline-none focus:border-lime-600 focus:bg-white focus:ring-2 focus:ring-lime-100"
@@ -399,7 +401,7 @@ export default function CompletionProgressTab() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 text-xs font-bold text-slate-950 transition hover:brightness-95 active:translate-y-px shadow-xs"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 text-xs font-bold text-white transition hover:brightness-95 active:translate-y-px shadow-xs"
             >
               <Play size={13} className="fill-slate-950" />
               Tạo đợt đánh giá mới
@@ -438,7 +440,7 @@ export default function CompletionProgressTab() {
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Chọn Đợt đánh giá / Khóa học:
             </span>
-            <span className="text-[11px] font-medium text-slate-400">
+            <span className="text-xs font-medium text-slate-400">
               {runs.length} đợt rà soát
             </span>
           </div>
@@ -479,14 +481,14 @@ export default function CompletionProgressTab() {
                   <div className="flex items-center gap-2 text-xs">
                     <span className="font-mono font-bold text-slate-800">{totalStud} SV</span>
                     <TextLabel
-                      className={`inline-flex items-center gap-1    text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1    text-xs font-semibold ${
                         completeRate >= 70
                           ? "bg-emerald-100/70 text-emerald-800"
                           : "bg-amber-100/70 text-amber-800"
                       }`}
                     >
 
-                      {completeRate}% hoàn thành
+                      {percentLabel(completedStud, totalStud)} hoàn thành
                     </TextLabel>
                   </div>
                 </button>
@@ -528,8 +530,8 @@ export default function CompletionProgressTab() {
 
                 <span>Hoàn thành học phần:</span>
                 <strong className="font-mono font-bold text-emerald-900">{studentCounts.completed}</strong>
-                <span className="text-[11px] opacity-75">
-                  ({studentCounts.total ? Math.round((studentCounts.completed / studentCounts.total) * 100) : 0}%)
+                <span className="text-xs opacity-75">
+                  ({percentLabel(studentCounts.completed, studentCounts.total)})
                 </span>
               </TextLabel>
               <TextLabel className="inline-flex items-center gap-1.5 text-xs font-medium text-red-800">
@@ -560,7 +562,7 @@ export default function CompletionProgressTab() {
             <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-xs text-blue-900">
               <Info size={16} className="mt-0.5 shrink-0 text-blue-600" />
               <span>
-                <strong>Phạm vi:</strong> Trạng thái hoàn thành chỉ đối chiếu học phần và tín chỉ trong CTĐT đến mốc đánh giá. GPA được hiển thị để tham khảo, chưa tham gia kết luận ở màn hình này. Điều kiện tốt nghiệp đầy đủ nằm tại mục &ldquo;Dự kiến tốt nghiệp&rdquo;.
+                <strong>Phạm vi:</strong> Trạng thái hoàn thành chỉ đối chiếu học phần và tín chỉ trong CTĐT đến mốc đánh giá. GPA được hiển thị để tham khảo, chưa tham gia kết luận ở màn hình này.
               </span>
             </div>
 
@@ -568,7 +570,7 @@ export default function CompletionProgressTab() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative max-w-sm flex-1">
                 <Search size={15} className="pointer-events-none absolute top-3 left-3 text-slate-400" />
-                <input
+                <input aria-label="Tìm sinh viên"
                   type="text"
                   placeholder="Tìm theo MSSV, họ tên, lớp..."
                   value={studentSearch}
@@ -671,13 +673,13 @@ export default function CompletionProgressTab() {
             <div className="overflow-hidden rounded-2xl border border-slate-200">
               <div className="max-h-[520px] overflow-auto">
                 <table className="w-full min-w-[820px] text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 shadow-2xs">
+                  <thead className="sticky top-0 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-2xs">
                     <tr>
-                      <th className="px-4 py-3 text-left table-cell-left">Sinh viên</th>
-                      <th className="px-4 py-3 text-center table-cell-center">Hoàn thành CTĐT</th>
-                      <th className="px-4 py-3 text-center table-cell-center">Điểm GPA tích lũy</th>
-                      <th className="px-4 py-3 text-center table-cell-center">Tiến độ tích lũy học phần</th>
-                      <th className="px-4 py-3 text-center table-cell-center">Chi tiết môn học</th>
+                      <th scope="col" className="px-4 py-3 text-left table-cell-left">Sinh viên</th>
+                      <th scope="col" className="px-4 py-3 text-center table-cell-center">Hoàn thành CTĐT</th>
+                      <th scope="col" className="px-4 py-3 text-center table-cell-center">Điểm GPA tích lũy</th>
+                      <th scope="col" className="px-4 py-3 text-center table-cell-center">Tiến độ tích lũy học phần</th>
+                      <th scope="col" className="px-4 py-3 text-center table-cell-center">Chi tiết môn học</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -699,7 +701,7 @@ export default function CompletionProgressTab() {
                             {/* Student Info */}
                             <td className="px-4 py-3.5 text-left table-cell-left">
                               <p className="font-bold text-slate-900">{student.studentName}</p>
-                              <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-slate-500">
+                              <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-slate-500">
                                 <span>{student.studentId}</span>
                                 {student.classId && (
                                   <>
@@ -713,13 +715,13 @@ export default function CompletionProgressTab() {
                             {/* Conclusion */}
                             <td className="px-4 py-3.5 text-center table-cell-center">
                               <TextLabel
-                                className={`inline-flex items-center gap-1.5     text-[11px] font-bold ${meta.badgeClass}`}
+                                className={`inline-flex items-center gap-1.5     text-xs font-bold ${meta.badgeClass}`}
                               >
 
                                 {meta.label}
                               </TextLabel>
                               {student.pendingResultCourses > 0 && (
-                                <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                                <p className="mt-1 text-xs font-semibold text-amber-700">
                                   ⏳ {student.pendingResultCourses} môn chờ điểm thi
                                 </p>
                               )}
@@ -738,11 +740,11 @@ export default function CompletionProgressTab() {
                                         : "text-amber-700"
                                   }
                                 >
-                                  {student.cumulativeGpa4 == null ? "Chưa có" : student.cumulativeGpa4.toFixed(2)}
+                                  {student.cumulativeGpa4 == null ? "Chưa có" : decimal(student.cumulativeGpa4)}
                                 </span>
                               </p>
-                              <p className="text-[11px] text-slate-400">
-                                Hệ 10: {student.cumulativeGpa10 == null ? "Chưa có" : student.cumulativeGpa10.toFixed(2)}
+                              <p className="text-xs text-slate-400">
+                                Hệ 10: {student.cumulativeGpa10 == null ? "Chưa có" : decimal(student.cumulativeGpa10)}
                               </p>
                             </td>
 
@@ -751,13 +753,13 @@ export default function CompletionProgressTab() {
                               <p className="font-semibold text-slate-900">
                                 Đạt {student.allPlansPassed} / {student.allPlansTotal} học kỳ
                               </p>
-                              {student.programCompletionStatus === "cannot_determine" ? <p className="mt-0.5 text-[11px] text-slate-600">Cần đối chiếu cấu hình; chưa kết luận nợ học phần.</p> : hasBlockers ? (
-                                <p className="mt-0.5 text-[11px] font-medium text-red-700">
+                              {student.programCompletionStatus === "cannot_determine" ? <p className="mt-0.5 text-xs text-slate-600">Cần đối chiếu cấu hình; chưa kết luận nợ học phần.</p> : hasBlockers ? (
+                                <p className="mt-0.5 text-xs font-medium text-red-700">
                                   Chưa hoàn thành {student.missingMandatoryCourses} môn bắt buộc, {student.missingRequiredElectiveCourses} môn tự chọn bắt buộc; thiếu{" "}
                                   {student.missingElectiveCredits} TC tự chọn
                                 </p>
                               ) : (
-                                <p className="mt-0.5 text-[11px] text-emerald-700">Đã tích lũy đủ các môn</p>
+                                <p className="mt-0.5 text-xs text-emerald-700">Đã tích lũy đủ các môn</p>
                               )}
                             </td>
 
@@ -900,7 +902,7 @@ export default function CompletionProgressTab() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-slate-900">Kiểm tra tính sẵn sàng của dữ liệu</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Rà soát số lượng sinh viên và kế hoạch chuẩn trước khi tạo đợt đánh giá.
                 </p>
               </div>
@@ -931,7 +933,7 @@ export default function CompletionProgressTab() {
               type="button"
               onClick={() => void createRun()}
               disabled={runLoading || !preview?.canRun}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-slate-950 transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 shadow-xs"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 shadow-xs"
             >
               {runLoading ? <LoaderCircle size={15} className="animate-spin" /> : <Play size={15} className="fill-slate-950" />}
               Bắt đầu đánh giá
@@ -976,15 +978,15 @@ function PreviewPanel({ preview }: { preview: CompletionPreview }) {
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl border border-slate-200 bg-white p-2.5 text-center">
             <div className="font-mono text-base font-bold text-slate-900">{preview.summary.studentCount}</div>
-            <div className="text-[10px] text-slate-500">Sinh viên sẽ được đánh giá</div>
+            <div className="text-xs text-slate-500">Sinh viên sẽ được đánh giá</div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-2.5 text-center">
             <div className="font-mono text-base font-bold text-slate-900">{preview.summary.duePlanCount}</div>
-            <div className="text-[10px] text-slate-500">Kế hoạch kỳ đã đến hạn</div>
+            <div className="text-xs text-slate-500">Kế hoạch kỳ đã đến hạn</div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-2.5 text-center">
             <div className="font-mono text-base font-bold text-slate-900">{preview.summary.planCount}</div>
-            <div className="text-[10px] text-slate-500">Tổng số kế hoạch chuẩn</div>
+            <div className="text-xs text-slate-500">Tổng số kế hoạch chuẩn</div>
           </div>
         </div>
       )}
@@ -1009,7 +1011,7 @@ function PreviewPanel({ preview }: { preview: CompletionPreview }) {
         <div key={item.code} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           <strong>Cảnh báo {item.code}:</strong> {item.message}
           {item.details?.length ? (
-            <ul className="mt-1 list-disc pl-4 text-[11px]">
+            <ul className="mt-1 list-disc pl-4 text-xs">
               {item.details.map((detail) => (
                 <li key={detail}>{detail}</li>
               ))}
@@ -1066,22 +1068,22 @@ function RequirementTree({ student }: { student: CompletionStudentDetail }) {
       {/* Summary KPI */}
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-slate-500">Tiến độ theo học kỳ</span>
+          <span className="text-xs font-medium text-slate-500">Tiến độ theo học kỳ</span>
           <div className="mt-1 font-mono text-xl font-bold text-slate-900">
             {student.allPlansPassed} / {student.allPlansTotal} kỳ đạt
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-slate-500">Điểm GPA tích lũy</span>
+          <span className="text-xs font-medium text-slate-500">Điểm GPA tích lũy</span>
           <div className="mt-1 font-mono text-xl font-bold text-slate-900">
-            {student.cumulativeGpa4 != null ? student.cumulativeGpa4.toFixed(2) : "—"}{" "}
+            {student.cumulativeGpa4 != null ? decimal(student.cumulativeGpa4) : "—"}{" "}
             <span className="text-xs font-normal text-slate-400">/ 4.0</span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-slate-500">Môn bắt buộc còn nợ</span>
+          <span className="text-xs font-medium text-slate-500">Môn bắt buộc còn nợ</span>
           <div
             className={`mt-1 font-mono text-xl font-bold ${
               student.missingMandatoryCourses ? "text-red-700" : "text-emerald-700"
@@ -1092,7 +1094,7 @@ function RequirementTree({ student }: { student: CompletionStudentDetail }) {
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <span className="text-[11px] font-medium text-slate-500">TC tự chọn còn thiếu</span>
+          <span className="text-xs font-medium text-slate-500">TC tự chọn còn thiếu</span>
           <div
             className={`mt-1 font-mono text-xl font-bold ${
               student.missingElectiveCredits ? "text-amber-700" : "text-emerald-700"
@@ -1120,7 +1122,7 @@ function RequirementTree({ student }: { student: CompletionStudentDetail }) {
                   </span>
                 </div>
                 <TextLabel
-                  className={`inline-flex items-center gap-1     text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1     text-xs font-bold ${
                     plan.isPass
                       ? "border-emerald-200  text-emerald-800"
                       : "border-red-200  text-red-800"
@@ -1140,7 +1142,7 @@ function RequirementTree({ student }: { student: CompletionStudentDetail }) {
                       <p className="font-semibold text-slate-800">
                         {course.courseCode} - {course.courseName}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-xs text-slate-400">
                         {course.credits} tín chỉ •{" "}
                         <span className={course.requirementType === "mandatory" ? "text-blue-700 font-medium" : "text-purple-700 font-medium"}>
                           {course.requirementType === "mandatory" ? "Môn bắt buộc" : "Môn tự chọn"}
@@ -1148,7 +1150,7 @@ function RequirementTree({ student }: { student: CompletionStudentDetail }) {
                       </p>
                     </div>
 
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       {course.evidenceAcademicYear ? (
                         <span>
                           Đạt ở {course.evidenceAcademicYear} ({course.evidenceTermCode})

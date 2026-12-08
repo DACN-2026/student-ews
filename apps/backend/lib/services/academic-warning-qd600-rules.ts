@@ -9,12 +9,14 @@ import {
   type Qd600PolicyDefinition,
 } from "@/lib/services/academic-warning-policy";
 import { parseEarlyWarningSettings } from "./early-warning-settings";
+import { studySemesterLabel } from "../study-semester";
 import { evaluateEarlyWarningSignals, type EarlyWarningSources } from "./early-warning-signals";
 import { assessAcademicStanding, type StandingSources } from "./academic-standing-rules";
+import { regulatoryAssessment } from "./warning-regulatory-assessment";
 import type { CurriculumReviewCourse } from "./academic-debt";
 
 export const QD600_EXECUTION_PROFILE = "QD600_PARTIAL_REGULATORY" as const;
-export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v24" as const;
+export const QD600_RULE_ENGINE_VERSION = "academic-warning-qd600-article18-and-progress-v29" as const;
 
 export type Qd600RuleCode =
   | "EARLY_EXAM_ABSENCE"
@@ -240,6 +242,10 @@ function summerGate(
   } satisfies Qd600RuleEvaluation;
 }
 
+/**
+ * Not part of the warning level since engine v29 (Faculty decision, plan 2026-12-06 item 3.1): a student behind the
+ * programme is read in Tiến độ đào tạo. The evaluator stays only for the tests that pin how a progress snapshot is read.
+ */
 export function evaluateTrainingProgressCreditDeficit(input: Qd600EvaluationInput): Qd600RuleEvaluation {
   const settings = parseEarlyWarningSettings(input.policyDefinition.advisory.earlyWarning);
   const summerResult = summerGate("TRAINING_PROGRESS_CREDIT_DEFICIT", "OPERATIONAL", input, settings.progressMonitoringFrom, settings.progressHighRiskFrom);
@@ -293,7 +299,7 @@ export function evaluateTrainingProgressCreditDeficit(input: Qd600EvaluationInpu
       : riskLevel === "YELLOW"
         ? "TRAINING_PROGRESS_DEFICIT_YELLOW"
         : null,
-    explanation: `Thiếu ${gap} tín chỉ so với kế hoạch${progress.latestCompletedSemester != null ? ` đến hết học kỳ ${progress.latestCompletedSemester}` : " đến mốc"}.`
+    explanation: `Thiếu ${gap} tín chỉ so với kế hoạch${progress.latestCompletedSemester ? ` đến hết ${studySemesterLabel(progress.latestCompletedSemester)}` : " đến mốc"}.`
       + (missingRequiredCount > 0 ? ` Còn ${missingRequiredCount} học phần bắt buộc chưa hoàn thành (${missingRequiredCredits} TC); tín chỉ tự chọn dư không thay thế các học phần này.` : "")
       + (progress.pendingCourses?.length ? ` Có ${progress.pendingCourses.length} học phần đang học lại, cải thiện hoặc chờ điểm; chỉ sử dụng tín chỉ đã được công nhận đến mốc xét, không cộng tín chỉ của lượt học chưa đạt.` : "")
       + (progress.dataStatus === "PARTIAL" ? " Đánh giá theo phần tiến độ đã xác định; dữ liệu còn chờ kết quả hoặc cấu hình cần đối chiếu được ghi trong chi tiết." : ""),
@@ -329,6 +335,28 @@ function evaluateFailedCreditRatio(input: Qd600EvaluationInput): Qd600RuleEvalua
   }
 
   const data = input.capabilityData.failedCreditCalculation;
+  // Courses still awaiting results can only keep or raise the failed credits. Once those already failed pass the line the
+  // breach is settled, provided the registered total itself is sound.
+  const certainRatio = data.dataStatus === "PARTIAL" && data.registeredCredits > 0
+    && data.reasonCodes.every(code => code === "UNRESOLVED_GRADE_OUTCOMES" || code === "EXAM_ABSENCE_REQUIRES_VERIFICATION")
+    ? data.failedCredits / data.registeredCredits : null;
+  if (certainRatio != null && certainRatio > threshold) {
+    return {
+      ruleCode: "QD600_FAILED_CREDIT_RATIO",
+      sourceType: "REGULATORY",
+      evaluationStatus: "EVALUATED",
+      dataStatus: "PARTIAL",
+      observedValue: certainRatio,
+      thresholdValue: threshold,
+      margin: null,
+      isNearThreshold: false,
+      isThresholdBreached: true,
+      capabilityStatus: capability.status,
+      reasonCode: "FAILED_CREDIT_RATIO_THRESHOLD_BREACHED",
+      explanation: `Ít nhất ${Math.round(certainRatio * 100)}% số tín chỉ đã đăng ký trong học kỳ chưa đạt, dù còn môn chờ kết quả. Mức cảnh báo theo quy định là trên 50%.`,
+      ...policyProvenance(input.policyDefinition),
+    };
+  }
   if (data.dataStatus !== "COMPLETE" || data.registeredCredits <= 0 || data.failedCreditRatio == null) {
     const reasonCode = data.registeredCredits <= 0
       ? "NO_REGISTERED_CREDITS"
@@ -665,7 +693,6 @@ export function evaluateQd600Article18(input: Qd600EvaluationInput): Qd600Evalua
     evaluateCumulativeGpaAdvisory(input),
     evaluateTermGpa(input),
     debt,
-    evaluateTrainingProgressCreditDeficit(input),
   ];
   // Do not classify advisory debt from an incomplete historical calculation.
   // The regulatory debt rule already explains why evaluation is unavailable.
@@ -683,7 +710,9 @@ export function evaluateQd600Article18(input: Qd600EvaluationInput): Qd600Evalua
       rule.explanation = "Theo dõi trong kỳ dùng kết quả hiện có; chưa đối chiếu học vụ QĐ600 khi điểm chưa chốt.";
     }
   }
-  if (input.termKind === "MAIN" && input.academicStandingSources) rules.push(...assessAcademicStanding(input.academicStandingSources).rules);
+  // The warning streak adds this term's own Article 18 result while the term has no decisions yet.
+  if (input.termKind === "MAIN" && input.academicStandingSources) rules.push(...assessAcademicStanding(input.academicStandingSources,
+    input.provisional ? undefined : { outcome: regulatoryAssessment(rules) }).rules);
   const coverage = regulatoryCoverage(rules);
   const legacySignalContext = [...new Set(input.legacySignalCodes || [])].map((reasonCode) => ({
     reasonCode,
@@ -691,14 +720,12 @@ export function evaluateQd600Article18(input: Qd600EvaluationInput): Qd600Evalua
   }));
 
   const hasRegulatoryBreach = rules.some((rule) => rule.sourceType === "REGULATORY" && rule.isThresholdBreached);
-  const hasRedProgressRisk = rules.some((rule) => rule.ruleCode === "TRAINING_PROGRESS_CREDIT_DEFICIT" && rule.riskLevel === "RED");
-  const hasYellowProgressRisk = rules.some((rule) => rule.ruleCode === "TRAINING_PROGRESS_CREDIT_DEFICIT" && rule.riskLevel === "YELLOW");
   const hasNearThreshold = rules.some((rule) => rule.sourceType === "ADVISORY" && rule.isNearThreshold);
   const hasRedDebtRisk = rules.some((rule) => rule.ruleCode === "ACCUMULATED_DEBT_CREDIT_RISK" && rule.riskLevel === "RED");
   const hasRedOperationalRisk = rules.some(rule => rule.sourceType === "OPERATIONAL" && rule.riskLevel === "RED");
-  const businessStatus: Qd600BusinessStatus = hasRegulatoryBreach || hasRedProgressRisk || hasRedDebtRisk || hasRedOperationalRisk
+  const businessStatus: Qd600BusinessStatus = hasRegulatoryBreach || hasRedDebtRisk || hasRedOperationalRisk
     ? "HIGH_RISK"
-    : hasNearThreshold || hasYellowProgressRisk
+    : hasNearThreshold
       ? "MONITORING"
         : coverage.status === "INSUFFICIENT"
           ? "INSUFFICIENT_DATA"

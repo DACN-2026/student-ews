@@ -3,11 +3,10 @@ import test from "node:test";
 import { prisma } from "../lib/prisma";
 import { StudentsService } from "../lib/services/students";
 import { StudentTrainingProgressService } from "../lib/services/student-training-progress";
-import { GraduationEvaluationsService } from "../lib/services/graduation-evaluations";
 import { TrainingProgressService } from "../lib/services/training-progress";
 import { AcademicWarningsService } from "../lib/services/academic-warnings";
 
-type TestWhere = { OR?: unknown[]; AND?: TestWhere[]; sIsInClass?: boolean; id?: { in: string[] }; studentId?: { notIn: string[] } };
+type TestWhere = { OR?: unknown[]; AND?: TestWhere[]; sIsInClass?: boolean; id?: { in: string[] }; studentId?: { notIn: string[] }; evaluationId?: string; classId?: string | { in: string[] } };
 type TestQuery = { where: TestWhere };
 
 function replace(target: object, method: string, implementation: unknown) {
@@ -60,31 +59,20 @@ test("progress summary updates immediately when a student leaves or rejoins, whi
   } finally { cleanup.reverse().forEach(restore => restore()); }
 });
 
-test("saved operational results exclude departed students before pagination and graduation statistics", async () => {
-  const expectScope = ({ where }: TestQuery) => {
-    assert.deepEqual(where.studentId, { notIn: ["departed"] });
-  };
-  let aggregateQueries = 0;
+test("operational results exclude current departures", async () => {
+  const expectScope = ({ where }: TestQuery) => assert.deepEqual(where.studentId, { notIn: ["departed"] });
   const cleanup = [
-    replace(GraduationEvaluationsService, "getStatusOverrides", async () => []),
     replace(prisma.student, "findMany", async () => [{ id: "departed" }]),
     ...[prisma.trainingProgressStudentResult, prisma.trainingProgressCompletionStudentResult,
-      prisma.academicWarningStudentResult, prisma.graduationEvaluationStudent].flatMap(model => [
+      prisma.academicWarningStudentResult].flatMap(model => [
       replace(model, "count", async (query: TestQuery) => { expectScope(query); return 0; }),
       replace(model, "findMany", async (query: TestQuery) => { expectScope(query); return []; }),
     ]),
-    replace(prisma.graduationEvaluationStudent, "groupBy", async (query: TestQuery) => {
-      expectScope(query); aggregateQueries++; return [];
-    }),
   ];
   try {
     assert.equal((await TrainingProgressService.listStudentResults("run")).total, 0);
     assert.equal((await TrainingProgressService.listCompletionStudents("run")).total, 0);
     assert.equal((await AcademicWarningsService.listStudentResults("run")).total, 0);
-    const graduation = await GraduationEvaluationsService.listStudents("evaluation", {}, 1, 20);
-    assert.equal(graduation.total, 0);
-    assert.equal(graduation.statusCounts.all, 0);
-    assert.equal(aggregateQueries, 2);
   } finally { cleanup.reverse().forEach(restore => restore()); }
 });
 

@@ -4,12 +4,15 @@ export function jsonResponse<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
 }
 
+const SERVER_ERROR_MESSAGE = "Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại.";
+
 export function errorResponse(message: string, code = "ERROR", status = 400) {
   return NextResponse.json(
     {
       error: {
         code,
-        message,
+        // A server fault described only in English (ASCII) says nothing to the person reading it.
+        message: status >= 500 && /^[\x00-\x7F]*$/.test(message) ? SERVER_ERROR_MESSAGE : message,
       },
     },
     { status }

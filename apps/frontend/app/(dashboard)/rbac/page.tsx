@@ -6,13 +6,15 @@ import TableAction from "@/components/ui/TableAction";
 import { Pencil, ShieldCheck, Eye, UserRoundCog, UserRoundMinus } from "lucide-react";
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
 import { useState, useEffect, useMemo } from "react";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { loadFailureMessage, loadRbacData, type RbacResource } from "@/lib/rbac-load";
 import Tabs from "@/components/ui/Tabs";
 import FilterBar from "@/components/ui/FilterBar";
 import Modal from "@/components/ui/Modal";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
+import { classLabel } from "@/lib/academic-labels";
 
 type RbacTab = "users" | "roles" | "advisors";
 
@@ -40,7 +42,7 @@ const ROLE_METADATA_MAP: Record<string, RoleMetadata> = {
     badgeBg: "bg-blue-100 text-blue-800",
   },
   class_advisor: {
-    label: "GVCN / CVHT",
+    label: "Cố vấn học tập",
     defaultScope: "Lớp được phân công",
     description: "Quản lý và theo dõi lớp được phân công",
     colorClass: "text-emerald-700 bg-emerald-50 border-emerald-200/80",
@@ -56,14 +58,14 @@ const ROLE_METADATA_MAP: Record<string, RoleMetadata> = {
   student_affairs: {
     label: "Công tác sinh viên",
     defaultScope: "Phòng CTSV",
-    description: "Quản lý hồ sơ, quyết định, chế độ chính sách",
+    description: "Xem hồ sơ, quyết định, học phí và cảnh báo; không chỉnh sửa",
     colorClass: "text-amber-700 bg-amber-50 border-amber-200/80",
     badgeBg: "bg-amber-100 text-amber-800",
   },
   ctsv_staff: {
     label: "Công tác sinh viên",
     defaultScope: "Phòng CTSV",
-    description: "Quản lý hồ sơ, quyết định, chế độ chính sách",
+    description: "Xem hồ sơ, quyết định, học phí và cảnh báo; không chỉnh sửa",
     colorClass: "text-amber-700 bg-amber-50 border-amber-200/80",
     badgeBg: "bg-amber-100 text-amber-800",
   },
@@ -180,7 +182,7 @@ function formatDateVN(dateStr?: string | Date | null) {
 interface PermissionDisplayInfo {
   code: string;
   name: string;
-  moduleId: "student" | "academic" | "progress" | "graduation" | "warning" | "system";
+  moduleId: "student" | "academic" | "progress" | "warning" | "system";
   action: string;
   actionLabel: string;
   badgeStyle: string;
@@ -200,48 +202,30 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     id: "student",
     name: "Sinh viên",
     hintCode: "student",
-    description: "Hồ sơ, danh sách sinh viên, xuất nhập dữ liệu sinh viên toàn hệ thống",
+    description: "Xem hồ sơ và danh sách sinh viên",
     icon: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z",
     permissionCodes: [
       "student.read",
-      "student.create",
-      "student.update",
-      "student.delete",
-      "student.import",
-      "student.export",
     ],
   },
   {
     id: "academic",
     name: "Đào tạo",
-    hintCode: "class, academic_term, grade, decision, fee_policy",
-    description: "Danh mục lớp học, năm học, bảng điểm học phần, quyết định học vụ & chính sách học phí",
+    hintCode: "academic_term, grade, decision, fee_policy",
+    description: "Xem danh mục đào tạo, bảng điểm, quyết định học vụ & chính sách học phí",
     icon: "M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222",
     permissionCodes: [
-      "class.manage",
       "academic_term.manage",
       "grade.read",
-      "grade.import",
-      "grade.export",
       "decision.read",
-      "decision.create",
-      "decision.update",
-      "decision.delete",
-      "decision.import",
-      "decision.export",
       "fee_policy.read",
-      "fee_policy.create",
-      "fee_policy.update",
-      "fee_policy.delete",
-      "fee_policy.import",
-      "fee_policy.export",
     ],
   },
   {
     id: "progress",
     name: "Tiến độ đào tạo",
     hintCode: "progress",
-    description: "Theo dõi tiến độ học tập sinh viên, kế hoạch mở môn và chạy tính toán tiến độ",
+    description: "Theo dõi tiến độ học tập sinh viên, xem kế hoạch mở môn và chạy tính toán tiến độ",
     icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4",
     permissionCodes: [
       "progress.read",
@@ -250,22 +234,10 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     ],
   },
   {
-    id: "graduation",
-    name: "Dự kiến tốt nghiệp",
-    hintCode: "graduation",
-    description: "Tra cứu kết quả dự kiến tốt nghiệp, chạy đánh giá điều kiện tốt nghiệp & xuất danh sách",
-    icon: "M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z",
-    permissionCodes: [
-      "graduation.read",
-      "graduation.evaluate",
-      "graduation.export",
-    ],
-  },
-  {
     id: "warning",
     name: "Cảnh báo học tập",
-    hintCode: "academic_warning, report",
-    description: "Sàng lọc cảnh báo, lập kế hoạch can thiệp hỗ trợ sinh viên và xuất báo cáo học vụ",
+    hintCode: "academic_warning",
+    description: "Sàng lọc cảnh báo và lập kế hoạch can thiệp hỗ trợ sinh viên",
     icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z",
     permissionCodes: [
       "academic_warning.read",
@@ -273,26 +245,26 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
       "academic_warning.policy.manage",
       "academic_warning.action.create",
       "academic_warning.action.update",
-      "report.export",
     ],
   },
   {
     id: "system",
     name: "Quản trị hệ thống",
-    hintCode: "user, role, advisor_assignment",
-    description: "Quản trị tài khoản người dùng, vai trò phân quyền và phân công Cố vấn học tập",
+    hintCode: "user, role, advisor_assignment, data",
+    description: "Quản trị tài khoản người dùng, vai trò phân quyền, phân công Cố vấn học tập và cập nhật dữ liệu",
     icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z",
     permissionCodes: [
       "user.manage",
       "role.manage",
       "advisor_assignment.manage",
+      "data.sync",
     ],
   },
 ];
 
 const PERMISSION_LABEL_MAP: Record<string, {
   name: string;
-  moduleId: "student" | "academic" | "progress" | "graduation" | "warning" | "system";
+  moduleId: "student" | "academic" | "progress" | "warning" | "system";
   action: string;
   actionLabel: string;
   badgeStyle: string;
@@ -305,56 +277,14 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
-  "student.create": {
-    name: "Thêm mới sinh viên",
-    moduleId: "student",
-    action: "CREATE",
-    actionLabel: "Tạo mới",
-    badgeStyle: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-  "student.update": {
-    name: "Cập nhật hồ sơ sinh viên",
-    moduleId: "student",
-    action: "UPDATE",
-    actionLabel: "Cập nhật",
-    badgeStyle: "bg-amber-50 text-amber-700 border-amber-200",
-  },
-  "student.delete": {
-    name: "Xóa sinh viên khỏi hệ thống",
-    moduleId: "student",
-    action: "DELETE",
-    actionLabel: "Xóa",
-    badgeStyle: "bg-rose-50 text-rose-700 border-rose-200",
-  },
-  "student.import": {
-    name: "Nhập dữ liệu sinh viên từ Excel",
-    moduleId: "student",
-    action: "IMPORT",
-    actionLabel: "Nhập file",
-    badgeStyle: "bg-cyan-50 text-cyan-700 border-cyan-200",
-  },
-  "student.export": {
-    name: "Xuất danh sách sinh viên ra Excel",
-    moduleId: "student",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
 
-  // 2. Đào tạo (17)
-  "class.manage": {
-    name: "Quản lý danh mục lớp học & khóa",
-    moduleId: "academic",
-    action: "MANAGE",
-    actionLabel: "Quản lý",
-    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
-  },
+  // 2. Đào tạo
   "academic_term.manage": {
-    name: "Quản lý năm học, học kỳ & CTĐT",
+    name: "Xem danh mục đào tạo",
     moduleId: "academic",
-    action: "MANAGE",
-    actionLabel: "Quản lý",
-    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
+    action: "READ",
+    actionLabel: "Xem",
+    badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
   "grade.read": {
     name: "Xem bảng điểm học phần & GPA",
@@ -363,20 +293,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
-  "grade.import": {
-    name: "Nhập điểm học phần từ file",
-    moduleId: "academic",
-    action: "IMPORT",
-    actionLabel: "Nhập file",
-    badgeStyle: "bg-cyan-50 text-cyan-700 border-cyan-200",
-  },
-  "grade.export": {
-    name: "Xuất bảng điểm học phần ra file",
-    moduleId: "academic",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
   "decision.read": {
     name: "Xem quyết định khen thưởng / kỷ luật",
     moduleId: "academic",
@@ -384,82 +300,12 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
-  "decision.create": {
-    name: "Tạo mới quyết định học vụ",
-    moduleId: "academic",
-    action: "CREATE",
-    actionLabel: "Tạo mới",
-    badgeStyle: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-  "decision.update": {
-    name: "Cập nhật quyết định học vụ",
-    moduleId: "academic",
-    action: "UPDATE",
-    actionLabel: "Cập nhật",
-    badgeStyle: "bg-amber-50 text-amber-700 border-amber-200",
-  },
-  "decision.delete": {
-    name: "Xóa quyết định học vụ",
-    moduleId: "academic",
-    action: "DELETE",
-    actionLabel: "Xóa",
-    badgeStyle: "bg-rose-50 text-rose-700 border-rose-200",
-  },
-  "decision.import": {
-    name: "Nhập quyết định học vụ từ file",
-    moduleId: "academic",
-    action: "IMPORT",
-    actionLabel: "Nhập file",
-    badgeStyle: "bg-cyan-50 text-cyan-700 border-cyan-200",
-  },
-  "decision.export": {
-    name: "Xuất danh sách quyết định học vụ",
-    moduleId: "academic",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
   "fee_policy.read": {
     name: "Xem chính sách & diện miễn giảm học phí",
     moduleId: "academic",
     action: "READ",
     actionLabel: "Xem",
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
-  },
-  "fee_policy.create": {
-    name: "Tạo mới chính sách miễn giảm học phí",
-    moduleId: "academic",
-    action: "CREATE",
-    actionLabel: "Tạo mới",
-    badgeStyle: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-  "fee_policy.update": {
-    name: "Cập nhật chính sách học phí",
-    moduleId: "academic",
-    action: "UPDATE",
-    actionLabel: "Cập nhật",
-    badgeStyle: "bg-amber-50 text-amber-700 border-amber-200",
-  },
-  "fee_policy.delete": {
-    name: "Xóa chính sách học phí",
-    moduleId: "academic",
-    action: "DELETE",
-    actionLabel: "Xóa",
-    badgeStyle: "bg-rose-50 text-rose-700 border-rose-200",
-  },
-  "fee_policy.import": {
-    name: "Nhập danh mục chính sách học phí",
-    moduleId: "academic",
-    action: "IMPORT",
-    actionLabel: "Nhập file",
-    badgeStyle: "bg-cyan-50 text-cyan-700 border-cyan-200",
-  },
-  "fee_policy.export": {
-    name: "Xuất danh mục chính sách học phí",
-    moduleId: "academic",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
 
   // 3. Tiến độ đào tạo (3)
@@ -471,11 +317,11 @@ const PERMISSION_LABEL_MAP: Record<string, {
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
   "progress.plan.manage": {
-    name: "Quản lý kế hoạch tiến độ & mở môn",
+    name: "Xem kế hoạch đào tạo",
     moduleId: "progress",
-    action: "MANAGE",
-    actionLabel: "Quản lý",
-    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
+    action: "READ",
+    actionLabel: "Xem",
+    badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
   "progress.calculate": {
     name: "Chạy tính toán tiến độ đào tạo",
@@ -483,29 +329,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     action: "CALCULATE",
     actionLabel: "Tính toán",
     badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
-  },
-
-  // 4. Dự kiến tốt nghiệp (3)
-  "graduation.read": {
-    name: "Xem danh sách dự kiến tốt nghiệp",
-    moduleId: "graduation",
-    action: "READ",
-    actionLabel: "Xem",
-    badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
-  },
-  "graduation.evaluate": {
-    name: "Chạy đánh giá điều kiện tốt nghiệp",
-    moduleId: "graduation",
-    action: "EVALUATE",
-    actionLabel: "Đánh giá",
-    badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
-  },
-  "graduation.export": {
-    name: "Xuất danh sách dự kiến tốt nghiệp",
-    moduleId: "graduation",
-    action: "EXPORT",
-    actionLabel: "Xuất file",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
 
   // 5. Cảnh báo học tập (6)
@@ -544,13 +367,6 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Cập nhật",
     badgeStyle: "bg-amber-50 text-amber-700 border-amber-200",
   },
-  "report.export": {
-    name: "Xuất báo cáo thống kê học vụ",
-    moduleId: "warning",
-    action: "EXPORT",
-    actionLabel: "Xuất báo cáo",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  },
 
   // 6. Quản trị hệ thống (3)
   "user.manage": {
@@ -574,6 +390,13 @@ const PERMISSION_LABEL_MAP: Record<string, {
     actionLabel: "Quản lý",
     badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
   },
+  "data.sync": {
+    name: "Cập nhật dữ liệu từ nguồn của Trường",
+    moduleId: "system",
+    action: "SYNC",
+    actionLabel: "Cập nhật",
+    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
+  },
 };
 
 function getPermissionDisplayInfo(p: ApiData): PermissionDisplayInfo {
@@ -589,10 +412,9 @@ function getPermissionDisplayInfo(p: ApiData): PermissionDisplayInfo {
   const resource = ((p.resource || p.sResource || code.split(".")[0] || "other") as string).toLowerCase();
   const rawAction = ((p.action || p.sAction || code.split(".").pop() || "manage") as string).toUpperCase();
 
-  let targetModule: "student" | "academic" | "progress" | "graduation" | "warning" | "system" = "academic";
+  let targetModule: "student" | "academic" | "progress" | "warning" | "system" = "academic";
   if (resource.includes("student")) targetModule = "student";
   else if (resource.includes("progress")) targetModule = "progress";
-  else if (resource.includes("graduation")) targetModule = "graduation";
   else if (resource.includes("warning") || resource.includes("report")) targetModule = "warning";
   else if (resource.includes("user") || resource.includes("role") || resource.includes("advisor")) targetModule = "system";
 
@@ -607,11 +429,12 @@ function getPermissionDisplayInfo(p: ApiData): PermissionDisplayInfo {
 }
 
 export default function RbacPage() {
-  const { can, status } = useAuthStore();
+  const { can, status, user: signedIn } = useAuthStore();
   const canAccess = can(["user.manage", "role.manage", "advisor_assignment.manage"]);
 
   const [activeTab, setActiveTab] = useState<RbacTab>("users");
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState<RbacResource[]>([]);
 
   // Data collections
   const [users, setUsers] = useState<ApiData[]>([]);
@@ -673,54 +496,32 @@ export default function RbacPage() {
   const [revokeTarget, setRevokeTarget] = useState<ApiData | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested === "users" || requested === "roles" || requested === "advisors") queueMicrotask(() => setActiveTab(requested));
+  }, []);
+
   // Load all RBAC data
   const loadData = async () => {
-    try {
-      setLoading(true);
-      const [uRes, rRes, pRes, aRes, clRes, yRes] = await Promise.all([
-        apiFetch("/api/v1/rbac/users"),
-        apiFetch("/api/v1/rbac/roles"),
-        apiFetch("/api/v1/rbac/permissions"),
-        apiFetch("/api/v1/rbac/advisors"),
-        apiFetch("/api/v1/classes"),
-        apiFetch("/api/v1/academic-years"),
-      ]);
-
-      if (uRes.ok) {
-        const uJson = await uRes.json();
-        setUsers(Array.isArray(uJson.items) ? uJson.items : Array.isArray(uJson) ? uJson : []);
-      }
-      if (rRes.ok) {
-        const rJson = await rRes.json();
-        setRoles(Array.isArray(rJson.items) ? rJson.items : Array.isArray(rJson) ? rJson : []);
-      }
-      if (pRes.ok) {
-        const pJson = await pRes.json();
-        setPermissions(Array.isArray(pJson.items) ? pJson.items : Array.isArray(pJson) ? pJson : []);
-      }
-      if (aRes.ok) {
-        const aJson = await aRes.json();
-        setAdvisors(Array.isArray(aJson.items) ? aJson.items : Array.isArray(aJson) ? aJson : []);
-      }
-      if (clRes.ok) {
-        const clJson = await clRes.json();
-        setClasses(Array.isArray(clJson.items) ? clJson.items : Array.isArray(clJson) ? clJson : []);
-      }
-      if (yRes.ok) {
-        const yJson = await yRes.json();
-        setYears(Array.isArray(yJson.items) ? yJson.items : Array.isArray(yJson) ? yJson : []);
-      }
-    } catch (err) {
-      console.error("RBAC load error:", err);
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true);
+    const { data, failed } = await loadRbacData<ApiData>(apiFetch);
+    // A list that failed keeps what it showed before and is named in the notice below.
+    if (data.users) setUsers(data.users);
+    if (data.roles) setRoles(data.roles);
+    if (data.permissions) setPermissions(data.permissions);
+    if (data.advisors) setAdvisors(data.advisors);
+    if (data.classes) setClasses(data.classes);
+    if (data.years) setYears(data.years);
+    setFailed(failed);
+    setLoading(false);
   };
 
+  // Without access the page only explains that, so nothing is asked of the server.
   useEffect(() => {
+    if (!canAccess) return;
     const timeout = window.setTimeout(() => void loadData(), 0);
     return () => window.clearTimeout(timeout);
-  }, []);
+  }, [canAccess]);
 
   // Filter only class_advisor users for Advisor Assignment Modal
   const eligibleAdvisors = useMemo(() => {
@@ -1197,7 +998,6 @@ export default function RbacPage() {
       <ForbiddenState
         title="Không có quyền quản lý phân quyền"
         description="Mô-đun Phân quyền & Vai trò chỉ dành cho Quản trị viên hệ thống có thẩm quyền quản lý tài khoản và phân quyền."
-        requiredPermission={["user.manage", "role.manage", "advisor_assignment.manage"]}
       />
     );
   }
@@ -1233,46 +1033,55 @@ export default function RbacPage() {
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            <span>+ Thêm người dùng</span>
+            <span>Thêm người dùng</span>
           </button>
         </div>
       </div>
 
+      {failed.length > 0 && !loading && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          <span>{loadFailureMessage(failed)}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); void loadData(); }} className="font-semibold underline cursor-pointer">Thử lại</button>
+        </div>
+      )}
+
       {/* 2. Top Statistic Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tài khoản người dùng</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Tài khoản người dùng</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {users.length}
+            {failed.includes("users") ? "—" : users.length}
           </div>
-          <div className="text-[11px] text-emerald-600 mt-0.5 flex items-center gap-1 font-medium">
-            <span>●</span> {users.filter((u) => u.isActive !== false).length} đang hoạt động
+          <div className="text-xs text-emerald-600 mt-0.5 flex items-center gap-1 font-medium">
+            {failed.includes("users")
+              ? <span className="text-amber-700">Chưa tải được dữ liệu</span>
+              : <><span>●</span> {users.filter((u) => u.isActive !== false).length} đang hoạt động</>}
           </div>
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Vai trò đang sử dụng</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Vai trò đang sử dụng</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {roles.length}
+            {failed.includes("roles") ? "—" : roles.length}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5 truncate">Ban chủ nhiệm, GVCN, Quản trị...</div>
+          <div className="text-xs text-slate-500 mt-0.5">Quyền của từng vai trò ở thẻ bên dưới</div>
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Cố vấn đang phân công</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Cố vấn đang phân công</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {advisors.length}
+            {failed.includes("advisors") ? "—" : advisors.length}
           </div>
-          <div className="text-[11px] text-blue-600 mt-0.5 font-medium">Phân công theo lớp & học kỳ</div>
+          <div className="text-xs text-blue-600 mt-0.5 font-medium">Phân công theo lớp & học kỳ</div>
         </div>
 
         <div className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tài khoản cần thiết lập</div>
+          <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Tài khoản cần thiết lập</div>
           <div className="text-2xl font-bold text-slate-900 mt-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-            {inactiveUsersCount}
+            {failed.includes("users") ? "—" : inactiveUsersCount}
           </div>
-          <div className={`text-[11px] mt-0.5 font-medium ${inactiveUsersCount > 0 ? "text-amber-600" : "text-slate-500"}`}>
-            {inactiveUsersCount > 0 ? "Tài khoản tạm khóa cần kiểm tra" : "Tất cả tài khoản sẵn sàng"}
+          <div className={`text-xs mt-0.5 font-medium ${failed.includes("users") || inactiveUsersCount > 0 ? "text-amber-600" : "text-slate-500"}`}>
+            {failed.includes("users") ? "Chưa tải được dữ liệu" : inactiveUsersCount > 0 ? "Tài khoản tạm khóa cần kiểm tra" : "Tất cả tài khoản sẵn sàng"}
           </div>
         </div>
       </div>
@@ -1280,9 +1089,9 @@ export default function RbacPage() {
       {/* 3. Navigation Tabs */}
       <Tabs
         tabs={[
-          { id: "users", label: "Tài khoản người dùng", badge: users.length },
-          { id: "roles", label: "Vai trò & Quyền hạn", badge: roles.length },
-          { id: "advisors", label: "Phân công Cố vấn học tập", badge: advisors.length },
+          { id: "users", label: "Tài khoản người dùng", badge: failed.includes("users") ? undefined : users.length },
+          { id: "roles", label: "Vai trò & Quyền hạn", badge: failed.includes("roles") ? undefined : roles.length },
+          { id: "advisors", label: "Phân công Cố vấn học tập", badge: failed.includes("advisors") ? undefined : advisors.length },
         ]}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as RbacTab)}
@@ -1290,6 +1099,8 @@ export default function RbacPage() {
 
       {loading ? (
         <LoadingState label="Đang tải tài khoản và phân quyền…" />
+      ) : failed.includes(activeTab) ? (
+        <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-600">Chưa tải được danh sách này. Bấm “Thử lại” ở thông báo phía trên.</p>
       ) : (
         <>
           {/* TAB 1: USERS */}
@@ -1304,7 +1115,7 @@ export default function RbacPage() {
                 }
               >
                 <div className="relative min-w-[280px]">
-                  <input
+                  <input aria-label="Tìm tài khoản"
                     type="text"
                     placeholder="Tìm kiếm tài khoản, họ tên hoặc email..."
                     value={userSearch}
@@ -1324,15 +1135,15 @@ export default function RbacPage() {
 
               <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="table-cards w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                        <th className="py-3.5 px-4 text-center table-cell-center">Tên đăng nhập</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Họ và tên</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Vai trò</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Tên đăng nhập</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Họ và tên</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Vai trò</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1377,7 +1188,7 @@ export default function RbacPage() {
                                   </div>
                                   <div>
                                     <div className="font-mono font-bold text-slate-900">{u.username}</div>
-                                    <div className="text-[11px] text-slate-400">{u.email || "Chưa có email"}</div>
+                                    {u.email && <div className="text-xs text-slate-400">{u.email}</div>}
                                   </div>
                                 </div>
                               </td>
@@ -1386,14 +1197,14 @@ export default function RbacPage() {
                               <td className="py-3.5 px-4 font-semibold text-slate-900 text-center table-cell-center">{u.fullName}</td>
 
                               {/* Vai trò */}
-                              <td className="py-3.5 px-4 text-center table-cell-center">
+                              <td data-label="Vai trò" className="py-3.5 px-4 text-center table-cell-center">
                                 <div className="flex flex-col gap-1.5 items-center">
                                   {assignedRoleCodes.map((code: string) => {
                                     const meta = getRoleMetadata(code);
                                     return (
                                       <div key={code}>
                                         <div className="font-semibold text-slate-800 text-xs">{meta.label}</div>
-                                        <div className="text-[10px] text-slate-400 font-mono">{code}</div>
+                                        <div className="text-xs text-slate-400 font-mono">{code}</div>
                                       </div>
                                     );
                                   })}
@@ -1401,7 +1212,7 @@ export default function RbacPage() {
                               </td>
 
                               {/* Phạm vi dữ liệu */}
-                              <td className="py-3.5 px-4 text-center table-cell-center">
+                              <td data-label="Phạm vi dữ liệu" className="py-3.5 px-4 text-center table-cell-center">
                                 <div className="flex flex-col gap-0.5 items-center">
                                   <TextLabel
                                     className={`inline-flex items-center w-fit    text-xs font-semibold  ${scope.badgeStyle}`}
@@ -1409,15 +1220,15 @@ export default function RbacPage() {
                                     {scope.label}
                                   </TextLabel>
                                   {scope.subLabel && (
-                                    <span className="text-[10px] text-slate-400 pl-0.5">{scope.subLabel}</span>
+                                    <span className="text-xs text-slate-400 pl-0.5">{scope.subLabel}</span>
                                   )}
                                 </div>
                               </td>
 
                               {/* Trạng thái */}
-                              <td className="py-3.5 px-4 text-center table-cell-center">
+                              <td data-label="Trạng thái" className="py-3.5 px-4 text-center table-cell-center">
                                 <TextLabel
-                                  className={`inline-flex items-center gap-1.5    text-[11px] font-semibold ${
+                                  className={`inline-flex items-center gap-1.5    text-xs font-semibold ${
                                     u.isActive !== false
                                       ? "bg-emerald-50 text-emerald-700  "
                                       : "bg-slate-100 text-slate-500  "
@@ -1477,8 +1288,8 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-purple-500" />
                       <span className="text-xs font-bold text-slate-900">Toàn hệ thống</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">Quản trị hệ thống (admin)</div>
-                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    <div className="text-xs text-slate-500">Quản trị hệ thống (admin)</div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Toàn quyền quản trị tài khoản, phân quyền, cấu hình và xem toàn bộ dữ liệu tất cả các Khoa và Lớp.
                     </p>
                   </div>
@@ -1488,8 +1299,8 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-blue-500" />
                       <span className="text-xs font-bold text-slate-900">Theo Khoa</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">Ban chủ nhiệm Khoa (faculty_manager)</div>
-                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    <div className="text-xs text-slate-500">Ban chủ nhiệm Khoa (faculty_manager)</div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Theo dõi tiến độ đào tạo, điểm số và hồ sơ sinh viên của tất cả các lớp học trực thuộc Khoa.
                     </p>
                   </div>
@@ -1499,8 +1310,8 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       <span className="text-xs font-bold text-slate-900">Lớp được phân công</span>
                     </div>
-                    <div className="text-[11px] text-slate-500">GVCN / Cố vấn học tập (class_advisor)</div>
-                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    <div className="text-xs text-slate-500">Cố vấn học tập (class_advisor)</div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Chỉ được xem hồ sơ học vụ và điểm số của sinh viên thuộc các lớp sinh hoạt được phân công phụ trách.
                     </p>
                   </div>
@@ -1521,15 +1332,15 @@ export default function RbacPage() {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="table-cards w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                        <th className="py-3.5 px-4 text-center table-cell-center">Tên vai trò</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Mã hệ thống</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Số quyền truy cập</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Tên vai trò</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Mã hệ thống</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Phạm vi dữ liệu</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Số quyền truy cập</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1543,29 +1354,29 @@ export default function RbacPage() {
                           <tr key={r.id} className="hover:bg-slate-50/70 transition-colors">
                             <td className="py-3.5 px-4 text-center table-cell-center">
                               <div className="font-bold text-slate-900 text-xs">{roleMeta.label || r.name}</div>
-                              <div className="text-[11px] text-slate-500">{roleMeta.description}</div>
+                              <div className="text-xs text-slate-500">{roleMeta.description}</div>
                             </td>
-                            <td className="py-3.5 px-4 font-mono font-bold text-slate-700 text-center table-cell-center">{r.code}</td>
-                            <td className="py-3.5 px-4 text-center table-cell-center">
+                            <td data-label="Mã hệ thống" className="py-3.5 px-4 font-mono font-bold text-slate-700 text-center table-cell-center">{r.code}</td>
+                            <td data-label="Phạm vi dữ liệu" className="py-3.5 px-4 text-center table-cell-center">
                               <TextLabel className={`px-2.5   font-semibold text-xs  ${scopeMeta.badgeStyle}`}>
                                 {scopeMeta.label}
                               </TextLabel>
                             </td>
-                            <td className="py-3.5 px-4 text-center table-cell-center">
+                            <td data-label="Số quyền truy cập" className="py-3.5 px-4 text-center table-cell-center">
                               <div className="flex items-center gap-1.5 flex-wrap justify-center">
                                 <div>
                                   <span className="font-bold text-slate-900">{displayPermCount}</span>
                                   <span className="text-slate-400">/{permissions.length} quyền</span>
                                 </div>
                                 {isAdmin && (
-                                  <TextLabel className="inline-flex items-center text-[10px] font-semibold text-purple-700">
+                                  <TextLabel className="inline-flex items-center text-xs font-semibold text-purple-700">
                                     Toàn quyền
                                   </TextLabel>
                                 )}
                               </div>
                             </td>
-                            <td className="py-3.5 px-4 text-center table-cell-center">
-                              <TextLabel className="inline-flex items-center text-[11px] font-semibold text-emerald-800">
+                            <td data-label="Trạng thái" className="py-3.5 px-4 text-center table-cell-center">
+                              <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
                                 Hoạt động
                               </TextLabel>
                             </td>
@@ -1594,7 +1405,7 @@ export default function RbacPage() {
                 <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                      Phân công Cố vấn học tập / GVCN ({advisors.length})
+                      Phân công Cố vấn học tập ({advisors.length})
                     </h3>
                     <p className="text-xs text-slate-500">
                       Cố vấn học tập chỉ có quyền truy cập hồ sơ và điểm số của lớp học được phân công
@@ -1614,15 +1425,15 @@ export default function RbacPage() {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="table-cards w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px]">
-                        <th className="py-3.5 px-4 text-center table-cell-center">Cố vấn</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Lớp phụ trách</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Năm học</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Học kỳ</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
-                        <th className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Cố vấn</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Lớp phụ trách</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Năm học</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Học kỳ</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Trạng thái</th>
+                        <th scope="col" className="py-3.5 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1650,34 +1461,34 @@ export default function RbacPage() {
                                 <div className="font-semibold text-slate-900 text-xs">
                                   {displayName}
                                 </div>
-                                <div className="text-[11px] text-slate-400 font-mono">
+                                <div className="text-xs text-slate-400 font-mono">
                                   {displayUsername}
                                 </div>
                               </td>
 
                               {/* Lớp phụ trách */}
-                              <td className="py-3.5 px-4 text-center table-cell-center">
+                              <td data-label="Lớp phụ trách" className="py-3.5 px-4 text-center table-cell-center">
                                 <div className="font-bold text-slate-900 text-xs">
                                   {displayClassCode}
                                 </div>
                                 {displayClassName && (
-                                  <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{displayClassName}</div>
+                                  <div className="text-xs text-slate-500 truncate max-w-[180px]">{displayClassName}</div>
                                 )}
                               </td>
 
                               {/* Năm học */}
-                              <td className="py-3.5 px-4 text-slate-700 font-medium text-center table-cell-center">
+                              <td data-label="Năm học" className="py-3.5 px-4 text-slate-700 font-medium text-center table-cell-center">
                                 {adv.academicYear || termInfo.yearName}
                               </td>
 
                               {/* Học kỳ */}
-                              <td className="py-3.5 px-4 text-slate-700 font-medium text-center table-cell-center">
+                              <td data-label="Học kỳ" className="py-3.5 px-4 text-slate-700 font-medium text-center table-cell-center">
                                 {adv.termCode || termInfo.termName}
                               </td>
 
                               {/* Trạng thái */}
-                              <td className="py-3.5 px-4 text-center table-cell-center">
-                                <TextLabel className="inline-flex items-center text-[11px] font-semibold text-emerald-800">
+                              <td data-label="Trạng thái" className="py-3.5 px-4 text-center table-cell-center">
+                                <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
                                   Đang hiệu lực
                                 </TextLabel>
                               </td>
@@ -1750,7 +1561,7 @@ export default function RbacPage() {
                     {isPassed ? "✓" : s.step}
                   </div>
                   <span
-                    className={`text-[11px] mt-1 font-medium ${
+                    className={`text-xs mt-1 font-medium ${
                       isCurrent ? "text-slate-900 font-bold" : isPassed ? "text-emerald-700" : "text-slate-400"
                     }`}
                   >
@@ -1780,7 +1591,7 @@ export default function RbacPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Họ và tên người dùng <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label="Họ và tên"
                   type="text"
                   required
                   placeholder="Ví dụ: ThS. Nguyễn Văn A"
@@ -1794,7 +1605,7 @@ export default function RbacPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Tên đăng nhập <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label="Tên đăng nhập"
                   type="text"
                   required
                   placeholder="Ví dụ: advisor_nguyen"
@@ -1802,12 +1613,12 @@ export default function RbacPage() {
                   onChange={(e) => setWizardForm({ ...wizardForm, username: e.target.value })}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Dùng để đăng nhập hệ thống, viết liền không dấu</p>
+                <p className="text-xs text-slate-400 mt-1">Dùng để đăng nhập hệ thống, viết liền không dấu</p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Email liên hệ (nếu có)</label>
-                <input
+                <input aria-label="Email"
                   type="email"
                   placeholder="Ví dụ: nguyen.va@dlu.edu.vn"
                   value={wizardForm.email}
@@ -1820,7 +1631,7 @@ export default function RbacPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Mật khẩu khởi tạo <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input aria-label="Mật khẩu"
                   type="password"
                   required
                   minLength={8}
@@ -1829,7 +1640,7 @@ export default function RbacPage() {
                   onChange={(e) => setWizardForm({ ...wizardForm, password: e.target.value })}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">Mật khẩu ban đầu để người dùng đăng nhập lần đầu</p>
+                <p className="text-xs text-slate-400 mt-1">Mật khẩu ban đầu để người dùng đăng nhập lần đầu</p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
@@ -1860,7 +1671,7 @@ export default function RbacPage() {
 
               <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
                 {(roles.length > 0 ? roles : [
-                  { code: "class_advisor", name: "GVCN / CVHT" },
+                  { code: "class_advisor", name: "Cố vấn học tập" },
                   { code: "faculty_manager", name: "Ban chủ nhiệm Khoa" },
                   { code: "admin", name: "Quản trị hệ thống" }
                 ]).map((r) => {
@@ -1886,21 +1697,21 @@ export default function RbacPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-slate-900">{meta.label || r.name}</span>
                           {r.code === "class_advisor" && (
-                            <TextLabel className="text-[10px] font-semibold text-emerald-800">
+                            <TextLabel className="text-xs font-semibold text-emerald-800">
                               Phổ biến
                             </TextLabel>
                           )}
                           {r.code === "admin" && (
-                            <TextLabel className="text-[10px] font-semibold text-purple-800">
+                            <TextLabel className="text-xs font-semibold text-purple-800">
                               Toàn quyền
                             </TextLabel>
                           )}
                         </div>
                         <p className="text-xs text-slate-600 mt-0.5">{meta.description || r.description}</p>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] text-slate-400 font-mono">Mã: {r.code}</span>
-                          <span className="text-[10px] text-slate-300">•</span>
-                          <span className="text-[10px] text-slate-500 font-medium">Phạm vi: {meta.defaultScope}</span>
+                          <span className="text-xs text-slate-400 font-mono">Mã: {r.code}</span>
+                          <span className="text-xs text-slate-300">•</span>
+                          <span className="text-xs text-slate-500 font-medium">Phạm vi: {meta.defaultScope}</span>
                         </div>
                       </div>
                     </label>
@@ -1983,7 +1794,7 @@ export default function RbacPage() {
                       />
                       <div>
                         <span className="text-xs font-bold text-slate-900">Phân công lớp phụ trách ngay</span>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Tự động gán lớp sinh hoạt cho Cố vấn học tập này trong cùng thao tác
                         </p>
                       </div>
@@ -1996,14 +1807,14 @@ export default function RbacPage() {
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Lớp phụ trách <span className="text-red-500">*</span>
                         </label>
-                        <select
+                        <select aria-label="Lớp"
                           value={wizardForm.classId}
                           onChange={(e) => setWizardForm({ ...wizardForm, classId: e.target.value })}
                           className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                         >
                           {classes.map((c) => (
                             <option key={c.id} value={c.id}>
-                              {c.classId} - {c.className}
+                              {classLabel(c.classId, c.className)}
                             </option>
                           ))}
                         </select>
@@ -2014,7 +1825,7 @@ export default function RbacPage() {
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Năm học <span className="text-red-500">*</span>
                           </label>
-                          <select
+                          <select aria-label="Năm học"
                             value={wizardForm.academicYearId}
                             onChange={(e) => {
                               const yId = e.target.value;
@@ -2039,7 +1850,7 @@ export default function RbacPage() {
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Học kỳ <span className="text-red-500">*</span>
                           </label>
-                          <select
+                          <select aria-label="Học kỳ"
                             value={wizardForm.academicTermId}
                             onChange={(e) => setWizardForm({ ...wizardForm, academicTermId: e.target.value })}
                             className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -2124,7 +1935,7 @@ export default function RbacPage() {
                             <div className="font-bold text-slate-900">
                               Lớp {classes.find((c) => c.id === wizardForm.classId)?.classId || "—"}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {termsForWizardYear.find((t: ApiData) => t.id === wizardForm.academicTermId)?.sTermCode || "Học kỳ"}
                               {" ("}
                               {years.find((y) => y.id === wizardForm.academicYearId)?.sYearCode || "Năm học"}
@@ -2145,7 +1956,7 @@ export default function RbacPage() {
 
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-500">Trạng thái ban đầu:</span>
-                  <TextLabel className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
+                  <TextLabel className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
 
                     Đang hoạt động
                   </TextLabel>
@@ -2195,7 +2006,7 @@ export default function RbacPage() {
           <form onSubmit={handleUpdateUser} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Tên đăng nhập</label>
-              <input
+              <input aria-label="Tên đăng nhập"
                 type="text"
                 disabled
                 value={editingUser.username}
@@ -2207,7 +2018,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Họ và tên <span className="text-red-500">*</span>
               </label>
-              <input
+              <input aria-label="Họ và tên"
                 type="text"
                 required
                 value={editUserForm.fullName}
@@ -2218,7 +2029,7 @@ export default function RbacPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Email liên hệ</label>
-              <input
+              <input aria-label="Email"
                 type="email"
                 value={editUserForm.email}
                 onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
@@ -2230,7 +2041,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Đổi mật khẩu mới (tối thiểu 8 ký tự, để trống nếu không đổi)
               </label>
-              <input
+              <input aria-label="Mật khẩu mới"
                 type="password"
                 minLength={8}
                 placeholder="Nhập mật khẩu mới..."
@@ -2245,13 +2056,14 @@ export default function RbacPage() {
               <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
+                  disabled={editingUser.id === signedIn?.id}
                   checked={editUserForm.isActive}
                   onChange={(e) => setEditUserForm({ ...editUserForm, isActive: e.target.checked })}
                   className="rounded border-slate-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
                 />
                 <div>
                   <span className="text-xs font-bold text-slate-800">Đang hoạt động</span>
-                  <p className="text-[10px] text-slate-500">Tài khoản bị khóa sẽ không thể đăng nhập vào hệ thống</p>
+                  <p className="text-xs text-slate-500">{editingUser.id === signedIn?.id ? "Bạn không thể tự khóa tài khoản đang đăng nhập" : "Tài khoản bị khóa sẽ không thể đăng nhập vào hệ thống"}</p>
                 </div>
               </label>
             </div>
@@ -2288,7 +2100,7 @@ export default function RbacPage() {
                       />
                       <div className="flex-1">
                         <div className="font-bold text-slate-900">{meta.label}</div>
-                        <div className="text-[10px] text-slate-500 font-normal">{meta.description}</div>
+                        <div className="text-xs text-slate-500 font-normal">{meta.description}</div>
                       </div>
                     </label>
                   );
@@ -2342,7 +2154,7 @@ export default function RbacPage() {
                     <span className="text-xs font-bold text-purple-900">
                       Quản trị hệ thống luôn có toàn quyền
                     </span>
-                    <TextLabel className="text-[10px] font-semibold text-purple-800">
+                    <TextLabel className="text-xs font-semibold text-purple-800">
                       Toàn quyền hệ thống (Superuser)
                     </TextLabel>
                   </div>
@@ -2358,7 +2170,7 @@ export default function RbacPage() {
               {/* Row 1: Primary Controls */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
-                  <input
+                  <input aria-label="Tìm quyền"
                     type="text"
                     placeholder="Tìm tên quyền tiếng Việt, mã quyền hoặc loại thao tác (vd: hỗ trợ, create, điểm)..."
                     value={permissionSearch}
@@ -2387,7 +2199,7 @@ export default function RbacPage() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <select
+                  <select aria-label="Trạng thái quyền"
                     value={permissionFilterStatus}
                     onChange={(e) => setPermissionFilterStatus(e.target.value as "all" | "selected" | "unselected")}
                     className="bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
@@ -2431,18 +2243,18 @@ export default function RbacPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/60 text-xs">
                 {/* Secondary: Accordion Controls */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-slate-500 font-medium mr-1">Hiển thị nhóm:</span>
+                  <span className="text-xs text-slate-500 font-medium mr-1">Hiển thị nhóm:</span>
                   <button
                     type="button"
                     onClick={expandAllGroups}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
+                    className="px-2.5 py-1 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
                   >
                     Mở tất cả
                   </button>
                   <button
                     type="button"
                     onClick={collapseAllGroups}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
+                    className="px-2.5 py-1 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer transition-colors"
                   >
                     Thu gọn
                   </button>
@@ -2454,7 +2266,7 @@ export default function RbacPage() {
                     type="button"
                     disabled={isEditingAdmin}
                     onClick={handleSelectAll}
-                    className={`px-3 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                       isEditingAdmin
                         ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
                         : "bg-white text-slate-700 hover:bg-slate-100 border-slate-200 cursor-pointer"
@@ -2466,7 +2278,7 @@ export default function RbacPage() {
                     type="button"
                     disabled={isEditingAdmin || selectedPermissions.length === 0}
                     onClick={handleRequestDeselectAll}
-                    className={`px-3 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                       isEditingAdmin || selectedPermissions.length === 0
                         ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
                         : "bg-white text-rose-600 hover:bg-rose-50 border-rose-200 cursor-pointer"
@@ -2548,16 +2360,16 @@ export default function RbacPage() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs sm:text-sm font-bold text-slate-900">{module.name}</span>
-                            <span className="text-[10px] font-mono text-slate-400">({module.hintCode})</span>
+                            <span className="text-xs font-mono text-slate-400">({module.hintCode})</span>
                           </div>
-                          <p className="text-[11px] text-slate-500 truncate hidden sm:block">{module.description}</p>
+                          <p className="text-xs text-slate-500 truncate hidden sm:block">{module.description}</p>
                         </div>
                       </div>
 
                       {/* Module Actions & Count */}
                       <div className="flex items-center gap-2 shrink-0">
                         <TextLabel
-                          className={`px-2.5   text-[11px] font-semibold  ${
+                          className={`px-2.5   text-xs font-semibold  ${
                             selectedInGroup.length === groupCodes.length
                               ? "bg-slate-100 text-slate-700 "
                               : selectedInGroup.length > 0
@@ -2572,7 +2384,7 @@ export default function RbacPage() {
                           <button
                             type="button"
                             onClick={() => handleToggleGroup(groupCodes, isAllGroupSelected)}
-                            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                               isAllGroupSelected
                                 ? "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                                 : "bg-[var(--color-primary-light)] text-[var(--color-primary)] border-[var(--color-primary)]/30 hover:opacity-90"
@@ -2618,7 +2430,7 @@ export default function RbacPage() {
                                       : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/40 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                                   }`}
                                 >
-                                  <input
+                                  <input aria-hidden="true"
                                     type="checkbox"
                                     checked={isChecked}
                                     disabled={isEditingAdmin}
@@ -2633,7 +2445,7 @@ export default function RbacPage() {
                                         {info.name}
                                       </span>
                                       <TextLabel
-                                        className={`px-1.5   text-[9px] font-mono font-bold uppercase shrink-0  ${info.badgeStyle}`}
+                                        className={`px-1.5   text-xs font-mono font-bold uppercase shrink-0  ${info.badgeStyle}`}
                                       >
                                         {info.action}
                                       </TextLabel>
@@ -2641,11 +2453,11 @@ export default function RbacPage() {
 
                                     {/* Secondary Details: code & technical hints */}
                                     <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-[11px] font-mono text-slate-400 truncate">
+                                      <span className="text-xs font-mono text-slate-400 truncate">
                                         {info.code}
                                       </span>
                                       {permissionViewMode === "advanced" && (
-                                        <TextLabel className="text-[9px] text-slate-400 font-sans">
+                                        <TextLabel className="text-xs text-slate-400 font-sans">
                                           {info.actionLabel}
                                         </TextLabel>
                                       )}
@@ -2674,16 +2486,16 @@ export default function RbacPage() {
                 </span>
 
                 {isEditingAdmin ? (
-                  <TextLabel className="text-[11px] font-semibold text-purple-700">
+                  <TextLabel className="text-xs font-semibold text-purple-700">
                     Mặc định toàn quyền
                   </TextLabel>
                 ) : hasUnsavedChanges ? (
-                  <TextLabel className="text-[11px] font-semibold text-amber-700 flex items-center gap-1.5 animate-pulse">
+                  <TextLabel className="text-xs font-semibold text-amber-700 flex items-center gap-1.5 animate-pulse">
 
                     Có thay đổi chưa lưu
                   </TextLabel>
                 ) : (
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     (Chưa có thay đổi)
                   </span>
                 )}
@@ -2735,8 +2547,8 @@ export default function RbacPage() {
         <form onSubmit={handleSaveAssignment} className="space-y-4">
           {eligibleAdvisors.length === 0 && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 leading-relaxed">
-              <strong>Lưu ý:</strong> Hiện tại chưa có tài khoản nào được cấp vai trò GVCN / CVHT (<code>class_advisor</code>).
-              Vui lòng tạo tài khoản mới hoặc gán vai trò GVCN cho giảng viên trước khi phân công lớp.
+              <strong>Lưu ý:</strong> Hiện tại chưa có tài khoản nào được cấp vai trò Cố vấn học tập (<code>class_advisor</code>).
+              Vui lòng tạo tài khoản mới hoặc gán vai trò Cố vấn học tập cho giảng viên trước khi phân công lớp.
             </div>
           )}
 
@@ -2744,13 +2556,13 @@ export default function RbacPage() {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Giảng viên cố vấn <span className="text-red-500">*</span>
             </label>
-            <select
+            <select aria-label="Giảng viên"
               value={assignForm.userId}
               onChange={(e) => setAssignForm({ ...assignForm, userId: e.target.value })}
               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
             >
               {eligibleAdvisors.length === 0 ? (
-                <option value="" disabled>Chưa có giảng viên có vai trò GVCN / CVHT</option>
+                <option value="" disabled>Chưa có giảng viên có vai trò Cố vấn học tập</option>
               ) : (
                 eligibleAdvisors.map((u) => {
                   const label = u.fullName.toLowerCase().includes("cố vấn")
@@ -2764,21 +2576,21 @@ export default function RbacPage() {
                 })
               )}
             </select>
-            <p className="text-[11px] text-slate-400 mt-1">Chỉ hiển thị các tài khoản đã được cấp vai trò GVCN / CVHT</p>
+            <p className="text-xs text-slate-400 mt-1">Chỉ hiển thị các tài khoản đã được cấp vai trò Cố vấn học tập</p>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Lớp phụ trách <span className="text-red-500">*</span>
             </label>
-            <select
+            <select aria-label="Lớp"
               value={assignForm.classId}
               onChange={(e) => setAssignForm({ ...assignForm, classId: e.target.value })}
               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
             >
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.classId} - {c.className}
+                  {classLabel(c.classId, c.className)}
                 </option>
               ))}
             </select>
@@ -2789,7 +2601,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Năm học <span className="text-red-500">*</span>
               </label>
-              <select
+              <select aria-label="Năm học"
                 value={assignForm.academicYearId}
                 onChange={(e) => {
                   const yId = e.target.value;
@@ -2814,7 +2626,7 @@ export default function RbacPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Học kỳ <span className="text-red-500">*</span>
               </label>
-              <select
+              <select aria-label="Học kỳ"
                 value={assignForm.academicTermId}
                 onChange={(e) => setAssignForm({ ...assignForm, academicTermId: e.target.value })}
                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
@@ -2884,7 +2696,7 @@ export default function RbacPage() {
                 <div className="text-right">
                   <div className="font-bold text-slate-900">{viewingAdvisor.classCode || viewingAdvisor.classId}</div>
                   {viewingAdvisor.className && (
-                    <div className="text-[11px] text-slate-500">{viewingAdvisor.className}</div>
+                    <div className="text-xs text-slate-500">{viewingAdvisor.className}</div>
                   )}
                 </div>
               </div>
@@ -2910,7 +2722,7 @@ export default function RbacPage() {
 
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-500">Trạng thái:</span>
-                <TextLabel className="inline-flex items-center text-[11px] font-semibold text-emerald-800">
+                <TextLabel className="inline-flex items-center text-xs font-semibold text-emerald-800">
                   Đang hiệu lực
                 </TextLabel>
               </div>

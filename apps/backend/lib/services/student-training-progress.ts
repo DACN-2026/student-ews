@@ -1,4 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
+import { specialisationStartSemester } from "./specialisation-start";
+import { loadAwaitingTransferCredits, transferAwaitingReason, type AwaitingTransferCredit } from "./transfer-credit";
 import { monitoredStudentWhere, departedStudentIds, studentIsInClass, studentSuspension, suspensionInfo } from "../student-monitoring-scope";
 import { loadSemesterCreditPlans } from "./semester-credit-plans";
 import { courseOutcome, sourcePassOutcome, isConditionalCourse, normalizeProgramCourseCode, curriculumElectiveGroup, isK44StandardProgram, K44_ELECTIVE_GROUPS, normalizeCourseCode } from "../academic-course-rules";
@@ -9,10 +11,16 @@ import { Prisma } from "@prisma/client";
 import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { inferStudentProgressCohort, studentProgressCohort } from "../student-progress-cohort";
 import { isBeforeCohortAdmission } from "./academic-standing";
-import { matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
+import { creditsSettle, matchProgramCourse, passedProgramCourseCodes, suggestProgramCourses } from "../course-recognition";
+import { certificateOverviews, type CertificateOverviews } from "@/lib/student-standing";
+import type { StudentStanding } from "./student-standing";
 import { loadSourceCreditRecognitions, type RecognitionPeriod, type RecognizedCreditAttempt } from "./source-credit-recognition";
+import { loadGraduationBlockRows, loadTeachingPlanRows } from "./program-curriculum";
 import { loadStudentProgressBatch, progressPassPayload, type ProgressOffering, type StudentProgressBatch } from "./student-progress-loader";
 import { InFlightRequests } from "../utils/in-flight";
+import { orderByOwed } from "./progress-owed-order";
+import { stuckHoldings, stuckRows, type StuckHolding } from "./progress-stuck-courses";
+import { studySemesterLabel } from "../study-semester";
 
 // ============================================================================
 // Types
@@ -67,9 +75,11 @@ export type AssessedCourse = TrainingProgressCourse & {
   attemptCount: number;
   confirmedOutcome?: "PASSED" | "FAILED" | "NONE";
   hasPendingAttempt?: boolean;
-  latestScore10?: number | null;
-  latestScore4?: number | null;
-  latestLetterCode?: string | null;
+  /** The latest failed attempt was a missed exam (VT). */
+  failedByAbsence?: boolean;
+  countedScore10?: number | null;
+  countedScore4?: number | null;
+  countedLetterCode?: string | null;
   passedAcademicYear?: string | null;
   passedTermCode?: string | null;
   isConditional?: boolean;
@@ -84,6 +94,10 @@ export type ElectiveGroupProgress = {
   creditedCredits: number | null;
   remainingCredits: number | null;
   extraCredits: number;
+  /** Semester by which the block's minimum is due: the last semester that offers one of its courses. */
+  dueSemesterNo: number | null;
+  /** Credits still short in this block once it is due; this is the block's share of the elective deficit. */
+  dueShortfallCredits: number;
   status: "PASS" | "FAIL" | "UNKNOWN";
   courses: AssessedCourse[];
 };
@@ -111,6 +125,10 @@ export type SemesterProgress = {
 };
 
 export type StudentTrainingProgressOutput = {
+  /** Physical education and defence from the results read for this view. */
+  certificates?: CertificateOverviews;
+  /** Added for the single-student view: cumulative GPA and the certificates with the School's verified recognitions. */
+  standing?: StudentStanding;
   assessmentContext?: RecognitionPeriod & { boundary: "END_OF_TERM" | "BEFORE_TERM"; programCode: string };
   reconciliation?: {
     status: "READY" | "REVIEW_REQUIRED";
@@ -132,6 +150,8 @@ export type StudentTrainingProgressOutput = {
     suspension?: ReturnType<typeof suspensionInfo>;
     historicalReason?: "STUDY_SUSPENSION" | "LEFT_CLASS";
     historyCutoff?: string;
+    /** Transferred in with nothing recognised yet; progress is not judged against the cohort plan. */
+    awaitingTransferCredit?: AwaitingTransferCredit | null;
     programCode: string | null;
   };
   curriculum: {
@@ -140,6 +160,8 @@ export type StudentTrainingProgressOutput = {
     programName: string | null;
     totalCourses: number;
     totalCurriculumCredits: number;
+    /** First semester without a confirmed course list while no specialisation is recorded. */
+    specialisationFromSemester?: number | null;
   };
   summary: {
     requiredCredits: number | null;
@@ -176,6 +198,8 @@ export type StudentTrainingProgressOutput = {
     completedRequiredCoursesCount: number;
     missingRequiredCoursesCount: number;
     missingRequiredCredits: number;
+    /** Elective credits still owed in blocks whose deadline has passed; the same figure the status reason names. */
+    electiveCreditDeficit: number;
     missingRequiredCourses: AssessedCourse[];
     expectedElectiveCredits: number;
     earnedElectiveCredits: number;
@@ -221,6 +245,19 @@ export function getStandardSemesterPlannedCredits(
 // ============================================================================
 // Pure Engine: evaluateStudentTrainingProgress
 // ============================================================================
+
+// QĐ600 Điều 13.6: repeated and improved courses count once, with the highest result.
+// A course never passed and still awaiting a newer result keeps that newer, blank attempt.
+function countedResult(attempts: StudentGradeAttempt[]) {
+  let candidates = attempts.filter(attempt => courseOutcome(attempt) === "passed");
+  if (!candidates.length) {
+    const latest = attempts.at(-1);
+    if (!latest || courseOutcome(latest) !== "failed") return latest;
+    candidates = attempts.filter(attempt => courseOutcome(attempt) === "failed");
+  }
+  // Equal or missing scores fall to the later attempt.
+  return candidates.reduce((best, attempt) => Number(attempt.score10 ?? -1) >= Number(best.score10 ?? -1) ? attempt : best);
+}
 
 export function evaluateStudentTrainingProgress(input: {
   student: {
@@ -302,7 +339,7 @@ export function evaluateStudentTrainingProgress(input: {
       });
       continue;
     }
-    if (grade.credits != null && grade.credits !== matched.credits && !isConditionalCourse(matched.courseCode, matched.courseName)) {
+    if (!creditsSettle(grade, matched.credits) && !isConditionalCourse(matched.courseCode, matched.courseName)) {
       recognitionIssues.push({ code: "COURSE_CREDIT_MAPPING_REVIEW", courseCodes: [matched.courseCode],
         message: `Hệ thống cần đối chiếu cấu hình tín chỉ ${matched.courseCode}: nguồn ${grade.credits} TC, yêu cầu CTĐT ${matched.credits} TC; không tự quy đổi.` });
       unmatchedGrades.push({ ...grade, reason: "Chưa hoàn tất ánh xạ tín chỉ" });
@@ -377,7 +414,8 @@ export function evaluateStudentTrainingProgress(input: {
       }
     }
 
-    const latestAttempt = attempts.at(-1);
+    const countedAttempt = countedResult(attempts);
+    const latestFailure = attempts.findLast((a) => courseOutcome(a) === "failed");
 
     return {
       ...course,
@@ -390,9 +428,10 @@ export function evaluateStudentTrainingProgress(input: {
       attemptCount: attempts.length,
       confirmedOutcome: passingAttempt ? "PASSED" : hasFail ? "FAILED" : "NONE",
       hasPendingAttempt,
-      latestScore10: latestAttempt?.score10 ?? null,
-      latestScore4: latestAttempt?.score4 ?? null,
-      latestLetterCode: latestAttempt?.letterCode ?? null,
+      failedByAbsence: (latestFailure?.specialCode || latestFailure?.letterCode)?.trim().toUpperCase() === "VT",
+      countedScore10: countedAttempt?.score10 ?? null,
+      countedScore4: countedAttempt?.score4 ?? null,
+      countedLetterCode: countedAttempt?.letterCode ?? null,
       passedAcademicYear: passingAttempt?.academicYear ?? null,
       passedTermCode: passingAttempt?.termCode ?? null,
     };
@@ -463,6 +502,8 @@ export function evaluateStudentTrainingProgress(input: {
       creditedCredits,
       remainingCredits,
       extraCredits,
+      dueSemesterNo: groupCourses.length ? Math.max(...groupCourses.map((course) => course.semesterNo)) : null,
+      dueShortfallCredits: 0,
       status,
       courses: groupCourses,
     });
@@ -629,6 +670,12 @@ export function evaluateStudentTrainingProgress(input: {
         return deadline < effectiveSemesterNo ? sum + (group.remainingCredits ?? 0) : sum;
       }, 0)
     : Math.max(0, expectedElectiveCredits - earnedElectiveCredits);
+  // The same blocks that make up the deficit above, so the detail can name them.
+  if (usesK44Milestones) {
+    for (const group of electiveGroups) {
+      if (group.requiredCredits !== null && group.dueSemesterNo !== null && group.dueSemesterNo < effectiveSemesterNo) group.dueShortfallCredits = group.remainingCredits ?? 0;
+    }
+  }
   const recognizedCreditDeficit = Math.max(0, requiredRecognizedCreditsToDate - recognizedCreditsToDate);
 
   // Expected academic mandatory courses to date (must have been passed, excluding GDTC/GDQP)
@@ -657,14 +704,21 @@ export function evaluateStudentTrainingProgress(input: {
   const isCreditDeficient = recognizedCreditDeficit > 0;
   const isElectiveDeficient = electiveCreditDeficit > 0;
 
+  // Registrations alone prove nothing about courses never registered: with no result at all, as for a
+  // student who has just transferred in, those cannot be read as falling behind.
+  const onlyWaiting = input.grades.length > 0 && input.grades.every(grade => courseOutcome(grade) === "pending")
+    && missingRequiredCourses.some(course => !course.attemptCount);
+  const isShort = isMissingMandatory || isCreditDeficient || isElectiveDeficient;
+
   const progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN" =
     (!deduplicatedCurriculum.length || !input.grades.length) ? "UNKNOWN" :
-    (!isMissingMandatory && !isCreditDeficient && !isElectiveDeficient)
-      ? (hasUnknownElectiveRequirement ? "UNKNOWN" : "ON_TRACK")
-      : "BEHIND";
+    !isShort ? (hasUnknownElectiveRequirement ? "UNKNOWN" : "ON_TRACK")
+      : onlyWaiting ? "UNKNOWN" : "BEHIND";
 
   // Status reason
-  let statusReason = progressStatus === "UNKNOWN" ? "Chưa đủ dữ liệu hoặc yêu cầu CTĐT để xác nhận tiến độ; cần đối soát." : "Đáp ứng yêu cầu học phần đến mốc";
+  let statusReason = progressStatus !== "UNKNOWN" ? "Đáp ứng yêu cầu học phần đến mốc"
+    : isShort && onlyWaiting ? "Mới có đăng ký chờ điểm, chưa có kết quả học phần nào; cần đối soát."
+    : "Chưa đủ dữ liệu hoặc yêu cầu CTĐT để xác nhận tiến độ; cần đối soát.";
   if (progressStatus === "BEHIND") {
     const reasons: string[] = [];
     if (isCreditDeficient) {
@@ -808,7 +862,7 @@ export function evaluateStudentTrainingProgress(input: {
   }
 
   const progressGap = Math.max(0, (effectiveSemesterNo - 1) - lastCompletedSemester);
-  const unconfirmedPastSemesters = semesters.filter((semester) => semester.status === "UNKNOWN").map((semester) => `HK${semester.semesterNo}`);
+  const unconfirmedPastSemesters = semesters.filter((semester) => semester.status === "UNKNOWN").map((semester) => studySemesterLabel(semester.semesterNo));
   if (unconfirmedPastSemesters.length) warnings.push(`Chưa đủ danh mục học phần hoặc chuyên ngành để xác nhận ${unconfirmedPastSemesters.join(", ")}; không đánh dấu các kỳ này đã đạt.`);
 
   return {
@@ -841,7 +895,7 @@ export function evaluateStudentTrainingProgress(input: {
       notCompletedCourses: notCompletedCourses.length,
     },
     scheduleProgress: {
-      benchmarkLabel: `Năm ${effectiveYear} - ${effectiveSemester} (Học kỳ ${effectiveSemesterNo})`,
+      benchmarkLabel: `Năm ${effectiveYear} - ${effectiveSemester}`,
       currentAcademicYear: input.timeline.currentAcademicYear,
       currentTermCode: input.timeline.currentTermCode,
       expectedYear: effectiveYear,
@@ -865,6 +919,7 @@ export function evaluateStudentTrainingProgress(input: {
       completedRequiredCoursesCount,
       missingRequiredCoursesCount,
       missingRequiredCredits,
+      electiveCreditDeficit,
       missingRequiredCourses,
       expectedElectiveCredits,
       earnedElectiveCredits,
@@ -1136,6 +1191,12 @@ export class StudentTrainingProgressService {
             ORDER BY pc.s_semester_no, c.s_course_code
           `;
 
+          // Before the base courses are inherited: how far they reach depends on where the specialization starts.
+          for (const item of await loadTeachingPlanRows(program.id)) {
+            rawCurriculumCourses.push({ course_id: item.courseId, s_course_code: item.course.sCourseCode, s_course_name: item.course.sCourseName,
+              s_credits: item.sCredits, s_requirement_type: item.sRequirementType, s_semester_no: item.sSemesterNo });
+          }
+
           if (programCode.includes("-")) {
             const baseCode = programCode.split("-")[0];
             const baseProgram = await prisma.trainingProgram.findFirst({
@@ -1186,6 +1247,13 @@ export class StudentTrainingProgressService {
                 }
               }
             }
+          }
+        }
+
+        if (program) {
+          for (const item of await loadGraduationBlockRows(program.id, rawCurriculumCourses.map((c) => c.course_id))) {
+            rawCurriculumCourses.push({ course_id: item.courseId, s_course_code: item.course.sCourseCode, s_course_name: item.course.sCourseName,
+              s_credits: item.sCredits, s_requirement_type: item.sRequirementType, s_semester_no: item.sSemesterNo });
           }
         }
 
@@ -1350,6 +1418,7 @@ export class StudentTrainingProgressService {
       semesterPlans: semesterPlansMap,
     });
 
+    result.certificates = certificateOverviews(grades);
     result.assessmentContext = { academicYear: currentYearCode, termCode: currentTermCode, termOrder: currentTermOrder,
       boundary: includeAssessmentTerm ? "END_OF_TERM" : "BEFORE_TERM", programCode };
     const unresolvedCodes = recognition.unresolvedCourseCodes.filter(code => !isConditionalCourse(code));
@@ -1361,21 +1430,28 @@ export class StudentTrainingProgressService {
       result.scheduleProgress.statusReason = "Chưa hoàn tất đối chiếu ánh xạ học phần hoặc mốc công nhận trong hệ thống.";
       result.warnings.push(...result.reconciliation!.issues.map(issue => issue.message));
     }
+    const arrival = (batch ? batch.awaitingTransfers : await loadAwaitingTransferCredits([student.id])).get(student.id) ?? null;
+    if (arrival && !configuredStudyCohort) {
+      result.student.awaitingTransferCredit = arrival;
+      result.scheduleProgress.progressStatus = "UNKNOWN";
+      result.scheduleProgress.statusReason = transferAwaitingReason(arrival);
+    }
     result.student.isInClass = studentIsInClass(student);
     result.student.historicalOnly = historicalOnly;
     result.student.historicalReason = historicalReason;
-    result.student.historyCutoff = historicalOnly ? `${currentTermCode} (${currentYearCode})` : undefined;
+    result.student.historyCutoff = historicalOnly ? `${currentTermCode} ${currentYearCode}` : undefined;
     result.student.isSuspended = studentIsInClass(student) && Boolean(studentSuspension(student));
     result.student.suspension = studentIsInClass(student) ? suspensionInfo(student) : null;
     if (historicalOnly) result.warnings.push(historicalReason === "STUDY_SUSPENSION"
-      ? `Đang nghỉ học tạm thời / bảo lưu từ HK${pause!.fromTerm} ${pause!.fromYear}, theo quyết định ${pause!.decisionNumber}. Tiến độ được đóng băng tại ${currentTermCode} ${currentYearCode}; chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực.`
-      : `Sinh viên đã rời lớp từ HK${student.leftClassFromTerm} ${student.leftClassFromYear}. Chỉ đối chiếu lịch sử đến ${currentTermCode} ${currentYearCode}; không tiếp tục theo dõi ở các kỳ sau.`);
+      ? `Đang nghỉ học tạm thời / bảo lưu từ HK0${pause!.fromTerm} ${pause!.fromYear}, theo quyết định ${pause!.decisionNumber}. Tiến độ được đóng băng tại ${currentTermCode} ${currentYearCode}; chỉ mở lại khi quyết định tiếp nhận học lại có hiệu lực.`
+      : `Sinh viên đã rời lớp từ HK0${student.leftClassFromTerm} ${student.leftClassFromYear}. Chỉ đối chiếu lịch sử đến ${currentTermCode} ${currentYearCode}; không tiếp tục theo dõi ở các kỳ sau.`);
     if (!grades.length) result.warnings.push("API chưa có bảng điểm trong phạm vi CTĐT của sinh viên; chưa đủ dữ liệu để xác nhận các học phần đã hoàn thành.");
     if (recognition.attempts.length) result.warnings.push(`Đã tính ${recognition.attempts.length} học phần chuyển/miễn theo kết quả đạt. R dùng mốc quyết định tiếp nhận; M không gắn kỳ gốc chỉ xác nhận trong góc nhìn hiện tại. Không tạo lượt đăng ký hoặc tính lại GPA.`);
 
     if (program) {
       result.curriculum.programId = program.id;
       result.curriculum.programName = program.sProgramName;
+      result.curriculum.specialisationFromSemester = await specialisationStartSemester(program);
     }
 
     result.student.studyCohortCode = studyCohortCode;
@@ -1521,7 +1597,7 @@ export class StudentTrainingProgressService {
               }
               const sp = res.scheduleProgress;
               const semNo = sp.latestCompletedSemester ?? Math.max(0, (sp.expectedSemesterNo || 1) - 1);
-              const benchmarkLabel = semNo > 0 ? `Hết HK${semNo}` : "Chưa có kỳ kết thúc";
+              const benchmarkLabel = semNo > 0 ? `Hết ${studySemesterLabel(semNo)}` : "Chưa có kỳ kết thúc";
 
               const item: DepartmentProgressStudentItem = {
                 id: res.student.id,
@@ -1547,8 +1623,12 @@ export class StudentTrainingProgressService {
                     : "Đúng kế hoạch"),
                 missingRequiredCoursesCount: sp.missingRequiredCoursesCount ?? 0,
                 missingRequiredCredits: sp.missingRequiredCredits ?? 0,
+                electiveCreditDeficit: sp.electiveCreditDeficit ?? 0,
                 progressStatus: sp.progressStatus ?? "UNKNOWN",
                 statusReason: sp.statusReason || "",
+                holdings: stuckHoldings({ programCode: res.curriculum.programCode || res.student.programCode || null,
+                  failedCourses: res.courseStatus?.failed ?? [], missingRequiredCourses: sp.missingRequiredCourses ?? [],
+                  electiveGroups: res.electiveGroups ?? [], awaitingTransferCredit: Boolean(res.student.awaitingTransferCredit) }),
               };
               return item;
             } catch (error) {
@@ -1615,6 +1695,10 @@ export class StudentTrainingProgressService {
       filteredItems = behindList;
     }
 
+    // A filtered view always has the whole scope evaluated, so the student owing the most can lead across every page.
+    // The unfiltered view keeps student order: its first page is evaluated alone, and a cached later page must not reorder it.
+    if (progressStatus !== "ALL") filteredItems = orderByOwed(filteredItems);
+
     // Pagination
     const total = filteredItems.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -1633,6 +1717,21 @@ export class StudentTrainingProgressService {
         totalPages,
       },
       allEvaluations: evaluatedList,
+    };
+  }
+
+  /**
+   * The requirements holding back the students in scope, for any cohort. It reads the whole scope through the same
+   * evaluation (and cache) as the progress list, so the two always agree.
+   */
+  static async getStuckCourses(params: Parameters<typeof StudentTrainingProgressService.getDepartmentProgressOverview>[0]) {
+    const { allEvaluations = [] } = await StudentTrainingProgressService.getDepartmentProgressOverview({
+      ...params, page: 1, pageSize: 1, progressStatus: "ALL", lazy: false,
+    });
+    return {
+      totalStudents: allEvaluations.length,
+      stuckStudents: allEvaluations.filter(item => item.holdings?.length).length,
+      rows: stuckRows(allEvaluations),
     };
   }
 }
@@ -1655,8 +1754,11 @@ export interface DepartmentProgressStudentItem {
   creditDifferenceText: string;
   missingRequiredCoursesCount: number;
   missingRequiredCredits: number;
+  electiveCreditDeficit: number;
   progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN";
   statusReason: string;
+  /** Requirements the student is behind on; kept for the stuck-courses view and never sent with a list page. */
+  holdings?: StuckHolding[];
 }
 
 export interface DepartmentProgressOverviewResult {

@@ -63,9 +63,16 @@ export function warningCourseOutcome(grade: CourseOutcomeInput): "passed" | "fai
   return courseOutcome(grade);
 }
 
+/** Điều 13.5c of QĐ 600: I (exam deferred) and X (marks incomplete) say a
+ * course has no result yet. A pass the School has already recorded stands. */
+export function awaitsResult(letter: string | null | undefined, pass: boolean | null | undefined): boolean {
+  return pass !== true && ["I", "X"].includes((letter ?? "").trim().toUpperCase());
+}
+
 export function courseOutcome(grade: CourseOutcomeInput): "passed" | "failed" | "pending" | "unknown" {
   const letter = (grade.specialCode || grade.letterCode || grade.letterGrade || "").trim().toUpperCase();
   const pass = grade.sourcePayload !== undefined ? sourcePassOutcome(grade.sourcePayload) : grade.isPass ?? grade.isPassed;
+  if (awaitsResult(letter, pass)) return "pending";
   if ((letter === "VT" || grade.isRecognized) && typeof pass === "boolean") return pass ? "passed" : "failed";
   if (grade.notScore === true || grade.scoreStatus === "pending") return "pending";
   if (letter === "VT") return "unknown";
@@ -104,7 +111,10 @@ export function assessCertificateRequirements(attempts: CertificateAttempt[]) {
     const passedParts = requiredParts.filter((part) => evidence.some((item) => item.part === part && item.outcome === "passed" && (kind !== "physical" || (item.credits ?? 0) >= 1)));
     const remainingParts = requiredParts.filter((part) => !passedParts.includes(part));
     const pendingCanComplete = remainingParts.length > 0 && remainingParts.every((part) => evidence.some((item) => item.part === part && item.outcome === "pending"));
-    const status = remainingParts.length === 0 ? "PASSED" : pendingCanComplete ? "PENDING" : evidence.length ? "NOT_PASSED" : "NOT_AVAILABLE";
+    const unknownCanComplete = remainingParts.length > 0 && remainingParts.every((part) =>
+      evidence.some((item) => item.part === part && ["unknown", "pending"].includes(item.outcome)));
+    const status = remainingParts.length === 0 ? "PASSED" : pendingCanComplete ? "PENDING"
+      : unknownCanComplete || !evidence.length ? "NOT_AVAILABLE" : "NOT_PASSED";
     return { status, passedParts, remainingParts, evidence, recognizedCredits: kind === "physical" ? passedParts.length : null, source: "course_results", version: ACADEMIC_RULE_VERSION };
   };
   return { physical: assess("physical", [1, 2, 3]), defense: assess("defense", [1, 2, 3, 4]) };

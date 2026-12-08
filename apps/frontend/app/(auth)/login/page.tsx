@@ -48,7 +48,7 @@ export default function LoginPage() {
         {/* Header Branding */}
         <div className="text-center mb-8">
           <div
-            className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-500 flex items-center justify-center text-white text-2xl font-black mx-auto mb-4 shadow-lg shadow-[var(--color-primary)]/20"
+            className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-800 flex items-center justify-center text-white text-2xl font-black mx-auto mb-4 shadow-lg shadow-[var(--color-primary)]/20"
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
           >
             DLU
@@ -145,7 +145,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-[var(--color-primary)] hover:bg-[#81b234] text-white font-semibold rounded-xl text-sm transition-all shadow-md shadow-[var(--color-primary)]/20 cursor-pointer disabled:opacity-50 mt-1 flex items-center justify-center gap-2"
+              className="w-full py-3 bg-[var(--color-primary)] hover:bg-lime-800 text-white font-semibold rounded-xl text-sm transition-all shadow-md shadow-[var(--color-primary)]/20 cursor-pointer disabled:opacity-50 mt-1 flex items-center justify-center gap-2"
               style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
             >
               {loading ? (

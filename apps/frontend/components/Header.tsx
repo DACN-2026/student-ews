@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useAuthStore, ROLE_USER_PRESETS } from "@/stores/authStore";
+import { useAuthStore } from "@/stores/authStore";
+import { facultyLabel, roleLabel } from "@/lib/user-role";
 
 interface HeaderProps {
   title?: string;
@@ -12,35 +13,25 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
   const router = useRouter();
   const { user, logout } = useAuthStore();
 
-  const getRoleDisplayName = (role?: string) => {
-    if (role === "SYSTEM_ADMIN") return "Quản trị hệ thống";
-    if (role === "FACULTY_BOARD") return "Ban chủ nhiệm Khoa";
-    if (role === "CLASS_ADVISOR") return "GVCN / CVHT";
-    if (role === "FACULTY_STAFF") return "Giáo vụ Khoa";
-    if (role === "STUDENT_AFFAIRS_ASSISTANT") return "Trợ lý CTSV";
-    if (role === "COMMS_ASSISTANT") return "Tổ Truyền thông";
-    return "Người dùng";
-  };
-
   const getScopeDisplayName = () => {
     if (!user) return "";
     if (user.role === "SYSTEM_ADMIN") return "Toàn hệ thống";
     if (user.role === "FACULTY_BOARD") {
-      return user.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa";
+      return facultyLabel(user.facultyCode);
     }
     if (user.role === "CLASS_ADVISOR") {
-      return user.className ? `Lớp ${user.className}` : (user.classFullName || "Lớp phụ trách");
+      return user.className ? `Lớp ${user.className}` : (user.classFullName || "Chưa được phân lớp");
     }
-    return user.facultyCode ? `Khoa ${user.facultyCode}` : "";
+    return user.facultyCode ? facultyLabel(user.facultyCode) : "";
   };
 
-  const roleName = getRoleDisplayName(user?.role);
+  const roleName = roleLabel(user?.role);
   const scopeName = getScopeDisplayName();
-  const unitText = scopeName ? `${roleName} • ${scopeName}` : roleName;
 
+  // Blank until the account is known, rather than naming a role it may not have.
   const userInfo = {
-    name: user?.fullName || (user ? ROLE_USER_PRESETS[user.role]?.name : "Quản trị viên"),
-    unit: user ? unitText : "Quản trị hệ thống",
+    name: user?.fullName || "",
+    unit: scopeName ? `${roleName} • ${scopeName}` : roleName,
   };
 
   return (
@@ -62,12 +53,12 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
           </svg>
         </button>
 
-        <h1
+        <p
           className="text-sm sm:text-base font-bold text-[var(--color-text)] truncate tracking-tight"
           style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
         >
           {title}
-        </h1>
+        </p>
       </div>
 
       {/* Right Controls */}
@@ -81,13 +72,13 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
             >
               {userInfo.name}
             </div>
-            <div className="text-[10px] sm:text-[11px] text-[var(--color-text-secondary)]">
+            <div className="text-xs text-[var(--color-text-secondary)]">
               {userInfo.unit}
             </div>
           </div>
 
           <div
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-400 flex items-center justify-center text-white text-xs font-bold shadow-xs flex-shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[var(--color-primary)] to-lime-800 flex items-center justify-center text-white text-xs font-bold shadow-xs flex-shrink-0"
             style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
           >
             {userInfo.name.split(" ").pop()?.charAt(0) || "U"}

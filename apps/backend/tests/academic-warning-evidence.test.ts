@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AcademicWarningEvidenceService, compareWarningEvidence, evidenceNumber, sameDebtEvidence } from "../lib/services/academic-warning-evidence";
+import { AcademicWarningEvidenceService, compareWarningEvidence, electiveChoiceCourses, evidenceCourse, evidenceNumber, sameDebtEvidence } from "../lib/services/academic-warning-evidence";
 import { InterventionCasesService } from "../lib/services/intervention-cases";
 import { prisma } from "../lib/prisma";
 import { ApiError } from "../lib/utils/api-error";
@@ -82,4 +82,23 @@ test("a pinned result from another student is rejected before loading its source
     prisma.academicWarningStudentResult.findUnique = previousResultRead;
     prisma.academicWarningRun.findUniqueOrThrow = previousRunRead;
   }
+});
+
+const planned = (courseCode: string, over: Record<string, unknown> = {}) =>
+  ({ courseCode, courseName: courseCode, credits: 3, requirementType: "elective", status: "NOT_COMPLETED", attemptCount: 0, ...over });
+
+test("a short elective choice lists every course it can be made from, not only the failed ones", () => {
+  const semester = [planned("20QT0001", { status: "FAILED" }), planned("20QT0004", { status: "FAILED" }), planned("20TN2102"),
+    planned("20CT2102", { requirementType: "mandatory" }), planned("20NV0002")];
+  assert.deepEqual(electiveChoiceCourses(3, "CQ22CT", ["20QT0001", "20QT0004"], semester).map((course) => course.courseCode),
+    ["20QT0001", "20QT0004", "20TN2102"]);
+  // With no validated plan for the semester only the failed course itself is known.
+  assert.deepEqual(electiveChoiceCourses(6, "CQ22CT", ["20NV0002"], semester).map((course) => course.courseCode), ["20NV0002"]);
+});
+
+test("a course shown as evidence carries its counted scores and letter", () => {
+  assert.deepEqual(evidenceCourse({ courseCode: "A", courseName: "Giải tích", credits: 4, semesterNo: 1, status: "FAILED", requirementType: "mandatory",
+    countedScore10: 3.2, countedScore4: 0, countedLetterCode: "F", attemptCount: 2 }),
+    { courseCode: "A", courseName: "Giải tích", credits: 4, semesterNo: 1, status: "FAILED", requirementType: "mandatory",
+      score10: 3.2, score4: 0, letter: "F", attemptCount: 2, passedAcademicYear: null, passedTermCode: null });
 });

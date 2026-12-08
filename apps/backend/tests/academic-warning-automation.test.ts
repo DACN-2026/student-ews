@@ -3,7 +3,7 @@ import test from "node:test";
 import { prisma } from "../lib/prisma";
 import { ApiError } from "../lib/utils/api-error";
 import { createQd600PolicyDefinition } from "../lib/services/academic-warning-policy";
-import { QD600_RULE_ENGINE_VERSION } from "../lib/services/academic-warning-qd600-rules";
+import { QD600_EXECUTION_PROFILE, QD600_RULE_ENGINE_VERSION } from "../lib/services/academic-warning-qd600-rules";
 import { AcademicWarningsService } from "../lib/services/academic-warnings";
 import { InterventionCasesService } from "../lib/services/intervention-cases";
 import { assertCohortTrainingProgramPair } from "../lib/services/academic-warning-scope";
@@ -202,73 +202,6 @@ test("run action skips completed/running scopes and permits a failed retry", () 
   assert.equal(academicWarningRunAction(null), "CREATE");
 });
 
-test("finalizing a MAIN term persists readiness then triggers automatic evaluation", async () => {
-  const finalizedAt: Date[] = [];
-  let automaticRuns = 0;
-  const cleanups = [
-    mockMethod(prisma.academicTerm, "findFirst", async () => ({
-      id: IDS.term,
-      academicYearId: IDS.year,
-      sIsSummer: false,
-      gradesFinalizedAt: null,
-    })),
-    mockMethod(prisma, "$transaction", async (callback: unknown) => (
-      callback as (tx: {
-        academicTerm: { update: (args: { data: { gradesFinalizedAt: Date } }) => Promise<number> };
-        auditLog: { create: () => Promise<Record<string, never>> };
-      }) => Promise<unknown>
-    )({
-      academicTerm: { update: async ({ data }) => finalizedAt.push(data.gradesFinalizedAt) },
-      auditLog: { create: async () => ({}) },
-    })),
-    mockMethod(AcademicWarningAutomationService, "runForFinalizedMainTerm", async () => {
-      automaticRuns += 1;
-      return { scopeCount: 2, completed: 2, skipped: 0, failed: 0, status: "completed", results: [] };
-    }),
-  ];
-  try {
-    const result = await AcademicWarningAutomationService.finalizeGradesAndRun({
-      termId: IDS.term,
-      academicYearId: IDS.year,
-      actorId: "99999999-9999-4999-8999-999999999999",
-    });
-    assert.equal(finalizedAt.length, 1);
-    assert.equal(automaticRuns, 1);
-    assert.equal(result.alreadyFinalized, false);
-  } finally {
-    cleanups.reverse().forEach((cleanup) => cleanup());
-  }
-});
-
-test("summer finalization never persists readiness or triggers early warning", async () => {
-  let transactionCalls = 0;
-  let automaticRuns = 0;
-  const cleanups = [
-    mockMethod(prisma.academicTerm, "findFirst", async () => ({
-      id: IDS.term,
-      academicYearId: IDS.year,
-      sIsSummer: true,
-      gradesFinalizedAt: null,
-    })),
-    mockMethod(prisma, "$transaction", async () => { transactionCalls += 1; }),
-    mockMethod(AcademicWarningAutomationService, "runForFinalizedMainTerm", async () => { automaticRuns += 1; }),
-  ];
-  try {
-    await assert.rejects(
-      () => AcademicWarningAutomationService.finalizeGradesAndRun({
-        termId: IDS.term,
-        academicYearId: IDS.year,
-        actorId: "99999999-9999-4999-8999-999999999999",
-      }),
-      (error) => error instanceof ApiError && error.code === "SUMMER_EARLY_WARNING_NOT_ALLOWED",
-    );
-    assert.equal(transactionCalls, 0);
-    assert.equal(automaticRuns, 0);
-  } finally {
-    cleanups.reverse().forEach((cleanup) => cleanup());
-  }
-});
-
 for (const scenario of ["same", "old-engine", "new-policy", "preserve-history", "refresh-sources"] as const) {
 const reuse = scenario === "same" || scenario === "preserve-history";
 test(`term orchestration ${scenario}: ${reuse ? "preserves" : "recalculates"} completed results`, async () => {
@@ -325,6 +258,36 @@ test(`term orchestration ${scenario}: ${reuse ? "preserves" : "recalculates"} co
 });
 }
 
+for (const scenario of ["old-rules", "current-rules", "never-evaluated", "no-finalized-term"] as const) {
+test(`results of the latest finalized term ${scenario}: ${scenario === "old-rules" ? "are reported as outdated" : "need nothing"}`, async () => {
+  const definition = createQd600PolicyDefinition({ applicableCohortIds: [IDS.cohort] });
+  const asked: unknown[] = [];
+  const cleanups = [
+    mockMethod(AcademicWarningAutomationService, "latestFinalizedMainTerm", async () => scenario === "no-finalized-term" ? null : { id: IDS.term, label: "HK02 2025-2026" }),
+    mockMethod(prisma.academicWarningPolicy, "findMany", async () => [{ id: IDS.policy, name: "QĐ600", version: 1, status: "draft", createdAt: new Date(), policyDefinition: definition }]),
+    mockMethod(AcademicWarningAutomationService, "evaluationScopes", async () => [
+      { cohortId: IDS.cohort, trainingProgramId: IDS.program, programCode: "CNTT", facultyCode: "CNTT" },
+      { cohortId: IDS.otherCohort, trainingProgramId: IDS.program, programCode: "CNTT", facultyCode: "CNTT" },
+    ]),
+    // The second cohort is the one left behind.
+    mockMethod(prisma.academicWarningRun, "findFirst", async (query: { where: { cohortId: string } }) => {
+      asked.push(query);
+      const behind = query.where.cohortId === IDS.otherCohort;
+      if (behind && scenario === "never-evaluated") return null;
+      return { sourceSnapshot: { engineVersion: behind && scenario === "old-rules" ? "academic-warning-qd600-article18-and-progress-v7" : QD600_RULE_ENGINE_VERSION } };
+    }),
+  ];
+  try {
+    assert.deepEqual(await AcademicWarningAutomationService.outdatedResultsTerm(), scenario === "old-rules" ? { id: IDS.term, label: "HK02 2025-2026" } : null);
+    if (scenario !== "no-finalized-term") assert.deepEqual((asked[0] as { where: unknown; orderBy: unknown }), {
+      where: { cohortId: IDS.cohort, trainingProgramId: IDS.program, assessmentAcademicTermId: IDS.term, runMode: "OFFICIAL", executionProfile: QD600_EXECUTION_PROFILE, status: "completed" },
+      orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }], select: { sourceSnapshot: true },
+    });
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+  }
+});
+}
 test("a scope with no active completed run is retried through the existing AcademicWarningRun service", async () => {
   let createRunCalls = 0;
   const definition = createQd600PolicyDefinition({ applicableCohortIds: [IDS.cohort] });
@@ -365,4 +328,43 @@ test("a scope with no active completed run is retried through the existing Acade
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
   }
+});
+
+const warningTerm = (id: string, academicYearId: string, sTermOrder: number, extra: { sIsSummer?: boolean; isCurrent?: boolean; finalized?: boolean } = {}) => ({
+  id, academicYearId, sTermOrder, sTermCode: `HK0${sTermOrder}`, sIsSummer: extra.sIsSummer ?? false, isCurrent: extra.isCurrent ?? false,
+  gradesFinalizedAt: extra.finalized === false ? null : new Date("2026-09-01T00:00:00Z"), startDate: null, endDate: null,
+});
+
+async function latestTerm(terms: ReturnType<typeof warningTerm>[]) {
+  const cleanups = [
+    mockMethod(prisma.academicTerm, "findMany", async () => terms),
+    mockMethod(prisma.academicYear, "findMany", async () => [{ id: "y1", sYearCode: "2025-2026" }, { id: "y2", sYearCode: "2026-2027" }]),
+  ];
+  try {
+    return await AcademicWarningAutomationService.latestFinalizedMainTerm();
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+  }
+}
+
+test("saving thresholds targets the newest finalized main term before the current one", async () => {
+  assert.deepEqual(await latestTerm([
+    warningTerm("next", "y2", 2),
+    warningTerm("current", "y2", 1, { isCurrent: true }),
+    warningTerm("summer", "y1", 3, { sIsSummer: true }),
+    warningTerm("hk2", "y1", 2),
+    warningTerm("hk1", "y1", 1),
+  ]), { id: "hk2", label: "HK02 2025-2026" });
+});
+
+test("a current summer term still hides the terms after it", async () => {
+  assert.equal((await latestTerm([
+    warningTerm("next", "y2", 1), warningTerm("summer", "y1", 3, { sIsSummer: true, isCurrent: true }), warningTerm("hk2", "y1", 2),
+  ]))?.id, "hk2");
+});
+
+test("nothing is recalculated while no earlier main term has final grades", async () => {
+  assert.equal(await latestTerm([
+    warningTerm("current", "y2", 1, { isCurrent: true }), warningTerm("hk2", "y1", 2, { finalized: false }),
+  ]), null);
 });

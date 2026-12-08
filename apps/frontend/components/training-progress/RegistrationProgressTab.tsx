@@ -1,5 +1,6 @@
 "use client";
 
+import { percentLabel } from "@/lib/percent";
 import LoadingState, { TableSkeletonRows } from "@/components/ui/LoadingState";
 
 import TextLabel, { plainTextClasses } from "@/components/ui/TextLabel";
@@ -325,7 +326,7 @@ export default function RegistrationProgressTab() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-700 whitespace-nowrap">Học kỳ đánh giá:</span>
             <div className="relative">
-              <select
+              <select aria-label="Học kỳ"
                 value={effectiveTermId}
                 onChange={(e) => setSelectedTermId(e.target.value)}
                 className="h-9.5 rounded-xl border border-slate-200 bg-slate-50/70 pr-8 pl-3 text-xs font-bold text-slate-900 outline-none focus:border-lime-600 focus:bg-white focus:ring-2 focus:ring-lime-100"
@@ -344,7 +345,7 @@ export default function RegistrationProgressTab() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-700 whitespace-nowrap">Chương trình:</span>
             <div className="relative">
-              <select
+              <select aria-label="Chương trình đào tạo"
                 value={selectedProgramId}
                 onChange={(e) => setSelectedProgramId(e.target.value)}
                 className="h-9.5 max-w-xs rounded-xl border border-slate-200 bg-slate-50/70 pr-8 pl-3 text-xs font-medium text-slate-800 outline-none focus:border-lime-600 focus:bg-white focus:ring-2 focus:ring-lime-100"
@@ -405,7 +406,7 @@ export default function RegistrationProgressTab() {
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Chọn Khóa học để xem danh sách sinh viên:
             </span>
-            <span className="text-[11px] font-medium text-slate-400">
+            <span className="text-xs font-medium text-slate-400">
               {cohortCards.length} khóa đào tạo
             </span>
           </div>
@@ -448,18 +449,18 @@ export default function RegistrationProgressTab() {
                     <div className="flex items-center gap-2 text-xs">
                       <span className="font-mono font-bold text-slate-800">{totalStud} SV</span>
                       <TextLabel
-                        className={`inline-flex items-center gap-1    text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1    text-xs font-semibold ${
                           passRate >= 80
                             ? "bg-emerald-100/70 text-emerald-800"
                             : "bg-amber-100/70 text-amber-800"
                         }`}
                       >
 
-                        {passRate}% đúng
+                        {percentLabel(passStud, totalStud)} đúng
                       </TextLabel>
                     </div>
                   ) : (
-                    <span className="text-[11px] font-medium text-slate-400">Chưa kiểm tra</span>
+                    <span className="text-xs font-medium text-slate-400">Chưa kiểm tra</span>
                   )}
                 </button>
               );
@@ -502,8 +503,8 @@ export default function RegistrationProgressTab() {
 
                     <span>Đúng lộ trình:</span>
                     <strong className="font-mono font-bold text-emerald-900">{studentCounts.pass}</strong>
-                    <span className="text-[11px] opacity-75">
-                      ({studentCounts.total ? Math.round((studentCounts.pass / studentCounts.total) * 100) : 0}%)
+                    <span className="text-xs opacity-75">
+                      ({percentLabel(studentCounts.pass, studentCounts.total)})
                     </span>
                   </TextLabel>
                   <TextLabel className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
@@ -539,7 +540,7 @@ export default function RegistrationProgressTab() {
                 <button
                   type="button"
                   onClick={() => setConfirmCalculatePlan(activeCard.plan)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-95 shadow-xs"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white transition hover:brightness-95 shadow-xs"
                 >
                   <Play size={14} className="fill-slate-950" />
                   Bắt đầu kiểm tra Khóa này ngay
@@ -554,7 +555,7 @@ export default function RegistrationProgressTab() {
                 {/* Search input */}
                 <div className="relative max-w-sm flex-1">
                   <Search size={15} className="pointer-events-none absolute top-3 left-3 text-slate-400" />
-                  <input
+                  <input aria-label="Tìm sinh viên"
                     type="text"
                     placeholder="Tìm theo MSSV, họ tên, lớp..."
                     value={studentSearch}
@@ -632,13 +633,13 @@ export default function RegistrationProgressTab() {
               <div className="overflow-hidden rounded-2xl border border-slate-200">
                 <div className="max-h-[520px] overflow-auto">
                   <table className="w-full min-w-[760px] text-left text-xs">
-                    <thead className="sticky top-0 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 shadow-2xs">
+                    <thead className="sticky top-0 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500 shadow-2xs">
                       <tr>
-                        <th className="px-4 py-3 text-left table-cell-left">Sinh viên</th>
-                        <th className="px-4 py-3 text-center table-cell-center">Học phần bắt buộc</th>
-                        <th className="px-4 py-3 text-center table-cell-center">Tín chỉ tự chọn</th>
-                        <th className="px-4 py-3 text-center table-cell-center">Ngoài kế hoạch</th>
-                        <th className="px-4 py-3 text-center table-cell-center">Tình trạng đối chiếu</th>
+                        <th scope="col" className="px-4 py-3 text-left table-cell-left">Sinh viên</th>
+                        <th scope="col" className="px-4 py-3 text-center table-cell-center">Học phần bắt buộc</th>
+                        <th scope="col" className="px-4 py-3 text-center table-cell-center">Tín chỉ tự chọn</th>
+                        <th scope="col" className="px-4 py-3 text-center table-cell-center">Ngoài kế hoạch</th>
+                        <th scope="col" className="px-4 py-3 text-center table-cell-center">Tình trạng đối chiếu</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -659,7 +660,7 @@ export default function RegistrationProgressTab() {
                               {/* Student Identity */}
                               <td className="px-4 py-3.5 text-left table-cell-left">
                                 <p className="font-bold text-slate-900">{student.studentName}</p>
-                                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-slate-500">
+                                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-slate-500">
                                   <span>{student.studentId}</span>
                                   {student.className && (
                                     <>
@@ -679,11 +680,11 @@ export default function RegistrationProgressTab() {
                                   <span className="text-slate-500">môn</span>
                                 </div>
                                 {isMandatoryMissing ? (
-                                  <TextLabel className="mt-0.5 inline-flex text-[10px] font-bold text-red-800">
+                                  <TextLabel className="mt-0.5 inline-flex text-xs font-bold text-red-800">
                                     Thiếu {student.mandatory.requiredCourses - student.mandatory.registeredCourses} môn
                                   </TextLabel>
                                 ) : (
-                                  <span className="mt-0.5 inline-flex text-[10px] text-emerald-700">Đủ môn bắt buộc</span>
+                                  <span className="mt-0.5 inline-flex text-xs text-emerald-700">Đủ môn bắt buộc</span>
                                 )}
                               </td>
 
@@ -696,18 +697,18 @@ export default function RegistrationProgressTab() {
                                   <span className="text-slate-500">TC</span>
                                 </div>
                                 {isElectiveMissing && student.elective.requiredCredits > 0 ? (
-                                  <TextLabel className="mt-0.5 inline-flex text-[10px] font-bold text-amber-800">
+                                  <TextLabel className="mt-0.5 inline-flex text-xs font-bold text-amber-800">
                                     Thiếu {student.elective.requiredCredits - student.elective.registeredCredits} TC
                                   </TextLabel>
                                 ) : (
-                                  <span className="mt-0.5 inline-flex text-[10px] text-emerald-700">Đủ tín chỉ</span>
+                                  <span className="mt-0.5 inline-flex text-xs text-emerald-700">Đủ tín chỉ</span>
                                 )}
                               </td>
 
                               {/* Outside Plan */}
                               <td className="px-4 py-3.5 text-center table-cell-center">
                                 {student.outsidePlanCredits > 0 ? (
-                                  <TextLabel className="inline-flex font-mono text-[11px] font-semibold text-blue-800">
+                                  <TextLabel className="inline-flex font-mono text-xs font-semibold text-blue-800">
                                     +{student.outsidePlanCredits} TC ngoài kế hoạch
                                   </TextLabel>
                                 ) : (
@@ -730,7 +731,7 @@ export default function RegistrationProgressTab() {
                                      Cần tư vấn
                                   </TextLabel>
                                 )}
-                                <div className="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-medium text-lime-700 opacity-70 group-hover:opacity-100">
+                                <div className="mt-1.5 flex items-center justify-center gap-1 text-xs font-medium text-lime-700 opacity-70 group-hover:opacity-100">
                                   <BookOpen size={10} />
                                   <span>Xem chi tiết môn học</span>
                                   <ChevronRight size={10} />
@@ -833,21 +834,21 @@ export default function RegistrationProgressTab() {
             {studentDetail && !studentDetailLoading && (
               <div className="grid grid-cols-3 gap-px bg-slate-100">
                 <div className="bg-white px-5 py-3 text-center">
-                  <p className="text-[11px] font-semibold text-slate-500">Môn bắt buộc</p>
+                  <p className="text-xs font-semibold text-slate-500">Môn bắt buộc</p>
                   <p className="mt-0.5 font-mono text-lg font-bold text-slate-900">
                     {studentDetail.mandatory.registeredCourses}
                     <span className="text-sm text-slate-400">/{studentDetail.mandatory.requiredCourses}</span>
                   </p>
                 </div>
                 <div className="bg-white px-5 py-3 text-center">
-                  <p className="text-[11px] font-semibold text-slate-500">TC tự chọn</p>
+                  <p className="text-xs font-semibold text-slate-500">TC tự chọn</p>
                   <p className="mt-0.5 font-mono text-lg font-bold text-slate-900">
                     {studentDetail.elective.registeredCredits}
                     <span className="text-sm text-slate-400">/{studentDetail.elective.requiredCredits} TC</span>
                   </p>
                 </div>
                 <div className="bg-white px-5 py-3 text-center">
-                  <p className="text-[11px] font-semibold text-slate-500">Ngoài kế hoạch</p>
+                  <p className="text-xs font-semibold text-slate-500">Ngoài kế hoạch</p>
                   <p className="mt-0.5 font-mono text-lg font-bold text-blue-800">
                     +{studentDetail.outsidePlanCredits}
                     <span className="text-sm font-medium"> TC</span>
@@ -874,16 +875,16 @@ export default function RegistrationProgressTab() {
                       : "text-blue-800 bg-blue-50";
                     return (
                       <div key={group}>
-                        <div className={`px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider ${groupColor}`}>
+                        <div className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider ${groupColor}`}>
                           {groupLabel} ({courses.length} môn)
                         </div>
                         <table className="w-full text-xs">
-                          <thead className="border-b border-slate-100 text-[11px] font-semibold text-slate-500">
+                          <thead className="border-b border-slate-100 text-xs font-semibold text-slate-500">
                             <tr>
-                              <th className="px-5 py-2 text-left table-cell-left">Mã môn</th>
-                              <th className="px-5 py-2 text-left table-cell-left">Tên môn học</th>
-                              <th className="px-5 py-2 text-center table-cell-center">Tín chỉ</th>
-                              <th className="px-5 py-2 text-center table-cell-center">Tình trạng</th>
+                              <th scope="col" className="px-5 py-2 text-left table-cell-left">Mã môn</th>
+                              <th scope="col" className="px-5 py-2 text-left table-cell-left">Tên môn học</th>
+                              <th scope="col" className="px-5 py-2 text-center table-cell-center">Tín chỉ</th>
+                              <th scope="col" className="px-5 py-2 text-center table-cell-center">Tình trạng</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-50">
@@ -896,11 +897,11 @@ export default function RegistrationProgressTab() {
                                 <td className="px-5 py-2.5 text-center font-mono text-slate-600 table-cell-center">{course.credits}</td>
                                 <td className="px-5 py-2.5 text-center table-cell-center">
                                   {course.registrationStatus === "registered" ? (
-                                    <TextLabel className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                                    <TextLabel className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                                        Đã đăng ký
                                     </TextLabel>
                                   ) : (
-                                    <TextLabel className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700">
+                                    <TextLabel className="inline-flex items-center gap-1 text-xs font-bold text-red-700">
                                        Chưa đăng ký
                                     </TextLabel>
                                   )}

@@ -7,7 +7,7 @@ export async function GET(request: Request) {
     const access = await requireApiPermission(request);
     if (!access.authorized) return access.response;
     const context = await TrainingProgramsService.getCurrentAcademicContext();
-    return jsonResponse(context);
+    return jsonResponse(context && { ...context, terms: await TrainingProgramsService.getTermOptions() });
   } catch (err) {
     console.error("Academic context error:", err);
     return errorResponse("Internal server error", "INTERNAL_ERROR", 500);

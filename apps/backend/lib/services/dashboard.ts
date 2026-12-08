@@ -1,9 +1,11 @@
 import { monitoredStudentWhere } from "../student-monitoring-scope";
+import { distributeAcademicBands } from "../academic-bands";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { ReportsService } from "@/lib/services/reports";
 import { buildAcademicTermLinks } from "@/lib/academic-terms";
 import { StudentTrainingProgressService } from "@/lib/services/student-training-progress";
+import { classesAdmittedAfter, progressAssessmentFor, summerScope, warningStudentsMetric } from "./dashboard-period";
 
 interface DashboardFilters {
   academicYear?: string;
@@ -45,10 +47,10 @@ const availableMetric = (value: number, numerator?: number, denominator?: number
   status: "available",
 });
 
-const unavailableMetric = () => ({
+const unavailableMetric = (reason = "Chưa có dữ liệu cho bộ lọc đã chọn.") => ({
   value: null,
   status: "unavailable",
-  reason: "Chưa có dữ liệu cho bộ lọc đã chọn.",
+  reason,
 });
 
 export function dashboardProgressStatus(status: string) {
@@ -101,7 +103,62 @@ function progressPoint(
   };
 }
 
+type GpaHistoryRow = {
+  student_id: string; academic_term_id: string; s_program_code: string; gpa_4: unknown;
+  s_year_code: string; s_term_code: string; s_term_order: number; s_is_summer: boolean;
+};
+
+/** A class named in the address is its School code; older links name its id. */
+export function classFilterWhere(value: string) {
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? { id: value } : { classId: value };
+}
+
+/**
+ * What the filter lists offer. They are read from everyone in reach, so choosing a class never
+ * leaves it as the only one on offer; a chosen programme narrows the classes only.
+ */
+export function filterOptionCodes(students: Array<{ sClassStudentId: string | null; sStudyProgramId: string | null }>, programCode: string | undefined) {
+  const codes = (values: Array<string | null>) => new Set(values.filter((value): value is string => Boolean(value)));
+  return {
+    classes: codes(students.filter((student) => !programCode || student.sStudyProgramId === programCode).map((student) => student.sClassStudentId)),
+    programs: codes(students.map((student) => student.sStudyProgramId)),
+  };
+}
+
+/**
+ * Average term GPA of the students in scope, for the eight latest main terms up to the selected one.
+ * Summer terms are left out: few students and few credits would swing the line.
+ */
+export function mainTermGpaTrend(rows: GpaHistoryRow[], students: Map<string, { sStudyProgramId?: string | null }>, studentTotal: number, selectedOrder: string | null) {
+  const groups = new Map<string, { academicTermId: string; label: string; academicYear: string; termCode: string; order: string; values: number[] }>();
+  for (const row of rows) {
+    const program = students.get(row.student_id)?.sStudyProgramId;
+    if (row.s_is_summer || program && row.s_program_code !== program) continue;
+    const group = groups.get(row.academic_term_id) || {
+      academicTermId: row.academic_term_id, label: `${row.s_term_code} ${row.s_year_code}`, academicYear: row.s_year_code,
+      termCode: row.s_term_code, order: `${row.s_year_code}|${String(row.s_term_order).padStart(2, "0")}`, values: [],
+    };
+    group.values.push(Number(row.gpa_4));
+    groups.set(row.academic_term_id, group);
+  }
+  return [...groups.values()]
+    .filter(group => !selectedOrder || group.order <= selectedOrder)
+    .sort((left, right) => left.order.localeCompare(right.order))
+    .slice(-8)
+    .map(({ values, order: _order, ...term }) => ({
+      ...term,
+      average: values.reduce((sum, value) => sum + value, 0) / values.length,
+      studentCount: values.length,
+      coverage: studentTotal ? values.length / studentTotal : 0,
+    }));
+}
+
 export class DashboardService {
+  /** The same summary for a chosen term. Its stated type keeps the call below from defining its own type. */
+  private static forTerm(...args: [DashboardFilters, Prisma.StudentWhereInput, Prisma.AcademicWarningRunWhereInput, boolean]): Promise<never> {
+    return DashboardService.getSummary(...args) as Promise<never>;
+  }
+
   static async getSummary(
     filters: DashboardFilters = {},
     studentScope: Prisma.StudentWhereInput = {},
@@ -126,7 +183,7 @@ export class DashboardService {
           where: {
             deletedAt: null,
             isActive: true,
-            ...(filters.classId ? { id: filters.classId } : {}),
+            ...(filters.classId ? classFilterWhere(filters.classId) : {}),
             ...(filters.cohortId ? { cohortId: filters.cohortId } : {}),
           },
         })
@@ -149,23 +206,6 @@ export class DashboardService {
           .map(([studentId]) => studentId) } });
       }
     }
-    const studentWhere: Prisma.StudentWhereInput = {
-      AND: [
-        monitoredStudentWhere(),
-        studentScope,
-        ...(filters.trainingProgramId || filters.programCode
-          ? [{ sStudyProgramId: selectedProgram ? selectedProgram.sProgramCode : { in: [] } }]
-          : []),
-        ...(filteredClasses ? [{ sClassStudentId: { in: filteredClasses.map((item) => item.classId) } }] : []),
-        ...supportConditions,
-      ],
-    };
-    const scopedStudents = await prisma.student.findMany({
-      where: studentWhere,
-      select: { id: true, sClassStudentId: true, sStudyProgramId: true },
-    });
-    const scopedStudentIds = scopedStudents.map((student) => student.id);
-
     let selectedYear = filters.academicYear
       ? await prisma.academicYear.findFirst({ where: { sYearCode: filters.academicYear, deletedAt: null } })
       : null;
@@ -201,8 +241,49 @@ export class DashboardService {
       gpaScope = "term";
     }
 
+    // A past period counts only students who had been admitted by then.
+    const admittedLater = selectedYear
+      ? classesAdmittedAfter(...await Promise.all([
+          prisma.class.findMany({ where: { deletedAt: null }, select: { classId: true, cohortId: true } }),
+          prisma.cohort.findMany({ where: { deletedAt: null }, select: { id: true, sCohortName: true } }),
+        ]), selectedYear.sYearCode)
+      : [];
+
+    const studentWhere: Prisma.StudentWhereInput = {
+      AND: [
+        monitoredStudentWhere(selectedTerm && selectedYear ? { yearCode: selectedYear.sYearCode, termOrder: selectedTerm.sTermOrder } : undefined),
+        studentScope,
+        ...(filters.trainingProgramId || filters.programCode
+          ? [{ sStudyProgramId: selectedProgram ? selectedProgram.sProgramCode : { in: [] } }]
+          : []),
+        ...(filteredClasses ? [{ sClassStudentId: { in: filteredClasses.map((item) => item.classId) } }] : []),
+        ...supportConditions,
+        ...(admittedLater.length ? [{ OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: admittedLater } }] }] : []),
+      ],
+    };
+    const scopedStudents = await prisma.student.findMany({
+      where: studentWhere,
+      select: { id: true, sClassStudentId: true, sStudyProgramId: true },
+    });
+    const scopedStudentIds = scopedStudents.map((student) => student.id);
+    const reachableStudents = filters.classId || filters.programCode
+      ? await prisma.student.findMany({
+          where: { AND: [
+            monitoredStudentWhere(selectedTerm && selectedYear ? { yearCode: selectedYear.sYearCode, termOrder: selectedTerm.sTermOrder } : undefined),
+            studentScope,
+            ...(admittedLater.length ? [{ OR: [{ sClassStudentId: null }, { sClassStudentId: { notIn: admittedLater } }] }] : []),
+          ] },
+          select: { sClassStudentId: true, sStudyProgramId: true },
+        })
+      : scopedStudents;
+
     const hasExplicitTermFilter = Boolean(filters.academicTermId || filters.termCode);
-    const liveWarningReport = includeAcademicWarnings
+    const summer = hasExplicitTermFilter && selectedTerm?.sIsSummer
+      ? summerScope(selectedTerm.id,
+          await prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+          await prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }))
+      : null;
+    const liveWarningReport = includeAcademicWarnings && !summer
       ? await ReportsService.academicWarningStudents(
           {
             page,
@@ -224,6 +305,11 @@ export class DashboardService {
           reportContext: { isSummer: false, classification: "unavailable", participantStudents: 0, scopedStudents: 0, coverage: 0, note: null },
           filterOptions: { terms: [] },
         };
+    // With no period chosen the page names the latest evaluated term, so it must read it as selected.
+    if (!filters.academicTermId && !filters.termCode && !filters.academicYear && liveWarningReport.latestPeriod) {
+      return DashboardService.forTerm({ ...filters, academicTermId: liveWarningReport.latestPeriod.academicTermId },
+        studentScope, warningScope, includeAcademicWarnings);
+    }
     if (!hasExplicitTermFilter && liveWarningReport.latestPeriod) {
       selectedTerm = await prisma.academicTerm.findFirst({
         where: { id: liveWarningReport.latestPeriod.academicTermId, deletedAt: null },
@@ -243,9 +329,7 @@ export class DashboardService {
       });
       if (selectedTerm && !selectedYear) selectedYear = await prisma.academicYear.findFirst({ where: { id: selectedTerm.academicYearId, deletedAt: null } });
     }
-    const progressAssessment = selectedTerm && selectedYear && !selectedTerm.isCurrent
-      ? { academicYear: selectedYear.sYearCode, termCode: selectedTerm.sTermCode, termOrder: selectedTerm.sTermOrder, boundary: "END_OF_TERM" as const }
-      : undefined;
+    const progressAssessment = selectedTerm && selectedYear ? progressAssessmentFor(selectedTerm, selectedYear.sYearCode) : undefined;
     const progressStudentWhere: Prisma.StudentWhereInput = { AND: [
       monitoredStudentWhere(progressAssessment ? { yearCode: progressAssessment.academicYear, termOrder: progressAssessment.termOrder } : undefined),
       studentScope,
@@ -303,16 +387,7 @@ export class DashboardService {
       count: conductValues.filter((score) => score >= group.min && score < group.max).length,
     }));
 
-    const [gpaHistoryRows, chronologyTerms, chronologyYears] = await Promise.all([scopedStudentIds.length ? prisma.$queryRaw<Array<{
-      student_id: string;
-      academic_term_id: string;
-      s_program_code: string;
-      gpa_4: unknown;
-      s_year_code: string;
-      s_term_code: string;
-      s_term_order: number;
-      s_is_summer: boolean;
-    }>>`
+    const [gpaHistoryRows, chronologyTerms, chronologyYears] = await Promise.all([scopedStudentIds.length ? prisma.$queryRaw<GpaHistoryRow[]>`
       SELECT s.student_id::text, s.academic_term_id::text, s.s_program_code, s.gpa_4,
              y.s_year_code, t.s_term_code, t.s_term_order, t.s_is_summer
       FROM student_term_summaries s
@@ -335,62 +410,10 @@ export class DashboardService {
       endDate: term.endDate,
     })));
     const chronologyTermMap = new Map(chronologyTerms.map((term) => [term.id, term]));
-    const trendGroups = new Map<string, {
-      label: string;
-      academicYear: string;
-      termCode: string;
-      order: string;
-      isSummer: boolean;
-      values: number[];
-    }>();
-    for (const row of gpaHistoryRows) {
-      const student = scopedStudentMap.get(row.student_id);
-      if (student?.sStudyProgramId && row.s_program_code !== student.sStudyProgramId) continue;
-      const key = row.academic_term_id;
-      const group = trendGroups.get(key) || {
-        label: `${row.s_term_code} ${row.s_year_code}`,
-        academicYear: row.s_year_code,
-        termCode: row.s_term_code,
-        order: `${row.s_year_code}|${String(row.s_term_order).padStart(2, "0")}`,
-        isSummer: row.s_is_summer,
-        values: [],
-      };
-      group.values.push(Number(row.gpa_4));
-      trendGroups.set(key, group);
-    }
     const selectedOrder = selectedTerm && selectedYear
       ? `${selectedYear.sYearCode}|${String(selectedTerm.sTermOrder).padStart(2, "0")}`
       : null;
-    const gpaTrend = [...trendGroups.values()]
-      .filter((group) => !selectedOrder || group.order <= selectedOrder)
-      .sort((left, right) => left.order.localeCompare(right.order))
-      .slice(-8)
-      .map((group) => {
-        const average = group.values.reduce((sum, value) => sum + value, 0) / group.values.length;
-        const termId = [...trendGroups].find(([, candidate]) => candidate === group)?.[0] || null;
-        const links = termId ? termLinks.get(termId) : null;
-        const relatedMain = links?.previousMainTermId ? chronologyTermMap.get(links.previousMainTermId) : null;
-        return {
-          academicTermId: termId,
-          label: group.label,
-          academicYear: group.academicYear,
-          termCode: group.termCode,
-          isSummer: group.isSummer,
-          average,
-          officialAverage: group.isSummer ? null : average,
-          descriptiveSummerAverage: group.isSummer ? average : null,
-          studentCount: group.values.length,
-          count: group.values.length,
-          coverage: scopedStudents.length ? group.values.length / scopedStudents.length : 0,
-          calculationMode: group.isSummer ? "raw_summer_descriptive" : "source_term_summary",
-          mergedIntoMainTerm: relatedMain ? {
-            academicTermId: relatedMain.id,
-            termCode: relatedMain.sTermCode,
-            academicYear: chronologyYearCodes.get(relatedMain.academicYearId) || null,
-            status: "source_merge_unverified",
-          } : null,
-        };
-      });
+    const gpaTrend = mainTermGpaTrend(gpaHistoryRows, scopedStudentMap, scopedStudents.length, selectedOrder);
 
     const warningFilter: Prisma.AcademicWarningRunWhereInput = {
       status: "completed",
@@ -416,17 +439,6 @@ export class DashboardService {
       ...(selectedTerm ? { assessmentAcademicTermId: selectedTerm.id } : {}),
     };
 
-    const gradEvalFilter: Prisma.GraduationEvaluationWhereInput = {
-      status: "completed",
-      ...(filters.cohortId ? { cohortId: filters.cohortId } : {}),
-      ...(selectedProgram
-        ? { trainingProgramId: selectedProgram.id }
-        : filters.trainingProgramId || filters.programCode
-        ? { trainingProgramId: { in: [] } }
-        : {}),
-      ...(hasExplicitTermFilter && selectedTerm ? { assessmentAcademicTermId: selectedTerm.id } : {}),
-    };
-
     const [
       years,
       programs,
@@ -435,7 +447,6 @@ export class DashboardService {
       completedRuns,
       completionRuns,
       calcRuns,
-      gradEvals,
     ] = await Promise.all([
       prisma.academicYear.findMany({ where: { deletedAt: null }, orderBy: { sYearCode: "desc" } }),
       prisma.trainingProgram.findMany({ where: { deletedAt: null, status: "active" }, orderBy: { sProgramName: "asc" } }),
@@ -464,12 +475,6 @@ export class DashboardService {
         orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
         take: 500,
       }),
-      prisma.graduationEvaluation.findMany({
-        omit: { sourceSnapshot: true },
-        where: gradEvalFilter,
-        orderBy: [{ evaluatedAt: "desc" }, { createdAt: "desc" }],
-        take: 500,
-      }),
     ]);
 
     const latestRunByScope = new Map<string, (typeof completedRuns)[number]>();
@@ -492,14 +497,7 @@ export class DashboardService {
     }
     const latestCalcRuns = [...latestCalcByPlan.values()];
 
-    const latestGradByScope = new Map<string, (typeof gradEvals)[number]>();
-    for (const g of gradEvals) {
-      const key = `${g.cohortId}:${g.trainingProgramId}`;
-      if (!latestGradByScope.has(key)) latestGradByScope.set(key, g);
-    }
-    const latestGradEvals = [...latestGradByScope.values()];
-
-    const [warningRows, completionStudentRows, calcStudentRows, gradStudentRows, liveProgressOverview] = await Promise.all([
+    const [warningRows, completionStudentRows, calcStudentRows, liveProgressOverview] = await Promise.all([
       latestRuns.length && scopedStudentIds.length
         ? prisma.academicWarningStudentResult.findMany({
             where: { runId: { in: latestRuns.map((run) => run.id) }, studentId: { in: scopedStudentIds } },
@@ -554,22 +552,6 @@ export class DashboardService {
             },
           })
         : [],
-      latestGradEvals.length && scopedStudentIds.length
-        ? prisma.graduationEvaluationStudent.findMany({
-            where: { evaluationId: { in: latestGradEvals.map((g) => g.id) }, studentId: { in: scopedStudentIds } },
-            select: {
-              evaluationId: true,
-              studentId: true,
-              classId: true,
-              cohortId: true,
-              sStudentId: true,
-              sStudentName: true,
-              sClassName: true,
-              sProgramCode: true,
-              finalStatus: true,
-            },
-          })
-        : [],
       StudentTrainingProgressService.getDepartmentProgressOverview({
         scopeWhere: progressStudentWhere,
         assessment: progressAssessment,
@@ -616,11 +598,11 @@ export class DashboardService {
     const regRows = calcRows.length > 0 ? calcRows : latestWarnings;
 
     const classCodes = new Set(scopedStudents.map((student) => student.sClassStudentId).filter(Boolean));
-    const programCodes = new Set(scopedStudents.map((student) => student.sStudyProgramId).filter(Boolean));
+    const offered = filterOptionCodes(reachableStudents, filters.programCode);
     const classes = allVisibleClasses.filter((item) => classCodes.has(item.classId));
     const red = liveWarningReport.counts.high;
     const yellow = liveWarningReport.counts.medium;
-    const warningStudents = red + yellow;
+    const warningsAssessed = includeAcademicWarnings && !summer && liveWarningReport.counts.evaluated > 0;
 
     const gpaValues = [...directGpaByStudent.values()];
     const averageGpa = gpaValues.length
@@ -628,16 +610,7 @@ export class DashboardService {
       : null;
     const aggregateGpa = gpaAggregation === "average" ? averageGpa : median(gpaValues);
 
-    const gradeGroups = new Map<string, number>();
-    for (const value of gpaValues) {
-      const name = value >= 3.6 ? "Xuất sắc" : value >= 3.2 ? "Giỏi" : value >= 2.5 ? "Khá" : value >= 2 ? "Trung bình" : "Yếu";
-      gradeGroups.set(name, (gradeGroups.get(name) || 0) + 1);
-    }
-    const gradeDistribution = [...gradeGroups].map(([name, count]) => ({
-      name,
-      count,
-      rate: gpaValues.length ? Number(((count * 100) / gpaValues.length).toFixed(1)) : 0,
-    }));
+    const gradeDistribution = distributeAcademicBands(gpaValues);
 
     const byCohort = cohorts.map((cohort) => progressPoint(
       cohort.sCohortCode,
@@ -690,52 +663,6 @@ export class DashboardService {
     const scheduleAll = progressPoint("all", "Toàn Khoa", progressRows, "scheduleStatus");
     const registrationAll = progressPoint("all", "Toàn Khoa", regRows, "registrationStatus");
 
-    // Graduation Forecast metrics from GraduationEvaluationStudent
-    const latestGradByStudent = new Map<string, (typeof gradStudentRows)[number]>();
-    for (const row of gradStudentRows) {
-      if (!latestGradByStudent.has(row.studentId)) latestGradByStudent.set(row.studentId, row);
-    }
-    const uniqueGradStudents = [...latestGradByStudent.values()];
-
-    let gradTotal = 0;
-    let gradOnTime = 0;
-    let gradConditional = 0;
-    let gradIncomplete = 0;
-    let gradReview = 0;
-    let gradScopeLabel: string | undefined = undefined;
-
-    if (uniqueGradStudents.length > 0) {
-      const cohortCodeMap = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
-      const hasSpecificCohortFilter = Boolean(filters.cohortId);
-      const finalYearStudents = uniqueGradStudents.filter((s) => {
-        const code = (cohortCodeMap.get(s.cohortId || "") || "").toUpperCase();
-        const match = code.match(/^K(\d+)/);
-        if (match) return parseInt(match[1], 10) <= 46;
-        return code.includes("K46") || code.includes("K45") || code.includes("K44");
-      });
-
-      const targetGradStudents = !hasSpecificCohortFilter && finalYearStudents.length > 0
-        ? finalYearStudents
-        : uniqueGradStudents;
-
-      if (!hasSpecificCohortFilter && finalYearStudents.length > 0) {
-        gradScopeLabel = "Khóa tốt nghiệp";
-      }
-
-      gradTotal = targetGradStudents.length;
-      gradOnTime = targetGradStudents.filter((s) => s.finalStatus === "EXPECTED_ELIGIBLE" || s.finalStatus === "PENDING_GRADE").length;
-      gradConditional = targetGradStudents.filter((s) => s.finalStatus === "PENDING_REQUIREMENT").length;
-      gradIncomplete = targetGradStudents.filter((s) => s.finalStatus === "NOT_ELIGIBLE").length;
-      gradReview = targetGradStudents.filter((s) => s.finalStatus === "MANUAL_REVIEW").length;
-    } else {
-      gradTotal = scheduleAll.pass + scheduleAll.fail + scheduleAll.pending;
-      gradOnTime = scheduleAll.pass;
-      gradConditional = scheduleAll.pending;
-      gradIncomplete = scheduleAll.fail;
-      gradReview = scheduleAll.error;
-    }
-
-    const graduationForecastRate = percentage(gradOnTime, gradTotal);
     const currentYear = selectedYear || years.find((year) => year.isCurrent) || null;
     const terms = currentYear
       ? await prisma.academicTerm.findMany({ where: { academicYearId: currentYear.id, deletedAt: null }, orderBy: { sTermOrder: "asc" } })
@@ -773,10 +700,11 @@ export class DashboardService {
         averageGpa: aggregateGpa === null ? unavailableMetric() : availableMetric(aggregateGpa, gpaValues.length, gpaValues.length),
         completionRate: percentage(scheduleAll.pass, scheduleAll.total),
         registrationRate: percentage(registrationAll.pass, registrationAll.total),
-        warningStudents: includeAcademicWarnings
-          ? availableMetric(warningStudents, warningStudents, scopedStudents.length)
-          : unavailableMetric(),
-        graduationForecastRate,
+        warningStudents: !includeAcademicWarnings
+          ? unavailableMetric()
+          : summer
+            ? unavailableMetric(summer.reason)
+            : warningStudentsMetric({ red, yellow, evaluated: liveWarningReport.counts.evaluated, scoped: scopedStudents.length }),
         averageConductScore: conductValues.length
           ? availableMetric(conductValues.reduce((sum, score) => sum + score, 0) / conductValues.length, conductValues.length, scopedStudents.length)
           : unavailableMetric(),
@@ -795,15 +723,7 @@ export class DashboardService {
       registrationProgress: [registrationAll, ...registrationByCohort],
       programRegistrationProgress: [registrationAll, ...registrationByProgram],
       classRegistrationProgress: [registrationAll, ...registrationByClass],
-      graduationForecast: {
-        total: gradTotal,
-        onTime: gradOnTime,
-        conditional: gradConditional,
-        incomplete: gradIncomplete,
-        cannotDetermine: gradReview,
-        scopeLabel: gradScopeLabel,
-      },
-      academicWarnings: includeAcademicWarnings ? {
+      academicWarnings: includeAcademicWarnings && !summer ? {
         items: liveWarningReport.items.map((row) => ({
           studentId: row.studentId,
           studentCode: row.studentCode,
@@ -831,14 +751,15 @@ export class DashboardService {
           aggregation: gpaAggregation,
           availableStudents: gpaValues.length,
         },
-        warnings: includeAcademicWarnings ? {
+        warnings: !includeAcademicWarnings ? { code: "permission_required", label: "Yêu cầu academic_warning.read" }
+          : summer ? { code: "summer_term", label: summer.reason, anchor: summer.anchor } : {
           ...liveWarningReport.mode,
           academicTermId: liveWarningReport.latestPeriod?.academicTermId || null,
           periodLabel: liveWarningReport.latestPeriod?.label || null,
           policy: liveWarningReport.policy,
           evaluatedStudents: liveWarningReport.counts.evaluated,
           unassessedStudents: liveWarningReport.counts.unassessed,
-        } : { code: "permission_required", label: "Yêu cầu academic_warning.read" },
+        },
         progress: {
           code: liveProgressOverview !== null ? "curriculum_progress_at_period" : "completion_run_evaluations",
           label: liveProgressOverview !== null
@@ -866,15 +787,6 @@ export class DashboardService {
             ? "Nội dung phát sinh trong kỳ hè được dùng khi đánh giá kỳ chính tiếp theo."
             : null,
         },
-        graduationForecast: {
-          academicTermId: selectedTerm?.id || null,
-          assessedStudents: gradTotal,
-          onTime: gradOnTime,
-          behindSchedule: gradIncomplete,
-          pending: gradConditional,
-          cannotDetermine: gradReview,
-          scopeLabel: gradScopeLabel,
-        },
       },
       filterOptions: {
         academicYears: years.map((year) => ({ value: year.sYearCode, label: year.sYearCode })),
@@ -886,12 +798,14 @@ export class DashboardService {
           nextMainTermId: termLinks.get(term.id)?.nextMainTermId || null,
         })),
         programs: programs
-          .filter((program) => programCodes.has(program.sProgramCode))
+          .filter((program) => offered.programs.has(program.sProgramCode))
           .map((program) => ({ value: program.sProgramCode, label: program.sProgramName })),
-        classes: classes.map((item) => ({ value: item.id, label: item.className })),
+        classes: allVisibleClasses
+          .filter((item) => offered.classes.has(item.classId))
+          .map((item) => ({ value: item.classId, label: item.className })),
         warningLevels: [
-          { value: "high", label: "Đỏ" },
-          { value: "medium", label: "Vàng" },
+          { value: "high", label: "Nguy cơ cao" },
+          { value: "medium", label: "Cần chú ý" },
         ],
         supportStatuses: [
           { value: "NONE", label: "Chưa hỗ trợ" },
@@ -928,9 +842,10 @@ export class DashboardService {
         previousMainTermId: selectedTermLinks?.previousMainTermId || null,
         nextMainTermId: selectedTermLinks?.nextMainTermId || null,
         classification: "descriptive",
+        anchor: summer?.anchor || null,
       } : null,
       counts: {
-        ...(includeAcademicWarnings ? {
+        ...(warningsAssessed ? {
           red,
           yellow,
           green: liveWarningReport.counts.safe,
@@ -941,7 +856,7 @@ export class DashboardService {
         conductPending: conductRows.filter((row) => row.statusId === "0").length,
         conductMissing: Math.max(0, scopedStudents.length - conductRows.length),
       },
-      topClasses: includeAcademicWarnings ? classes.map((item) => {
+      topClasses: warningsAssessed ? classes.map((item) => {
         const total = scopedStudents.filter((student) => student.sClassStudentId === item.classId).length;
         const warning = liveWarningReport.classBreakdown.find((row) => row.classCode === item.classId)?.warningStudents || 0;
         return {
@@ -953,7 +868,7 @@ export class DashboardService {
           faculty: selectedProgram?.s_faculty_code || "",
         };
       }).sort((a, b) => b.rate - a.rate).slice(0, 5) : [],
-      warningByClass: includeAcademicWarnings ? liveWarningReport.classBreakdown.map((item) => ({
+      warningByClass: warningsAssessed ? liveWarningReport.classBreakdown.map((item) => ({
         classId: item.classCode,
         className: item.className,
         red: item.high,

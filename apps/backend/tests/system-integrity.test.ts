@@ -5,9 +5,10 @@ import { prisma } from "../lib/prisma";
 import { signAccessToken } from "../lib/auth/jwt";
 import type { Actor } from "../lib/auth/types";
 import { proxy, hasInvalidUuidSegment } from "../proxy";
-import { GET as coursesGet, POST as coursesPost } from "../app/api/v1/courses/route";
+import { GET as coursesGet } from "../app/api/v1/courses/route";
+import { POST as warningRetryPost } from "../app/api/v1/academic-warnings/terms/[termId]/retry/route";
+import { AcademicWarningAutomationService } from "../lib/services/academic-warning-automation";
 import { GET as profileGet } from "../app/api/v1/students/[id]/route";
-import { GET as evaluationsGet } from "../app/api/v1/graduation-evaluations/route";
 import { StudentsService } from "../lib/services/students";
 import { TrainingProgramsService } from "../lib/services/training-programs";
 import { GradesService } from "../lib/services/grades";
@@ -36,19 +37,21 @@ test("catalog handlers reject absent/locked identities and use changed grants im
   let currentRows = actorRows(actor);
   mockMethod(context, prisma, "$queryRaw", async () => currentRows);
   const list = mockMethod(context, TrainingProgramsService, "listCourses", async () => ({ items: [], total: 0 }));
-  const create = mockMethod(context, TrainingProgramsService, "createCourse", async () => ({ id: "new", courseCode: "C", courseName: "Course" }));
+  const evaluate = mockMethod(context, AcademicWarningAutomationService, "runForFinalizedMainTerm", async () => ({ termId }));
+  mockMethod(context, AcademicWarningAutomationService, "actorFacultyCode", async () => "CT");
+  const retryPath = `academic-warnings/terms/${termId}/retry`;
+  const retryParams = () => ({ params: Promise.resolve({ termId }) });
   const oldAdmin = { ...actor, grants: [{ role: "admin", scope: "system", permission: "*" }] };
-  const staleRequest = await request("courses", oldAdmin, "POST", { courseCode: "C", courseName: "Course" });
-  assert.equal((await coursesPost(staleRequest)).status, 403);
-  assert.equal(create.mock.callCount(), 0);
+  assert.equal((await warningRetryPost(await request(retryPath, oldAdmin, "POST"), retryParams())).status, 403);
+  assert.equal(evaluate.mock.callCount(), 0);
   currentRows = [];
   assert.equal((await coursesGet(await request("courses", oldAdmin))).status, 401);
   assert.equal(list.mock.callCount(), 0);
-  currentRows = actorRows({ ...actor, grants: [{ role: "staff", scope: "faculty", permission: "academic_term.manage" }] });
-  const newlyAllowed = await request("courses", actor, "POST", { courseCode: "C", courseName: "Course" });
+  currentRows = actorRows({ ...actor, grants: [{ role: "staff", scope: "faculty", permission: "academic_warning.calculate" }] });
+  const newlyAllowed = await request(retryPath, actor, "POST");
   assert.equal((await proxy(newlyAllowed)).headers.get("x-middleware-next"), "1", "stale JWT cannot veto newly granted permission");
-  assert.equal((await coursesPost(newlyAllowed)).status, 201);
-  assert.equal(create.mock.callCount(), 1);
+  assert.equal((await warningRetryPost(newlyAllowed, retryParams())).status, 200);
+  assert.equal(evaluate.mock.callCount(), 1);
 });
 
 test("student.read cannot retrieve GPA through the profile endpoint", async context => {
@@ -63,34 +66,9 @@ test("student.read cannot retrieve GPA through the profile endpoint", async cont
   assert.equal("termSummaries" in data, false);
 });
 
-test("advisor evaluation counts are restricted to the same assigned classes as details", async context => {
-  const advisor: Actor = { ...actor, grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "graduation.read" }] };
-  mockMethod(context, prisma, "$queryRaw", async () => actorRows(advisor));
-  mockMethod(context, prisma.classAdvisorAssignment, "findMany", async () => [{ classId, academicTermId: termId }]);
-  mockMethod(context, prisma.class, "findMany", async () => [{ id: classId, cohortId: id }]);
-  mockMethod(context, prisma.student, "findMany", async () => []);
-  mockMethod(context, prisma.graduationEvaluation, "count", async () => 1);
-  mockMethod(context, prisma.graduationEvaluation, "findMany", async () => [{ id, cohortId: id, trainingProgramId: id, assessmentAcademicTermId: termId, totalStudents: 20, sourceSnapshot: { readiness: { studentCount: 20 }, rules: [] } }]);
-  mockMethod(context, prisma.graduationEvaluationStudent, "groupBy", async (args: { where: { OR: { evaluationId: string; classId?: { in: string[] } }[] } }) => {
-    const scoped = args.where.OR[0].classId?.in.includes(classId);
-    return [{ evaluationId: id, finalStatus: "NOT_ELIGIBLE", _count: { _all: scoped ? 7 : 20 } }];
-  });
-  mockMethod(context, prisma.cohort, "findMany", async () => []);
-  mockMethod(context, prisma.trainingProgram, "findMany", async () => []);
-  mockMethod(context, prisma.academicTerm, "findMany", async () => []);
-  mockMethod(context, prisma.academicYear, "findMany", async () => []);
-  const response = await evaluationsGet(await request("graduation-evaluations", advisor));
-  assert.equal(response.status, 200);
-  const data = await response.json();
-  assert.equal(data.items[0].totalStudents, 7);
-  assert.equal(data.items[0].notEligibleStudents, 7);
-  assert.equal("readiness" in data.items[0].sourceSnapshot, false);
-});
-
 test("preview endpoints are not mistaken for malformed UUIDs", () => {
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/preview"), false);
   assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/completion-runs/preview"), false);
-  assert.equal(hasInvalidUuidSegment("/api/v1/graduation-evaluations/not-an-id"), true);
+  assert.equal(hasInvalidUuidSegment("/api/v1/training-progress/completion-runs/not-an-id"), true);
 });
 
 test("term-grade queries preserve the failed attempt even after a later passing attempt", async context => {
@@ -117,8 +95,10 @@ test("term-grade queries preserve the failed attempt even after a later passing 
 
 test("creating and editing Vietnamese name parts keeps fullName consistent", async context => {
   let row: Record<string, unknown> = {};
+  mockMethod(context, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback(prisma));
+  mockMethod(context, prisma, "$executeRaw", async () => 1);
   mockMethod(context, prisma.student, "create", async (args: { data: Record<string, unknown> }) => { row = { id, ...args.data }; return row; });
-  mockMethod(context, prisma.student, "findFirst", async () => row);
+  mockMethod(context, prisma.student, "findFirst", async () => row.id ? row : null);
   mockMethod(context, prisma.student, "update", async (args: { data: Record<string, unknown> }) => { row = { ...row, ...args.data }; return row; });
   assert.equal((await StudentsService.create({ studentId: "SV", firstName: "Nguyễn Văn", lastName: "An", birthDate: "2003-01-01" })).fullName, "Nguyễn Văn An");
   assert.equal((await StudentsService.update(id, { lastName: "Bình" })).fullName, "Nguyễn Văn Bình");
@@ -130,15 +110,31 @@ test("student imports preview without writes, preserve omitted fields and never 
   mockMethod(context, prisma.student, "findMany", async () => [row, { id: classId, sStudentId: "ARCHIVED", deletedAt: new Date() }]);
   let writes = 0;
   mockMethod(context, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback({ student: {
+    findMany: async () => [row],
     createMany: async () => { writes++; },
     update: async ({ data }: { data: Record<string, unknown> }) => { writes++; Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined))); return row; },
-  } }));
+  }, $executeRaw: async () => 1 }));
   const items = ["SV", "ARCHIVED"].map(studentId => ({ studentId, firstName: "Nguyễn Văn", lastName: "An", birthDate: "2003-01-01" }));
   const preview = await StudentsService.importBatch(items, {}, true);
   assert.equal(writes, 0); assert.equal(preview.updated, 1); assert.equal(preview.errors.length, 1);
   const imported = await StudentsService.importBatch(items);
   assert.equal(writes, 1); assert.equal(imported.imported, 1);
   assert.equal(row.sClassStudentId, "L1"); assert.equal(row.sStudyProgramId, "P1"); assert.equal(row.sPermanentResidence, "Địa chỉ cũ"); assert.equal(row.sIsInClass, false);
+});
+
+test("student creation and renaming reject duplicate codes without writing", async context => {
+  mockMethod(context, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback(prisma));
+  mockMethod(context, prisma, "$executeRaw", async () => 1);
+  mockMethod(context, prisma.student, "findFirst", async (args: { where: { sStudentId?: string } }) => args.where.sStudentId === "TAKEN"
+    ? { id: classId, sStudentId: "TAKEN" }
+    : { id, sStudentId: "ORIGINAL", sFirstName: "TEST", sLastName: "An" });
+  const create = mockMethod(context, prisma.student, "create", async () => { throw new Error("Duplicate must not be written"); });
+  const update = mockMethod(context, prisma.student, "update", async () => { throw new Error("Duplicate must not be written"); });
+  const duplicate = (error: unknown) => error instanceof Error && "code" in error && error.code === "DUPLICATE_STUDENT";
+  await assert.rejects(StudentsService.create({ studentId: "TAKEN", firstName: "TEST", lastName: "An", birthDate: "2003-01-01" }), duplicate);
+  await assert.rejects(StudentsService.update(id, { studentId: "TAKEN" }), duplicate);
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(update.mock.callCount(), 0);
 });
 
 test("fee policies use the real catalog name, accept zero and reject invalid types/rates without writes", async context => {

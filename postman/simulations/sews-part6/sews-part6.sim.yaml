@@ -1,0 +1,6 @@
+simulation: sews-part6
+routing: path
+mocks:
+  - name: sews-faults
+    routeKey: sews
+    path: postman/mocks/sews-faults/default.js

@@ -1,0 +1,6 @@
+name: sews-faults
+description: Local-only SEWS client error-contract verification; no real credentials or upstream calls.
+interceptRequests: true
+scenarios:
+  - name: default
+    path: default.js

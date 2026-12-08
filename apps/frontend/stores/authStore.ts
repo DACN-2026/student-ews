@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { apiFetch, setApiCacheScope } from "@/lib/api-client";
+import { apiFetch, setApiCacheScope, networkFetch } from "@/lib/api-client";
 
 export type Role =
   | "SYSTEM_ADMIN"
@@ -7,7 +7,8 @@ export type Role =
   | "CLASS_ADVISOR"
   | "FACULTY_STAFF"
   | "STUDENT_AFFAIRS_ASSISTANT"
-  | "COMMS_ASSISTANT";
+  | "COMMS_ASSISTANT"
+  | "OTHER";
 
 export interface Grant {
   role: string;
@@ -30,19 +31,10 @@ export interface User {
 export const ROLE_PERMISSIONS: Record<Role, string[]> = {
   SYSTEM_ADMIN: [
     "student.read",
-    "student.create",
-    "student.update",
-    "student.delete",
-    "student.import",
-    "student.export",
-    "class.manage",
     "academic_term.manage",
     "progress.read",
     "progress.plan.manage",
     "progress.calculate",
-    "graduation.read",
-    "graduation.evaluate",
-    "graduation.export",
     "academic_warning.read",
     "academic_warning.calculate",
     "academic_warning.policy.manage",
@@ -51,39 +43,23 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "user.manage",
     "role.manage",
     "advisor_assignment.manage",
+    "data.sync",
     "decision.read",
-    "decision.create",
-    "decision.update",
-    "decision.delete",
-    "decision.import",
-    "decision.export",
     "fee_policy.read",
-    "fee_policy.create",
-    "fee_policy.update",
-    "fee_policy.delete",
-    "fee_policy.import",
-    "fee_policy.export",
     "grade.read",
-    "grade.import",
-    "grade.export",
   ],
   FACULTY_BOARD: [
     "student.read",
-    "student.export",
     "grade.read",
     "decision.read",
     "fee_policy.read",
     "progress.read",
     "progress.calculate",
-    "graduation.read",
-    "graduation.evaluate",
-    "graduation.export",
     "academic_warning.read",
     "academic_warning.calculate",
     "academic_warning.action.create",
     "academic_warning.action.update",
     "academic_warning.case.assign",
-    "report.export",
   ],
   CLASS_ADVISOR: [
     "student.read",
@@ -91,23 +67,16 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "decision.read",
     "fee_policy.read",
     "progress.read",
-    "graduation.read",
-    "graduation.export",
     "academic_warning.read",
     "academic_warning.action.create",
     "academic_warning.action.update",
-    "report.export",
   ],
   FACULTY_STAFF: [
     "student.read",
-    "class.manage",
     "academic_term.manage",
     "progress.read",
     "progress.plan.manage",
     "progress.calculate",
-    "graduation.read",
-    "graduation.evaluate",
-    "graduation.export",
     "academic_warning.read",
     "academic_warning.action.create",
     "academic_warning.action.update",
@@ -116,21 +85,9 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
   ],
   STUDENT_AFFAIRS_ASSISTANT: [
     "student.read",
-    "student.import",
-    "student.export",
     "grade.read",
     "decision.read",
-    "decision.create",
-    "decision.update",
-    "decision.delete",
-    "decision.import",
-    "decision.export",
     "fee_policy.read",
-    "fee_policy.create",
-    "fee_policy.update",
-    "fee_policy.delete",
-    "fee_policy.import",
-    "fee_policy.export",
     "academic_warning.read",
     "academic_warning.action.create",
     "academic_warning.action.update",
@@ -139,15 +96,7 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "student.read",
     "grade.read",
   ],
-};
-
-export const ROLE_USER_PRESETS: Record<Role, { name: string; unit: string; username: string }> = {
-  SYSTEM_ADMIN: { name: "Quản trị viên Hệ thống", unit: "Toàn hệ thống", username: "admin" },
-  FACULTY_BOARD: { name: "Ban Chủ nhiệm Khoa", unit: "Phạm vi Khoa", username: "dean.demo" },
-  CLASS_ADVISOR: { name: "Cố vấn học tập / GVCN", unit: "Lớp phụ trách", username: "advisor.demo" },
-  FACULTY_STAFF: { name: "Giáo vụ Khoa", unit: "Phạm vi Khoa", username: "staff.demo" },
-  STUDENT_AFFAIRS_ASSISTANT: { name: "Chuyên viên CTSV", unit: "Phòng Công tác SV", username: "ctsv.demo" },
-  COMMS_ASSISTANT: { name: "Tổ Truyền thông", unit: "Tổ Truyền thông", username: "comms.demo" },
+  OTHER: [],
 };
 
 interface AuthState {
@@ -183,10 +132,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   async login(param) {
     setApiCacheScope("");
     set({ status: "loading" });
-    const res = await fetch("/api/v1/auth/login", {
+    const res = await networkFetch("/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(param),
+    }).catch((error: unknown) => {
+      set({ status: "anonymous", isAuthenticated: false });
+      throw error;
     });
     if (!res.ok) {
       set({ status: "anonymous", isAuthenticated: false });
@@ -314,5 +266,6 @@ function roleFromGrants(grants: Grant[]): Role {
   if (code === "class_advisor") return "CLASS_ADVISOR";
   if (code === "student_affairs" || code === "ctsv_staff") return "STUDENT_AFFAIRS_ASSISTANT";
   if (code === "communications") return "COMMS_ASSISTANT";
-  return "FACULTY_STAFF";
+  if (code === "faculty_staff") return "FACULTY_STAFF";
+  return "OTHER";
 }

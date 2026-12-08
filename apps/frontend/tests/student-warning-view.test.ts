@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { visibleWarningReasons, warningRegulatoryAssessment, warningSupportSuggestions } from "../lib/student-warning-view";
+import { visibleWarningReasons, warningSupportSuggestions } from "../lib/student-warning-view";
 import { isMainConductTerm, numericWarningValue, warningReasonSummary, warningRuleResults, warningSemesterHistory, warningThresholdLabel, type ProfileWarningReason, type ProfileWarningScan } from "../lib/student-warning-view";
 import { getHumanUnEvaluatedExplanation, getLegalInfo } from "../lib/warning-rule-details";
 import { warningPendingDebtCourses, warningCurriculumReviewCourses } from "../lib/student-warning-view";
-import { termGpaWarningGroup } from "../lib/student-warning-view";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import WarningTermGpaCard from "../components/warnings/WarningTermGpaCard";
 import { warningPendingProgressCourses } from "../lib/student-warning-view";
 import { academicExplanation } from "../lib/academic-explanation";
 
@@ -68,59 +64,6 @@ test("progress pending context preserves improvement, retake and unconfirmed res
   assert.deepEqual(warningPendingProgressCourses(null), []);
 });
 
-test("one semester GPA card retains both thresholds and gives an academic breach priority", () => {
-  const regulatory: ProfileWarningReason = { reasonCode: "QD600_TERM_GPA", severity: "high", title: "Điểm trung bình học kỳ thấp", details: { ruleCode: "QD600_TERM_GPA", observedValue: 0.63, thresholdValue: 1, sourceType: "REGULATORY", isThresholdBreached: true } };
-  const early: ProfileWarningReason = { reasonCode: "EARLY_LOW_TERM_GPA", severity: "medium", title: "GPA dưới ngưỡng sớm", details: { ruleCode: "EARLY_LOW_TERM_GPA", observedValue: 0.63, thresholdValue: 2 } };
-  const drop: ProfileWarningReason = { reasonCode: "EARLY_TERM_GPA_DROP", severity: "medium", title: "GPA suy giảm", details: { observedValue: 1.2, thresholdValue: 0.5 } };
-  const reasons = [early, drop, regulatory];
-  const before = JSON.stringify(reasons);
-  const group = termGpaWarningGroup(reasons, []);
-  assert.ok(group);
-  assert.equal(group.observedValue, 0.63);
-  assert.equal(group.regulatoryThreshold, 1);
-  assert.equal(group.earlyThreshold, 2);
-  assert.equal(group.regulatoryBreached, true);
-  assert.deepEqual(reasons.filter(reason => !group.reasons.includes(reason)), [drop]);
-  const html = renderToStaticMarkup(createElement(WarningTermGpaCard, { group }, createElement("span", { "data-evidence": "term" }, "Bảng điểm")));
-  assert.equal((html.match(/<article/g) || []).length, 1);
-  assert.equal((html.match(/data-evidence="term"/g) || []).length, 1);
-  assert.match(html, /Dưới ngưỡng học vụ/);
-  assert.match(html, /&lt; 1\.00/);
-  assert.match(html, /&lt; 2\.00/);
-  assert.match(html, /không thay thế quyết định/);
-  assert.equal(JSON.stringify(reasons), before);
-});
-
-test("an early-only GPA still shows the evaluated non-breached academic threshold from the stored run", () => {
-  const early: ProfileWarningReason = { reasonCode: "EARLY_LOW_TERM_GPA", severity: "medium", title: null, details: { observedValue: 1.5, thresholdValue: 2 } };
-  for (const rules of [[{ ruleCode: "QD600_TERM_GPA", observedValue: 1.5, thresholdValue: 1, evaluationStatus: "EVALUATED", isThresholdBreached: false }], { rules: [{ ruleCode: "QD600_TERM_GPA", observedValue: 1.5, thresholdValue: 1, evaluationStatus: "EVALUATED", isThresholdBreached: false }] }]) {
-    const group = termGpaWarningGroup([early], rules)!;
-    assert.equal(group.regulatoryThreshold, 1);
-    assert.equal(group.regulatoryBreached, false);
-    const html = renderToStaticMarkup(createElement(WarningTermGpaCard, { group }));
-    assert.match(html, /Cần chú ý/);
-    assert.doesNotMatch(html, /Dưới ngưỡng học vụ/);
-  }
-});
-
-test("GPA grouping preserves first-semester thresholds, disabled early signals and unknown measurements", () => {
-  const reason: ProfileWarningReason = { reasonCode: "QD600_TERM_GPA_FIRST_TERM", severity: "high", title: null, details: { observedValue: null, thresholdValue: 0.8, isThresholdBreached: true, evaluationStatus: "NOT_EVALUATED" } };
-  const group = termGpaWarningGroup([reason], [])!;
-  assert.equal(group.observedValue, null);
-  assert.equal(group.regulatoryThreshold, 0.8);
-  assert.equal(group.earlyThreshold, null);
-  assert.equal(group.regulatoryBreached, false);
-  const html = renderToStaticMarkup(createElement(WarningTermGpaCard, { group }));
-  assert.match(html, /Chưa có GPA hợp lệ/);
-  assert.doesNotMatch(html, /GPA học kỳ 0\.00|Dưới ngưỡng học vụ/);
-  assert.equal(termGpaWarningGroup([], []), null);
-  assert.equal(termGpaWarningGroup([{ ...reason, reasonCode: "EARLY_TERM_GPA_DROP" }], []), null);
-});
-
-test("conflicting saved GPA values stay separate for verification rather than hiding one measurement", () => {
-  const reason: ProfileWarningReason = { reasonCode: "QD600_TERM_GPA", severity: "high", title: null, details: { observedValue: 0.63, thresholdValue: 1 } };
-  assert.equal(termGpaWarningGroup([reason, { ...reason, reasonCode: "EARLY_LOW_TERM_GPA", details: { observedValue: 1.5, thresholdValue: 2 } }], []), null);
-});
 test("known base-catalog courses have a distinct curriculum review with validated metadata", () => {
   const course = {courseCode:"20CT3112D",courseName:"Môn nâng cao",credits:3,catalogProgramCode:"CQ22CT",outcome:"pending",academicYear:"2024-2025",termCode:"HK02"};
   const rule={ruleCode:"QD600_ACCUMULATED_DEBT_CREDITS",reasonCode:"CURRICULUM_SCOPE_REQUIRES_VERIFICATION",explanation:"Môn có trong CTĐT chung; chờ xác nhận phạm vi.",curriculumReviewCourses:[course,{...course,credits:null},{...course,outcome:"INVALID"}]};
@@ -178,7 +121,7 @@ test("missing measurements remain unknown and ratio/GPA thresholds retain their 
   assert.equal(numericWarningValue(0), 0);
   const reason = { reasonCode: "QD600_FAILED_CREDIT_RATIO", severity: "high", title: null, details: { thresholdValue: 0.5 } };
   assert.equal(warningThresholdLabel(reason), "> 50%");
-  assert.equal(warningThresholdLabel({ ...reason, reasonCode: "QD600_TERM_GPA", details: { thresholdValue: 1 } }), "< 1.00");
+  assert.equal(warningThresholdLabel({ ...reason, reasonCode: "QD600_TERM_GPA", details: { thresholdValue: 1 } }), "< 1,00");
 });
 test("historical reruns do not create extra warning semesters or reorder academic chronology", () => {
   const scan = (id: string, termCode: string, academicYear: string, createdAt: string, overrides = {}): ProfileWarningScan => ({
@@ -215,15 +158,6 @@ test("retired maximum-duration criterion is omitted from saved rule formats and 
 test("progress basis explains mandatory courses even when total credits satisfy the plan", () => {
   assert.match(getLegalInfo({ details: { ruleCode: "TRAINING_PROGRESS_CREDIT_DEFICIT" } }).summary, /Đủ tổng tín chỉ nhưng còn học phần bắt buộc/);
   assert.match(getLegalInfo({ details: { ruleCode: "QD600_FAILED_CREDIT_RATIO" } }).title, /Điều 18/);
-});
-
-test("an internal debt risk does not imply an official academic threshold breach", () => {
-  const rules = ["ratio", "term", "cumulative", "debt"].map(ruleCode => ({ ruleCode, sourceType: "REGULATORY", evaluationStatus: "EVALUATED", isThresholdBreached: false }));
-  assert.equal(warningRegulatoryAssessment(rules), "Chưa chạm ngưỡng QĐ600");
-  rules[0].evaluationStatus = "NOT_EVALUATED";
-  assert.equal(warningRegulatoryAssessment(rules), "Chưa đánh giá đủ các tiêu chí QĐ600");
-  rules[3].isThresholdBreached = true;
-  assert.equal(warningRegulatoryAssessment(rules), "Chạm ngưỡng QĐ600");
 });
 
 test("early signals have internal provenance, correct units and support guidance", () => {

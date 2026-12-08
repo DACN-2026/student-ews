@@ -145,8 +145,8 @@ export default function SlideOverDrawer({
                 type="button"
                 onClick={requestClose}
                 disabled={busy}
-                className="shrink-0 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
-                aria-label="Đóng bảng chi tiết can thiệp"
+                className="inline-flex shrink-0 items-center justify-center p-1.5 max-md:min-h-11 max-md:min-w-11 text-slate-500 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
+                aria-label="Đóng bảng chi tiết"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />

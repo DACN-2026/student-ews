@@ -4,6 +4,11 @@ type CatalogCourse = { id: string; sCourseCode: string; sCourseName: string };
 type Requirement = { courseId: string; courseCode: string; credits: number; semesterNo: number | null; requirementType: string };
 type PlanRow = { id: string; courseId: string; sCourseCode: string; sCourseName: string; sCredits: number; requirementType: string };
 
+/** The same range the plan form offers. */
+export function assertPlanSemester(value: number) {
+  if (!Number.isInteger(value) || value < 1 || value > 12) throw new ApiError("Học kỳ lộ trình phải là số từ 1 đến 12.", "PLAN_INVALID", 422);
+}
+
 /** A plan's descriptive snapshot belongs to the selected catalog ID. Client
  * labels, similar names and code suffixes cannot change that identity. */
 export function canonicalPlanCourseSnapshots<T extends { courseId: string }>(rows: T[], catalog: CatalogCourse[]) {

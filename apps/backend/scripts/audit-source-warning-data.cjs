@@ -4,14 +4,7 @@ const path = require("node:path");
 const { prisma } = require("../lib/prisma.ts");
 const { ReportsService } = require("../lib/services/reports.ts");
 
-// Reuse the importer's source authentication and parsing without running main.
-const importerFile = path.join(__dirname, "import-apidog-data.cjs");
-const importerModule = { exports: {} };
-new Function("require", "module", "exports", "__dirname", fs.readFileSync(importerFile, "utf8") + `
-module.exports.audit = { createSourceClient, mapLimit, clean, normalizeTerm, validYear,
-  parseNumber, parseInteger, marker, scoreParts };
-`)(require, importerModule, importerModule.exports, __dirname);
-const source = importerModule.exports.audit;
+const source = require("./source-audit-helpers.cjs");
 const clean = source.clean;
 const number = (value) => value == null ? null : Number(value);
 const key = (...values) => JSON.stringify(values);

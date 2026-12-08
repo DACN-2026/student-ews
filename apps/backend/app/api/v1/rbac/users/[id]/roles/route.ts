@@ -25,7 +25,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     const { id } = await params;
     const body = await readJsonObject<{ roleCode?: unknown }>(request);
     if (typeof body.roleCode !== "string" || !body.roleCode.trim()) {
-      return errorResponse("roleCode is required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn vai trò.", "INVALID_REQUEST", 400);
     }
     const result = await RbacService.assignUserRole(id, body.roleCode.trim());
     await recordAudit(request, {

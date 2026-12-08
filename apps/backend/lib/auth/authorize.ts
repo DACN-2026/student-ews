@@ -22,7 +22,7 @@ export async function requireAuth(request?: Request): Promise<AuthResult> {
   if (!actor) {
     return {
       authorized: false,
-      response: errorResponse("Unauthorized", "UNAUTHORIZED", 401),
+      response: errorResponse("Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", "UNAUTHORIZED", 401),
     };
   }
   return { authorized: true, actor };
@@ -35,7 +35,7 @@ export async function requirePermission(permission: string | string[], request?:
   if (!hasPermission(auth.actor, permission)) {
     return {
       authorized: false,
-      response: errorResponse("Forbidden: Insufficient permissions", "FORBIDDEN", 403),
+      response: errorResponse("Bạn không có quyền thực hiện thao tác này.", "FORBIDDEN", 403),
     };
   }
   return auth;
@@ -48,7 +48,7 @@ export async function requireScope(scope: string, request?: Request): Promise<Au
   if (!hasScope(auth.actor, scope)) {
     return {
       authorized: false,
-      response: errorResponse("Forbidden: Out of scope", "FORBIDDEN", 403),
+      response: errorResponse("Dữ liệu này nằm ngoài phạm vi phụ trách của bạn.", "FORBIDDEN", 403),
     };
   }
   return auth;

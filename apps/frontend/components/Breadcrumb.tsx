@@ -1,8 +1,10 @@
 "use client";
 
 import TextLabel from "@/components/ui/TextLabel";
+import { breadcrumbHref } from "@/lib/page-links";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { studentListHref } from "@/lib/student-list-query";
 
 const breadcrumbLabels: Record<string, string> = {
   dashboard: "Tổng quan",
@@ -15,14 +17,13 @@ const breadcrumbLabels: Record<string, string> = {
   "training-programs": "Chương trình đào tạo",
   courses: "Học phần",
   "training-progress": "Tiến độ đào tạo",
-  "graduation-forecast": "Dự kiến tốt nghiệp",
   "academic-warnings": "Cảnh báo học tập",
   plans: "Kế hoạch đào tạo",
   runs: "Đợt tính toán",
   grades: "Điểm học phần",
   decisions: "Quyết định",
   "fee-policies": "Chính sách học phí",
-  reports: "Báo cáo",
+  reports: "Cảnh báo học tập",
   upload: "Nhập dữ liệu",
   settings: "Cấu hình",
 };
@@ -49,6 +50,7 @@ function getLabel(segment: string, index: number, segments: string[]): string {
 
 export default function Breadcrumb() {
   const pathname = usePathname();
+  const router = useRouter();
   const segments = pathname.split("/").filter(Boolean);
 
   // If on dashboard root or empty, show simple greeting
@@ -108,7 +110,13 @@ export default function Breadcrumb() {
             </TextLabel>
           ) : (
             <Link
-              href={item.href}
+              href={breadcrumbHref(item.href)}
+              onClick={event => {
+                // The student list opens with the filters it was left with.
+                if (item.href !== "/students" || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                router.push(studentListHref());
+              }}
               className="hover:text-[var(--color-primary)] transition-colors font-medium"
               style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
             >

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../lib/prisma";
 import { StudentTrainingProgressService } from "../lib/services/student-training-progress";
-import { GraduationEvaluationsService } from "../lib/services/graduation-evaluations";
 
 function replace(target: object, method: string, implementation: unknown) {
   const record = target as Record<string, unknown>;
@@ -127,68 +126,6 @@ test("a warm scope summary serves subsequent pages without evaluating students a
   } finally { cleanup.reverse().forEach(restore => restore()); }
 });
 
-test("graduation pagination aggregates full scoped counts while keeping class choices outside the active filter", async () => {
-  const cleanup = [
-    replace(GraduationEvaluationsService, "getStatusOverrides", async () => []),
-    replace(prisma.graduationEvaluationDetail, "findMany", async () => { throw new Error("List must not read conduct"); }),
-    replace(prisma.graduationEvaluationStudent, "count", async (query: { where: Record<string, unknown> }) => {
-      assert.equal(query.where.classId, "C1");
-      assert.equal(query.where.finalStatus, "NOT_ELIGIBLE");
-      return 42;
-    }),
-    replace(prisma.graduationEvaluationStudent, "findMany", async (query: { where: Record<string, unknown>; select?: unknown; omit?: unknown }) => {
-      if (query.select) {
-        assert.equal(query.where.classId, "C1");
-        assert.equal(query.where.finalStatus, "NOT_ELIGIBLE");
-        return Array.from({ length: 42 }, (_, index) => ({ id: `SV${42 - index}`, sStudentName: `SV${42 - index}`, sClassName: "C1" }));
-      }
-      const [scope, selected] = query.where.AND as [{ classId: string; finalStatus: string }, { id: { in: string[] } }];
-      assert.equal(scope.classId, "C1");
-      assert.equal(scope.finalStatus, "NOT_ELIGIBLE");
-      assert.deepEqual(selected.id.in, Array.from({ length: 20 }, (_, index) => `SV${21 + index}`));
-      assert.deepEqual(query.omit, { gradeSnapshot: true });
-      return [...selected.id.in].reverse().map(id => ({ id, reasons: [] }));
-    }),
-    replace(prisma.graduationEvaluationStudent, "groupBy", async (query: { by: string[]; where: Record<string, unknown> }) => {
-      assert.equal(query.where.evaluationId, "E1");
-      assert.equal(query.where.finalStatus, undefined);
-      assert.equal(query.where.OR, undefined);
-      if (query.by.includes("finalStatus")) {
-        assert.equal(query.where.classId, "C1");
-        return [{ finalStatus: "NOT_ELIGIBLE", _count: { _all: 42 } }, { finalStatus: "EXPECTED_ELIGIBLE", _count: { _all: 18 } }];
-      }
-      assert.deepEqual(query.where.classId, { in: ["C1", "C2"] });
-      return [{ classId: "C1", sClassName: "Lớp 1", _count: { _all: 60 } }, { classId: "C2", sClassName: "Lớp 2", _count: { _all: 30 } }];
-    }),
-  ];
-  try {
-    const result = await GraduationEvaluationsService.listStudents("E1", { classId: "C1", status: "NOT_ELIGIBLE", keyword: "test" }, 2, 20, ["C1", "C2"]);
-    assert.equal(result.total, 42);
-    assert.deepEqual(result.items.map(item => item.id), Array.from({ length: 20 }, (_, index) => `SV${21 + index}`));
-    assert.equal(result.statusCounts.all, 60);
-    assert.equal(result.statusCounts.NOT_ELIGIBLE, 42);
-    assert.equal(result.classes.length, 2);
-    assert.equal(result.classes[1].count, 30);
-  } finally { cleanup.reverse().forEach((restore) => restore()); }
-});
-
-test("graduation counts cannot expose a class outside the actor scope", async () => {
-  const cleanup = [
-    replace(GraduationEvaluationsService, "getStatusOverrides", async () => []),
-    replace(prisma.graduationEvaluationStudent, "count", async ({ where }: { where: Record<string, unknown> }) => { assert.deepEqual(where.classId, { in: [] }); return 0; }),
-    replace(prisma.graduationEvaluationStudent, "findMany", async () => []),
-    replace(prisma.graduationEvaluationStudent, "groupBy", async ({ by, where }: { by: string[]; where: Record<string, unknown> }) => {
-      assert.deepEqual(where.classId, { in: by.includes("finalStatus") ? [] : ["C1"] });
-      return [];
-    }),
-  ];
-  try {
-    const result = await GraduationEvaluationsService.listStudents("E1", { classId: "C2" }, 1, 20, ["C1"]);
-    assert.equal(result.total, 0);
-    assert.equal(result.statusCounts.all, 0);
-  } finally { cleanup.reverse().forEach((restore) => restore()); }
-});
-
 test("a failed lazy-page evaluation is surfaced instead of returning a silently incomplete page", async () => {
   const cleanup = [
     replace(prisma.student, "count", async () => 1),
@@ -200,5 +137,29 @@ test("a failed lazy-page evaluation is surfaced instead of returning a silently 
       StudentTrainingProgressService.getDepartmentProgressOverview({ lazy: true, page: 1, pageSize: 20 }),
       /evaluation unavailable/,
     );
+  } finally { cleanup.reverse().forEach((restore) => restore()); }
+});
+
+test("stuck courses read the whole scope through the progress evaluation, whichever cohort", async () => {
+  const owing = (id: string) => ({
+    student: { id, studentCode: id, fullName: id, classCode: "C1" },
+    curriculum: { programCode: "P1" },
+    scheduleProgress: { progressStatus: "BEHIND", creditDifference: -3,
+      missingRequiredCourses: id === "S9" ? [{ courseCode: "X2", courseName: "Học phần X2", semesterNo: 2, requirementType: "mandatory", attemptCount: 0, status: "NOT_COMPLETED" }] : [] },
+    courseStatus: { failed: id === "S9" ? [] : [{ courseCode: "X1", courseName: "Học phần X1", semesterNo: 3, requirementType: "mandatory" }] },
+    electiveGroups: [],
+  });
+  const cleanup = [
+    replace(prisma.student, "findMany", async (query: { take?: number }) => {
+      assert.equal(query.take, undefined);
+      return [{ id: "S1" }, { id: "S2" }, { id: "S9" }];
+    }),
+    replace(StudentTrainingProgressService, "getStudentTrainingProgress", async (id: string) => owing(id)),
+  ];
+  try {
+    const result = await StudentTrainingProgressService.getStuckCourses({ search: "stuck-courses-fixture" });
+    assert.equal(result.totalStudents, 3);
+    assert.equal(result.stuckStudents, 3);
+    assert.deepEqual(result.rows.map(row => [row.code, row.students.map(student => student.studentCode)]), [["X1", ["S1", "S2"]], ["X2", ["S9"]]]);
   } finally { cleanup.reverse().forEach((restore) => restore()); }
 });

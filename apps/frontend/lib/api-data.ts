@@ -9,6 +9,10 @@ export async function readApiJson<T>(response: Response): Promise<T> {
   return data as T;
 }
 
+/** One sentence for the parts that failed to load: repeats dropped, no doubled full stops. */
+export const loadIssueSummary = (issues: string[]) =>
+  `${[...new Set(issues.map(issue => issue.trim().replace(/\.+$/, "")))].join("; ")}.`;
+
 export function listItems<T>(data: ListResponse<T> | T[]): T[] {
   if (Array.isArray(data)) return data;
   if (data && Array.isArray(data.items)) return data.items;

@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const auth = await requirePermission("academic_warning.action.create", req);
     if (!auth.authorized) return auth.response;
     const { caseId } = await params;
-    if (!isUUID(caseId)) return errorResponse("Invalid intervention case id", "INVALID_ID", 400);
+    if (!isUUID(caseId)) return errorResponse("Mã hồ sơ can thiệp không hợp lệ.", "INVALID_ID", 400);
     const body = await readJsonBody<{
       interventionType?: string;
       occurredAt?: string;
@@ -24,10 +24,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       nextFollowUpAt?: string | null;
     }>(req, 128 * 1024);
     if (typeof body.interventionType !== "string" || typeof body.occurredAt !== "string") {
-      return errorResponse("interventionType and occurredAt are required", "INVALID_REQUEST", 400);
+      return errorResponse("Cần chọn hình thức hỗ trợ và thời gian thực hiện.", "INVALID_REQUEST", 400);
     }
     if ([body.content, body.note, body.result].some(value => value != null && typeof value !== "string")) {
-      return errorResponse("content, note, and result must be strings when provided", "INVALID_REQUEST", 400);
+      return errorResponse("Nội dung, ghi chú và kết quả phải là văn bản.", "INVALID_REQUEST", 400);
     }
     const updated = await InterventionCasesService.recordIntervention(caseId, {
       interventionType: body.interventionType,

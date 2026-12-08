@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import { loadSourceCreditRecognitionData } from "./source-credit-recognition";
+import { loadAwaitingTransferCredits } from "./transfer-credit";
 
 export type ProgressOffering = {
   s_curriculum_id: string; s_course_name: string; s_credits: number;
@@ -19,7 +20,7 @@ END AS source_payload`;
 
 /** Request-local batch data; each student still uses their own program and assessment cutoff. */
 export async function loadStudentProgressBatch(studentIds: string[], assessmentCohortId?: string) {
-  const [students, recognitions, duplicateOfferings] = await Promise.all([
+  const [students, recognitions, duplicateOfferings, awaitingTransfers] = await Promise.all([
     prisma.student.findMany({ where: { id: { in: studentIds }, deletedAt: null }, include: { studySuspensions: { where: { isRevoked: false } } } }),
     loadSourceCreditRecognitionData(studentIds),
     studentIds.length ? prisma.$queryRaw<Array<{ student_id: string }>>(Prisma.sql`
@@ -31,6 +32,7 @@ export async function loadStudentProgressBatch(studentIds: string[], assessmentC
       GROUP BY o.student_id, y.s_year_code, t.s_term_order, o.s_curriculum_id
       HAVING COUNT(*) > 1
     `) : [],
+    loadAwaitingTransferCredits(studentIds),
   ]);
   const classes = await prisma.class.findMany({ where: { classId: { in: [...new Set(students.flatMap(student => student.sClassStudentId ? [student.sClassStudentId] : []))] }, deletedAt: null } });
   const cohortIds = [...new Set([...classes.flatMap(item => item.cohortId ? [item.cohortId] : []), ...(assessmentCohortId ? [assessmentCohortId] : [])])];
@@ -41,6 +43,7 @@ export async function loadStudentProgressBatch(studentIds: string[], assessmentC
     cohorts: new Map(cohorts.map(cohort => [cohort.id, cohort])),
     fullSourceStudentIds: new Set(duplicateOfferings.map(row => row.student_id)),
     recognitions,
+    awaitingTransfers,
   };
 }
 

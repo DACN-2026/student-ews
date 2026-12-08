@@ -28,7 +28,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     const { id } = await params;
     const body = await readJsonObject<{ permissionCodes?: unknown }>(request);
     if (!Array.isArray(body.permissionCodes) || !body.permissionCodes.every((code) => typeof code === "string")) {
-      return errorResponse("permissionCodes must be an array of strings", "INVALID_REQUEST", 400);
+      return errorResponse("Danh sách quyền gửi lên không hợp lệ.", "INVALID_REQUEST", 400);
     }
     const permissions = await RbacService.replaceRolePermissions(id, body.permissionCodes);
     await recordAudit(request, {

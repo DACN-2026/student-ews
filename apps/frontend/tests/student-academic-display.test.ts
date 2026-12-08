@@ -1,9 +1,12 @@
+import { profileTabs } from "../lib/student-profile";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
-import { displayedCourseOutcome, latestTermWithGpa, courseFailureLabel, completionCoursePresentation } from "../lib/student-academic-display";
+import { displayedCourseOutcome, latestTermWithGpa, courseFailureLabel, completionCoursePresentation, courseResultLabel } from "../lib/student-academic-display";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import StudentTranscript from "../components/students/StudentTranscript";
+import TranscriptTab from "../components/students/TranscriptTab";
 import PendingRegistrations from "../components/students/PendingRegistrations";
 import TranscriptContext from "../components/students/TranscriptContext";
 
@@ -17,7 +20,7 @@ test("transcript context keeps cross-cohort registrations separate from recogniz
   const before = JSON.stringify(props);
   const html = renderToStaticMarkup(createElement(TranscriptContext, props));
   assert.match(html, /Mốc tính tiến độ/);
-  assert.match(html, /Trước HK01 \(2026-2027\)/);
+  assert.match(html, /Trước HK01 2026-2027/);
   assert.match(html, /CQ23CT-PM/);
   assert.match(html, /TN1001D/);
   assert.match(html, /Toán cao cấp B1/);
@@ -31,7 +34,7 @@ test("transcript context keeps cross-cohort registrations separate from recogniz
   assert.equal(JSON.stringify(props), before);
   assert.equal(renderToStaticMarkup(createElement(TranscriptContext, {})), "");
   const current = renderToStaticMarkup(createElement(TranscriptContext, { context: { ...props.context, boundary: "END_OF_TERM" } }));
-  assert.match(current, /Hết HK01 \(2026-2027\)/);
+  assert.match(current, /Hết HK01 2026-2027/);
   assert.doesNotMatch(current, /Kết quả học lại hoặc bù môn|Xem chi tiết|đang chờ kết quả/);
 });
 
@@ -47,12 +50,18 @@ test("transcript never invents F for VT or a pass for an unknown result", () => 
   assert.equal(displayedCourseOutcome({ isPassed: null, notScore: false, scoreStatus: "unknown" }), "unknown");
 });
 
+test("I and X are waiting for a result unless the School already recorded a pass", () => {
+  for (const specialCode of ["I", "X"]) assert.equal(displayedCourseOutcome({ specialCode, isPassed: false, notScore: false, scoreStatus: "special" }), "pending");
+  assert.equal(displayedCourseOutcome({ letterGrade: "i", isPass: false, notScore: false, scoreStatus: "graded", score10: 0 }), "pending");
+  assert.equal(displayedCourseOutcome({ specialCode: "I", isPass: true, notScore: false, scoreStatus: "special" }), "passed");
+});
+
 test("cross-cohort pending registration shows the actual source code and period without inventing a result", () => {
   const items = [{ courseCode: "TN1001D", courseName: "Toán cao cấp B1", credits: 3, academicYear: "2026-2027", termCode: "HK01" }];
   const html = renderToStaticMarkup(createElement(PendingRegistrations, { items }));
   assert.match(html, /TN1001D/);
   assert.match(html, /Toán cao cấp B1/);
-  assert.match(html, /HK01 \(2026-2027\)/);
+  assert.match(html, /HK01 2026-2027/);
   assert.match(html, /Chờ kết quả/);
   assert.doesNotMatch(html, /20TN1201|Cần đối soát|Không đạt/);
   assert.equal(renderToStaticMarkup(createElement(PendingRegistrations, { items: [] })), "");
@@ -67,7 +76,7 @@ test("latest GPA keeps zero and current-program context while excluding later un
 test("failure advice preserves VT and only names F when the source actually supplies F", () => {
   const grade = { specialCode: "VT", letterGrade: "VT", isPassed: false, scoreStatus: "special" };
   const before = JSON.stringify(grade);
-  assert.match(courseFailureLabel(grade), /Vắng thi \(VT\)/);
+  assert.equal(courseFailureLabel(grade), "Vắng thi");
   assert.doesNotMatch(courseFailureLabel(grade), /\(F\)/);
   assert.equal(courseFailureLabel({ letterGrade: "F" }), "Chưa đạt (F)");
   assert.equal(courseFailureLabel({ letterGrade: "D", isPassed: false }), "Chưa đạt");
@@ -86,19 +95,29 @@ test("completion distinguishes elective alternatives, pending outcomes, future r
   assert.equal(completionCoursePresentation({ ...course, requirementType: "mandatory" }, true).label, "Chưa hoàn thành yêu cầu");
 });
 
-test("rendered transcript retains a failed attempt before a later pass and labels unknown and exempt source rows explicitly", () => {
-  const grades = [
-    { id: "old", courseCode: "A", courseName: "History", credits: 3, academicYear: "2023-2024", termCode: "HK01", isPassed: false, scoreStatus: "graded", letterGrade: "F" },
-    { id: "retry", courseCode: "A", courseName: "History", credits: 3, academicYear: "2024-2025", termCode: "HK03", isPassed: true, scoreStatus: "graded" },
-    { id: "unknown", courseCode: "B", courseName: "Unknown result", credits: 3, scoreStatus: "unknown" },
-  ];
-  const unscoped = [{ id: "m", courseCode: "QP2101D", courseName: "Miễn theo nguồn", credits: 3, isPassed: true, isRecognized: true, recognitionCode: "M" }];
-  const before = JSON.stringify({ grades, unscoped });
-  const html = renderToStaticMarkup(createElement(StudentTranscript, { grades, summaries: [], unscoped }));
-  assert.equal((html.match(/>A<\/td>/g) ?? []).length, 2);
-  assert.match(html, /Không đạt/);
-  assert.match(html, /Unknown result[\s\S]*?Chưa xác định kết quả/);
-  assert.match(html, /Miễn theo nguồn[\s\S]*?Đạt/);
-  assert.match(html, /Không ghi học kỳ gốc/);
-  assert.equal(JSON.stringify({ grades, unscoped }), before);
+test("course results read plainly, and an absence states what the School recorded", () => {
+  assert.deepEqual((["passed", "failed", "pending", "unknown"] as const).map(outcome => courseResultLabel(outcome, "B")),
+    ["Đạt", "Không đạt", "Chờ điểm", "Chưa rõ kết quả"]);
+  assert.equal(courseResultLabel("failed", "VT"), "Vắng thi");
+  assert.equal(courseResultLabel("passed", " vt "), "Vắng thi — Trường ghi đạt");
+  assert.equal(courseResultLabel("unknown", "VT"), "Vắng thi — chưa rõ kết quả");
+  assert.equal(courseResultLabel("pending", "VT"), "Vắng thi — chưa rõ kết quả");
+  assert.equal(courseResultLabel("failed", null), "Không đạt");
+});
+
+test("the latest term with a GPA is a main term", () => {
+  const terms = [{ gpa4: 2.5, isSummer: false }, { gpa4: 4, isSummer: true }];
+  assert.equal(latestTermWithGpa(terms), terms[0]);
+});
+
+test("the profile has no registrations tab, and warnings is the sixth tab", () => {
+  const page = readFileSync(join(__dirname, "../app/(dashboard)/students/[id]/page.tsx"), "utf8");
+  assert.doesNotMatch(page, /registrations/i);
+  assert.equal(profileTabs({ can: () => true, feeCount: 1, feeFailed: false, activeTab: "overview", warningFlag: false })[4].label, "Cảnh báo học tập");
+});
+
+test("the transcript tab has one view, term by term, with no switch to another", () => {
+  const html = renderToStaticMarkup(createElement(TranscriptTab, { studentId: "x" }));
+  assert.doesNotMatch(html, /Theo học kỳ đã học|Cách xem bảng điểm|<button/);
+  assert.match(html, /Đang tải bảng điểm/);
 });

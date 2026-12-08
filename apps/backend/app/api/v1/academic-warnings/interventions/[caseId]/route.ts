@@ -14,7 +14,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const auth = await requirePermission("academic_warning.read", req);
     if (!auth.authorized) return auth.response;
     const { caseId } = await params;
-    if (!isUUID(caseId)) return errorResponse("Invalid intervention case id", "INVALID_ID", 400);
+    if (!isUUID(caseId)) return errorResponse("Mã hồ sơ can thiệp không hợp lệ.", "INVALID_ID", 400);
     return jsonResponse(await InterventionCasesService.getDetail(caseId, auth.actor));
   } catch (error) {
     return apiErrorResponse(error, "Failed to load intervention case");

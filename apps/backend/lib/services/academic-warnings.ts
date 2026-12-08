@@ -1,6 +1,6 @@
 import { orderedStudentResultPage } from "../student-list-order";
 import { monitoredStudentResultWhere, studentMonitoringSql } from "../student-monitoring-scope";
-import { academicOfferingPredicate } from "../academic-course-sql";
+import { academicOfferingPredicate, awaitingGradePredicate } from "../academic-course-sql";
 import { loadAcademicDebt } from "./academic-debt";
 import { sourcePassOutcome } from "../academic-course-rules";
 import { prisma } from "@/lib/prisma";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/services/academic-warning-rules";
 import {
   academicWarningPolicyDefinitionHash,
+  assertAcademicWarningPolicyEffectiveForYear,
   assertPolicyDefinitionMutable,
   assertPolicyExecutable,
   createAcademicWarningPolicySnapshot,
@@ -54,9 +55,10 @@ import { assertCohortTrainingProgramPair } from "@/lib/services/academic-warning
 import { calculateAcademicWarningProgressSignals } from "@/lib/services/academic-warning-progress";
 import { assessmentTermExamAbsences, loadEarlyWarningSources, verifiedRepeatedFailureSource } from "./early-warning-sources";
 import { EMPTY_EARLY_WARNING_SOURCES } from "./early-warning-signals";
+import { shownReasonCount, withCurrentThreshold, withoutRepeatedSignals } from "./warning-reason-display";
 import { findEarlyWarningPolicy } from "./early-warning-policy";
 import { loadAcademicStandingSources } from "./academic-standing";
-import { assessAcademicStanding } from "./academic-standing-rules";
+import { assessAcademicStanding, resolveFirstMainSemester, sequenceThreshold } from "./academic-standing-rules";
 import {
   AcademicTermResolutionError,
   assertAcademicWarningAssessmentTermAllowed,
@@ -81,7 +83,7 @@ type AcademicWarningRunPolicyContract = {
 export function resolveAcademicWarningExecutionProfile(value?: string): AcademicWarningExecutionProfile {
   if (value === undefined || value === "LEGACY_SCALAR_RULES") return "LEGACY_SCALAR_RULES";
   if (value === QD600_EXECUTION_PROFILE) return QD600_EXECUTION_PROFILE;
-  throw new ApiError("Unsupported academic warning execution profile", "INVALID_EXECUTION_PROFILE", 422);
+  throw new ApiError("Kiểu chạy đánh giá cảnh báo không được hỗ trợ.", "INVALID_EXECUTION_PROFILE", 422);
 }
 
 /**
@@ -300,13 +302,14 @@ async function loadAssessmentTermCourseAttempts(
     has_final_grade: boolean;
     is_pass: boolean | null;
     special_code: string | null;
+    letter_code: string | null;
     course_code: string;
     course_name: string;
     not_score: boolean | null;
     source_payload: unknown;
   }> = await prisma.$queryRaw`
     SELECT o.student_id::text, o.id::text AS offering_id, o.academic_term_id::text,
-           o.s_credits AS credits, o.s_curriculum_id AS course_code, o.s_course_name AS course_name, g.score_status, g.special_code,
+           o.s_credits AS credits, o.s_curriculum_id AS course_code, o.s_course_name AS course_name, g.score_status, g.special_code, g.letter_code,
            (g.offering_id IS NOT NULL AND (
              (g.score_status = 'graded' AND
                (g.score_10 IS NOT NULL OR g.score_4 IS NOT NULL OR NULLIF(BTRIM(g.letter_code), '') IS NOT NULL))
@@ -329,6 +332,7 @@ async function loadAssessmentTermCourseAttempts(
       hasFinalGrade: row.has_final_grade,
       isPass: row.source_payload == null ? row.is_pass : sourcePassOutcome(row.source_payload),
       specialCode: row.special_code,
+      letterCode: row.letter_code,
       notScore: row.not_score,
       courseCode: row.course_code,
       courseName: row.course_name,
@@ -355,11 +359,11 @@ async function loadWarningContext(
         where: { status: "active" },
         orderBy: { version: "desc" },
       });
-  if (!policy) throw new Error("No active academic warning policy found");
+  if (!policy) throw new Error("Chưa có chính sách cảnh báo đang áp dụng.");
 
   // Get program code
   const program = await prisma.trainingProgram.findUnique({ where: { id: trainingProgramId } });
-  if (!program) throw new Error("Training program not found");
+  if (!program) throw new Error("Không tìm thấy chương trình đào tạo.");
 
   // Find latest completed completion run
   const completionRun: any[] = await prisma.$queryRaw`
@@ -369,7 +373,7 @@ async function loadWarningContext(
     ORDER BY r.completed_at DESC NULLS LAST, r.id DESC LIMIT 1
   `;
   if (completionRun.length === 0 && requireLegacyProgressSnapshots) {
-    throw new Error("No completed completion run found. Run a completion evaluation first.");
+    throw new ApiError("Chưa có đợt tính hoàn thành chương trình cho phạm vi này. Hãy tính tiến độ trước.", "NO_COMPLETION_RUN", 422);
   }
   const completionRunId = completionRun[0]?.id || null;
 
@@ -383,7 +387,7 @@ async function loadWarningContext(
     ORDER BY r.completed_at DESC NULLS LAST, r.id DESC LIMIT 1
   `;
   if (progressRun.length === 0 && requireLegacyProgressSnapshots) {
-    throw new Error("No completed progress calculation run found. Run a calculation first.");
+    throw new ApiError("Chưa có đợt kiểm tra đăng ký cho phạm vi này. Hãy tính tiến độ trước.", "NO_PROGRESS_RUN", 422);
   }
   const progressRunId = progressRun[0]?.id || null;
 
@@ -632,8 +636,8 @@ async function loadSummerMonitoringContext(
     }),
     prisma.trainingProgram.findUnique({ where: { id: trainingProgramId } }),
   ]);
-  if (!policy) throw new ApiError("No active academic warning policy found", "WARNING_POLICY_REQUIRED", 422);
-  if (!program) throw new ApiError("Training program not found", "NOT_FOUND", 404);
+  if (!policy) throw new ApiError("Chưa có chính sách cảnh báo đang áp dụng.", "WARNING_POLICY_REQUIRED", 422);
+  if (!program) throw new ApiError("Không tìm thấy chương trình đào tạo.", "NOT_FOUND", 404);
 
   const studentRows: Array<{
     id: string; class_uuid: string; cohort_uuid: string; s_student_id: string; s_full_name: string;
@@ -685,8 +689,8 @@ async function loadSummerMonitoringContext(
         SELECT o.student_id::text,
                COUNT(*) AS offering_count,
                COALESCE(SUM(o.s_credits) FILTER (WHERE ${academicOfferingPredicate}), 0) AS registered_credits,
-               COUNT(*) FILTER (WHERE g.offering_id IS NULL OR g.score_status = 'pending') AS pending_results,
-               COUNT(*) FILTER (WHERE g.offering_id IS NOT NULL AND g.score_status <> 'pending' AND NOT g.is_pass) AS failed_courses
+               COUNT(*) FILTER (WHERE g.offering_id IS NULL OR g.score_status = 'pending' OR ${awaitingGradePredicate}) AS pending_results,
+               COUNT(*) FILTER (WHERE g.offering_id IS NOT NULL AND g.score_status <> 'pending' AND NOT g.is_pass AND NOT ${awaitingGradePredicate}) AS failed_courses
         FROM student_course_offerings o
         LEFT JOIN student_course_grades g ON g.offering_id = o.id
         WHERE o.academic_term_id = ${assessmentTermId}::uuid
@@ -832,7 +836,7 @@ export class AcademicWarningsService {
     status?: string;
   }, actorId?: string | null) {
     const name = (data.name || "").trim();
-    if (!name) throw new ApiError("Policy name is required", "INVALID_REQUEST", 400);
+    if (!name) throw new ApiError("Cần nhập tên chính sách.", "INVALID_REQUEST", 400);
     let normalized: ReturnType<typeof normalizeAcademicWarningPolicyInput>;
     try {
       normalized = normalizeAcademicWarningPolicyInput(data);
@@ -843,7 +847,7 @@ export class AcademicWarningsService {
     const { definition, termGpaThreshold, cumulativeGpaThreshold, conductScoreThreshold } = normalized;
     const status = data.status || (definition.evaluationProfile === "LEGACY_ADVISORY" ? "active" : "draft");
     if (!["draft", "active"].includes(status)) {
-      throw new ApiError("Unsupported policy status", "INVALID_STATUS", 400);
+      throw new ApiError("Trạng thái chính sách không hợp lệ.", "INVALID_STATUS", 400);
     }
     if (status === "active") {
       try {
@@ -923,7 +927,7 @@ export class AcademicWarningsService {
     actorId?: string | null,
   ) {
     const current = await prisma.academicWarningPolicy.findUnique({ where: { id: policyId } });
-    if (!current) throw new ApiError("Policy not found", "NOT_FOUND", 404);
+    if (!current) throw new ApiError("Không tìm thấy chính sách cảnh báo.", "NOT_FOUND", 404);
     const completedOfficialRunCount = await prisma.academicWarningRun.count({
       where: { policyId, status: "completed", runMode: "OFFICIAL" },
     });
@@ -949,7 +953,7 @@ export class AcademicWarningsService {
         : parsePolicyDefinitionOrThrow(suppliedDefinition);
     const status = data.status || current.status;
     if (!["draft", "active", "archived"].includes(status)) {
-      throw new ApiError("Unsupported policy status", "INVALID_STATUS", 400);
+      throw new ApiError("Trạng thái chính sách không hợp lệ.", "INVALID_STATUS", 400);
     }
     if (status === "active") {
       try {
@@ -1102,7 +1106,7 @@ export class AcademicWarningsService {
       const assessmentTerm = await prisma.academicTerm.findFirst({
         where: { id: data.assessmentAcademicTermId, deletedAt: null },
       });
-      if (!assessmentTerm) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+      if (!assessmentTerm) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
       try {
         assertAcademicWarningAssessmentTermAllowed({
           isCurrent: assessmentTerm.isCurrent,
@@ -1121,7 +1125,7 @@ export class AcademicWarningsService {
 
     if (runMode === "SUMMER_MONITORING") {
       throw new ApiError(
-        "assessmentAcademicTermId is required for summer monitoring",
+        "Cần chọn học kỳ để theo dõi học kỳ hè.",
         "INVALID_REQUEST",
         400,
       );
@@ -1175,7 +1179,7 @@ export class AcademicWarningsService {
     syncInterventions?: boolean;
   }) {
     if (!data.cohortId || !data.trainingProgramId) {
-      throw new Error("cohortId and trainingProgramId are required");
+      throw new Error("Cần chọn khóa sinh viên và chương trình đào tạo.");
     }
 
     await assertCohortTrainingProgramPair({
@@ -1190,7 +1194,7 @@ export class AcademicWarningsService {
     const requestedPolicy = data.policyId
       ? await prisma.academicWarningPolicy.findUnique({ where: { id: data.policyId } })
       : null;
-    validateAcademicWarningRunPolicyContract({
+    const requestedContract = validateAcademicWarningRunPolicyContract({
       executionProfile: data.executionProfile,
       runMode: data.runMode,
       policyId: data.policyId,
@@ -1198,11 +1202,19 @@ export class AcademicWarningsService {
       policy: requestedPolicy,
     });
     const resolvedTerm = await this.resolveRunAssessmentTerm(data);
+    if (requestedContract.definition?.evaluationProfile === 'QD600_ARTICLE_18') {
+      try {
+        assertAcademicWarningPolicyEffectiveForYear(requestedContract.definition, resolvedTerm.academicYearCode ?? "");
+      } catch (error) {
+        if (error instanceof PolicyDefinitionError) throw new ApiError(error.message, error.code, 422);
+        throw error;
+      }
+    }
     const assessmentTerm = resolvedTerm.assessmentTerm;
     const assessmentAcademicTermId = assessmentTerm.id;
     if (data.expectedAssessmentAcademicTermId && data.expectedAssessmentAcademicTermId !== assessmentAcademicTermId) {
       throw new ApiError(
-        "Academic term configuration changed while the warning run was being authorized. Please retry.",
+        "Cấu hình học kỳ vừa thay đổi trong lúc kiểm tra quyền. Hãy thử lại.",
         "ACADEMIC_TERM_CONFIGURATION_CHANGED",
         409,
       );
@@ -1284,9 +1296,7 @@ export class AcademicWarningsService {
         cumulativeCredits: ctx.cumulativeCredits.get(student.id) ?? null,
         assessmentTermId: assessmentAcademicTermId,
         attempts: ctx.assessmentTermCourseAttempts.get(student.id) || [],
-        isFirstMainSemester: ctx.firstMainTermIds.get(student.id) === assessmentAcademicTermId
-          ? true
-          : ctx.firstMainTermIds.has(student.id) ? false : null,
+        isFirstMainSemester: resolveFirstMainSemester(standingSources.get(student.id), ctx.firstMainTermIds.get(student.id)),
       }),
     ]));
     const qd600Evaluations = new Map<string, {
@@ -1815,7 +1825,8 @@ export class AcademicWarningsService {
       findLatestOfficialWarningResult(student.id),
       prisma.warningAction.findMany({
         where: { studentId: student.id, caseType: EARLY_WARNING_CASE_TYPE },
-        select: { id: true },
+        select: { id: true, status: true, createdAt: true, resolvedAt: true },
+        orderBy: { createdAt: "desc" },
       }),
     ]);
     const interventionHistory = await loadWarningActionHistory(interventionCases.map(item => item.id));
@@ -1846,6 +1857,14 @@ export class AcademicWarningsService {
           orderBy: [{ severity: "asc" }, { reasonCode: "asc" }],
         })
       : [];
+    let currentSequenceThreshold: number | null = null;
+    const latestTerm = latestWarning ? termMap.get(runMap.get(latestWarning.runId)?.assessmentAcademicTermId || "") : null;
+    if (latestWarning?.sProgramCode && latestTerm && reasons.some((reason) => reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")) {
+      const program = await prisma.trainingProgram.findFirst({ where: { sProgramCode: latestWarning.sProgramCode, deletedAt: null }, select: { sStudyType: true } });
+      if (program) currentSequenceThreshold = sequenceThreshold(program.sStudyType || "",
+        { academicYearCode: academicYearCodeById.get(latestTerm.academicYearId) || "", termOrder: latestTerm.sTermOrder });
+    }
+    const reasonDetails = (reason: (typeof reasons)[number]) => withCurrentThreshold(reason.reasonCode, reason.details, currentSequenceThreshold);
     const dataStatus = latestWarning
       ? warningDataStatusFromStored(latestWarning.dataError)
       : "INSUFFICIENT";
@@ -1879,7 +1898,7 @@ export class AcademicWarningsService {
         maxSeverity: latestWarning.maxSeverity,
         termGpa4: latestWarning.termGpa4 != null ? Number(latestWarning.termGpa4) : null,
         cumulativeGpa4: latestWarning.cumulativeGpa4 != null ? Number(latestWarning.cumulativeGpa4) : null,
-        reasonCount: latestWarning.reasonCount,
+        reasonCount: shownReasonCount(latestWarning.reasonCount, latestWarning.ruleResults),
         dataError: latestWarning.dataError,
         businessStatus: normalizeWarningBusinessStatus(latestWarning.businessStatus),
         regulatoryCoverage: latestWarning.regulatoryCoverage,
@@ -1900,7 +1919,7 @@ export class AcademicWarningsService {
           registrationStatus: result.registrationStatus,
           scheduleStatus: result.scheduleStatus,
           academicWarningDecisions: result.academicWarningDecisions,
-          reasonCount: result.reasonCount,
+          reasonCount: shownReasonCount(result.reasonCount, result.ruleResults),
           dataError: result.dataError,
           businessStatus: normalizeWarningBusinessStatus(result.businessStatus),
           regulatoryCoverage: result.regulatoryCoverage,
@@ -1922,17 +1941,20 @@ export class AcademicWarningsService {
               : "Kết quả kỳ chính thức",
         };
       }),
-      warningReasons: reasons.map((reason) => ({
+      warningReasons: withoutRepeatedSignals(reasons).map((reason) => ({
         id: reason.id,
         reasonCode: reason.reasonCode,
         severity: reason.severity,
         title: reason.title,
-        details: reason.details,
+        details: reasonDetails(reason),
         sourceType: reason.sourceType,
         sourceId: reason.sourceId,
       })),
       warningActions,
       interventionHistory,
+      interventionEpisodes: interventionCases.map(item => ({
+        caseId: item.id, status: item.status, openedAt: item.createdAt, resolvedAt: item.resolvedAt,
+      })),
     };
   }
 

@@ -1,9 +1,10 @@
+import type { StudentDecision } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buildAcademicTermLinks } from "../academic-terms";
+import { buildAcademicTermLinks, compareAcademicTerms } from "../academic-terms";
 import { ApiError } from "../utils/api-error";
 import { loadSourceQuality } from "./academic-source-quality";
 import { syncStudentClassDepartures } from "./student-class-departure";
-import { STANDING_EFFECTS, assessAcademicStanding, isRevokedStandingDecision, standingDecisionPeriod, type StandingDecision, type StandingSources, type StandingEffect } from "./academic-standing-rules";
+import { STANDING_EFFECTS, assessAcademicStanding, isRevokedStandingDecision, standingDecisionPeriod, studentWarningTermSets, type StandingDecision, type StandingSources, type StandingEffect } from "./academic-standing-rules";
 
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export function readStandingReview(value: unknown): StandingDecision["review"] {
@@ -22,6 +23,20 @@ export function isBeforeCohortAdmission(academicYearCode: string, cohortName: st
   return Boolean(admission && /^\d{4}-\d{4}$/.test(academicYearCode) && academicYearCode.slice(0, 4) < admission);
 }
 
+/** Every decision that can mark a term as issued, whichever student it belongs to. */
+export const WARNING_DECISION_WHERE = { deletedAt: null, OR: [
+  { sFullText: { contains: "cảnh báo", mode: "insensitive" as const } }, { sDecisionName: { contains: "cảnh báo", mode: "insensitive" as const } }] };
+
+/** Loads the type names of stored decisions and returns the mapper into rule inputs. */
+export async function standingDecisionRecords(decisions: Array<{ decisionTypeId: number }>) {
+  const typeIds = [...new Set(decisions.map(decision => decision.decisionTypeId))];
+  const types = typeIds.length ? await prisma.decisionType.findMany({ where: { decisionTypeId: { in: typeIds }, deletedAt: null } }) : [];
+  const typeById = new Map(types.map(type => [type.decisionTypeId, type.decisionName]));
+  return (decision: StudentDecision): StandingDecision => ({ id: decision.id, termId: decision.academicTermId,
+    number: decision.sDecisionNumber, signedAt: decision.sSignDate?.toISOString() || null, name: decision.sDecisionName,
+    typeName: typeById.get(decision.decisionTypeId) || "", fullText: decision.sFullText, review: readStandingReview(decision.sourcePayload) });
+}
+
 export async function loadAcademicStandingSources(studentIds: string[], programCode: string, assessmentTermId: string, cohortId: string) {
   const result = new Map<string, StandingSources>();
   if (!studentIds.length) return result;
@@ -34,22 +49,27 @@ export async function loadAcademicStandingSources(studentIds: string[], programC
   const yearsById = new Map(years.map(year => [year.id, year.sYearCode]));
   const timeline = terms.map(term => ({ id: term.id, academicYearId: term.academicYearId, academicYearCode: yearsById.get(term.academicYearId) || "",
     termOrder: term.sTermOrder, isSummer: term.sIsSummer, startDate: term.startDate, endDate: term.endDate,
-    label: `${term.sTermCode} (${yearsById.get(term.academicYearId) || ""})`,
+    label: `${term.sTermCode} ${yearsById.get(term.academicYearId) || ""}`.trim(),
     beforeAdmission: isBeforeCohortAdmission(yearsById.get(term.academicYearId) || "", cohort?.sCohortName || "") }));
   const assessment = terms.find(term => term.id === assessmentTermId);
   if (!assessment) throw new ApiError("Không tìm thấy kỳ xét học vụ.", "NOT_FOUND", 404);
   const previousTermId = buildAcademicTermLinks(timeline).get(assessmentTermId)?.previousMainTermId || null;
   const periodIds = [assessmentTermId, ...(previousTermId ? [previousTermId] : [])];
-  const [summaries, offerings, decisions] = await Promise.all([
+  const [summaries, offerings, decisions, warningDecisions] = await Promise.all([
     prisma.studentTermSummary.findMany({ where: { studentId: { in: studentIds }, sProgramCode: programCode, academicTermId: { in: periodIds } },
       select: { studentId: true, academicTermId: true, registeredCredits: true } }),
     prisma.studentCourseOffering.findMany({ where: { studentId: { in: studentIds }, sProgramCode: programCode, academicTermId: { in: periodIds } },
       // Zero-credit SHCD activity records do not establish course registration.
       select: { studentId: true, academicTermId: true, sCredits: true } }),
     prisma.studentDecision.findMany({ where: { studentId: { in: studentIds }, deletedAt: null } }),
+    // School-wide: a term counts as issued once anyone has a warning decision for it.
+    prisma.studentDecision.findMany({ where: WARNING_DECISION_WHERE }),
   ]);
-  const types = decisions.length ? await prisma.decisionType.findMany({ where: { decisionTypeId: { in: [...new Set(decisions.map(decision => decision.decisionTypeId))] }, deletedAt: null } }) : [];
-  const typeById = new Map(types.map(type => [type.decisionTypeId, type.decisionName]));
+  const standingDecision = await standingDecisionRecords([...decisions, ...warningDecisions]);
+  // Later terms never affect this assessment; leaving them out keeps a saved run comparable after later decisions.
+  const assessmentPeriod = timeline.find(term => term.id === assessmentTermId)!;
+  const warned = studentWarningTermSets(warningDecisions.map(standingDecision), timeline).official;
+  const issuedWarningTermIds = timeline.filter(term => warned.has(term.id) && compareAcademicTerms(term, assessmentPeriod) <= 0).map(term => term.id).sort();
   const qualityByStudent = await loadSourceQuality(studentIds, programCode, assessmentTermId);
   const sumByPeriod = new Map(summaries.map(summary => [`${summary.studentId}:${summary.academicTermId}`, summary]));
   const offeringCounts = new Map<string, number>();
@@ -64,9 +84,8 @@ export async function loadAcademicStandingSources(studentIds: string[], programC
       assessmentDate: assessment.endDate?.toISOString() || null, terms: timeline,
       beforeAdmission: isBeforeCohortAdmission(yearsById.get(assessment.academicYearId) || "", cohort?.sCohortName || ""),
       sourceQuality: qualityByStudent.get(studentId) || null,
-      decisions: decisions.filter(decision => decision.studentId === studentId).map(decision => ({ id: decision.id, termId: decision.academicTermId,
-        number: decision.sDecisionNumber, signedAt: decision.sSignDate?.toISOString() || null, name: decision.sDecisionName,
-        typeName: typeById.get(decision.decisionTypeId) || "", fullText: decision.sFullText, review: readStandingReview(decision.sourcePayload) })),
+      decisions: decisions.filter(decision => decision.studentId === studentId).map(standingDecision),
+      issuedWarningTermIds,
     });
   }
   return result;
@@ -83,7 +102,7 @@ export async function verifyAcademicStandingDecision(studentId: string, data: Re
     prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
   ]);
   if (!decision) throw new ApiError("Không tìm thấy quyết định của sinh viên.", "NOT_FOUND", 404);
-  if (isRevokedStandingDecision({ fullText: decision.sFullText })) throw new ApiError("Nguồn đã ghi nhận xóa/hủy quyết định; không thể dùng làm căn cứ miễn hoặc xử lý học vụ.", "REVOKED_DECISION", 422);
+  if (isRevokedStandingDecision({ fullText: decision.sFullText, name: decision.sDecisionName })) throw new ApiError("Nguồn đã ghi nhận xóa/hủy quyết định; không thể dùng làm căn cứ miễn hoặc xử lý học vụ.", "REVOKED_DECISION", 422);
   if (!decision.sDecisionNumber.trim() || !decision.sSignDate || decision.sSignDate.getTime() > Date.now()) throw new ApiError("Chỉ xác minh quyết định đã có số và ngày ký hợp lệ.", "UNSIGNED_DECISION", 422);
   const from = terms.find(term => term.id === data.fromTermId), to = data.toTermId ? terms.find(term => term.id === data.toTermId) : null;
   if (!from || from.sIsSummer || data.toTermId && (!to || to.sIsSummer)) throw new ApiError("Kỳ áp dụng phải là học kỳ chính hợp lệ.", "INVALID_REQUEST", 422);

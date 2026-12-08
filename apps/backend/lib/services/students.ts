@@ -2,8 +2,21 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { studentIdWhere } from "@/lib/utils/is-uuid";
 import { ReportsService } from "@/lib/services/reports";
+import { loadClassAdvisorNames } from "@/lib/services/class-advisors";
 import { classMembershipWhere, studentIsInClass, suspensionInfo, suspensionWhere } from "../student-monitoring-scope";
+import { leaveEndOrdinal, mainTermLabel } from "../academic-timeline/term-signals";
 import { ApiError } from "@/lib/utils/api-error";
+
+async function lockStudentCodes(tx: Prisma.TransactionClient, codes: string[]) {
+  for (const code of [...new Set(codes)].sort()) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`student-code:${code}`}))`;
+  }
+}
+
+async function assertStudentCodeAvailable(tx: Prisma.TransactionClient, code: string, exceptId?: string) {
+  const existing = await tx.student.findFirst({ where: { sStudentId: code, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+  if (existing) throw new ApiError("Mã sinh viên đã tồn tại; không thể tạo hoặc đổi sang mã trùng.", "DUPLICATE_STUDENT", 409);
+}
 
 export interface StudentFilter {
   search?: string;
@@ -14,6 +27,8 @@ export interface StudentFilter {
   classRoleId?: number;
   studyProgramId?: string;
   warningLevel?: string;
+  /** Students still in a class whose studies are paused now. */
+  suspended?: boolean;
 }
 
 export interface StudentUpsertInput {
@@ -127,6 +142,11 @@ async function filteredStudentScope(filter: StudentFilter, scope: Prisma.Student
         ? classMembershipWhere() : { NOT: classMembershipWhere() }];
     }
 
+    if (filter.suspended) {
+      where.AND = [...(where.AND as Prisma.StudentWhereInput[]),
+        { AND: [classMembershipWhere(), { studySuspensions: { some: suspensionWhere() } }] }];
+    }
+
     if (filter.gender) {
       where.sGender = filter.gender;
     }
@@ -139,9 +159,12 @@ async function filteredStudentScope(filter: StudentFilter, scope: Prisma.Student
       where.sStudyProgramId = filter.studyProgramId;
     }
 
+    // Levels, GPA and debt on every page come from one assessed term.
+    const warningTerm = includeAcademicWarnings ? await ReportsService.latestAssessedTerm(scope) : null;
     let warningFilterReport: Awaited<ReturnType<typeof ReportsService.academicWarningStudents>> | null = null;
     if (includeAcademicWarnings && filter.warningLevel && filter.warningLevel !== "all") {
       warningFilterReport = await ReportsService.academicWarningStudents({
+        academicTermId: warningTerm?.id,
         severity: filter.warningLevel === "red" ? "high" : filter.warningLevel === "yellow" ? "medium" : undefined,
         presentationState: filter.warningLevel === "green" || filter.warningLevel === "partial"
           ? "NORMAL"
@@ -156,7 +179,34 @@ async function filteredStudentScope(filter: StudentFilter, scope: Prisma.Student
       where.id = { in: matchingIds };
     }
 
-    return { where, warningFilterReport };
+    return { where, warningFilterReport, warningTerm };
+}
+
+/** Class name, cohort and current advisor by class code. */
+async function loadClassMeta(codes: Array<string | null>) {
+  const classIds = [...new Set(codes.filter(Boolean) as string[])];
+  const classes = classIds.length
+    ? await prisma.class.findMany({
+        where: { classId: { in: classIds }, deletedAt: null },
+        select: { id: true, classId: true, className: true, cohortId: true },
+      })
+    : [];
+  const cohortIds = [...new Set(classes.map((c) => c.cohortId).filter(Boolean) as string[])];
+  const [cohorts, advisors] = await Promise.all([
+    cohortIds.length
+      ? prisma.cohort.findMany({
+          where: { id: { in: cohortIds }, deletedAt: null },
+          select: { id: true, sCohortCode: true, sCohortName: true },
+        })
+      : Promise.resolve([]),
+    loadClassAdvisorNames(classes.map((c) => c.id)),
+  ]);
+  const cohortCodes = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
+  return new Map(classes.map((c) => [c.classId, {
+    className: c.className,
+    cohortCode: c.cohortId ? cohortCodes.get(c.cohortId) : null,
+    advisorName: advisors.get(c.id) ?? null,
+  }]));
 }
 
 export class StudentsService {
@@ -167,7 +217,7 @@ export class StudentsService {
     scope: Prisma.StudentWhereInput = {},
     includeAcademicWarnings = false,
   ) {
-    const { where, warningFilterReport } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
+    const { where, warningFilterReport, warningTerm } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
 
     const skip = (page - 1) * pageSize;
     const take = pageSize;
@@ -181,7 +231,7 @@ export class StudentsService {
       ? warningFilterReport.items.filter((warning) => studentIds.includes(warning.studentId))
       : studentIds.length
         ? (await ReportsService.academicWarningStudents(
-            { page: 1, pageSize: 1000, includeAllStates: true },
+            { academicTermId: warningTerm?.id, page: 1, pageSize: 1000, includeAllStates: true },
             { id: { in: studentIds } },
           )).items
         : [];
@@ -192,37 +242,14 @@ export class StudentsService {
         reasonCount: warning.reasonCount,
         termGpa4: warning.termGpa4,
         cumulativeGpa4: warning.cumulativeGpa4,
+        debtCredits: warning.debtCredits,
         academicWarningDecisions: warning.academicWarningDecisions,
         dataStatus: warning.dataStatus,
         presentationState: warning.presentationState,
       });
     }
 
-    // Resolve class and cohort metadata
-    const classIds = Array.from(new Set(items.map((s) => s.sClassStudentId).filter(Boolean) as string[]));
-    const classes = classIds.length
-      ? await prisma.class.findMany({
-          where: { classId: { in: classIds }, deletedAt: null },
-          select: { classId: true, className: true, cohortId: true },
-        })
-      : [];
-    const cohortIds = Array.from(new Set(classes.map((c) => c.cohortId).filter(Boolean) as string[]));
-    const cohorts = cohortIds.length
-      ? await prisma.cohort.findMany({
-          where: { id: { in: cohortIds }, deletedAt: null },
-          select: { id: true, sCohortCode: true, sCohortName: true },
-        })
-      : [];
-    const cohortMap = new Map(cohorts.map((c) => [c.id, c.sCohortCode]));
-    const classMap = new Map(
-      classes.map((c) => [
-        c.classId,
-        {
-          className: c.className,
-          cohortCode: c.cohortId ? cohortMap.get(c.cohortId) : null,
-        },
-      ])
-    );
+    const classMap = await loadClassMeta(items.map((s) => s.sClassStudentId));
 
     return {
       items: items.map((s) => mapStudent(
@@ -235,6 +262,7 @@ export class StudentsService {
       page,
       pageSize,
       totalPages: Math.ceil(total / pageSize),
+      warningTermLabel: warningTerm?.label ?? null,
     };
   }
 
@@ -289,8 +317,15 @@ export class StudentsService {
         })
       : null;
 
+    const mapped = mapStudent(student);
+    const pause = mapped.suspension;
+    // The end of an approved leave is stated only in the decision text.
+    const pauseText = pause ? (await prisma.studentDecision.findUnique({ where: { id: pause.decisionId }, select: { sFullText: true } }))?.sFullText : null;
+    const leaveEnd = pause && pauseText ? leaveEndOrdinal({ fullText: pauseText, fromYear: pause.fromYear, fromTerm: pause.fromTerm }) : null;
+
     return {
-      ...mapStudent(student),
+      ...mapped,
+      suspension: pause ? { ...pause, endTermLabel: leaveEnd === null ? null : mainTermLabel(leaveEnd) } : null,
       cumulative: cumulative ? {
         cumulativeGpa4: cumulative.cumulativeGpa4 != null ? Number(cumulative.cumulativeGpa4) : null,
         cumulativeGpa10: cumulative.cumulativeGpa10 != null ? Number(cumulative.cumulativeGpa10) : null,
@@ -336,7 +371,10 @@ export class StudentsService {
     const fullName = input.fullName?.trim() || `${input.firstName.trim()} ${input.lastName.trim()}`;
     const birthDate = new Date(input.birthDate);
 
-    const created = await prisma.student.create({
+    const created = await prisma.$transaction(async (tx) => {
+      await lockStudentCodes(tx, [input.studentId.trim()]);
+      await assertStudentCodeAvailable(tx, input.studentId.trim());
+      return tx.student.create({
       data: {
         sStudentId: input.studentId.trim(),
         sFirstName: input.firstName.trim(),
@@ -351,6 +389,7 @@ export class StudentsService {
         sClassStudentId: input.classStudentId || null,
         sStudyProgramId: input.studyProgramId || null,
       },
+      });
     });
 
     return mapStudent(created);
@@ -377,15 +416,21 @@ export class StudentsService {
       where: { ...studentIdWhere(id), deletedAt: null },
     });
 
-    if (!student) throw new Error("Student not found");
+    if (!student) throw new Error("Không tìm thấy sinh viên.");
 
     if (!input.fullName && (input.firstName !== undefined || input.lastName !== undefined)) {
       data.sFullName = `${input.firstName?.trim() ?? student.sFirstName} ${input.lastName?.trim() ?? student.sLastName}`.trim();
     }
 
-    const updated = await prisma.student.update({
+    const updated = await prisma.$transaction(async (tx) => {
+      if (input.studentId) {
+        await lockStudentCodes(tx, [input.studentId.trim()]);
+        await assertStudentCodeAvailable(tx, input.studentId.trim(), student.id);
+      }
+      return tx.student.update({
       where: { id: student.id },
       data,
+      });
     });
 
     return mapStudent(updated);
@@ -402,12 +447,6 @@ export class StudentsService {
       data: { deletedAt: new Date() },
     });
     return true;
-  }
-
-  static async exportAll(scope: Prisma.StudentWhereInput = {}, filter: StudentFilter = {}, includeAcademicWarnings = false) {
-    const { where } = await filteredStudentScope(filter, scope, includeAcademicWarnings);
-    const { items } = await orderedStudentPage(where);
-    return items.map((s) => mapStudent(s));
   }
 
   static async importBatch(items: StudentUpsertInput[], scope: Prisma.StudentWhereInput = {}, preview = false) {
@@ -462,6 +501,11 @@ export class StudentsService {
       sStudyProgramId: updating && item.studyProgramId === undefined ? undefined : item.studyProgramId || null,
     });
     if (!preview) await prisma.$transaction(async (tx) => {
+      await lockStudentCodes(tx, importableItems.map(item => item.studentId));
+      const fresh = await tx.student.findMany({ where: { sStudentId: { in: importableItems.map(item => item.studentId) } }, select: { id: true, sStudentId: true } });
+      if (fresh.some(row => existingByCode.get(row.sStudentId) !== row.id)) {
+        throw new ApiError("Hồ sơ đã thay đổi trong khi nhập; tải lại và thử lại.", "STUDENT_IMPORT_CONFLICT", 409);
+      }
       const newRows = importableItems.filter((item) => !existingByCode.has(item.studentId)).map(item => dataFor(item));
       if (newRows.length) await tx.student.createMany({ data: newRows });
       for (const item of importableItems) {
@@ -478,7 +522,7 @@ export class StudentsService {
 function mapStudent(
   s: any,
   warningResult?: any,
-  classMeta?: { className?: string | null; cohortCode?: string | null },
+  classMeta?: { className?: string | null; cohortCode?: string | null; advisorName?: string | null },
   includeAcademicWarnings = false,
 ) {
   let warningLevel: "red" | "yellow" | "green" | "insufficient" = warningResult ? "green" : "insufficient";
@@ -511,9 +555,12 @@ function mapStudent(
     className: classMeta?.className || s.sClassStudentId,
     classId: s.sClassStudentId,
     cohortCode: classMeta?.cohortCode || null,
+    advisorName: classMeta?.advisorName ?? null,
     studyProgramId: s.sStudyProgramId,
     ...(includeAcademicWarnings ? {
       warningLevel,
+      cumulativeGpa4: warningResult?.cumulativeGpa4 != null ? Number(warningResult.cumulativeGpa4) : null,
+      debtCredits: warningResult?.debtCredits ?? null,
       warningInfo: warningResult ? {
         maxSeverity: warningResult.maxSeverity,
         reasonCount: warningResult.reasonCount,

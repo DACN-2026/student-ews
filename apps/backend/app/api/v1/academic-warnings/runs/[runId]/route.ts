@@ -12,7 +12,7 @@ export async function GET(
     const auth = await requireWarningRunPermission(req, runId, "academic_warning.read");
     if (!auth.authorized) return auth.response;
     const detail = await AcademicWarningsService.getRunDetail(runId, await warningRunClassScope(auth.actor, runId));
-    if (!detail) return errorResponse("Warning run not found", "NOT_FOUND", 404);
+    if (!detail) return errorResponse("Không tìm thấy đợt đánh giá cảnh báo.", "NOT_FOUND", 404);
     return jsonResponse(detail);
   } catch (err) {
     console.error("Get warning run error:", err);

@@ -1,3 +1,10 @@
+export type CertificateOverview = { state: "PASSED" | "RECOGNIZED" | "PENDING" | "NOT_PASSED" | "NOT_AVAILABLE"; remainingParts: number; totalParts: number };
+export type StudentStanding = {
+  cumulativeGpa4: number | null;
+  gpaTerm: { termCode: string; academicYear: string } | null;
+  physical: CertificateOverview;
+  defense: CertificateOverview;
+};
 export interface ListResponse<T> {
   items: T[];
   total: number;
@@ -267,9 +274,9 @@ export interface StudentProgressCourseItem {
   timelineCategory?: CourseTimelineCategory | null;
   attemptCount?: number;
   isCurrentlyStudying?: boolean;
-  latestScore10?: number | null;
-  latestScore4?: number | null;
-  latestLetterCode?: string | null;
+  countedScore10?: number | null;
+  countedScore4?: number | null;
+  countedLetterCode?: string | null;
   passedAcademicYear?: string | null;
   passedTermCode?: string | null;
   isConditional?: boolean;
@@ -285,6 +292,8 @@ export interface StudentProgressElectiveGroup {
   creditedCredits: number | null;
   remainingCredits: number | null;
   extraCredits: number;
+  dueSemesterNo?: number | null;
+  dueShortfallCredits?: number;
   status: "PASS" | "FAIL" | "UNKNOWN" | "SUFFICIENT" | "DEFICIENT" | "UNKNOWN_REQUIREMENT";
   courses: StudentProgressCourseItem[];
 }
@@ -297,8 +306,8 @@ export interface StudentProgressAttentionItem {
   status?: string;
   semesterNo?: number | null;
   attemptCount?: number;
-  latestScore10?: number | null;
-  latestLetterCode?: string | null;
+  countedScore10?: number | null;
+  countedLetterCode?: string | null;
   score10?: number | null;
   letterCode?: string | null;
 }
@@ -330,6 +339,8 @@ export interface StudentProgressSemesterItem {
 }
 
 export interface StudentTrainingProgressData {
+  /** Cumulative GPA and certificates; sent with the single-student view. */
+  standing?: StudentStanding;
   assessmentContext?: { academicYear: string; termCode: string; termOrder: number; boundary: "END_OF_TERM" | "BEFORE_TERM"; programCode: string };
   reconciliation?: { status: "READY" | "REVIEW_REQUIRED"; issues: Array<{ code: string; message: string; courseCodes: string[] }>;
     recognizedCourses: Array<{ courseCode: string; credits: number; academicYear: string; termCode: string; kind?: "UNDATED_CERTIFICATE" }> };
@@ -348,6 +359,8 @@ export interface StudentTrainingProgressData {
     isInClass?: boolean;
     historicalReason?: "STUDY_SUSPENSION" | "LEFT_CLASS";
     historyCutoff?: string;
+    /** Transferred in with nothing recognised yet; progress is not judged against the cohort plan. */
+    awaitingTransferCredit?: { decisionNumber: string; signedAt: string; academicYear: string; termCode: string } | null;
     suspension?: { decisionNumber: string; fromYear: string; fromTerm: number } | null;
   };
   curriculum: {
@@ -357,6 +370,8 @@ export interface StudentTrainingProgressData {
     totalCourses: number;
     totalCurriculumCredits?: number;
     totalCreditsInCurriculum?: number;
+    /** First semester without a confirmed course list while no specialisation is recorded. */
+    specialisationFromSemester?: number | null;
   };
   summary: {
     requiredCredits: number | null;
@@ -404,6 +419,7 @@ export interface StudentTrainingProgressData {
     completedRequiredCoursesCount?: number;
     missingRequiredCoursesCount?: number;
     missingRequiredCredits?: number;
+    electiveCreditDeficit?: number;
     missingRequiredCourses?: StudentProgressMissingCourseItem[];
     expectedElectiveCredits?: number;
     earnedElectiveCredits?: number;
@@ -451,6 +467,7 @@ export interface DepartmentProgressStudentItem {
   creditDifferenceText: string;
   missingRequiredCoursesCount: number;
   missingRequiredCredits: number;
+  electiveCreditDeficit?: number;
   progressStatus: "ON_TRACK" | "BEHIND" | "UNKNOWN";
   statusReason: string;
 }

@@ -3,14 +3,14 @@ import test from "node:test";
 import { k44ElectiveAlternatives, k44ElectiveMembership } from "../lib/k44-elective-blocks";
 import { calculateAcademicDebt, type DebtAttempt } from "../lib/services/academic-debt";
 import { calculateAssessmentTermFailedCredits } from "../lib/services/academic-warning-capabilities";
-import type { ForecastCourse } from "../lib/services/graduation-forecast";
+import type { CurriculumCourse } from "../lib/services/program-curriculum";
 
-const course = (code: string, credits = 3, requirementType = "elective", semesterNo = 2): ForecastCourse => ({ courseId: code, courseCode: code, courseName: code, credits, requirementType, semesterNo });
+const course = (code: string, credits = 3, requirementType = "elective", semesterNo = 2): CurriculumCourse => ({ courseId: code, courseCode: code, courseName: code, credits, requirementType, semesterNo });
 const passed = (code: string, credits = 3): DebtAttempt => ({ courseCode: code, credits, scoreStatus: "graded", letterCode: "D", score4: 1, isPass: true });
 const failed = (code: string, credits = 3): DebtAttempt => ({ courseCode: code, credits, scoreStatus: "graded", letterCode: "F", score4: 0, isPass: false });
 const hk4 = () => [course("LC2102D",2,"mandatory",4),course("20CT2201",4,"mandatory",4),course("20CT2203",4,"mandatory",4),course("20CT2204",3,"mandatory",4),
   ...["20NV0002","20QT0006","20SP0001"].map(code=>course(code,3,"elective",4))];
-const mandatoryPasses = (courses: ForecastCourse[]) => courses.filter(item=>item.requirementType === "mandatory").map(item=>passed(item.courseCode,item.credits));
+const mandatoryPasses = (courses: CurriculumCourse[]) => courses.filter(item=>item.requirementType === "mandatory").map(item=>passed(item.courseCode,item.credits));
 
 test("unknown historical outcomes stay incomplete while pending attempts do not create F debt", () => {
   const courses = [course("20CT1102", 4, "mandatory", 1)];

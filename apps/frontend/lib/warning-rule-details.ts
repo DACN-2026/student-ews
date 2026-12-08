@@ -41,9 +41,9 @@ const LEGAL_BASIS_INFO: Record<string, { title: string; summary: string }> = {
     summary: "Theo dõi nợ tín chỉ theo ngưỡng nội bộ của phiên bản chính sách dùng để đánh giá. Học lại đạt hoặc môn thay thế hợp lệ có thể giải quyết nợ; lịch sử F/VT được giữ nguyên. Ngưỡng học vụ Điều 18 QĐ600 vẫn là trên 24 tín chỉ.",
   },
   TRAINING_PROGRESS_CREDIT_DEFICIT: {
-    title: "Quy định tiến độ đào tạo theo Khung CTĐT",
+    title: "Quy định tiến độ đào tạo theo khung chương trình đào tạo",
     summary:
-      "Đánh giá tín chỉ thực tế so với kế hoạch học tập theo ngưỡng nội bộ của phiên bản chính sách dùng để đánh giá. Đủ tổng tín chỉ nhưng còn học phần bắt buộc đến hạn chưa hoàn thành cũng cần được theo dõi; tín chỉ tự chọn dư không thay thế các học phần này.",
+      "Đánh giá tín chỉ thực tế so với kế hoạch học tập theo ngưỡng nội bộ của phiên bản chính sách dùng để đánh giá. Đủ tổng tín chỉ nhưng còn học phần bắt buộc của các học kỳ đã qua chưa hoàn thành cũng cần được theo dõi; tín chỉ tự chọn dư không thay thế các học phần này.",
   },
 };
 
@@ -52,7 +52,7 @@ export function humanRuleName(code?: unknown) {
     EARLY_EXAM_ABSENCE: "Vắng thi trong kỳ (VT)",
     EARLY_MISSING_TERM_DATA: "Thiếu dữ liệu kỳ xét cần ưu tiên xác minh", EARLY_NO_REGISTRATION: "Chưa ghi nhận đăng ký học phần",
     EARLY_NO_REGISTRATION_CONSECUTIVE: "Chưa ghi nhận đăng ký hai kỳ chính liên tiếp",
-    ACADEMIC_WARNING_SEQUENCE_REVIEW: "Lịch sử quyết định cảnh báo liên tiếp", ACADEMIC_REPRIEVE_FOLLOWUP: "Theo dõi sau cứu xét",
+    ACADEMIC_WARNING_SEQUENCE_REVIEW: "Chuỗi cảnh báo học tập liên tiếp", ACADEMIC_REPRIEVE_FOLLOWUP: "Theo dõi sau cứu xét",
     ACADEMIC_APPEAL_ELIGIBILITY_REVIEW: "Điều kiện đề nghị cứu xét",
     EARLY_LOW_TERM_GPA: "GPA học kỳ thấp", EARLY_LOW_CUMULATIVE_GPA: "GPA tích lũy thấp",
     EARLY_TERM_GPA_DROP: "GPA học kỳ suy giảm", EARLY_CUMULATIVE_GPA_DROP: "GPA tích lũy suy giảm",
@@ -68,7 +68,7 @@ export function humanRuleName(code?: unknown) {
   if (code === "QD600_CUMULATIVE_GPA_NEAR_THRESHOLD") return "GPA tích lũy tiệm cận ngưỡng cảnh báo";
   if (code === "QD600_ACCUMULATED_DEBT_CREDITS") return "Tín chỉ nợ tích lũy";
   if (code === "ACCUMULATED_DEBT_CREDIT_RISK") return "Mức theo dõi nợ tín chỉ tích lũy";
-  if (code === "TRAINING_PROGRESS_CREDIT_DEFICIT") return "Tiến độ tín chỉ theo CTĐT";
+  if (code === "TRAINING_PROGRESS_CREDIT_DEFICIT") return "Tiến độ tín chỉ theo chương trình đào tạo";
   return "Tiêu chí quy chế";
 }
 
@@ -79,7 +79,8 @@ export function getLegalInfo(reason: { reasonCode?: string; ruleCode?: string; d
     ("ruleCode" in reason && reason.ruleCode) ||
     ""
   );
-  if (code.includes("NO_REGISTRATION") || code === "EARLY_MISSING_TERM_DATA" || code.startsWith("ACADEMIC_")) return { title: "Đối chiếu tình trạng học và hồ sơ học vụ", summary: "QĐ600 Điều 18–19 và TB1270 (riêng K45–K48 chính quy, HKII 2024–2025). Hệ thống ưu tiên xác minh thiếu dữ liệu, đăng ký và hiệu lực quyết định. Thiếu bản ghi không chứng minh không đăng ký; nguyện vọng nghỉ chưa được phê duyệt không phải căn cứ miễn. Quyết định xử lý học vụ thuộc thẩm quyền của Trường." };
+  if (code === "ACADEMIC_WARNING_SEQUENCE_REVIEW") return { title: "Cảnh báo học tập liên tiếp", summary: "QĐ600 Điều 18–19. Theo Thông báo 1270/TB-ĐHĐL (06/08/2025), sinh viên chính quy bị cảnh báo từ 2 học kỳ liên tiếp thuộc diện xét buộc thôi học, áp dụng từ HKII 2024–2025; các kỳ trước đó và hệ đào tạo khác áp dụng từ 3. Quyết định xử lý học vụ thuộc thẩm quyền của Trường." };
+  if (code.includes("NO_REGISTRATION") || code === "EARLY_MISSING_TERM_DATA" || code.startsWith("ACADEMIC_")) return { title: "Đối chiếu tình trạng học và hồ sơ học vụ", summary: "QĐ600 Điều 18–19 và Thông báo 1270 (riêng K45–K48 chính quy, HKII 2024–2025). Hệ thống ưu tiên xác minh thiếu dữ liệu, đăng ký và hiệu lực quyết định. Thiếu bản ghi không chứng minh không đăng ký; nguyện vọng nghỉ chưa được phê duyệt không phải căn cứ miễn. Quyết định xử lý học vụ thuộc thẩm quyền của Trường." };
   if (code.startsWith("EARLY_")) return { title: "Tiêu chí theo dõi sớm của hệ thống", summary: "Ngưỡng nội bộ được cấu hình và lưu theo phiên bản chính sách để ưu tiên tư vấn, hỗ trợ sinh viên. Tiêu chí này không phải điều kiện cảnh báo học vụ QĐ600." };
   if (code.includes("FAILED_CREDIT_RATIO")) return LEGAL_BASIS_INFO.QD600_FAILED_CREDIT_RATIO;
   if (code.includes("FIRST_TERM")) return LEGAL_BASIS_INFO.QD600_TERM_GPA_FIRST_TERM;

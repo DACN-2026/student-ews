@@ -10,9 +10,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ case
     const auth = await requirePermission("academic_warning.read", req);
     if (!auth.authorized) return auth.response;
     const { caseId } = await params;
-    if (!isUUID(caseId)) return errorResponse("Invalid intervention case id", "INVALID_ID", 400);
+    if (!isUUID(caseId)) return errorResponse("Mã hồ sơ can thiệp không hợp lệ.", "INVALID_ID", 400);
     const resultId = req.nextUrl.searchParams.get("resultId");
-    if (resultId !== null && !isUUID(resultId)) return errorResponse("Invalid warning result id", "INVALID_ID", 400);
+    if (resultId !== null && !isUUID(resultId)) return errorResponse("Mã kết quả cảnh báo không hợp lệ.", "INVALID_ID", 400);
     const response = jsonResponse(await AcademicWarningEvidenceService.getForCase(caseId, auth.actor, resultId));
     response.headers.set("Cache-Control", "private, no-store");
     return response;

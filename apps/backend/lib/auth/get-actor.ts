@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { verifyAccessToken } from "./jwt";
 import { ACCESS_TOKEN_COOKIE } from "./cookies";
 import type { Actor, Grant } from "./types";
+import { isUUID } from "../utils/is-uuid";
 
 export async function getActorFromHeaders(request?: Request): Promise<Actor | null> {
   const headersList = request?.headers ?? (await headers());
@@ -16,9 +17,10 @@ export async function getActorFromHeaders(request?: Request): Promise<Actor | nu
   if (!token) return null;
 
   const payload = await verifyAccessToken(token);
-  if (!payload || !payload.sub) return null;
+  if (!payload || !isUUID(payload.sub) || !isUUID(payload.jti)) return null;
 
-  return getActorById(payload.sub);
+  const actor = await getActorById(payload.sub, payload.jti);
+  return actor && { ...actor, sessionId: payload.jti };
 }
 
 function readCookieHeader(cookieHeader: string | null, name: string): string | null {
@@ -30,7 +32,7 @@ function readCookieHeader(cookieHeader: string | null, name: string): string | n
   return null;
 }
 
-export async function getActorById(userId: string): Promise<Actor | null> {
+export async function getActorById(userId: string, sessionId?: string): Promise<Actor | null> {
   try {
     const rows: Array<{
       id: string;
@@ -50,6 +52,13 @@ export async function getActorById(userId: string): Promise<Actor | null> {
       WHERE user_record.id = ${userId}::uuid
         AND user_record.deleted_at IS NULL
         AND user_record.is_active = true
+        AND (${sessionId || null}::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM refresh_tokens session_record
+          WHERE session_record.id = ${sessionId || null}::uuid
+            AND session_record.user_id = user_record.id
+            AND session_record.revoked_at IS NULL
+            AND session_record.expires_at > NOW()
+        ))
       ORDER BY role.code, permission.code
     `;
     if (!rows.length) return null;

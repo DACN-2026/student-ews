@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ runI
     const studentAuth = await requireStudentPermission(req, studentId, "academic_warning.read");
     if (!studentAuth.authorized) return studentAuth.response;
     const result = await AcademicWarningsService.getStudentResult(runId, studentId);
-    if (!result) return errorResponse("Student result not found", "NOT_FOUND", 404);
+    if (!result) return errorResponse("Không tìm thấy kết quả của sinh viên.", "NOT_FOUND", 404);
     return jsonResponse(result);
   } catch (e: any) {
     return errorResponse(e.message || "Internal server error", "INTERNAL_ERROR", 500);

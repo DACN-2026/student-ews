@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { requirePermission } from "@/lib/auth/authorize";
 import { requireStudentPermission } from "@/lib/auth/data-scope";
 import { ConductService } from "@/lib/services/conduct";
 import { apiErrorResponse } from "@/lib/utils/api-error";
@@ -11,7 +12,9 @@ export async function GET(
 ) {
   try {
     const { id, termId } = await params;
-    if (!isUUID(termId)) return errorResponse("Invalid academic term id", "INVALID_ID", 400);
+    const permitted = await requirePermission("student.read", req);
+    if (!permitted.authorized) return permitted.response;
+    if (!isUUID(termId)) return errorResponse("Mã học kỳ không hợp lệ.", "INVALID_ID", 400);
     const auth = await requireStudentPermission(req, id, "student.read");
     if (!auth.authorized) return auth.response;
     return jsonResponse(await ConductService.detailForStudent(id, termId));

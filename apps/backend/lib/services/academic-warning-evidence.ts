@@ -7,12 +7,30 @@ import { StudentTrainingProgressService } from "./student-training-progress";
 import { academicWarningProgressSignal } from "./academic-warning-progress";
 import { loadAcademicDebt, type AcademicDebtCalculation } from "./academic-debt";
 import { calculateAssessmentTermFailedCredits } from "./academic-warning-capabilities";
-import { GraduationEvaluationsService } from "./graduation-evaluations";
 import { loadAcademicStandingSources } from "./academic-standing";
+import { teachingSemesterSurplus } from "../semester-teaching-requirements";
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
+
+/** Runs saved before issued terms were recorded are compared on the inputs they did record. */
+export function comparableStandingSources(recorded: Record<string, unknown>, live: object): object {
+  if ("issuedWarningTermIds" in recorded) return live;
+  const comparable: Record<string, unknown> = { ...live };
+  delete comparable.issuedWarningTermIds;
+  return comparable;
+}
+
+/** A term's printed name is wording, not a source figure; runs saved under older wording still match. */
+function withoutTermLabels(sources: object): object {
+  const terms = (sources as { terms?: unknown }).terms;
+  return Array.isArray(terms) ? { ...sources, terms: terms.map(term => ({ ...object(term), label: undefined })) } : sources;
+}
+export function sameStandingSources(recorded: Record<string, unknown>, live: object): boolean {
+  return canonical(withoutTermLabels(recorded)) === canonical(withoutTermLabels(comparableStandingSources(recorded, live)));
+}
+
 export function evidenceNumber(value: unknown): number | null {
   if (value == null || (typeof value === "string" && value.trim() === "") || typeof value === "boolean" || Array.isArray(value)) return null;
   const number = Number(value);
@@ -36,15 +54,34 @@ export function sameDebtEvidence(recorded: Record<string, unknown>, current: Par
     && ["electiveSelections", "replacements"].every((key) => canonical(recorded[key]) === canonical(current[key as keyof AcademicDebtCalculation]));
 }
 
+type AssessedRow = { courseCode: string; courseName: string; credits: number; semesterNo?: number; status: string; requirementType: string;
+  countedScore10?: number | null; countedScore4?: number | null; countedLetterCode?: string | null; attemptCount?: number; passedAcademicYear?: string | null; passedTermCode?: string | null };
+/** A curriculum course with the result that counts for it, as shown to whoever checks a warning. */
+export function evidenceCourse(course: AssessedRow) {
+  return { courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo, status: course.status, requirementType: course.requirementType,
+    score10: course.countedScore10 ?? null, score4: course.countedScore4 ?? null, letter: course.countedLetterCode ?? null, attemptCount: course.attemptCount,
+    passedAcademicYear: course.passedAcademicYear ?? null, passedTermCode: course.passedTermCode ?? null };
+}
+
+type PlannedRow = { courseCode: string; courseName: string; credits: number; requirementType: string; status?: string };
+/** The courses of the elective choice that holds one of these codes; without a plan, those courses themselves. */
+export function electiveChoiceCourses<T extends PlannedRow>(semester: number, programCode: string, memberCodes: string[], courses: T[]): T[] {
+  // Counting every course as passed makes the teaching plan name the curriculum courses of each of its choices.
+  const choice = teachingSemesterSurplus(semester, programCode, courses.map((course) => ({ ...course, status: "PASSED" })))
+    ?.groups.find((group) => group.passedCourses.some((course) => memberCodes.includes(course.courseCode)));
+  const codes = choice ? choice.passedCourses.map((course) => course.courseCode) : memberCodes;
+  return courses.filter((course) => codes.includes(course.courseCode));
+}
+
 /** Keep the recorded warning intact; verify current sources at its assessment cutoff. */
 export class AcademicWarningEvidenceService {
   static async getForCase(caseId: string, actor: Actor, expectedResultId?: string | null) {
     // Authorize the case before reading any student grades or supporting results.
     const detail = await InterventionCasesService.getDetail(caseId, actor);
     const resultId = expectedResultId || detail.currentWarning?.resultId;
-    if (!resultId) throw new ApiError("No warning result available", "NOT_FOUND", 404);
+    if (!resultId) throw new ApiError("Chưa có kết quả cảnh báo.", "NOT_FOUND", 404);
     const result = await prisma.academicWarningStudentResult.findUnique({ where: { id: resultId } });
-    if (!result || result.studentId !== detail.case.student.id) throw new ApiError("Warning result not found for this case", "NOT_FOUND", 404);
+    if (!result || result.studentId !== detail.case.student.id) throw new ApiError("Không tìm thấy kết quả cảnh báo của hồ sơ này.", "NOT_FOUND", 404);
     const run = await prisma.academicWarningRun.findUniqueOrThrow({ where: { id: result.runId } });
     const term = await prisma.academicTerm.findUniqueOrThrow({ where: { id: run.assessmentAcademicTermId } });
     const year = await prisma.academicYear.findUniqueOrThrow({ where: { id: term.academicYearId } });
@@ -60,20 +97,18 @@ export class AcademicWarningEvidenceService {
       loadAcademicDebt([result.studentId], run.trainingProgramId, term.id),
       prisma.studentTermSummary.findFirst({ where: { studentId: result.studentId, academicTermId: term.id, sProgramCode: result.sProgramCode || "" } }),
       prisma.studentCourseOffering.findMany({ where: { studentId: result.studentId, academicTermId: term.id, sProgramCode: result.sProgramCode || "" }, orderBy: { sCurriculumId: "asc" } }),
-      prisma.graduationEvaluationStudent.findFirst({ where: { studentId: result.studentId, sProgramCode: result.sProgramCode }, orderBy: { evaluatedAt: "desc" } }),
     ] as const);
     const progress = reads[0].status === "fulfilled" ? reads[0].value : null;
     const debt = reads[1].status === "fulfilled" ? reads[1].value.get(result.studentId) ?? null : null;
     const summary = reads[2].status === "fulfilled" ? reads[2].value : null;
     const offerings = reads[3].status === "fulfilled" ? reads[3].value : [];
-    const graduationRow = reads[4].status === "fulfilled" ? reads[4].value : null;
-    const unavailableSources = reads.flatMap((read, index) => read.status === "rejected" ? [["Tiến độ học tập", "Nợ tín chỉ", "GPA học kỳ", "Bảng điểm học kỳ", "Dự kiến tốt nghiệp"][index]] : []);
+    const unavailableSources = reads.flatMap((read, index) => read.status === "rejected" ? [["Tiến độ học tập", "Nợ tín chỉ", "GPA học kỳ", "Bảng điểm học kỳ"][index]] : []);
     const grades = offerings.length ? await prisma.studentCourseGrade.findMany({ where: { offeringId: { in: offerings.map((offering) => offering.id) } } }) : [];
     const gradesById = new Map(grades.map((grade) => [grade.offeringId, grade]));
     const failed = calculateAssessmentTermFailedCredits(term.id, offerings.map((offering) => {
       const grade = gradesById.get(offering.id);
       return { offeringId: offering.id, academicTermId: term.id, credits: offering.sCredits, courseCode: offering.sCurriculumId, courseName: offering.sCourseName,
-        scoreStatus: grade?.scoreStatus ?? null, hasFinalGrade: grade?.scoreStatus === "graded", isPass: grade?.specialCode?.trim().toUpperCase() === "VT" ? sourcePassOutcome(grade.sourcePayload) : grade?.isPass ?? null, specialCode: grade?.specialCode, notScore: grade?.notScore ?? null };
+        scoreStatus: grade?.scoreStatus ?? null, hasFinalGrade: grade?.scoreStatus === "graded", isPass: grade?.specialCode?.trim().toUpperCase() === "VT" ? sourcePassOutcome(grade.sourcePayload) : grade?.isPass ?? null, specialCode: grade?.specialCode, letterCode: grade?.letterCode, notScore: grade?.notScore ?? null };
     }));
     const progressSignal = progress ? academicWarningProgressSignal(progress, run.trainingProgramId) : null;
     const sameProgram = progress?.curriculum.programCode === result.sProgramCode;
@@ -102,33 +137,23 @@ export class AcademicWarningEvidenceService {
       try {
         const live = (await loadAcademicStandingSources([result.studentId], result.sProgramCode || "", term.id, run.cohortId)).get(result.studentId);
         checks.push({ key: "standing", label: "Đăng ký, dữ liệu kỳ học và hiệu lực quyết định", recorded: null, current: null,
-          status: !Object.keys(recorded).length || !live ? "UNAVAILABLE" : canonical(recorded) === canonical(live) ? "MATCHED" : "CHANGED" });
+          status: !Object.keys(recorded).length || !live ? "UNAVAILABLE" : sameStandingSources(recorded, live) ? "MATCHED" : "CHANGED" });
       } catch {
         checks.push({ key: "standing", label: "Đăng ký, dữ liệu kỳ học và hiệu lực quyết định", recorded: null, current: null, status: "UNAVAILABLE" });
         unavailableSources.push("Đăng ký và quyết định học vụ");
       }
     }
-    let graduation = null;
-    if (graduationRow) {
-      try {
-        const [evaluation, output] = await Promise.all([
-          prisma.graduationEvaluation.findUniqueOrThrow({ where: { id: graduationRow.evaluationId } }),
-          GraduationEvaluationsService.getStudent(graduationRow.evaluationId, result.studentId),
-        ]);
-        const graduationTerm = await prisma.academicTerm.findUniqueOrThrow({ where: { id: evaluation.assessmentAcademicTermId } });
-        const graduationYear = await prisma.academicYear.findUniqueOrThrow({ where: { id: graduationTerm.academicYearId } });
-        if (output) graduation = { evaluationId: evaluation.id, academicYear: graduationYear.sYearCode, termCode: graduationTerm.sTermCode, capturedAt: evaluation.sourceCapturedAt?.toISOString() ?? graduationRow.evaluatedAt.toISOString(),
-          sameAssessment: graduationTerm.id === term.id, summary: output.forecast.summary, electiveMissingCredits: output.forecast.requirements.electives.remainingCredits,
-          missingRequiredCourses: output.forecast.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo })) };
-      } catch { unavailableSources.push("Dự kiến tốt nghiệp"); }
-    } else if (reads[4].status === "fulfilled") {
-      unavailableSources.push("Dự kiến tốt nghiệp (chưa có đợt đánh giá)");
-    }
+    // Each elective choice still owed is shown course by course, with the results at the same cutoff.
+    const electiveSelections = Array.isArray(recordedDebt.electiveSelections) ? (recordedDebt.electiveSelections as NonNullable<AcademicDebtCalculation["electiveSelections"]>).map((selection) => {
+      const planned = (sameProgram && progress?.semesters.find((semester) => semester.semesterNo === selection.semesterNo)?.courses.filter((course) => !course.isConditional)) || [];
+      const choice = electiveChoiceCourses(selection.semesterNo, result.sProgramCode || "", selection.failedCourseCodes, planned);
+      return { ...selection, choiceCourses: choice.length ? choice.map(evidenceCourse) : undefined };
+    }) : undefined;
     return {
       context: { resultId: result.id, academicYear: year.sYearCode, termCode: term.sTermCode, programCode: result.sProgramCode, capturedAt: run.sourceCapturedAt?.toISOString() ?? result.createdAt.toISOString(), checkedAt: new Date().toISOString() },
       checks, unavailableSources,
       courseNames: Object.fromEntries(progress?.semesters.flatMap((semester) => semester.courses.map((course) => [course.courseCode, course.courseName])) || []),
-      debt: evidenceNumber(recordedDebt.accumulatedDebtCredits) == null ? null : recordedDebt as Partial<AcademicDebtCalculation>,
+      debt: evidenceNumber(recordedDebt.accumulatedDebtCredits) == null ? null : { ...recordedDebt as Partial<AcademicDebtCalculation>, electiveSelections },
       term: { gpa4: evidenceNumber(summary?.gpa4), cumulativeGpa4: evidenceNumber(summary?.cumulativeGpa4), registeredCredits: failed.dataStatus === "COMPLETE" ? failed.registeredCredits : null, failedCredits: failed.dataStatus === "COMPLETE" ? failed.failedCredits : null,
         courses: offerings.filter((offering) => !isConditionalCourse(offering.sCurriculumId, offering.sCourseName)).map((offering) => {
           const grade = gradesById.get(offering.id);
@@ -139,13 +164,10 @@ export class AcademicWarningEvidenceService {
         }) },
       progress: progress && sameProgram ? { latestSemester: progress.scheduleProgress.latestCompletedSemester, expectedCredits: progress.scheduleProgress.expectedCreditsToDate, earnedCredits: progress.scheduleProgress.earnedCreditsToDate,
         electiveMissingCredits: Math.max(0, progress.scheduleProgress.expectedElectiveCredits - progress.scheduleProgress.earnedElectiveCredits),
-        missingRequiredCourses: progress.scheduleProgress.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo, status: course.status, letter: course.latestLetterCode ?? null })),
+        missingRequiredCourses: progress.scheduleProgress.missingRequiredCourses.map(evidenceCourse),
         semesters: progress.semesters.filter((semester) => semester.semesterNo <= progress.scheduleProgress.latestCompletedSemester).map((semester) => ({ semesterNo: semester.semesterNo, plannedCredits: semester.plannedCredits ?? null, earnedCredits: semester.completedCredits,
           mandatoryCredits: semester.mandatoryCredits ?? null, electivePlannedCredits: semester.electivePlannedCredits ?? null,
-          courses: semester.courses.filter((course) => !course.isConditional).map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, status: course.status, requirementType: course.requirementType,
-            score10: course.latestScore10 ?? null, score4: course.latestScore4 ?? null, letter: course.latestLetterCode ?? null, attemptCount: course.attemptCount,
-            passedAcademicYear: course.passedAcademicYear ?? null, passedTermCode: course.passedTermCode ?? null })) })) } : null,
-      graduation,
+          courses: semester.courses.filter((course) => !course.isConditional).map(evidenceCourse) })) } : null,
     };
   }
 }

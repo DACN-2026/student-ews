@@ -33,23 +33,3 @@ export async function GET(
     return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
   }
 }
-
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const auth = await requireStudentPermission(req, id, "decision.create");
-    if (!auth.authorized) return auth.response;
-    const body = await req.json();
-    if (!body.decisionTypeId) {
-      return errorResponse("decisionTypeId is required", "INVALID_REQUEST", 400);
-    }
-    const created = await DecisionsService.create(id, body);
-    return jsonResponse(created, 201);
-  } catch (err) {
-    console.error("Create decision error:", err);
-    return errorResponse("Internal server error", "INTERNAL_ERROR", 500);
-  }
-}

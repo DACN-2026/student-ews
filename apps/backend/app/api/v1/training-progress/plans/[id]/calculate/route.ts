@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { TrainingProgressService } from "@/lib/services/training-progress";
-import { jsonResponse, errorResponse } from "@/lib/utils/api-response";
+import { jsonResponse } from "@/lib/utils/api-response";
 import { requirePlanPermission } from "@/lib/auth/data-scope";
+import { apiErrorResponse } from "@/lib/utils/api-error";
 
 export async function POST(
   req: NextRequest,
@@ -13,9 +14,7 @@ export async function POST(
     if (!auth.authorized) return auth.response;
     const run = await TrainingProgressService.triggerCalculate(id);
     return jsonResponse(run, 201);
-  } catch (err: unknown) {
-    console.error("Calculate progress error:", err);
-    const message = err instanceof Error ? err.message : "Internal server error";
-    return errorResponse(message, "CALCULATION_ERROR", 500);
+  } catch (err) {
+    return apiErrorResponse(err, "Calculate progress error");
   }
 }

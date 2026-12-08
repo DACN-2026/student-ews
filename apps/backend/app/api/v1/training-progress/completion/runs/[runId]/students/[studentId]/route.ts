@@ -24,7 +24,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       studentId,
       await completionRunClassScope(runAuth.actor, runId),
     );
-    if (!result) return errorResponse("Completion student result not found", "NOT_FOUND", 404);
+    if (!result) return errorResponse("Không tìm thấy kết quả tiến độ của sinh viên.", "NOT_FOUND", 404);
     return jsonResponse(result);
   } catch (error) {
     return apiErrorResponse(error, "Failed to load completion student result");

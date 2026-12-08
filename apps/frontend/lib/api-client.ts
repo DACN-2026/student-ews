@@ -5,6 +5,18 @@ import { trackNetworkRequest } from "./network-activity";
 
 let refreshPromise: Promise<boolean> | null = null;
 
+export const NETWORK_ERROR_MESSAGE = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
+
+/** The browser reports a lost connection as an English TypeError; a cancelled request is left as it is. */
+export async function networkFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (error instanceof TypeError) throw new TypeError(NETWORK_ERROR_MESSAGE, { cause: error });
+    throw error;
+  }
+}
+
 function requestPath(input: RequestInfo | URL): string {
   try {
     const value = input instanceof Request ? input.url : input.toString();
@@ -21,7 +33,7 @@ function canRefresh(pathname: string): boolean {
     pathname !== "/api/v1/auth/refresh";
 }
 
-async function refreshSession(): Promise<boolean> {
+export async function refreshSession(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = fetch("/api/v1/auth/refresh", {
       method: "POST",
@@ -51,7 +63,7 @@ function redirectToLogin() {
  */
 async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const retryInput = input instanceof Request ? input.clone() : input;
-  const response = await fetch(input, init);
+  const response = await networkFetch(input, init);
   const pathname = requestPath(input);
 
   if (response.status !== 401 || !canRefresh(pathname)) return response;
@@ -59,7 +71,7 @@ async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit):
   invalidateApiCache();
 
   if (await refreshSession()) {
-    return fetch(retryInput, init);
+    return networkFetch(retryInput, init);
   }
 
   redirectToLogin();
@@ -69,7 +81,7 @@ async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit):
 function cacheKey(input: RequestInfo | URL, init?: RequestInit): string | null {
   if (typeof window === "undefined" || input instanceof Request || (init?.method || "GET").toUpperCase() !== "GET") return null;
   const url = new URL(input.toString(), window.location.origin);
-  if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/v1/auth/") || /\/export(?:\/|$)/.test(url.pathname) || url.searchParams.has("format")) return null;
+  if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/v1/auth/") || url.searchParams.has("format")) return null;
   url.searchParams.sort();
   return `${url.pathname}${url.search}|${JSON.stringify([...new Headers(init?.headers).entries()])}|${init?.credentials || "same-origin"}`;
 }

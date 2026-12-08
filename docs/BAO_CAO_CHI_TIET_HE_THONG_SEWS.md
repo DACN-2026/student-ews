@@ -48,25 +48,13 @@ Chức năng này giúp theo dõi và đánh giá việc sinh viên học tập 
    - Kết luận mức độ hoàn thành: đã hoàn thành (`completed`), chưa hoàn thành (`incomplete`), không thể xác định (`cannot_determine`).
 4. **Truy vết và Lưu trữ:** Mỗi lần chạy (Run) hệ thống sẽ sinh ra một checksum (hash) và chụp lại toàn bộ dữ liệu (snapshot) tại thời điểm chạy. Điều này đảm bảo kết quả cũ không bị ghi đè, và cán bộ có thể kiểm tra lại cây yêu cầu (Requirement Tree) giải thích chi tiết tại sao sinh viên chưa đạt tiến độ.
 
-### 4.2. Chức năng Dự kiến Sinh viên Tốt nghiệp (Graduation Forecast)
-Chức năng đánh giá xem sinh viên đã hội đủ các điều kiện để xét tốt nghiệp trong tương lai gần hay chưa.
-**Luồng hoạt động (Operational Flow):**
-1. **Khởi tạo Phiên đánh giá:** Cán bộ tạo một phiên đánh giá (`GraduationEvaluation`). Hệ thống sẽ tự động liên kết hoặc tạo mới một đợt đánh giá Hoàn thành CTĐT (Completion Run) ở chế độ dự báo (`graduation_forecast`).
-2. **Kiểm tra Điều kiện (Rules Validation):**
-   - Lấy dữ liệu quy tắc tốt nghiệp (`GraduationRule`) với các thông số: số tín chỉ tối thiểu (ví dụ 150 tc), GPA tích lũy.
-   - Quét dữ liệu kết quả học phần, tích hợp cùng với trạng thái của các điều kiện ngoài điểm như: Giáo dục Thể chất, Giáo dục Quốc phòng, Ngoại ngữ, Điểm rèn luyện toàn khóa và Tình trạng kỷ luật/pháp lý.
-3. **Phân loại Trạng thái:** Kết quả của mỗi sinh viên sẽ được lọc theo thứ tự ưu tiên từ dưới lên thông qua 5 trạng thái (loại trừ lẫn nhau):
-   - `MANUAL_REVIEW`: Thiếu dữ liệu quan trọng, cần cán bộ rà soát thủ công.
-   - `NOT_ELIGIBLE`: Xác định chắc chắn không đủ điều kiện (vi phạm kỷ luật, thiếu tín chỉ bắt buộc mà không còn khả năng bù đắp).
-   - `PENDING_GRADE`: Đã học đủ nhưng đang chờ công bố điểm.
-   - `PENDING_REQUIREMENT`: Xong tín chỉ nhưng nợ chứng chỉ (Ngoại ngữ, GDTC, GDQP...).
-   - `EXPECTED_ELIGIBLE`: Đủ điều kiện dự kiến.
-4. **Báo cáo và Log:** Hệ thống cung cấp bảng tổng hợp chi tiết mức độ đáp ứng từng tiêu chí và cho phép xuất file XLSX/PDF kèm lưu vết (`AuditLog`).
+### 4.2. Toàn chương trình đào tạo trong chi tiết tiến độ
+Chức năng Dự kiến Sinh viên Tốt nghiệp đã được gỡ ngày 03/12/2026. Chi tiết tiến độ của mỗi sinh viên hiển thị mục **Toàn chương trình đào tạo**: tín chỉ đã đạt so với tổng tín chỉ chương trình yêu cầu, GPA tích lũy (hệ 4) do Trường cung cấp, Giáo dục Thể chất và Giáo dục Quốc phòng. Hệ thống không xét tốt nghiệp; chuẩn ngoại ngữ, kỷ luật, pháp lý và công nhận tốt nghiệp do Trường thực hiện.
 
 ### 4.3. Chức năng Cảnh báo Học vụ và Nhật ký Hỗ trợ
 Hệ thống dùng quy tắc nghiệp vụ QĐ600 Điều 18 để nhận diện sinh viên cần theo dõi; đây không phải chức năng AI hay dự báo xác suất. Phiên bản hiện tại được ghi rõ là **đánh giá một phần** vì vẫn giữ nguyên các khả năng chưa hỗ trợ trong bộ quy tắc.
 **Luồng hoạt động (Operational Flow):**
-1. **Xác nhận chốt điểm:** Người có quyền xác nhận một học kỳ chính đã chốt điểm. Hệ thống lưu `AcademicTerm.gradesFinalizedAt`; không suy đoán việc chốt điểm từ GPA. Học kỳ hè không tham gia luồng này.
+1. **Tự chốt khi cập nhật dữ liệu:** Không có thao tác chốt điểm bằng tay. Khi dữ liệu của Trường đã có đăng ký học phần của kỳ chính sau, việc cập nhật dữ liệu đánh dấu kỳ trước (đã có điểm) là chốt (`AcademicTerm.gradesFinalizedAt`) rồi đánh giá. Học kỳ hè không tham gia luồng này.
 2. **Tự xác định phạm vi:** Hệ thống đọc các UUID khóa học được cấu hình trong chính sách QĐ600 và tự suy ra các cặp khóa–CTĐT có sinh viên thực tế. Người dùng không chọn khóa hoặc CTĐT và hệ thống không phân tích mã K46–K49 khi chạy.
 3. **Chạy và lưu đợt cảnh báo:** Lớp điều phối gọi lại `AcademicWarningRun` và bộ đánh giá QĐ600 hiện có. Mỗi sinh viên nhận một trạng thái `NORMAL`, `MONITORING`, `HIGH_RISK`, `VERIFY_REQUIRED` hoặc `INSUFFICIENT_DATA`; kết quả, lý do, snapshot và hash được lưu để báo cáo đọc lại. Đợt hoàn tất được bỏ qua, đợt thất bại có thể thử lại và thao tác đồng thời không tạo run trùng.
 4. **Xử lý Nhật ký Hỗ trợ (Warning Action):**
@@ -75,7 +63,7 @@ Hệ thống dùng quy tắc nghiệp vụ QĐ600 Điều 18 để nhận diện
    - CVHT lập hồ sơ hành động hỗ trợ (`WarningAction`), ghi lại nguyên nhân thực tế và biện pháp giải quyết. 
    - Trạng thái hồ sơ được cập nhật chặt chẽ: `OPEN` (Mới tạo) -> `IN_PROGRESS` (Đang xử lý) -> `RESOLVED` (Hoàn tất hỗ trợ). Quá trình chuyển đổi trạng thái và ai là người thực hiện đều được lưu vào Audit Log để đảm bảo trách nhiệm. Lưu ý, trạng thái `RESOLVED` chỉ có nghĩa là hoàn tất quy trình hỗ trợ, không đồng nghĩa sinh viên tự động hết cảnh báo nếu số liệu học tập chưa cải thiện ở kỳ sau.
 
-Nguồn tích hợp đào tạo trong tương lai phải thiết lập cùng tín hiệu `gradesFinalizedAt` và gọi cùng dịch vụ điều phối, không tạo một logic kích hoạt song song.
+Nếu sau này nguồn dữ liệu có mốc chốt điểm riêng, mốc đó phải thay cho cách suy ra ở trên và gọi cùng dịch vụ điều phối, không tạo một logic kích hoạt song song.
 
 ### 4.4. Báo cáo, Thống kê và Xuất dữ liệu
 - **Dashboard và báo cáo cảnh báo**: Chỉ tổng hợp kết quả đã lưu của run chính thức đã hoàn tất; không tính lại từ GPA. Kỳ hè không xuất hiện trong bộ lọc. Khi chưa có run, giao diện hiển thị rõ trạng thái chưa có kết quả thay vì suy diễn sinh viên là an toàn hoặc thiếu dữ liệu.

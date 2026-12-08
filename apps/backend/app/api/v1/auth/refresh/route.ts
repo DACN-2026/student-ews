@@ -14,12 +14,12 @@ export async function POST(req: NextRequest) {
     const refreshToken = typeof candidate === "string" ? candidate : null;
 
     if (!refreshToken) {
-      return errorResponse("Refresh token is required", "INVALID_REQUEST", 400);
+      return errorResponse("Thiếu thông tin làm mới phiên đăng nhập.", "INVALID_REQUEST", 400);
     }
 
     const tokens = await AuthService.refresh(refreshToken);
     if (!tokens) {
-      return errorResponse("Invalid or expired refresh token", "INVALID_TOKEN", 401);
+      return errorResponse("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", "INVALID_TOKEN", 401);
     }
 
     const response = jsonResponse({ expiresAt: tokens.expiresAt });

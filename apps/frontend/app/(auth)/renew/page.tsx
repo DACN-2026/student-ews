@@ -2,25 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { refreshSession } from "@/lib/api-client";
 
 export default function RenewSessionPage() {
   const [message, setMessage] = useState("Đang khôi phục phiên đăng nhập…");
 
   useEffect(() => {
+    let cancelled = false;
     const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
-    void fetch("/api/v1/auth/refresh", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "X-SMS-Session-Refresh": "1" },
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error("SESSION_EXPIRED");
+    // Strict Mode mounts the effect twice in development. Share token rotation
+    // with API retries and ignore the cleaned-up effect's navigation callback.
+    void refreshSession()
+      .then((success) => {
+        if (cancelled) return;
+        if (!success) throw new Error("SESSION_EXPIRED");
         window.location.replace(next);
       })
       .catch(() => {
+        if (cancelled) return;
         setMessage("Phiên đăng nhập đã hết hạn. Đang chuyển đến trang đăng nhập…");
         window.location.replace(`/login?next=${encodeURIComponent(next)}`);
       });
+    return () => { cancelled = true; };
   }, []);
 
   return (

@@ -18,7 +18,7 @@ export async function GET(
       req.nextUrl.searchParams.get("academicYear") || "",
       req.nextUrl.searchParams.get("termCode") || ""
     );
-    if (!dashboard) return errorResponse("Student not found", "NOT_FOUND", 404);
+    if (!dashboard) return errorResponse("Không tìm thấy sinh viên.", "NOT_FOUND", 404);
     return jsonResponse(dashboard);
   } catch (err) {
     console.error("Student dashboard error:", err);

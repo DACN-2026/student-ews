@@ -2,13 +2,19 @@
 
 import LoadingState from "@/components/ui/LoadingState";
 
-import TableAction from "@/components/ui/TableAction";
 import TextLabel from "@/components/ui/TextLabel";
 import Modal from "@/components/ui/Modal";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Clock, Filter, RefreshCw, RotateCcw, Search, User, Users, X, Eye } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Filter, RotateCcw, Search, User, Users, X } from "lucide-react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
+import { readApiJson } from "@/lib/api-data";
+import { loadCatalogs } from "@/lib/catalog-load";
+import { lockedClassName } from "@/lib/class-filter-options";
+import type { TermOption } from "@/lib/term-choice";
+import { commonMilestone, earnedVersusPlanText, electiveShortText, owedRequiredText, rowNotes } from "@/lib/progress-list";
+import { progressStatusView } from "@/lib/progress-status";
 import { useAuthStore } from "@/stores/authStore";
 import dynamic from "next/dynamic";
 const StudentProgressDetail = dynamic(() => import("./StudentProgressDetail"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết tiến độ…" /> });
@@ -16,8 +22,9 @@ import type {
   CohortOption,
   DepartmentProgressOverviewResult,
   DepartmentProgressStudentItem,
-  ListResponse,
 } from "./types";
+
+const PROGRESS_TONES = { good: "text-emerald-700", bad: "text-rose-700", unknown: "text-amber-700" } as const;
 
 interface ClassOption {
   id: string;
@@ -34,14 +41,18 @@ interface ProgramOption {
   programName: string;
 }
 
-export default function StudentProgressLookupTab() {
+export default function StudentProgressLookupTab({ term: periodTerm }: { term: TermOption | null }) {
+  const academicTermId = periodTerm?.id;
   const { user } = useAuthStore();
   const isClassAdvisor = user?.role === "CLASS_ADVISOR";
+
+  // A class named in the address, as the dashboard links to it, starts as the chosen class.
+  const addressClass = useSearchParams().get("class") ?? "";
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCohort, setSelectedCohort] = useState("");
-  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedClass, setSelectedClass] = useState(addressClass);
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<"ALL" | "ON_TRACK" | "BEHIND">("ALL");
 
@@ -55,6 +66,8 @@ export default function StudentProgressLookupTab() {
   const [cohorts, setCohorts] = useState<CohortOption[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [programs, setPrograms] = useState<ProgramOption[]>([]);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogRetry, setCatalogRetry] = useState(0);
 
   // Department KPI & Student list state
   const [kpi, setKpi] = useState<DepartmentProgressOverviewResult["kpi"]>({
@@ -72,6 +85,7 @@ export default function StudentProgressLookupTab() {
   const pageRequest = useRef<AbortController | null>(null);
   const summaryRequest = useRef<AbortController | null>(null);
   const appliedQuery = useRef(new URLSearchParams());
+  const lastRequest = useRef<[number, number, string, string, string, string, "ALL" | "ON_TRACK" | "BEHIND"]>([1, 20, "", "", addressClass, "", "ALL"]);
   const summaryScope = useRef<string | null>(null);
   const summaryReady = useRef(false);
   const [students, setStudents] = useState<DepartmentProgressStudentItem[]>([]);
@@ -81,34 +95,19 @@ export default function StudentProgressLookupTab() {
   // Selected student for detail view
   const [selectedStudent, setSelectedStudent] = useState<DepartmentProgressStudentItem | null>(null);
 
-  // Load catalogs on mount
+  // Load catalogs on mount, and again on request
   useEffect(() => {
-    async function loadCatalogs() {
-      try {
-        const [cohortRes, classRes, programRes] = await Promise.all([
-          apiFetch("/api/v1/cohorts?pageSize=50"),
-          apiFetch("/api/v1/classes?pageSize=100"),
-          apiFetch("/api/v1/training-programs?pageSize=100"),
-        ]);
-
-        if (cohortRes.ok) {
-          const data: ListResponse<CohortOption> = await cohortRes.json();
-          setCohorts(data.items || []);
-        }
-        if (classRes.ok) {
-          const data = await classRes.json();
-          setClasses(data.items || []);
-        }
-        if (programRes.ok) {
-          const data = await programRes.json();
-          setPrograms(data.items || []);
-        }
-      } catch (err) {
-        console.error("Failed to load catalogs", err);
-      }
-    }
-    void loadCatalogs();
-  }, []);
+    void loadCatalogs({
+      cohorts: ["/api/v1/cohorts", "khóa"],
+      classes: ["/api/v1/classes", "lớp"],
+      programs: ["/api/v1/training-programs", "chương trình đào tạo"],
+    }).then(({ data, message }) => {
+      if (data.cohorts) setCohorts(data.cohorts);
+      if (data.classes) setClasses(data.classes);
+      if (data.programs) setPrograms(data.programs);
+      setCatalogError(message);
+    });
+  }, [catalogRetry]);
 
   // Filter available classes when cohort changes
   const filteredClasses = useMemo(() => {
@@ -129,8 +128,7 @@ export default function StudentProgressLookupTab() {
       query.delete("status");
       query.set("mode", "summary");
       const response = await apiFetch(`/api/v1/training-progress/overview?${query}`, { signal: controller.signal });
-      if (!response.ok) throw new Error("Không thể tải thống kê. Vui lòng thử lại.");
-      const data: DepartmentProgressOverviewResult = await response.json();
+      const data = await readApiJson<DepartmentProgressOverviewResult>(response);
       if (!data.kpi || data.kpiComplete !== true) throw new Error("Chưa nhận được thống kê đầy đủ. Vui lòng thử lại.");
       if (controller.signal.aborted || summaryScope.current !== scope) return;
       summaryReady.current = true;
@@ -146,6 +144,8 @@ export default function StudentProgressLookupTab() {
     }
   }, []);
 
+  const milestone = useMemo(() => commonMilestone(students), [students]);
+
   // Main overview fetch function
   const fetchOverview = useCallback(
     async (
@@ -160,6 +160,7 @@ export default function StudentProgressLookupTab() {
       pageRequest.current?.abort();
       const controller = new AbortController();
       pageRequest.current = controller;
+      lastRequest.current = [targetPage, targetSize, term, cohort, classId, program, status];
       setOverviewError("");
       setLoading(true);
       try {
@@ -172,6 +173,7 @@ export default function StudentProgressLookupTab() {
         if (classId) query.set("classStudentId", classId);
         if (program) query.set("studyProgramId", program);
         if (status && status !== "ALL") query.set("status", status);
+        if (academicTermId) query.set("academicTermId", academicTermId);
 
         const scopeQuery = new URLSearchParams(query);
         scopeQuery.delete("page");
@@ -190,34 +192,27 @@ export default function StudentProgressLookupTab() {
         }
         appliedQuery.current = new URLSearchParams(query);
         const res = await apiFetch(`/api/v1/training-progress/overview?${query.toString()}`, { signal: controller.signal });
-        if (res.ok) {
-          const data: DepartmentProgressOverviewResult = await res.json();
-          if (controller.signal.aborted) return;
-          if (data.kpiComplete === true) {
-            summaryRequest.current?.abort();
-            summaryRequest.current = null;
-            summaryReady.current = true;
-            setKpi(data.kpi);
-            setKpiReady(true);
-            setSummaryLoading(false);
-            setSummaryError("");
-          } else if (!summaryReady.current) {
-            setKpi((previous) => ({ ...previous, totalStudents: data.kpi.totalStudents }));
-            if (!summaryRequest.current) void loadSummary(query);
-          }
-          setStudents(data.items || []);
-          setTotal(data.pagination?.total ?? (data.items?.length || 0));
-          setTotalPages(data.pagination?.totalPages ?? 1);
-          setPage(data.pagination?.page ?? targetPage);
-        } else {
-          setOverviewError("Không thể tải tiến độ. Vui lòng thử lại.");
-          setStudents([]);
-          setTotal(0);
-          setTotalPages(1);
+        const data = await readApiJson<DepartmentProgressOverviewResult>(res);
+        if (controller.signal.aborted) return;
+        if (data.kpiComplete === true) {
+          summaryRequest.current?.abort();
+          summaryRequest.current = null;
+          summaryReady.current = true;
+          setKpi(data.kpi);
+          setKpiReady(true);
+          setSummaryLoading(false);
+          setSummaryError("");
+        } else if (!summaryReady.current) {
+          setKpi((previous) => ({ ...previous, totalStudents: data.kpi.totalStudents }));
+          if (!summaryRequest.current) void loadSummary(query);
         }
+        setStudents(data.items || []);
+        setTotal(data.pagination?.total ?? (data.items?.length || 0));
+        setTotalPages(data.pagination?.totalPages ?? 1);
+        setPage(data.pagination?.page ?? targetPage);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setOverviewError("Không thể tải tiến độ. Vui lòng thử lại.");
+        setOverviewError(err instanceof Error ? err.message : "Không thể tải tiến độ. Vui lòng thử lại.");
         console.error("Failed to fetch department training progress overview", err);
         setStudents([]);
         setTotal(0);
@@ -226,15 +221,25 @@ export default function StudentProgressLookupTab() {
         if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [page, pageSize, searchTerm, selectedCohort, selectedClass, selectedProgram, selectedStatus, loadSummary]
+    [page, pageSize, searchTerm, selectedCohort, selectedClass, selectedProgram, selectedStatus, academicTermId, loadSummary]
   );
 
-  // Initial load
+  // Initial load, and again from the first page when the term changes; the applied filters stay.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchOverview(1, pageSize, "", "", "", "", "ALL");
+    const [, ...applied] = lastRequest.current;
+    void fetchOverview(1, ...applied);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [academicTermId]);
+
+  // The list follows the search box; Enter only skips the short wait.
+  useEffect(() => {
+    if (searchTerm === lastRequest.current[2]) return;
+    const timer = setTimeout(() => {
+      setSearched(true);
+      void fetchOverview(1, pageSize, searchTerm, selectedCohort, selectedClass, selectedProgram, selectedStatus);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchTerm, fetchOverview, pageSize, selectedCohort, selectedClass, selectedProgram, selectedStatus]);
 
   useEffect(() => () => {
     pageRequest.current?.abort();
@@ -292,10 +297,13 @@ export default function StudentProgressLookupTab() {
 
   const unknownCount = kpi.unknownCount ?? Math.max(0, kpi.totalStudents - kpi.onTrackCount - kpi.behindCount);
   const progressDistribution = [
-    { label: "Đáp ứng yêu cầu đến mốc", count: kpi.onTrackCount, color: "bg-emerald-500" },
+    { label: "Đúng tiến độ", count: kpi.onTrackCount, color: "bg-emerald-500" },
     { label: "Chậm tiến độ", count: kpi.behindCount, color: "bg-rose-500" },
     { label: "Chưa thể kết luận", count: unknownCount, color: "bg-amber-500" },
   ].map(group => ({ ...group, percentage: kpi.totalStudents > 0 ? group.count / kpi.totalStudents * 100 : 0 }));
+
+  const totalKnown = kpiReady || kpi.totalStudents > 0;
+  const lockedClass = lockedClassName(isClassAdvisor, classes, user?.className);
 
   // Calculate items display bounds
   const startItem = total > 0 ? (page - 1) * pageSize + 1 : 0;
@@ -308,8 +316,25 @@ export default function StudentProgressLookupTab() {
 
   return (
     <div className="space-y-6">
-      {overviewError && <p role="alert" className="text-sm text-rose-700">{overviewError}</p>}
-      {!kpiReady && (
+      {overviewError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <span>{overviewError}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); void fetchOverview(...lastRequest.current); }} disabled={loading}
+            className="shrink-0 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-50">
+            Thử lại
+          </button>
+        </div>
+      )}
+      {catalogError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <span>{catalogError}</span>
+          <button type="button" onClick={() => { invalidateApiCache(); setCatalogRetry((value) => value + 1); }}
+            className="shrink-0 rounded-lg border border-amber-200 bg-white px-3 py-2 font-semibold">
+            Tải lại danh sách
+          </button>
+        </div>
+      )}
+      {!kpiReady && (summaryError || !overviewError) && (
         <div role={summaryError ? "alert" : "status"} className="flex items-center justify-between gap-3 text-xs text-slate-500">
           <span>{summaryError || (summaryLoading ? "Đang tính thống kê toàn phạm vi..." : "Đang tải dữ liệu thống kê...")}</span>
           {summaryError && (
@@ -330,11 +355,11 @@ export default function StudentProgressLookupTab() {
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-2xl font-bold font-mono text-slate-900">
-              {kpi.totalStudents.toLocaleString("vi-VN")}
+              {totalKnown ? kpi.totalStudents.toLocaleString("vi-VN") : "—"}
             </span>
             <span className="text-xs text-slate-400">sinh viên</span>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500">
+          <div className="mt-2 text-xs text-slate-500">
             Phạm vi đang theo dõi
           </div>
         </div>
@@ -347,10 +372,10 @@ export default function StudentProgressLookupTab() {
               ? "border-emerald-400 bg-emerald-50/40 ring-2 ring-emerald-200"
               : "border-slate-200 bg-white hover:border-emerald-300"
           }`}
-          title="Bấm để lọc sinh viên đáp ứng yêu cầu đến mốc"
+          title="Bấm để lọc sinh viên đúng tiến độ"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Đáp ứng yêu cầu đến mốc</span>
+            <span className="text-xs font-semibold text-slate-500">Đúng tiến độ</span>
             <CheckCircle2 size={16} className="text-emerald-600" />
           </div>
           <div className="mt-2.5 flex items-baseline justify-between gap-1">
@@ -361,7 +386,7 @@ export default function StudentProgressLookupTab() {
               {kpiReady ? `${kpi.onTrackPercentage}%` : "—"}
             </TextLabel>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500 flex items-center justify-between">
+          <div className="mt-2 text-xs text-slate-500 flex items-center justify-between">
             <span>Đáp ứng yêu cầu học phần đến mốc</span>
             {selectedStatus === "ON_TRACK" && (
               <span className="text-emerald-700 font-semibold">Đang lọc</span>
@@ -391,7 +416,7 @@ export default function StudentProgressLookupTab() {
               {kpiReady ? `${kpi.behindPercentage}%` : "—"}
             </TextLabel>
           </div>
-          <div className="mt-2 text-[11px] text-slate-500 flex items-center justify-between">
+          <div className="mt-2 text-xs text-slate-500 flex items-center justify-between">
             <span>Còn thiếu yêu cầu kỳ kết thúc</span>
             {selectedStatus === "BEHIND" && (
               <span className="text-rose-700 font-semibold">Đang lọc</span>
@@ -440,7 +465,7 @@ export default function StudentProgressLookupTab() {
                 size={16}
                 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
-              <input
+              <input aria-label="Tìm sinh viên"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -463,7 +488,7 @@ export default function StudentProgressLookupTab() {
 
             {/* Cohort filter - 2 cols */}
             <div className="lg:col-span-2">
-              <select
+              <select aria-label="Khóa sinh viên"
                 value={selectedCohort}
                 onChange={(e) => handleCohortChange(e.target.value)}
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -479,13 +504,13 @@ export default function StudentProgressLookupTab() {
 
             {/* Class filter - 2 cols */}
             <div className="lg:col-span-2">
-              {isClassAdvisor || classes.length <= 1 ? (
+              {lockedClass ? (
                 <div className="w-full h-10 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                   <span className="text-slate-400 font-normal">Lớp:</span>
-                  <span className="truncate">{classes[0]?.className || classes[0]?.classId || user?.className || "Lớp phụ trách"}</span>
+                  <span className="truncate">{lockedClass}</span>
                 </div>
               ) : (
-                <select
+                <select aria-label="Lớp học"
                   value={selectedClass}
                   onChange={(e) => handleClassChange(e.target.value)}
                   className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -502,7 +527,7 @@ export default function StudentProgressLookupTab() {
 
             {/* Program filter - 2 cols */}
             <div className="lg:col-span-2">
-              <select
+              <select aria-label="Chương trình đào tạo"
                 value={selectedProgram}
                 onChange={(e) => handleProgramChange(e.target.value)}
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
@@ -518,13 +543,13 @@ export default function StudentProgressLookupTab() {
 
             {/* Status filter - 2 cols */}
             <div className="lg:col-span-2">
-              <select
+              <select aria-label="Trạng thái tiến độ"
                 value={selectedStatus}
                 onChange={(e) => handleStatusChange(e.target.value as "ALL" | "ON_TRACK" | "BEHIND")}
                 className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition"
               >
                 <option value="ALL">Tất cả trạng thái</option>
-                <option value="ON_TRACK">Đáp ứng yêu cầu đến mốc</option>
+                <option value="ON_TRACK">Đúng tiến độ</option>
                 <option value="BEHIND">Chậm tiến độ</option>
               </select>
             </div>
@@ -586,7 +611,7 @@ export default function StudentProgressLookupTab() {
                           : "bg-rose-50 text-rose-800 "
                       }`}
                     >
-                      Trạng thái: {selectedStatus === "ON_TRACK" ? "Đáp ứng yêu cầu đến mốc" : "Chậm tiến độ"}
+                      Trạng thái: {selectedStatus === "ON_TRACK" ? "Đúng tiến độ" : "Chậm tiến độ"}
                       <button type="button" onClick={() => handleStatusChange("ALL")}>
                         <X size={12} className="hover:opacity-75 cursor-pointer" />
                       </button>
@@ -594,7 +619,7 @@ export default function StudentProgressLookupTab() {
                   )}
                 </>
               ) : (
-                <span className="text-[11px] text-slate-400">Chưa áp dụng bộ lọc nào</span>
+                <span className="text-xs text-slate-400">Chưa áp dụng bộ lọc nào</span>
               )}
             </div>
 
@@ -612,14 +637,6 @@ export default function StudentProgressLookupTab() {
                 </button>
               )}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50 shadow-2xs cursor-pointer"
-              >
-                {loading ? <RefreshCw size={13} className="animate-spin text-emerald-400" /> : <Search size={13} />}
-                <span>Tìm kiếm</span>
-              </button>
             </div>
           </div>
         </form>
@@ -635,7 +652,9 @@ export default function StudentProgressLookupTab() {
               Danh sách tiến độ sinh viên
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {total > 0
+              {overviewError
+                ? "Chưa tải được danh sách sinh viên"
+                : total > 0
                 ? `Hiển thị ${startItem} - ${endItem} trong tổng số ${total} sinh viên theo bộ lọc`
                 : "Không có sinh viên nào phù hợp với điều kiện lọc"}
             </p>
@@ -644,7 +663,7 @@ export default function StudentProgressLookupTab() {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1 text-xs text-slate-500">
               <span>Hiển thị:</span>
-              <select
+              <select aria-label="Số dòng mỗi trang"
                 value={pageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none focus:border-emerald-600 cursor-pointer"
@@ -656,15 +675,21 @@ export default function StudentProgressLookupTab() {
             </div>
 
             <TextLabel className="font-mono text-xs font-bold text-slate-700">
-              {total} SV
+              {overviewError ? "—" : total} SV
             </TextLabel>
           </div>
         </div>
 
-        <p className="px-4 py-2 text-xs leading-5 text-slate-500">Chênh lệch tín chỉ được tính so với kế hoạch học kỳ; số âm không tự xác nhận nợ môn.</p>
+        {students.length > 0 && !loading && !overviewError && (
+          <p className="px-4 py-2 text-xs leading-5 text-slate-500">
+            Mốc đánh giá chung: <strong className="font-semibold text-slate-700">{milestone}</strong>. Sinh viên khác mốc này hoặc học theo lịch của khóa khác được ghi dưới tên. Bấm vào một dòng để xem chi tiết.{selectedStatus === "ALL" ? " Chọn trạng thái \"Chậm tiến độ\" để người nợ nhiều nhất xếp đầu danh sách." : " Người nợ nhiều nhất xếp đầu danh sách."}
+          </p>
+        )}
         {/* Table or Empty/Loading States */}
         {loading ? (
           <div className="p-4"><LoadingState label="Đang tải và đối chiếu tiến độ sinh viên…" /></div>
+        ) : overviewError ? (
+          <p className="p-14 text-center text-sm text-slate-500">Chưa tải được danh sách sinh viên. Bấm &quot;Thử lại&quot; ở phía trên.</p>
         ) : students.length === 0 ? (
           <div className="p-14 text-center text-slate-400">
             <User size={38} className="mx-auto text-slate-300 mb-2.5" />
@@ -686,21 +711,43 @@ export default function StudentProgressLookupTab() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {students.map((st) => {
+              const view = progressStatusView(st.progressStatus, st.statusReason);
+              return (
+                <li key={st.id}>
+                  <button type="button" aria-haspopup="dialog" onClick={() => setSelectedStudent(st)}
+                    className="block w-full cursor-pointer space-y-1.5 p-4 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-700">
+                    <span className="block font-semibold text-slate-900">{st.fullName}</span>
+                    <span className="block text-slate-500"><span className="font-mono">{st.studentId}</span> · {st.cohortCode || "—"} / {st.className || "—"}</span>
+                    {rowNotes(st, milestone).map((note) => <span key={note} className="block text-slate-500">{note}</span>)}
+                    <span className={`block font-semibold ${PROGRESS_TONES[view.tone]}`}>{view.label}</span>
+                    {view.reason && <span className="block leading-5 text-slate-600">{view.reason}</span>}
+                    <span className="block text-slate-700">Nợ HP bắt buộc: <strong className="font-mono">{owedRequiredText(st)}</strong></span>
+                    <span className="block text-slate-700">Thiếu TC tự chọn: <strong className="font-mono">{electiveShortText(st)}</strong></span>
+                    <span className="block text-slate-700">Đã đạt / kế hoạch: <strong className="font-mono">{earnedVersusPlanText(st)}</strong></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                  <th className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">MSSV</th>
-                  <th className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">Họ và tên</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Khóa / Lớp</th>
-                  <th className="py-3 px-3 whitespace-nowrap text-center table-cell-center">Mốc đánh giá</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Chênh lệch</th>
-                  <th className="py-3 px-3 text-center whitespace-nowrap table-cell-center">HP bắt buộc thiếu</th>
-                  <th className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center">Thao tác</th>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  <th scope="col" className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">MSSV</th>
+                  <th scope="col" className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">Họ và tên</th>
+                  <th scope="col" className="py-3 px-3 whitespace-nowrap text-left table-cell-left">Khóa / Lớp</th>
+                  <th scope="col" className="py-3 px-3 text-left table-cell-left">Trạng thái</th>
+                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Nợ HP bắt buộc</th>
+                  <th scope="col" className="py-3 px-3 text-center whitespace-nowrap table-cell-center">Thiếu TC tự chọn</th>
+                  <th scope="col" className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center">Đã đạt / kế hoạch</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {students.map((st) => {
+                  const view = progressStatusView(st.progressStatus, st.statusReason);
                   return (
                     <tr
                       key={st.id}
@@ -720,58 +767,41 @@ export default function StudentProgressLookupTab() {
                         {st.studentId}
                       </td>
 
-                      {/* Full Name */}
-                      <td className="py-3 px-3.5 whitespace-nowrap text-left table-cell-left">
-                        <span className="font-semibold text-slate-900 group-hover:text-emerald-700 transition">
+                      {/* Full Name, with what sets this student apart from the rest of the page */}
+                      <td className="py-3 px-3.5 text-left table-cell-left">
+                        <span className="whitespace-nowrap font-semibold text-slate-900 group-hover:text-emerald-700 transition">
                           {st.fullName}
                         </span>
+                        {rowNotes(st, milestone).map((note) => (
+                          <span key={note} className="mt-0.5 block text-xs leading-4 text-slate-500">{note}</span>
+                        ))}
                       </td>
 
                       {/* Cohort / Class */}
-                      <td className="py-3 px-3 whitespace-nowrap text-slate-600 text-center table-cell-center">
+                      <td className="py-3 px-3 whitespace-nowrap text-slate-600 text-left table-cell-left">
                         <span>{st.cohortCode || "—"}</span>
                         <span className="text-slate-300 mx-1">/</span>
                         <span className="font-medium text-slate-800">{st.className || "—"}</span>
                       </td>
 
-                      {/* Benchmark Label */}
-                      <td className="py-3 px-3 whitespace-nowrap text-slate-600 text-center table-cell-center">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={12} className="text-slate-400" />
-                          <span>{st.benchmarkLabel}</span>
-                        </span>
+                      <td className="max-w-[260px] py-3 px-3 text-left table-cell-left">
+                        <span className={`font-semibold ${PROGRESS_TONES[view.tone]}`}>{view.label}</span>
+                        {view.reason && <span className="mt-0.5 block leading-5 text-slate-600">{view.reason}</span>}
                       </td>
 
-                      {/* Credit Difference */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap font-mono font-bold table-cell-center">
-                        {st.creditDifference < 0 ? (
-                          <span className="text-rose-600">{st.creditDifference} TC</span>
-                        ) : (
-                          <span className="text-emerald-600">
-                            {st.creditDifference > 0 ? `+${st.creditDifference} TC` : "0 TC"}
-                          </span>
-                        )}
+                      {/* Required courses owed */}
+                      <td className={`py-3 px-3 text-center whitespace-nowrap font-mono table-cell-center ${st.missingRequiredCoursesCount > 0 ? "font-bold text-rose-700" : "text-slate-400"}`}>
+                        {owedRequiredText(st)}
                       </td>
 
-                      {/* Missing Required Courses */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap table-cell-center">
-                        {st.missingRequiredCoursesCount > 0 ? (
-                          <TextLabel className="inline-flex items-center text-[11px] font-bold text-rose-700">
-                            Thiếu {st.missingRequiredCoursesCount} HP
-                          </TextLabel>
-                        ) : (
-                          <span className="text-slate-400 font-mono">0</span>
-                        )}
+                      {/* Elective credits short */}
+                      <td className={`py-3 px-3 text-center whitespace-nowrap font-mono table-cell-center ${(st.electiveCreditDeficit ?? 0) > 0 ? "font-bold text-rose-700" : "text-slate-400"}`}>
+                        {electiveShortText(st)}
                       </td>
 
-                      {/* Action */}
-                      <td className="py-3 px-3.5 text-center whitespace-nowrap table-cell-center" onClick={(e) => e.stopPropagation()}>
-                        <TableAction
-                          icon={Eye}
-                          label="Chi tiết"
-                          aria-haspopup="dialog"
-                          onClick={() => setSelectedStudent(st)}
-                        />
+                      {/* Earned against the plan */}
+                      <td className="py-3 px-3.5 text-center whitespace-nowrap font-mono text-slate-700 table-cell-center">
+                        {earnedVersusPlanText(st)}
                       </td>
                     </tr>
                   );
@@ -779,6 +809,7 @@ export default function StudentProgressLookupTab() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {/* Full Pagination Controls */}
@@ -888,8 +919,9 @@ export default function StudentProgressLookupTab() {
           }
         >
           <StudentProgressDetail
-            key={selectedStudent.id}
+            key={`${selectedStudent.id}:${academicTermId ?? ""}`}
             studentId={selectedStudent.id}
+            academicTermId={academicTermId}
             showStudentHeader={false}
           />
         </Modal>

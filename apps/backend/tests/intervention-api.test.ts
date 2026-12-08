@@ -25,7 +25,7 @@ import { POST as postInterventionActivity } from "../app/api/v1/academic-warning
 import { PATCH as patchInterventionFollowUp } from "../app/api/v1/academic-warnings/interventions/[caseId]/follow-up/route";
 import { PATCH as patchInterventionAssignment } from "../app/api/v1/academic-warnings/interventions/[caseId]/assignment/route";
 import { POST as postWarningTermRetry } from "../app/api/v1/academic-warnings/terms/[termId]/retry/route";
-import { POST as postWarningReconcile } from "../app/api/v1/academic-warnings/reconcile/route";
+import { POST as closeInterventions } from "../app/api/v1/academic-warnings/interventions/close/route";
 import { hasInvalidUuidSegment, requiredPermission } from "../proxy";
 
 const CASE_ID = "11111111-1111-4111-8111-111111111111";
@@ -98,6 +98,8 @@ test("intervention route permission matrix is narrow and validates case UUID seg
   assert.equal(requiredPermission(`/api/v1/academic-warnings/students/${ADVISOR_ID}/standing`, "GET"), "academic_warning.read");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/students/${ADVISOR_ID}/standing`, "POST"), "academic_warning.action.update");
   assert.equal(requiredPermission("/api/v1/academic-warnings/interventions", "GET"), "academic_warning.read");
+  assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${ADVISOR_ID}/contact`, "POST"), "academic_warning.action.update");
+  assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${ADVISOR_ID}/contact`, "DELETE"), "academic_warning.action.update");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${CASE_ID}`, "GET"), "academic_warning.read");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${CASE_ID}/evidence`, "GET"), "academic_warning.read");
   assert.equal(requiredPermission(`/api/v1/academic-warnings/interventions/${CASE_ID}/activities`, "POST"), "academic_warning.action.create");
@@ -107,7 +109,6 @@ test("intervention route permission matrix is narrow and validates case UUID seg
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/interventions/not-a-uuid"), true);
   assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/interventions/summary"), false);
   assert.equal(requiredPermission(`/api/v1/academic-warnings/terms/${CASE_ID}/retry`, "POST"), "academic_warning.calculate");
-  assert.equal(requiredPermission("/api/v1/academic-warnings/reconcile", "POST"), "academic_warning.calculate");
 });
 
 test("early warning configuration requires management permission and preserves regulatory thresholds", async () => {
@@ -116,12 +117,27 @@ test("early warning configuration requires management permission and preserves r
   const actor: Actor = { userId: ADVISOR_ID, username: "warning.admin", fullName: "Admin", grants: [{ role: "admin", scope: "system", permission: "academic_warning.policy.manage" }] };
   const definition = createQd600PolicyDefinition({ applicableCohortIds: [CASE_ID] });
   const calls: Array<Parameters<typeof AcademicWarningsService.createPolicy>[0]> = [];
+  const recalculations: unknown[] = [];
+  let recalculationError: Error | null = null;
+  let lookupError: Error | null = null;
+  let failedScopes = 0;
   const url = "http://backend:3001/api/v1/academic-warnings/policies/early-warning";
   const cleanups = [
     installActor(actor),
     mockMethod(prisma.academicWarningPolicy, "findMany", async () => [{ id: CASE_ID, name: "Monitoring", version: 3, policyDefinition: definition }]),
     mockMethod(AcademicWarningsService, "createPolicy", async (data: Parameters<typeof AcademicWarningsService.createPolicy>[0]) => {
       calls.push(data); return { id: ADVISOR_ID, version: 4 };
+    }),
+    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => null),
+    mockMethod(AcademicWarningAutomationService, "latestFinalizedMainTerm", async () => {
+      if (lookupError) throw lookupError;
+      return { id: CASE_ID, label: "HK02 (2025-2026)" };
+    }),
+    mockMethod(AcademicWarningAutomationService, "runForFinalizedMainTerm", async (input: unknown) => {
+      recalculations.push(input);
+      if (recalculationError) throw recalculationError;
+      return { scopeCount: 7, completed: 7 - failedScopes, skipped: 0, failed: failedScopes,
+        results: failedScopes ? [{ status: "failed", errorMessage: "Thiếu kế hoạch đào tạo." }] : [] };
     }),
   ];
   const post = async (body: unknown) => saveEarlyWarningConfiguration(await requestFor(actor, url, { method: "POST", body: JSON.stringify(body) }));
@@ -136,8 +152,26 @@ test("early warning configuration requires management permission and preserves r
       assert.equal((await post(invalid)).status, 422);
     }
     assert.equal((await post({ ...body, basePolicyId: ADVISOR_ID })).status, 409);
-    assert.equal((await post(body)).status, 201);
+    assert.equal(recalculations.length, 0);
+    const created = await post(body);
+    assert.equal(created.status, 201);
     assert.equal(calls.length, 1);
+    assert.deepEqual(recalculations, [{ termId: CASE_ID, actorId: ADVISOR_ID, facultyCode: null, syncInterventions: true }]);
+    const outcome = { termId: CASE_ID, termLabel: "HK02 (2025-2026)", scopeCount: 7, completed: 7, skipped: 0, failed: 0, error: null };
+    assert.deepEqual(await created.json(), { id: ADVISOR_ID, version: 4, recalculation: outcome });
+    failedScopes = 2;
+    assert.deepEqual((await (await post(body)).json()).recalculation,
+      { ...outcome, completed: 5, failed: 2, error: "Thiếu kế hoạch đào tạo." });
+    // The thresholds are saved even when the evaluation cannot run at all.
+    recalculationError = new Error("database is busy");
+    const saveOnly = await post(body);
+    assert.equal(saveOnly.status, 201);
+    const nothing = { scopeCount: 0, completed: 0, skipped: 0, failed: 0, error: "Không tính lại được cảnh báo." };
+    // The term stays known, so the page can offer to try again.
+    assert.deepEqual((await saveOnly.json()).recalculation, { termId: CASE_ID, termLabel: "HK02 (2025-2026)", ...nothing });
+    lookupError = new Error("database is busy");
+    assert.deepEqual((await (await post(body)).json()).recalculation, { termId: null, termLabel: null, ...nothing });
+    calls.length = 1;
     const saved = calls[0].policyDefinition as typeof definition;
     assert.deepEqual(saved.thresholds, definition.thresholds);
     assert.deepEqual(saved.regulatory, definition.regulatory);
@@ -155,40 +189,7 @@ test("early warning configuration requires management permission and preserves r
   }
 });
 
-test("faculty warning reconciliation automatically uses the faculty data scope", async () => {
-  const previousSecret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "warning-reconcile-secret-32-characters";
-  const actor: Actor = {
-    userId: ADVISOR_ID,
-    username: "faculty.reconcile",
-    fullName: "Faculty Reconciliation Manager",
-    grants: [{ role: "faculty_manager", scope: "faculty", permission: "academic_warning.calculate" }],
-  };
-  let received: { actorId: string; facultyCode?: string | null } | null = null;
-  const cleanups: Array<() => void> = [
-    installActor(actor),
-    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"),
-    mockMethod(AcademicWarningAutomationService, "reconcilePastTermsWithGrades", async (input: { actorId: string; facultyCode?: string | null }) => {
-      received = input;
-      return { eligibleTermCount: 8, processedTermCount: 8, completedScopeCount: 12, skippedScopeCount: 4, failedScopeCount: 0, results: [] };
-    }),
-  ];
-  try {
-    const response = await postWarningReconcile(await requestFor(
-      actor,
-      "http://backend:3001/api/v1/academic-warnings/reconcile",
-      { method: "POST" },
-    ));
-    assert.equal(response.status, 200);
-    assert.deepEqual(received, { actorId: ADVISOR_ID, facultyCode: "CT" });
-  } finally {
-    cleanups.reverse().forEach((cleanup) => cleanup());
-    if (previousSecret === undefined) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = previousSecret;
-  }
-});
-
-test("faculty warning action can explicitly finalize a main term or safely retry it", async () => {
+test("faculty warning action works a term out again and never finalizes it, whatever the request says", async () => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "warning-term-action-secret-32-characters";
   const actor: Actor = {
@@ -201,10 +202,6 @@ test("faculty warning action can explicitly finalize a main term or safely retry
   const cleanups: Array<() => void> = [
     installActor(actor),
     mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"),
-    mockMethod(AcademicWarningAutomationService, "finalizeGradesAndRun", async (input: { facultyCode?: string | null }) => {
-      calls.push(`finalize:${input.facultyCode}`);
-      return { evaluation: { scopeCount: 7, completed: 7, skipped: 0, failed: 0 } };
-    }),
     mockMethod(AcademicWarningAutomationService, "runForFinalizedMainTerm", async (input: { facultyCode?: string | null }) => {
       calls.push(`retry:${input.facultyCode}`);
       return { scopeCount: 7, completed: 0, skipped: 7, failed: 0 };
@@ -212,7 +209,7 @@ test("faculty warning action can explicitly finalize a main term or safely retry
   ];
   try {
     const params = { params: Promise.resolve({ termId: CASE_ID }) };
-    const finalizeResponse = await postWarningTermRetry(await requestFor(
+    const askedToFinalize = await postWarningTermRetry(await requestFor(
       actor,
       `http://backend:3001/api/v1/academic-warnings/terms/${CASE_ID}/retry`,
       { method: "POST", body: JSON.stringify({ confirmGradesFinalized: true }) },
@@ -222,9 +219,9 @@ test("faculty warning action can explicitly finalize a main term or safely retry
       `http://backend:3001/api/v1/academic-warnings/terms/${CASE_ID}/retry`,
       { method: "POST", body: JSON.stringify({ confirmGradesFinalized: false }) },
     ), params);
-    assert.equal(finalizeResponse.status, 200);
+    assert.equal(askedToFinalize.status, 200);
     assert.equal(retryResponse.status, 200);
-    assert.deepEqual(calls, ["finalize:CT", "retry:CT"]);
+    assert.deepEqual(calls, ["retry:CT", "retry:CT"]);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
@@ -244,11 +241,16 @@ test("work queue list and summary require academic_warning.read and pass scoped 
   const cleanups: Array<() => void> = [installActor(actor)];
   let captured: any;
   try {
-    cleanups.push(mockMethod(InterventionCasesService, "list", async (filters: any, receivedActor: Actor) => {
-      captured = { filters, receivedActor };
+    cleanups.push(mockMethod(InterventionCasesService, "list", async (filters: any, receivedActor: Actor, term: any) => {
+      captured = { filters, receivedActor, term };
       return { items: [], total: 0, page: filters.page, pageSize: filters.pageSize, totalPages: 0 };
     }));
+    const term = { label: "HK01 2026-2027", rows: [] };
+    const asked: boolean[] = [];
+    cleanups.push(mockMethod(InterventionCasesService, "termInProgress", async (_actor: Actor, required: boolean) => { asked.push(required); return term; }));
     cleanups.push(mockMethod(InterventionCasesService, "summary", async () => ({ open: 0, total: 0 })));
+    cleanups.push(mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"));
+    cleanups.push(mockMethod(AcademicWarningAutomationService, "outdatedResultsTerm", async () => null));
     const response = await listInterventions(await requestFor(
       actor,
       "http://backend:3001/api/v1/academic-warnings/interventions?status=OPEN&businessStatus=HIGH_RISK&overdue=true&search=SV001&page=2&pageSize=10",
@@ -261,6 +263,10 @@ test("work queue list and summary require academic_warning.read and pass scoped 
       classId: undefined,
       academicTermId: undefined,
       overdue: true,
+      dismissal: undefined,
+      contacted: undefined,
+      signal: undefined,
+      sort: undefined,
       search: "SV001",
       page: 2,
       pageSize: 10,
@@ -270,7 +276,74 @@ test("work queue list and summary require academic_warning.read and pass scoped 
     assert.equal(historical.status, 200);
     assert.equal(captured.filters.view, "history");
     assert.equal(captured.filters.status, "RESOLVED");
+    const split = await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?dismissal=DECIDED&contacted=false"));
+    assert.equal(split.status, 200);
+    assert.equal(captured.filters.dismissal, "DECIDED");
+    assert.equal(captured.filters.contacted, false);
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?sort=class"));
+    assert.equal(captured.filters.sort, "class");
+    assert.equal((await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?dismissal=SOON"))).status, 400);
+    // The term in progress goes with the current list, and is required only when the list is filtered by it.
+    asked.length = 0;
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions"));
+    assert.equal(captured.term, term);
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?signal=CHAIN"));
+    assert.equal(captured.filters.signal, "CHAIN");
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?view=all"));
+    assert.equal(captured.term, null);
+    assert.deepEqual(asked, [false, true]);
+    assert.equal((await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?signal=SOON"))).status, 400);
     assert.equal((await summarizeInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions/summary"))).status, 200);
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("the summary says when the results were computed under older rules, and still answers if that check fails", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "intervention-api-outdated-secret-32-characters";
+  const actor: Actor = { userId: ADVISOR_ID, username: "advisor.old", fullName: "Advisor", grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" }] };
+  let broken = false;
+  const cleanups: Array<() => void> = [installActor(actor),
+    mockMethod(InterventionCasesService, "summary", async () => ({ total: 3 })),
+    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"),
+    mockMethod(AcademicWarningAutomationService, "outdatedResultsTerm", async (facultyCode: string) => {
+      if (broken) throw new Error("no database");
+      return { id: "term", label: `HK02 ${facultyCode}` };
+    }),
+    mockMethod(console, "error", () => {}),
+  ];
+  const read = async () => (await summarizeInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions/summary"))).json();
+  try {
+    assert.deepEqual(await read(), { total: 3, outdatedResults: { id: "term", label: "HK02 CT" } });
+    broken = true;
+    assert.deepEqual(await read(), { total: 3, outdatedResults: null });
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("the queue route attaches phone numbers only for people who contact students", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "intervention-api-phone-secret-32-characters";
+  const actor: Actor = { userId: ADVISOR_ID, username: "faculty.api", fullName: "Faculty API", grants: [{ role: "faculty_manager", scope: "faculty", permission: "academic_warning.read" }] };
+  const cleanups: Array<() => void> = [installActor(actor),
+    mockMethod(InterventionCasesService, "list", async () => ({ items: [{ caseId: CASE_ID, student: { id: "student", classId: "class" } }], total: 1, page: 1, pageSize: 20, totalPages: 1 })),
+    mockMethod(prisma.studentTermSummary, "findMany", async () => [{ studentId: "student", academicTermId: "term", sourcePayload: { MobilePhone: "0900000009" } }]),
+    mockMethod(prisma.academicTerm, "findMany", async () => [{ id: "term", academicYearId: "year", sTermOrder: 1, sIsSummer: false }]),
+    mockMethod(prisma.academicYear, "findMany", async () => [{ id: "year", sYearCode: "2025-2026" }]),
+  ];
+  const url = "http://backend:3001/api/v1/academic-warnings/interventions";
+  try {
+    const hidden = await (await listInterventions(await requestFor(actor, url))).json();
+    assert.deepEqual([hidden.canViewPhone, "phone" in hidden.items[0]], [false, false]);
+    actor.grants = [{ role: "admin", scope: "system", permission: "academic_warning.read" }];
+    const shown = await (await listInterventions(await requestFor(actor, url))).json();
+    assert.deepEqual([shown.canViewPhone, shown.items[0].phone], [true, "0900000009"]);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
@@ -289,6 +362,8 @@ test("report coverage and intervention summary validate filters and retain warni
     mockMethod(prisma.academicTerm, "findFirst", async ({ where }: { where: { id: string } }) => where.id === CASE_ID ? { id: CASE_ID } : null),
     mockMethod(ReportsService, "academicWarningStudents", async (filters: Record<string, unknown>) => { reports.push(filters); return { items: [], total: 0 }; }),
     mockMethod(InterventionCasesService, "summary", async (_actor: Actor, filters: Record<string, unknown>) => { summaries.push(filters); return { total: 0 }; }),
+    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => null),
+    mockMethod(AcademicWarningAutomationService, "outdatedResultsTerm", async () => null),
   ];
   try {
     assert.equal((await getWarningReport(await requestFor(actor, `http://backend/api/v1/reports/academic-warnings?assessmentStatus=unassessed&academicTermId=${CASE_ID}`))).status, 200);
@@ -481,6 +556,33 @@ test("invalid transitions preserve 409 and assignment requires the dedicated per
       { params: Promise.resolve({ caseId: CASE_ID }) },
     );
     assert.equal(assigned.status, 200);
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("closing several cases needs the update permission and at most 200 case ids", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "intervention-api-close-secret-32-characters";
+  const actor: Actor = { userId: ADVISOR_ID, username: "advisor.close", fullName: "Advisor", grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.action.update" }] };
+  const calls: string[][] = [];
+  const cleanups: Array<() => void> = [installActor(actor),
+    mockMethod(InterventionCasesService, "closeBackToNormal", async (caseIds: string[]) => { calls.push(caseIds); return { closed: caseIds, skipped: [] }; }),
+  ];
+  const url = "http://backend:3001/api/v1/academic-warnings/interventions/close";
+  const post = async (body: unknown) => closeInterventions(await requestFor(actor, url, { method: "POST", body: JSON.stringify(body) }));
+  try {
+    assert.equal(requiredPermission("/api/v1/academic-warnings/interventions/close", "POST"), "academic_warning.action.update");
+    assert.equal(hasInvalidUuidSegment("/api/v1/academic-warnings/interventions/close"), false);
+    assert.equal((await post({ caseIds: [CASE_ID] })).status, 200);
+    for (const body of [{}, { caseIds: [] }, { caseIds: ["not-a-uuid"] }, { caseIds: Array(201).fill(CASE_ID) }]) {
+      assert.equal((await post(body)).status, 400);
+    }
+    assert.deepEqual(calls, [[CASE_ID]]);
+    actor.grants = [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" }];
+    assert.equal((await post({ caseIds: [CASE_ID] })).status, 403);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;

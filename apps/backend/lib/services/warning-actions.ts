@@ -29,7 +29,7 @@ export function parseWarningActionStatus(value: unknown, fallback?: WarningActio
     return value as WarningActionStatus;
   }
   throw new ApiError(
-    `status must be one of: ${WARNING_ACTION_STATUSES.join(", ")}`,
+    `Trạng thái xử lý không hợp lệ. Giá trị nhận: ${WARNING_ACTION_STATUSES.join(", ")}.`,
     "INVALID_STATUS",
     400,
   );
@@ -38,7 +38,7 @@ export function parseWarningActionStatus(value: unknown, fallback?: WarningActio
 export function assertWarningActionTransition(from: WarningActionStatus, to: WarningActionStatus) {
   if (from === to) return;
   if (!ALLOWED_TRANSITIONS[from].includes(to)) {
-    throw new ApiError(`Cannot transition warning action from ${from} to ${to}`, "INVALID_STATUS_TRANSITION", 409);
+    throw new ApiError(`Không thể chuyển trạng thái hồ sơ từ ${from} sang ${to}.`, "INVALID_STATUS_TRANSITION", 409);
   }
 }
 
@@ -46,11 +46,11 @@ function parseDueDate(value: unknown): Date | null | undefined {
   if (value === undefined) return undefined;
   if (value === null || value === "") return null;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw new ApiError("dueDate must use YYYY-MM-DD format", "INVALID_DUE_DATE", 400);
+    throw new ApiError("Hạn xử lý phải theo dạng YYYY-MM-DD.", "INVALID_DUE_DATE", 400);
   }
   const parsed = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new ApiError("dueDate is not a valid calendar date", "INVALID_DUE_DATE", 400);
+    throw new ApiError("Hạn xử lý không phải một ngày có thật.", "INVALID_DUE_DATE", 400);
   }
   return parsed;
 }
@@ -65,7 +65,7 @@ async function assertActiveAssignee(assignedUserId: string | null | undefined) {
     where: { id: assignedUserId, isActive: true, deletedAt: null },
     select: { id: true },
   });
-  if (!assignee) throw new ApiError("Assigned user not found or inactive", "INVALID_ASSIGNEE", 400);
+  if (!assignee) throw new ApiError("Không tìm thấy người được giao hoặc tài khoản đã bị khoá.", "INVALID_ASSIGNEE", 400);
 }
 
 export class WarningActionsService {
@@ -80,10 +80,10 @@ export class WarningActionsService {
   }, actor: Actor) {
     const actionType = data.actionType.trim();
     const note = data.note.trim();
-    if (!actionType || !note) throw new ApiError("actionType and note are required", "INVALID_REQUEST", 400);
+    if (!actionType || !note) throw new ApiError("Cần nhập loại xử lý và ghi chú.", "INVALID_REQUEST", 400);
     const status = parseWarningActionStatus(data.status, "OPEN");
     if (status !== "OPEN") {
-      throw new ApiError("A new warning action must start as OPEN and continue through lifecycle updates", "INVALID_STATUS", 400);
+      throw new ApiError("Hồ sơ mới phải bắt đầu ở trạng thái Chưa xử lý.", "INVALID_STATUS", 400);
     }
     const dueDate = parseDueDate(data.dueDate);
     await assertStudentSupportAllowed(data.studentId);
@@ -139,13 +139,13 @@ export class WarningActionsService {
     note?: string;
   }, actor: Actor) {
     if (data.status === undefined && data.assignedUserId === undefined && data.dueDate === undefined && data.note === undefined) {
-      throw new ApiError("At least one updatable field is required", "INVALID_REQUEST", 400);
+      throw new ApiError("Cần ít nhất một nội dung cần cập nhật.", "INVALID_REQUEST", 400);
     }
     const current = await prisma.warningAction.findUnique({ where: { id } });
-    if (!current) throw new ApiError("Warning action not found", "NOT_FOUND", 404);
+    if (!current) throw new ApiError("Không tìm thấy hồ sơ xử lý cảnh báo.", "NOT_FOUND", 404);
     if (current.caseType === EARLY_WARNING_CASE_TYPE || current.caseType === SUPERSEDED_EARLY_WARNING_CASE_TYPE) {
       throw new ApiError(
-        "Early-warning intervention cases must use the intervention workflow API",
+        "Hồ sơ can thiệp cảnh báo sớm chỉ được cập nhật tại phần Can thiệp.",
         "INTERVENTION_CASE_API_REQUIRED",
         409,
       );
@@ -158,7 +158,7 @@ export class WarningActionsService {
     const dueDate = parseDueDate(data.dueDate);
     await assertActiveAssignee(data.assignedUserId);
     const note = data.note === undefined ? undefined : data.note.trim();
-    if (data.note !== undefined && !note) throw new ApiError("note cannot be empty", "INVALID_REQUEST", 400);
+    if (data.note !== undefined && !note) throw new ApiError("Ghi chú không được để trống.", "INVALID_REQUEST", 400);
 
     const now = new Date();
     const changedFields = [
@@ -223,7 +223,7 @@ export class WarningActionsService {
         },
       });
       if (updated.count !== 1) {
-        throw new ApiError("Warning action changed concurrently; reload and retry", "CONCURRENT_UPDATE", 409);
+        throw new ApiError("Hồ sơ vừa được người khác thay đổi. Vui lòng tải lại rồi thử lại.", "CONCURRENT_UPDATE", 409);
       }
       await tx.auditLog.create({
         data: {

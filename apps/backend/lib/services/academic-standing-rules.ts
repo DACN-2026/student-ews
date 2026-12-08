@@ -1,5 +1,7 @@
 import type { AcademicTermLinkInput } from "../academic-terms";
 import { compareAcademicTerms } from "../academic-terms";
+import { buildWarningSequence, dismissalThreshold, type RegulatoryOutcome, type WarningSequence } from "../academic-timeline/warning-sequence";
+import { classifyDecision, isRevokedDecision, normalizeDecisionText as normalized } from "../academic-decision-classifier.cjs";
 import type { Qd600RuleEvaluation } from "./academic-warning-qd600-rules";
 import type { StudentSourceQuality } from "./academic-source-quality";
 
@@ -22,35 +24,27 @@ export type StandingSources = {
   termResultsExpected?: boolean;
   terms: StandingTerm[]; decisions: StandingDecision[];
   sourceQuality?: StudentSourceQuality | null;
+  /** Main terms for which the School has issued warnings to anyone. */
+  issuedWarningTermIds?: string[];
 };
 export type StandingAssessment = {
   excluded: boolean; exemption: { decisionId: string; number: string; effect: StandingEffect; reason: string } | null;
   notice1270Applicable: boolean; consecutiveOfficialWarnings: number; officialWarningCount: number;
   absenceEvidence: "REGISTERED" | "CONFIRMED_ZERO" | "UNVERIFIED";
   appealStatus: "NOT_ASSESSED" | "NEEDS_REVIEW" | "NO_REGISTRATION" | "REPEATED_REPRIEVE";
+  warningSequence: WarningSequence | null;
   rules: Qd600RuleEvaluation[];
 };
 
-const normalized = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim().replace(/\s+/g, " ");
-export function isRevokedStandingDecision(decision: Pick<StandingDecision, "fullText">) {
-  return /^\[?(?:xoa|huy|thu hoi)\s+quyet dinh\b/.test(normalized(decision.fullText || ""));
+export function isRevokedStandingDecision(decision: Pick<StandingDecision, "fullText"> & Partial<Pick<StandingDecision, "name" | "typeName">>) {
+  return isRevokedDecision(decision);
 }
 /** Accept a canonical label or the source's anchored decision title, never incidental mentions. */
 export function standingDecisionEffect(decision: StandingDecision): StandingEffect | null {
   if (isRevokedStandingDecision(decision) || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt))) return null;
   if (decision.review) return decision.review.effect;
-  const names = [decision.typeName, decision.name].map(normalized);
-  if (names.includes("tiep nhan chuyen truong") || /^tiep nhan chuyen truong\b/.test(normalized(decision.fullText || ""))) return null;
-  if (names.some(name => ["tiep nhan nghi hoc tam thoi", "tiep nhan sinh vien tro lai hoc", "tro lai hoc", "tiep tuc hoc"].includes(name))) return "RETURNED";
-  if (names.some(name => ["thoi hoc", "buoc thoi hoc", "chuyen truong", "chuyen truong di", "chuyen di", "xoa ten"].includes(name))) return "LEFT_PROGRAM";
-  if (names.some(name => ["nghi hoc tam thoi", "tam hoan chuong trinh", "bao luu ket qua hoc tap"].includes(name))) return "APPROVED_LEAVE";
-  if (names.some(name => ["canh bao hoc tap", "canh bao ket qua hoc tap", "canh bao hoc vu"].includes(name))) return "ACADEMIC_WARNING";
-  if (names.some(name => ["cuu xet hoc vu", "chap thuan cuu xet hoc vu"].includes(name))) return "REPRIEVE";
-  const title = normalized(decision.fullText || "").split("(")[0].trim();
-  if (["thoi hoc", "buoc thoi hoc", "chuyen truong", "chuyen truong di", "chuyen di", "xoa ten"].includes(title)) return "LEFT_PROGRAM";
-  if (["canh bao hoc vu", "canh bao hoc tap", "canh bao ket qua hoc tap"].includes(title)) return "ACADEMIC_WARNING";
-  if (["cuu xet hoc vu", "chap thuan cuu xet hoc vu"].includes(title)) return "REPRIEVE";
-  return null;
+  const category: string = classifyDecision(decision);
+  return (STANDING_EFFECTS as readonly string[]).includes(category) ? category as StandingEffect : null;
 }
 
 /** Source TermID is the recording bucket; explicit periods in the decision take precedence. */
@@ -65,6 +59,11 @@ export function standingDecisionPeriod(decision: StandingDecision, terms: Standi
   if (decision.review) return { from, to, explicit: true, appliesToTermIds: null, basis: "VERIFIED" as const, reprieveTermIds: [] as string[] };
   if (mentions.length && mentions.some(item => !item.term)) return { from: undefined, to: null, explicit: true, appliesToTermIds: null, basis: "UNRESOLVED" as const, reprieveTermIds: [] as string[] };
   const known = mentions.map(item => item.term!);
+  const incoming = [decision.name, decision.typeName].map(normalized).includes("tiep nhan chuyen truong")
+    || /^tiep nhan chuyen truong\b/.test(normalized(decision.fullText || ""));
+  if (known.length && (incoming || effect === "REPRIEVE")) {
+    return { from: known[0], to: null, explicit: true, appliesToTermIds: null, basis: "EXPLICIT" as const, reprieveTermIds: [] as string[] };
+  }
   if (["LEFT_PROGRAM", "RETURNED"].includes(effect || "") && known.length) {
     return { from: known[0], to: null, explicit: true, appliesToTermIds: null, basis: "EXPLICIT" as const, reprieveTermIds: [] as string[] };
   }
@@ -93,6 +92,41 @@ export function standingDecisionPeriod(decision: StandingDecision, terms: Standi
   return { from, to, explicit: false, appliesToTermIds: null, basis: "RECORDED_TERM_ONLY" as const, reprieveTermIds: [] as string[] };
 }
 
+/** Signed transfers into the School that still stand, earliest effect first: the student's own admission. */
+export function incomingTransfers(decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
+  return decisions.flatMap(decision => {
+    const title = normalized(`${decision.typeName} ${decision.name} ${decision.fullText || ""}`);
+    if (!/tiep nhan chuyen truong|chuyen truong den/.test(title) || isRevokedStandingDecision(decision)
+      || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt)) || Date.parse(decision.signedAt) > now.getTime()) return [];
+    const term = standingDecisionPeriod(decision, terms).from;
+    return term ? [{ decision, term }] : [];
+  }).sort((a, b) => compareAcademicTerms(a.term, b.term));
+}
+
+/** A term before the student's own transfer into the School is not theirs to answer for. */
+export function isBeforeTransferArrival(term: StandingTerm, decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
+  const arrival = incomingTransfers(decisions, terms, now)[0]?.term;
+  return Boolean(arrival && compareAcademicTerms(term, arrival) < 0);
+}
+
+/** An individual signed admission can establish the first main semester even
+ * when the administrative cohort predates that student's arrival. */
+export function resolveFirstMainSemester(source: StandingSources | undefined, firstRecordedTermId?: string): boolean | null {
+  if (!source) return null;
+  if (firstRecordedTermId) return firstRecordedTermId === source.assessmentTermId;
+  if (!source.summaryPresent || source.registeredOfferings <= 0 && !(source.summaryRegisteredCredits! > 0)) return null;
+  const assessment = source.terms.find(term => term.id === source.assessmentTermId);
+  if (!assessment || assessment.isSummer) return null;
+  const admissions = source.decisions.flatMap(decision => {
+    const title = normalized(`${decision.typeName} ${decision.name} ${decision.fullText || ""}`);
+    if (!/tiep nhan chuyen truong|chuyen truong den/.test(title) || isRevokedStandingDecision(decision)
+      || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt)) || Date.parse(decision.signedAt) > Date.now()) return [];
+    const from = standingDecisionPeriod(decision, source.terms).from;
+    return from && !from.isSummer && compareAcademicTerms(from, assessment) <= 0 ? [from] : [];
+  }).sort(compareAcademicTerms);
+  return admissions.length ? admissions[0].id === assessment.id : null;
+}
+
 /** Approved leave stays paused until a signed return decision takes effect.
  * The stated end of leave prompts verification; it never substitutes for return. */
 export function resolveStudySuspensions(decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
@@ -118,7 +152,38 @@ export function resolveStudySuspensions(decisions: StandingDecision[], terms: St
   return intervals;
 }
 
-export function assessAcademicStanding(source: StandingSources): StandingAssessment {
+/** Main terms a set of decisions marks as warned, appealed or on approved leave. */
+export function studentWarningTermSets(decisions: StandingDecision[], terms: StandingTerm[], now = new Date()) {
+  const official = new Set<string>(), appealed = new Set<string>(), leave = new Set<string>();
+  const mainIds = new Set(terms.filter(term => !term.isSummer).map(term => term.id));
+  const add = (target: Set<string>, id: string) => { if (mainIds.has(id)) target.add(id); };
+  for (const decision of decisions) {
+    const effect = standingDecisionEffect(decision);
+    if (!effect || Date.parse(decision.signedAt!) > now.getTime()) continue;
+    const period = standingDecisionPeriod(decision, terms, effect);
+    if (effect === "ACADEMIC_WARNING" && period.from) add(official, period.from.id);
+    if (effect === "REPRIEVE" && period.from) add(appealed, period.from.id);
+    for (const id of period.reprieveTermIds) add(appealed, id);
+    if (effect === "APPROVED_LEAVE") for (const id of period.appliesToTermIds || []) add(leave, id);
+  }
+  for (const interval of resolveStudySuspensions(decisions, terms, now)) {
+    for (const term of terms) {
+      const started = term.academicYearCode > interval.fromYear || term.academicYearCode === interval.fromYear && term.termOrder >= interval.fromTerm;
+      const returned = interval.returnYear !== null && (term.academicYearCode > interval.returnYear
+        || term.academicYearCode === interval.returnYear && term.termOrder >= interval.returnTerm!);
+      if (started && !returned) add(leave, term.id);
+    }
+  }
+  return { official, appealed, leave };
+}
+
+/** TB 1270 moved full-time programmes to two consecutive warnings; others keep QĐ600's third. */
+export function sequenceThreshold(studyType: string, term: { academicYearCode: string; termOrder: number }): 2 | 3 {
+  return normalized(studyType) === "chinh quy" ? dismissalThreshold(term) : 3;
+}
+
+/** `current` is the finalized Article 18 result of the assessment term, when one exists. */
+export function assessAcademicStanding(source: StandingSources, current?: { outcome: RegulatoryOutcome }): StandingAssessment {
   const termById = new Map(source.terms.map(term => [term.id, term]));
   const assessment = termById.get(source.assessmentTermId);
   const applicable = Boolean(assessment && assessment.academicYearCode === "2024-2025" && assessment.termOrder === 2 && !assessment.isSummer
@@ -126,20 +191,14 @@ export function assessAcademicStanding(source: StandingSources): StandingAssessm
   const result: StandingAssessment = { excluded: false, exemption: null, notice1270Applicable: applicable,
     consecutiveOfficialWarnings: 0, officialWarningCount: 0, absenceEvidence: source.registeredOfferings > 0 || (source.summaryRegisteredCredits ?? 0) > 0
       ? "REGISTERED" : source.summaryPresent && source.summaryRegisteredCredits === 0 ? "CONFIRMED_ZERO" : "UNVERIFIED",
-    appealStatus: "NOT_ASSESSED", rules: [] };
+    appealStatus: "NOT_ASSESSED", warningSequence: null, rules: [] };
   if (!assessment || assessment.isSummer) return result;
   if (source.beforeAdmission || assessment.beforeAdmission) { result.excluded = true; return result; }
   // Incoming transfer is an individual admission boundary, not an exemption
   // from later study. A cohort's earlier semesters are not this student's
   // missing registrations before their signed admission to the School.
-  const incomingTransfers = source.decisions.flatMap(decision => {
-    const title = normalized(`${decision.typeName} ${decision.name} ${decision.fullText || ""}`);
-    if (!/tiep nhan chuyen truong|chuyen truong den/.test(title) || isRevokedStandingDecision(decision)
-      || !decision.number.trim() || !decision.signedAt || !Number.isFinite(Date.parse(decision.signedAt)) || Date.parse(decision.signedAt) > Date.now()) return [];
-    const period = standingDecisionPeriod(decision, source.terms);
-    return period.from ? [period.from] : [];
-  }).sort(compareAcademicTerms);
-  if (incomingTransfers[0] && compareAcademicTerms(assessment, incomingTransfers[0]) < 0) { result.excluded = true; return result; }
+  const arrival = incomingTransfers(source.decisions, source.terms)[0]?.term;
+  if (arrival && compareAcademicTerms(assessment, arrival) < 0) { result.excluded = true; return result; }
   const decisions = source.decisions.flatMap(decision => {
     const effect = standingDecisionEffect(decision);
     const period = standingDecisionPeriod(decision, source.terms, effect);
@@ -175,6 +234,9 @@ export function assessAcademicStanding(source: StandingSources): StandingAssessm
     result.excluded = exemption.effect === "LEFT_PROGRAM" || result.absenceEvidence !== "REGISTERED";
   }
   if (result.excluded) return result;
+  // The dismissal line is the current rule for full-time study; TB1270's appeal review stays on its own batch.
+  const sequenceLimit = sequenceThreshold(source.studyType, assessment);
+  const noticeReference = sequenceLimit === 2 ? "TB1270-DHDL-2024-2025-HKII" : null;
   const add = (ruleCode: Qd600RuleEvaluation["ruleCode"], explanation: string, observedValue: number | null, thresholdValue: number | null,
     triggered: boolean, dataStatus: Qd600RuleEvaluation["dataStatus"], reference: string | null = null) => {
     result.rules.push({ ruleCode, sourceType: "OPERATIONAL", evaluationStatus: dataStatus === "INSUFFICIENT" && !triggered ? "NOT_EVALUATED" : "EVALUATED",
@@ -187,27 +249,52 @@ export function assessAcademicStanding(source: StandingSources): StandingAssessm
     add("EARLY_NO_REGISTRATION", result.absenceEvidence === "CONFIRMED_ZERO"
       ? "Bảng tổng hợp ghi nhận 0 tín chỉ và chưa có học phần đăng ký hoặc quyết định giải thích hợp lệ. Ưu tiên liên hệ sinh viên, xác minh lý do chính đáng và thủ tục nghỉ học; chưa tự ban hành cảnh báo học vụ."
       : "Chưa ghi nhận đăng ký học phần. Cần xác minh dữ liệu nguồn và lý do với sinh viên; thiếu bản ghi chưa chứng minh sinh viên không đăng ký.", 0, 1, true,
-      result.absenceEvidence === "CONFIRMED_ZERO" ? "COMPLETE" : "UNVERIFIED", applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
+      result.absenceEvidence === "CONFIRMED_ZERO" ? "COMPLETE" : "UNVERIFIED", noticeReference);
     const previous = termById.get(source.previousTermId || "");
     if (previous && !previous.beforeAdmission && source.previousRegisteredOfferings === 0 && !(source.previousRegisteredCredits! > 0)) {
       const previousAssessment = assessAcademicStanding({ ...source, assessmentTermId: previous.id, previousTermId: null,
         summaryPresent: source.previousSummaryPresent, registeredOfferings: source.previousRegisteredOfferings,
         summaryRegisteredCredits: source.previousRegisteredCredits });
-      if (!previousAssessment.excluded && !previousAssessment.exemption) add("EARLY_NO_REGISTRATION_CONSECUTIVE", "Hai kỳ chính liền nhau chưa ghi nhận đăng ký học phần và chưa có quyết định nghỉ hợp lệ cho từng kỳ. Ưu tiên xử lý nguy cơ gián đoạn học; cần xác minh trước khi đối chiếu diện buộc thôi học.", 2, 2, true,
-        result.absenceEvidence === "CONFIRMED_ZERO" && source.previousSummaryPresent && source.previousRegisteredCredits === 0 ? "COMPLETE" : "UNVERIFIED",
-        applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
+      const confirmed = result.absenceEvidence === "CONFIRMED_ZERO" && source.previousSummaryPresent && source.previousRegisteredCredits === 0;
+      if (!previousAssessment.excluded && !previousAssessment.exemption) add("EARLY_NO_REGISTRATION_CONSECUTIVE", confirmed && sequenceLimit === 2
+        ? "Hai kỳ chính liền nhau không đăng ký học phần và chưa có quyết định nghỉ hợp lệ: thuộc diện buộc thôi học theo TB 1270, cần xét."
+        : "Hai kỳ chính liền nhau chưa ghi nhận đăng ký học phần và chưa có quyết định nghỉ hợp lệ cho từng kỳ. Ưu tiên xử lý nguy cơ gián đoạn học; cần xác minh trước khi đối chiếu diện buộc thôi học.", 2, 2, true,
+        confirmed ? "COMPLETE" : "UNVERIFIED", noticeReference);
     }
   }
   const mainTerms = source.terms.filter(term => !term.isSummer && compareAcademicTerms(term, assessment) <= 0).sort(compareAcademicTerms);
   const warnedTerms = new Set(decisions.filter(item => item.effect === "ACADEMIC_WARNING" && !item.from.isSummer).map(item => item.from.id));
   result.officialWarningCount = warnedTerms.size;
-  for (let index = mainTerms.length - 1; index >= 0 && warnedTerms.has(mainTerms[index].id); index--) result.consecutiveOfficialWarnings++;
-  const sequenceLimit = applicable ? 2 : 3;
-  add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Ghi nhận ${result.consecutiveOfficialWarnings} kỳ chính liên tiếp có quyết định cảnh báo học tập. ${applicable ? "TB1270 của đợt HKII 2024–2025 nêu từ 2 kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.`, result.consecutiveOfficialWarnings, sequenceLimit, result.consecutiveOfficialWarnings >= 2, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : "QD600-DHDL-2021");
   const reprieved = new Set(decisions.flatMap(item => item.effect === "REPRIEVE" && !item.from.isSummer ? [item.from.id] : item.period.reprieveTermIds)
     .filter(id => { const term = termById.get(id); return term && !term.isSummer && compareAcademicTerms(term, assessment) <= 0; }));
-  const afterReprieve = reprieved.has(source.previousTermId || "") && result.consecutiveOfficialWarnings >= sequenceLimit;
-  if (afterReprieve) add("ACADEMIC_REPRIEVE_FOLLOWUP", "Đã có quyết định cứu xét ở kỳ chính liền trước và tiếp tục đạt mốc cần rà soát diện buộc thôi học. Cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.", 1, 1, true, "PARTIAL", applicable ? "TB1270-DHDL-2024-2025-HKII" : null);
+  const termSets = studentWarningTermSets(source.decisions, source.terms);
+  const issuedTermIds = new Set([...(source.issuedWarningTermIds || []), ...termSets.official]);
+  // Without a finalized result an undecided term cannot extend the streak; report it as of the latest decisions.
+  const lastIssued = mainTerms.filter(term => issuedTermIds.has(term.id)).at(-1);
+  // TB 1270: a term with confirmed zero registration and no explaining decision is itself a warning, so it is the term's expected one.
+  const unregistered = Boolean(current) && sequenceLimit === 2 && result.absenceEvidence === "CONFIRMED_ZERO" && !result.exemption;
+  const sequence = buildWarningSequence({ terms: source.terms,
+    endTermId: current || issuedTermIds.has(assessment.id) ? assessment.id : lastIssued?.id || assessment.id,
+    officialTermIds: termSets.official, issuedTermIds, leaveTermIds: termSets.leave, appealedTermIds: reprieved,
+    endTermOutcome: unregistered ? "BREACHED" : current?.outcome, threshold: sequenceLimit });
+  result.warningSequence = sequence;
+  result.consecutiveOfficialWarnings = sequence.official;
+  const unknown = sequence.level === 0 && sequence.insufficientTermIds.length > 0;
+  // Across a term without evidence the provisional result is shown beside the decided count, not added to it.
+  const unlinked = sequence.official > 0 && sequence.level < sequence.official + sequence.provisional;
+  const provisionalText = !sequence.provisional ? "" : unlinked
+    ? "; 1 dự kiến (hệ thống tính, chưa phải quyết định) chưa cộng dồn vì còn kỳ chưa đủ căn cứ ở giữa"
+    : " + 1 dự kiến (hệ thống tính, chưa phải quyết định)";
+  const counted = unknown && !sequence.official ? "chưa đủ căn cứ" : `${sequence.official} lần theo quyết định${provisionalText}`;
+  // Only the School's decisions may place a student in the group; a system result is said to be expected.
+  const decided = sequence.official >= sequenceLimit;
+  const standingText = sequence.level < sequenceLimit ? "" : decided ? " Thuộc diện buộc thôi học, cần xét."
+    : " Dự kiến thuộc diện buộc thôi học nếu tính cả kỳ chưa có quyết định.";
+  add("ACADEMIC_WARNING_SEQUENCE_REVIEW", `Chuỗi cảnh báo: ${counted}. ${sequenceLimit === 2 ? "TB 1270/TB-ĐHĐL (06/08/2025) nêu từ 2 học kỳ liên tiếp." : "QĐ600 Điều 18 khoản 2(a) nêu quá 2 lần liên tiếp (từ 3)."} Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm màu cảnh báo nội bộ hoặc các lần chạy lại cùng kỳ.${standingText}`, unknown ? null : sequence.level, sequenceLimit, sequence.level >= 2, "PARTIAL", noticeReference || "QD600-DHDL-2021");
+  const afterReprieve = reprieved.has(source.previousTermId || "") && sequence.level >= sequenceLimit;
+  if (afterReprieve) add("ACADEMIC_REPRIEVE_FOLLOWUP", sequenceLimit === 2
+    ? `Đã được cứu xét kỳ chính liền trước và ${decided ? "" : "dự kiến "}tiếp tục thuộc diện buộc thôi học, cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.`
+    : "Đã có quyết định cứu xét ở kỳ chính liền trước và tiếp tục đạt mốc cần rà soát diện buộc thôi học. Cần đối chiếu hồ sơ với Phòng CTSV; cứu xét không được coi là miễn mọi nguy cơ ở kỳ sau.", 1, 1, true, "PARTIAL", noticeReference);
   if (applicable) {
     result.appealStatus = result.absenceEvidence === "CONFIRMED_ZERO" && !result.exemption ? "NO_REGISTRATION"
       : reprieved.has(source.previousTermId || "") && [...reprieved].some(id => mainTerms.findIndex(term => term.id === id) === mainTerms.length - 3)

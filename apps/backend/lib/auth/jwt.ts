@@ -4,7 +4,7 @@ import type { Actor } from "./types";
 function getSecretKey() {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 32) {
-    throw new Error("JWT_SECRET must be configured with at least 32 characters");
+    throw new Error("Chưa đặt JWT_SECRET dài ít nhất 32 ký tự.");
   }
   return new TextEncoder().encode(secret);
 }
@@ -22,9 +22,10 @@ export async function signAccessToken(
   userId: string,
   username: string,
   actor: Actor,
-  expiresIn = "15m"
+  expiresIn = "15m",
+  sessionId?: string,
 ): Promise<{ token: string; expiresAt: Date }> {
-  const jti = crypto.randomUUID();
+  const jti = sessionId || crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
   const roles = [...new Set(actor.grants.map((grant) => grant.role))];
   const scopes = [...new Set(actor.grants.map((grant) => grant.scope))];

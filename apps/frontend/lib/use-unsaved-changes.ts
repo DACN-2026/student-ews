@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 export const DISCARD_CHANGES_MESSAGE = "Bạn có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?";
+export const DISCARD_FORM_MESSAGE = "Bạn có thay đổi chưa lưu. Đóng và bỏ các thay đổi này?";
 
 export function useUnsavedChanges(dirty: boolean) {
   useEffect(() => {

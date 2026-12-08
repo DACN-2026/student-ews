@@ -63,6 +63,33 @@ export function pastMainTermsWithGradeData(
     .sort(compareAcademicTerms);
 }
 
+/** The newest finalized main term that is already over: not the current one, nor any after it. */
+export function latestFinalizedPastMainTerm<T extends WarningReconciliationTerm & { gradesFinalizedAt: Date | string | null }>(terms: T[]) {
+  // The current term may be a summer one, so it is looked up among all terms.
+  const current = terms.find((term) => term.isCurrent);
+  return terms
+    .filter((term) => isMainTermReadyForAutomaticWarning(term) && !term.isCurrent && (!current || compareAcademicTerms(term, current) < 0))
+    .sort(compareAcademicTerms)
+    .at(-1) ?? null;
+}
+
+/**
+ * Main terms the School's data has moved past and that are not marked finalized: before the current term,
+ * after the newest finalized one, and holding at least one grade. Oldest first.
+ */
+export function endedMainTerms<T extends WarningReconciliationTerm & { gradesFinalizedAt: Date | string | null }>(
+  terms: T[],
+  gradedTermIds: ReadonlySet<string>,
+) {
+  const current = terms.find((term) => term.isCurrent);
+  if (!current) return [];
+  const finalized = latestFinalizedPastMainTerm(terms);
+  return terms
+    .filter((term) => !term.isSummer && !term.gradesFinalizedAt && gradedTermIds.has(term.id)
+      && compareAcademicTerms(term, current) < 0 && (!finalized || compareAcademicTerms(term, finalized) > 0))
+    .sort(compareAcademicTerms);
+}
+
 export function isMainTermReadyForAutomaticWarning(term: {
   isSummer: boolean;
   gradesFinalizedAt: Date | string | null;
@@ -118,14 +145,14 @@ export function academicWarningRunAction(status?: string | null) {
 async function facultyCodeForActor(actor: Actor) {
   if (actor.grants.some((grant) => grant.role === "admin" || grant.scope === "system")) return null;
   if (!actor.grants.some((grant) => grant.scope === "faculty")) {
-    throw new ApiError("Only system or faculty scope can retry warning evaluation", "FORBIDDEN", 403);
+    throw new ApiError("Chỉ tài khoản phạm vi toàn hệ thống hoặc khoa được chạy lại đánh giá cảnh báo.", "FORBIDDEN", 403);
   }
   const lecturer = await prisma.lecturerProfile.findUnique({
     where: { userId: actor.userId },
     select: { facultyCode: true },
   });
   if (!lecturer?.facultyCode) {
-    throw new ApiError("Faculty scope is not configured for this account", "FACULTY_SCOPE_UNAVAILABLE", 403);
+    throw new ApiError("Tài khoản này chưa được gắn khoa phụ trách.", "FACULTY_SCOPE_UNAVAILABLE", 403);
   }
   return lecturer.facultyCode;
 }
@@ -203,7 +230,7 @@ export class AcademicWarningAutomationService {
     const term = await prisma.academicTerm.findFirst({
       where: { id: input.termId, deletedAt: null },
     });
-    if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
+    if (!term) throw new ApiError("Không tìm thấy học kỳ.", "NOT_FOUND", 404);
     try {
       assertAcademicWarningAssessmentTermAllowed({
         isCurrent: term.isCurrent,
@@ -289,7 +316,7 @@ export class AcademicWarningAutomationService {
           status: "failed",
           runId: null,
           errorCode: error instanceof ApiError ? error.code : "WARNING_EVALUATION_FAILED",
-          errorMessage: error instanceof Error ? error.message : "Warning evaluation failed",
+          errorMessage: error instanceof Error ? error.message : "Đánh giá cảnh báo không thành công.",
         });
       }
     }
@@ -312,6 +339,55 @@ export class AcademicWarningAutomationService {
       status: failed ? (completed || skipped ? "partial_failure" : "failed") : "completed",
       results,
     };
+  }
+
+  /** The term newly saved thresholds are applied to: the latest result people look at. Older terms keep theirs. */
+  static async latestFinalizedMainTerm() {
+    const [terms, years] = await Promise.all([
+      prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+      prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
+    ]);
+    const yearCodeById = new Map(years.map((year) => [year.id, year.sYearCode]));
+    const term = latestFinalizedPastMainTerm(terms.map((item) => ({
+      ...item,
+      academicYearCode: yearCodeById.get(item.academicYearId) || "",
+      termOrder: item.sTermOrder,
+      isSummer: item.sIsSummer,
+    })));
+    return term ? { id: term.id, label: `${term.sTermCode} ${term.academicYearCode}`.trim() } : null;
+  }
+
+  /**
+   * The latest finalized term when any of its groups was last evaluated under other rules; null when nothing is behind.
+   * `countMissing` also reports a group that has no result at all.
+   */
+  static async outdatedResultsTerm(facultyCode?: string | null, options: { countMissing?: boolean } = {}) {
+    const term = await this.latestFinalizedMainTerm();
+    if (!term) return null;
+    const { definition } = await findEarlyWarningPolicy();
+    if (definition.evaluationProfile !== "QD600_ARTICLE_18") return null;
+    for (const scope of await this.evaluationScopes(definition.regulatory.applicableCohortIds, facultyCode)) {
+      const run = await prisma.academicWarningRun.findFirst({
+        where: {
+          cohortId: scope.cohortId,
+          trainingProgramId: scope.trainingProgramId,
+          assessmentAcademicTermId: term.id,
+          runMode: "OFFICIAL",
+          executionProfile: QD600_EXECUTION_PROFILE,
+          status: "completed",
+        },
+        orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
+        select: { sourceSnapshot: true },
+      });
+      if (!run) {
+        if (options.countMissing) return term;
+        continue;
+      }
+      const snapshot = run.sourceSnapshot;
+      const current = snapshot !== null && !Array.isArray(snapshot) && typeof snapshot === "object" && snapshot.engineVersion === QD600_RULE_ENGINE_VERSION;
+      if (!current) return term;
+    }
+    return null;
   }
 
   /**
@@ -413,61 +489,62 @@ export class AcademicWarningAutomationService {
     };
   }
 
-  static async finalizeGradesAndRun(input: {
-    termId: string;
-    academicYearId?: string;
-    actorId: string;
-    facultyCode?: string | null;
-  }) {
-    const term = await prisma.academicTerm.findFirst({
-      where: {
-        id: input.termId,
-        deletedAt: null,
-        ...(input.academicYearId ? { academicYearId: input.academicYearId } : {}),
-      },
-    });
-    if (!term) throw new ApiError("Academic term not found", "NOT_FOUND", 404);
-    if (term.sIsSummer) {
-      throw new ApiError(
-        "Học kỳ hè không thuộc phạm vi Cảnh báo sớm học vụ.",
-        "SUMMER_EARLY_WARNING_NOT_ALLOWED",
-        422,
-      );
+  /** Ended main terms nobody has marked yet; see `endedMainTerms`. */
+  static async endedTermsAwaitingFinalization() {
+    const [terms, years] = await Promise.all([
+      prisma.academicTerm.findMany({ where: { deletedAt: null } }),
+      prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
+    ]);
+    const yearCodeById = new Map(years.map((year) => [year.id, year.sYearCode]));
+    const normalized = terms.map((term) => ({
+      ...term,
+      academicYearCode: yearCodeById.get(term.academicYearId) || "",
+      termOrder: term.sTermOrder,
+      isSummer: term.sIsSummer,
+    }));
+    // Grades are looked up only for the few terms that could be ready.
+    const candidates = endedMainTerms(normalized, new Set(normalized.map((term) => term.id)));
+    const graded = new Set<string>();
+    for (const term of candidates) {
+      const offerings = await prisma.studentCourseOffering.findMany({ where: { academicTermId: term.id }, select: { id: true } });
+      if (offerings.length && await prisma.studentCourseGrade.count({ where: { offeringId: { in: offerings.map((item) => item.id) }, scoreStatus: "graded" } })) {
+        graded.add(term.id);
+      }
     }
+    return candidates.filter((term) => graded.has(term.id));
+  }
 
-    const finalizedAt = term.gradesFinalizedAt || new Date();
-    if (!term.gradesFinalizedAt) {
+  /**
+   * The School's data carries no "grades finalized" mark. A main term counts as finalized once the data has
+   * moved on to a later term, and the data update is what records it. Returns the terms marked.
+   */
+  static async finalizeEndedTerms(actorId: string | null) {
+    const ended = await this.endedTermsAwaitingFinalization();
+    for (const term of ended) {
+      const finalizedAt = new Date();
       await prisma.$transaction(async (tx) => {
-        await tx.academicTerm.update({
-          where: { id: term.id },
+        const updated = await tx.academicTerm.updateMany({
+          where: { id: term.id, gradesFinalizedAt: null },
           data: { gradesFinalizedAt: finalizedAt },
         });
+        if (!updated.count) return;
         await tx.auditLog.create({
           data: {
-            actorId: input.actorId,
-            action: "academic_term.grades_finalize",
+            actorId,
+            action: "academic_term.grades_auto_finalize",
             resourceType: "AcademicTerm",
             resourceId: term.id,
-            details: {
-              gradesFinalizedAt: finalizedAt.toISOString(),
-              automaticWarningEvaluation: true,
-              evaluationFacultyCode: input.facultyCode || null,
-            },
+            details: { source: "school_data_update", gradesFinalizedAt: finalizedAt.toISOString() },
           },
         });
       });
     }
+    return ended.map((term) => term.id);
+  }
 
-    const evaluation = await this.runForFinalizedMainTerm({
-      termId: term.id,
-      actorId: input.actorId,
-      facultyCode: input.facultyCode,
-      refreshSources: true,
-    });
-    return {
-      gradesFinalizedAt: finalizedAt,
-      alreadyFinalized: Boolean(term.gradesFinalizedAt),
-      evaluation,
-    };
+  /** Whether an update has warnings to work out although the data it brought may not name them. */
+  static async resultsBehind() {
+    if ((await this.endedTermsAwaitingFinalization()).length) return true;
+    return Boolean(await this.outdatedResultsTerm(null, { countMissing: true }));
   }
 }
