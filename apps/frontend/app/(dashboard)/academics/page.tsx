@@ -17,7 +17,7 @@ import Modal from "@/components/ui/Modal";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { academicsTab, type AcademicsTab } from "@/lib/page-links";
-import { classLabel, planStatusLabel } from "@/lib/academic-labels";
+import { classLabel } from "@/lib/academic-labels";
 import { shortTerm } from "@/lib/term-choice";
 import { studySemesterLabel } from "@/lib/study-semester";
 
@@ -77,7 +77,7 @@ export default function AcademicsPage() {
     const missing = [...new Set(needed)].filter((key) => !loadedCatalogs.current.has(key));
     if (!missing.length) { setLoading(false); return; }
     setLoading(true);
-    const endpoints: Record<string, string> = { years: "academic-years", programs: "training-programs", courses: "courses", classes: "classes", cohorts: "cohorts", plans: "training-progress/plans?includeArchived=true" };
+    const endpoints: Record<string, string> = { years: "academic-years", programs: "training-programs", courses: "courses", classes: "classes", cohorts: "cohorts", plans: "training-progress/plans?activeOnly=true" };
     const setters: Record<string, (items: ApiData[]) => void> = { years: setYears, programs: setPrograms, courses: setCourses, classes: setClasses, cohorts: setCohorts, plans: setPlans };
     async function loadCatalog(key: string) {
       try {
@@ -507,93 +507,56 @@ export default function AcademicsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col">
-                {[
-                  { key: 'locked', title: 'Đã khóa', data: plans.filter((p: ApiData) => p.status === 'locked') },
-                  { key: 'draft', title: 'Bản nháp', data: plans.filter((p: ApiData) => p.status === 'draft') },
-                  { key: 'archived', title: 'Lưu trữ', data: plans.filter((p: ApiData) => p.status === 'archived') }
-                ].map(group => (
-                  <details key={group.key} open={group.key !== "archived"} className="border-t border-slate-100 first:border-0">
-                    <summary className="px-4 py-2.5 bg-slate-50/50 cursor-pointer text-xs font-bold text-slate-700 uppercase tracking-wide">
-                      {group.title} ({group.data.length})
-                    </summary>
-                    {group.data.length === 0 ? (
-                      <div className="py-6 text-center text-slate-400 text-xs">
-                        Không có kế hoạch nào.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="table-cards w-full text-left text-xs">
-                          <thead>
-                            <tr className="bg-slate-50/30 border-y border-slate-100 text-slate-500 font-semibold uppercase text-xs">
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Khóa / CTĐT</th>
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Học kỳ</th>
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Lộ trình</th>
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Phiên bản</th>
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Trạng thái</th>
-                              <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Thao tác</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {[...group.data].sort((a, b) => {
-                              const c1 = a.cohortCode || "";
-                              const c2 = b.cohortCode || "";
-                              if (c1 !== c2) return c2.localeCompare(c1);
-                              const p1 = a.programCode || "";
-                              const p2 = b.programCode || "";
-                              if (p1 !== p2) return p1.localeCompare(p2);
-                              return (a.curriculumSemesterNo || 0) - (b.curriculumSemesterNo || 0);
-                            }).map((pl: ApiData) => (
-                              <tr key={pl.id} className="hover:bg-slate-50/70 transition-colors">
-                                <td className="py-3 px-4 font-bold text-slate-900 text-center table-cell-center">
-                                  <div>{pl.cohortCode || "—"}</div>
-                                  <div className="text-xs text-slate-400 font-mono">{pl.programCode || "—"}</div>
-                                </td>
-                                <td data-label="Học kỳ" className="py-3 px-4 text-slate-700 font-medium text-center table-cell-center">
-                                  <div>{shortTerm(pl.termCode, pl.academicYearCode)}</div>
-                                </td>
-                                <td data-label="Lộ trình" className="py-3 px-4 text-center font-mono font-bold text-slate-800 table-cell-center">
-                                  {studySemesterLabel(pl.curriculumSemesterNo)}
-                                </td>
-                                <td data-label="Phiên bản" className="py-3 px-4 text-center font-mono table-cell-center">
-                                  v{pl.version || 1}
-                                </td>
-                                <td data-label="Trạng thái" className="py-3 px-4 text-center table-cell-center">
-                                  <div className="flex flex-wrap items-center gap-1.5 justify-center">
-                                    <TextLabel
-                                      className={`inline-flex items-center    text-xs font-bold ${pl.status === "locked"
-                                        ? "bg-blue-50 text-blue-700  "
-                                        : pl.status === "archived"
-                                          ? "bg-slate-100 text-slate-600  "
-                                          : "bg-amber-50 text-amber-700  "
-                                        }`}
-                                    >
-                                      {planStatusLabel(pl.status)}
-                                    </TextLabel>
-                                    {pl.isCurrent && (
-                                      <TextLabel className="inline-flex items-center text-xs font-bold text-emerald-700">
-                                        Hiện hành
-                                      </TextLabel>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4 text-center space-x-1 whitespace-nowrap table-cell-center">
-                                  <TableAction
-                                    icon={Eye}
-                                    label="Xem chi tiết học phần kế hoạch"
-                                    tone="blue"
-                                    onClick={() => handleViewPlanCourses(pl.id)}
-                                  />
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </details>
-                ))}
-              </div>
+              {plans.length === 0 ? (
+                <div className="py-6 text-center text-slate-400 text-xs">
+                  Không có kế hoạch nào.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="table-cards w-full text-left text-xs">
+                    <thead>
+                      <tr className="bg-slate-50/30 border-b border-slate-100 text-slate-500 font-semibold uppercase text-xs">
+                        <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Khóa / CTĐT</th>
+                        <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Học kỳ</th>
+                        <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Lộ trình</th>
+                        <th scope="col" className="py-2.5 px-4 text-center table-cell-center">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[...plans].sort((a, b) => {
+                        const c1 = a.cohortCode || "";
+                        const c2 = b.cohortCode || "";
+                        if (c1 !== c2) return c2.localeCompare(c1);
+                        const p1 = a.programCode || "";
+                        const p2 = b.programCode || "";
+                        if (p1 !== p2) return p1.localeCompare(p2);
+                        return (a.curriculumSemesterNo || 0) - (b.curriculumSemesterNo || 0);
+                      }).map((pl: ApiData) => (
+                        <tr key={pl.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4 font-bold text-slate-900 text-center table-cell-center">
+                            <div>{pl.cohortCode || "—"}</div>
+                            <div className="text-xs text-slate-400 font-mono">{pl.programCode || "—"}</div>
+                          </td>
+                          <td data-label="Học kỳ" className="py-3 px-4 text-slate-700 font-medium text-center table-cell-center">
+                            <div>{shortTerm(pl.termCode, pl.academicYearCode)}</div>
+                          </td>
+                          <td data-label="Lộ trình" className="py-3 px-4 text-center font-mono font-bold text-slate-800 table-cell-center">
+                            {studySemesterLabel(pl.curriculumSemesterNo)}
+                          </td>
+                          <td className="py-3 px-4 text-center space-x-1 whitespace-nowrap table-cell-center">
+                            <TableAction
+                              icon={Eye}
+                              label="Xem chi tiết học phần kế hoạch"
+                              tone="blue"
+                              onClick={() => handleViewPlanCourses(pl.id)}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </>
@@ -616,7 +579,7 @@ export default function AcademicsPage() {
         ) : selectedPlanDetail ? (
           <div className="space-y-4">
             {/* Meta Context */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-400 block text-xs uppercase font-bold">Khóa / CTĐT</span>
                 <span className="font-bold text-slate-800">
@@ -626,16 +589,6 @@ export default function AcademicsPage() {
               <div>
                 <span className="text-slate-400 block text-xs uppercase font-bold">Học kỳ lộ trình</span>
                 <span className="font-bold text-slate-800">{studySemesterLabel(selectedPlanDetail.curriculumSemesterNo)}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-xs uppercase font-bold">Phiên bản</span>
-                <span className="font-mono font-bold text-slate-800">v{selectedPlanDetail.version}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-xs uppercase font-bold">Trạng thái</span>
-                <span className="font-bold text-emerald-700">
-                  {planStatusLabel(selectedPlanDetail.status)}
-                </span>
               </div>
             </div>
 

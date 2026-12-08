@@ -1,6 +1,5 @@
 "use client";
 
-import { planStatusLabel } from "@/lib/academic-labels";
 import { shortTerm } from "@/lib/term-choice";
 import { studySemesterLabel } from "@/lib/study-semester";
 import LoadingState from "@/components/ui/LoadingState";
@@ -74,7 +73,7 @@ export default function TrainingProgramDetailPage({
       setLoadError("");
       const [programData, planItems] = await Promise.all([
         apiFetch(`/api/v1/training-programs/${programId}`).then(readApiJson<TrainingProgramDetail>),
-        fetchAllApiItems<ApiData>(`/api/v1/training-progress/plans?trainingProgramId=${programId}&includeArchived=true`),
+        fetchAllApiItems<ApiData>(`/api/v1/training-progress/plans?trainingProgramId=${programId}&activeOnly=true`),
       ]);
       setProgram(programData); setPlans(planItems);
     } catch (err) {
@@ -448,16 +447,14 @@ export default function TrainingProgramDetailPage({
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Khóa áp dụng</th>
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Học kỳ</th>
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">Lộ trình</th>
-                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Phiên bản</th>
-                  <th scope="col" className="py-3 px-4 text-center table-cell-center">Trạng thái</th>
                   <th scope="col" className="py-3 px-4 text-center table-cell-center">TC Tự chọn yêu cầu</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {plans.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
-                      Chưa có kế hoạch đào tạo nào được tạo riêng cho CTĐT này.
+                    <td colSpan={4} className="py-8 text-center text-slate-400">
+                      Chưa có kế hoạch đào tạo đang áp dụng cho CTĐT này.
                     </td>
                   </tr>
                 ) : (
@@ -471,19 +468,6 @@ export default function TrainingProgramDetailPage({
                       <td className="py-3.5 px-4 font-bold text-slate-900 text-center table-cell-center">{pl.cohortCode || "—"}</td>
                       <td className="py-3.5 px-4 text-slate-700 text-center table-cell-center">{shortTerm(pl.termCode, pl.academicYearCode)}</td>
                       <td className="py-3.5 px-4 text-slate-600 font-medium text-center table-cell-center">{studySemesterLabel(pl.curriculumSemesterNo)}</td>
-                      <td className="py-3.5 px-4 font-mono text-center table-cell-center">v{pl.version}</td>
-                      <td className="py-3.5 px-4 text-center table-cell-center">
-                        <TextLabel
-                          className={`inline-flex items-center    text-xs font-semibold ${pl.status === "locked"
-                            ? "bg-blue-100 text-blue-800"
-                            : pl.status === "archived"
-                              ? "bg-slate-100 text-slate-600"
-                              : "bg-amber-100 text-amber-800"
-                            }`}
-                        >
-                          {planStatusLabel(pl.status)}
-                        </TextLabel>
-                      </td>
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-800 text-center table-cell-center">
                         {pl.requiredElectiveCredits} TC
                       </td>

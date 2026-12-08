@@ -88,7 +88,7 @@ test("the remaining wide tables become cards on a phone, each figure under its c
   const tables: Array<[string, number, string[]]> = [
     ["app/(dashboard)/academics/page.tsx", 2, ["Số tín chỉ", "Lý thuyết / Thực hành"]],
     ["app/(dashboard)/academics/page.tsx", 3, ["Ngành đào tạo", "Bậc / Hệ đào tạo", "Số học phần"]],
-    ["app/(dashboard)/academics/page.tsx", 6, ["Học kỳ", "Lộ trình", "Phiên bản", "Trạng thái"]],
+    ["app/(dashboard)/academics/page.tsx", 6, ["Học kỳ", "Lộ trình"]],
     ["app/(dashboard)/academics/page.tsx", 7, ["Số TC", "Nhóm môn", "Đăng ký"]],
     ["app/(dashboard)/rbac/page.tsx", 0, ["Vai trò", "Phạm vi dữ liệu", "Trạng thái"]],
     ["app/(dashboard)/rbac/page.tsx", 1, ["Mã hệ thống", "Phạm vi dữ liệu", "Số quyền truy cập", "Trạng thái"]],

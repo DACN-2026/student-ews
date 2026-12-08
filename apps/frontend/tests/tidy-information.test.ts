@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { classLabel, planStatusLabel } from "../lib/academic-labels";
+import { classLabel } from "../lib/academic-labels";
 import { decisionKindLabel, decisionSummary, decisionTermLabel } from "../lib/decision-label";
 import { hasConductScore, profileTabs } from "../lib/student-profile";
 import { shortTerm } from "../lib/term-choice";
@@ -51,11 +51,10 @@ test("a date without a time of day is shown without one", () => {
   assert.match(formatHistoryDate("2025-10-01T08:30:00.000Z"), /\d{2}:\d{2}/);
 });
 
-test("classes, plan states and the academics heading read plainly", () => {
+test("classes read plainly", () => {
   assert.equal(classLabel("CTK46A", "CTK46A"), "CTK46A");
   assert.equal(classLabel("A1", "Lớp A"), "A1 - Lớp A");
   assert.equal(classLabel("A1", null), "A1");
-  assert.deepEqual(["draft", "locked", "archived", "other"].map(planStatusLabel), ["Bản nháp", "Đã khóa", "Lưu trữ", "Chưa xác định"]);
 });
 
 test("the academics pages invent nothing and drop what the School does not give", () => {
