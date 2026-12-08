@@ -164,9 +164,10 @@ async function removeLegacySeedDemo(prisma: Awaited<typeof import("../lib/prisma
 
 async function main() {
   loadDatabaseUrl();
-  const [{ prisma }, { TrainingProgressService }] = await Promise.all([
+  const [{ prisma }, { TrainingProgressService }, { loadPlanRows }] = await Promise.all([
     import("../lib/prisma"),
     import("../lib/services/training-progress"),
+    import("../lib/services/program-curriculum"),
   ]);
   const removedLegacyDemoRecords = process.argv.includes("--remove-legacy-demo")
     ? await removeLegacySeedDemo(prisma)
@@ -241,17 +242,23 @@ async function main() {
   const sourcePlanIds: string[] = [];
 
   for (const scope of scopes) {
-    const requirements = await prisma.trainingProgramCourse.findMany({
-      where: { trainingProgramId: scope.training_program_id, academicTermId: { not: null } },
-      orderBy: [{ sSemesterNo: "asc" }, { courseId: "asc" }],
+    const scopePlans = await prisma.trainingProgressPlan.findMany({
+      where: { cohortId: scope.cohort_id, trainingProgramId: scope.training_program_id },
     });
+    const termByPlan = new Map(scopePlans.map((plan) => [plan.id, plan.academicTermId]));
+    const plannedCourses = await prisma.trainingProgressPlanCourse.findMany({
+      where: { planId: { in: scopePlans.map((plan) => plan.id) } },
+    });
+    const requirements = await loadPlanRows(
+      scope.training_program_id,
+      plannedCourses.map((course) => ({ courseId: course.courseId, academicTermId: termByPlan.get(course.planId)! })),
+    );
     const catalog = await prisma.course.findMany({
       where: { id: { in: requirements.map((item) => item.courseId) }, deletedAt: null },
     });
     const catalogById = new Map(catalog.map((course) => [course.id, course]));
     const grouped = new Map<string, typeof requirements>();
     for (const requirement of requirements) {
-      if (!requirement.academicTermId) continue;
       const rows = grouped.get(requirement.academicTermId) || [];
       rows.push(requirement);
       grouped.set(requirement.academicTermId, rows);

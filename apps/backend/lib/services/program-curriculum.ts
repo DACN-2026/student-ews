@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { isK44StandardProgram, normalizeProgramCourseCode } from "../academic-course-rules";
+import { isConditionalCourse, isK44StandardProgram, normalizeProgramCourseCode } from "../academic-course-rules";
 import { plannedSpecializationCourses, plannedSupportingElective } from "../semester-teaching-requirements";
 
 export type CurriculumCourse = {
@@ -100,6 +100,41 @@ export async function loadProgramCurriculumCatalog(programId: string): Promise<C
     return course ? [{ courseId: course.id, courseCode: course.sCourseCode, courseName: course.sCourseName,
       credits: row.sCredits, requirementType: row.sRequirementType, semesterNo: row.sSemesterNo,
       catalogProgramCode: byProgram.get(row.trainingProgramId)! }] : [];
+  });
+}
+
+/**
+ * The stored courses a program's training plans are opened with, each in the semester and term
+ * loadProgramCurriculum reads it in: a completion run checks the plans against that reading.
+ * `planned` is what the cohort's plans already hold; a course stays in the term it has there.
+ */
+export async function loadPlanRows(programId: string, planned: Array<{ courseId: string; academicTermId: string }> = []) {
+  const program = await prisma.trainingProgram.findUnique({ where: { id: programId } });
+  if (!program) return [];
+  const key = (code: string) => normalizeProgramCourseCode(code, program.sProgramCode);
+  const baseCode = program.sProgramCode.split("-")[0];
+  const base = baseCode !== program.sProgramCode
+    ? await prisma.trainingProgram.findFirst({ where: { sProgramCode: baseCode, deletedAt: null } }) : null;
+  const rows = (await prisma.trainingProgramCourse.findMany({ where: { trainingProgramId: { in: base ? [programId, base.id] : [programId] } } }))
+    .flatMap(row => row.academicTermId ? [{ ...row, academicTermId: row.academicTermId }] : []);
+  const own = rows.filter(row => row.trainingProgramId === programId);
+  // The base program's term wins: a specialization's semester 1 also holds courses taught later.
+  const termBySemester = new Map([...own, ...rows.filter(row => row.trainingProgramId !== programId)]
+    .map(row => [row.sSemesterNo, row.academicTermId]));
+  const catalog = await prisma.course.findMany({ where: { id: { in: own.map(row => row.courseId) }, deletedAt: null } });
+  const byId = new Map(catalog.map(course => [course.id, course]));
+  const curriculum = new Map((await loadProgramCurriculum(programId)).map(course => [key(course.courseCode), course]));
+  return own.flatMap(row => {
+    const course = byId.get(row.courseId);
+    if (!course) return [];
+    const required = curriculum.get(key(course.sCourseCode));
+    // An older code of a course the curriculum lists is the same obligation, not a second one.
+    // Physical education and defence alternatives are all kept: any of them can be registered.
+    if (required && required.courseId !== row.courseId && !isConditionalCourse(course.sCourseCode, course.sCourseName)) return [];
+    const sSemesterNo = required?.semesterNo ?? row.sSemesterNo;
+    const academicTermId = sSemesterNo === row.sSemesterNo ? row.academicTermId : termBySemester.get(sSemesterNo) ?? row.academicTermId;
+    if (planned.some(item => item.courseId === row.courseId && item.academicTermId !== academicTermId)) return [];
+    return [{ ...row, sSemesterNo, academicTermId }];
   });
 }
 

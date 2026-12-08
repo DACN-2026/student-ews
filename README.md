@@ -90,8 +90,6 @@ npm run db:seed                  # 4. Tạo vai trò, quyền và tài khoản d
 npm run db:sync-apidog-progress  # 5. Tạo kế hoạch và tính tiến độ đào tạo
 ```
 
-> **Lỗi đã biết ở lệnh 5:** lệnh dừng ở khoá K46 với thông báo *"Bao phủ chương trình đào tạo chưa hợp lệ"*. Kế hoạch đã được tạo và tiến độ K47–K49 đã tính xong; riêng K46 chưa có kết quả tiến độ toàn chương trình.
-
 ### Bước 4: Khởi chạy môi trường phát triển
 ```bash
 npm run dev
