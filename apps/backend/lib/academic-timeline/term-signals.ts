@@ -69,7 +69,8 @@ export const SIGNAL_CODES = ["CHAIN_DISMISSAL", "NO_REGISTRATION_TWO_TERMS", "LE
   "CHAIN_ATTENTION", "NO_REGISTRATION", "LEAVE_CHECK", "CONDUCT_WEAK",
   "UNDER_MIN", "OVER_MAX", "DEBT_NOT_REGISTERED", "DEBT_NEAR_LIMIT"] as const;
 export type SignalCode = typeof SIGNAL_CODES[number];
-export type TermSignal = { code: SignalCode; level: SignalLevel; text: string };
+/** `courses` travels with a sentence that names only some of them. */
+export type TermSignal = { code: SignalCode; level: SignalLevel; text: string; courses?: Array<{ code: string; name: string }> };
 
 const LEVEL_OF: Record<SignalCode, SignalLevel> = {
   CHAIN_DISMISSAL: "URGENT", NO_REGISTRATION_TWO_TERMS: "URGENT", LEAVE_EXPIRED: "URGENT",
@@ -98,9 +99,9 @@ export type TermSignalInput = {
 
 /** What the streak means at its line: only decisions place a student in the group. */
 function dismissalText(sequence: WarningSequence) {
-  const basis = sequence.threshold === 2 ? "TB 1270" : "QĐ 600";
+  const basis = sequence.threshold === 2 ? "Thông báo 1270" : "Quyết định 600";
   return sequence.official >= sequence.threshold
-    ? `thuộc diện buộc thôi học (${basis}), cần xét` : `dự kiến thuộc diện buộc thôi học (${basis})`;
+    ? `cần xét thôi học theo ${basis} (chưa phải quyết định thôi học)` : `có thể bị xét thôi học theo ${basis} (chưa phải quyết định thôi học)`;
 }
 
 function chainText(sequence: WarningSequence) {
@@ -126,7 +127,8 @@ export function buildTermSignals(input: TermSignalInput): TermSignal[] {
     if (!input.onLeaveThisTerm) addRegistrationSignals(input, found);
     if (debt && debt.credits >= input.debtWatchFrom) found.set("DEBT_NEAR_LIMIT", debtText(input, debt));
   }
-  return SIGNAL_CODES.filter(code => found.has(code)).map(code => ({ code, level: LEVEL_OF[code], text: found.get(code)! }));
+  return SIGNAL_CODES.filter(code => found.has(code)).map(code => ({ code, level: LEVEL_OF[code], text: found.get(code)!,
+    ...(code === "DEBT_NOT_REGISTERED" ? { courses: input.debt!.unregistered.map(({ code, name }) => ({ code, name })) } : {}) }));
 }
 
 /** The distance to more than 24 owed credits, stated only when this term's courses can cover it. */
@@ -159,7 +161,7 @@ function addRegistrationSignals(input: TermSignalInput, found: Map<SignalCode, s
   if (!input.registrationsOpen) return;
   if (!input.isSummer && !courses.size) {
     if (input.previousMainTermLabel && !input.previousCourseCount && !input.previousTermExcused) {
-      found.set("NO_REGISTRATION_TWO_TERMS", `Chưa ghi nhận đăng ký hai học kỳ chính liền: ${input.previousMainTermLabel}, ${input.termLabel} — cần xác minh, có thể thuộc diện buộc thôi học (TB 1270)`);
+      found.set("NO_REGISTRATION_TWO_TERMS", `Chưa ghi nhận đăng ký hai học kỳ chính liền: ${input.previousMainTermLabel}, ${input.termLabel} — cần xác minh, có thể thuộc diện buộc thôi học (Thông báo 1270)`);
     } else found.set("NO_REGISTRATION", `Chưa ghi nhận đăng ký học phần ở ${input.termLabel}`);
   }
   const owed = input.debt?.unregistered ?? [];

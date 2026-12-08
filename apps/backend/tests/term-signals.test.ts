@@ -106,7 +106,7 @@ test("a missing registration is reported, two in a row more urgently", () => {
   assert.equal(text("NO_REGISTRATION", { courses: [] }), "Chưa ghi nhận đăng ký học phần ở HK01 2026-2027");
   assert.deepEqual(codes({ courses: [], previousCourseCount: 0 }), ["NO_REGISTRATION_TWO_TERMS"]);
   assert.equal(text("NO_REGISTRATION_TWO_TERMS", { courses: [], previousCourseCount: 0 }),
-    "Chưa ghi nhận đăng ký hai học kỳ chính liền: HK02 2025-2026, HK01 2026-2027 — cần xác minh, có thể thuộc diện buộc thôi học (TB 1270)");
+    "Chưa ghi nhận đăng ký hai học kỳ chính liền: HK02 2025-2026, HK01 2026-2027 — cần xác minh, có thể thuộc diện buộc thôi học (Thông báo 1270)");
   assert.deepEqual(codes({ courses: [], previousCourseCount: 0, previousTermExcused: true }), ["NO_REGISTRATION"]);
   assert.deepEqual(codes({ courses: [], previousCourseCount: 0, previousMainTermLabel: null }), ["NO_REGISTRATION"]);
 });
@@ -131,11 +131,11 @@ test("a suspended student only gets the leave signals", () => {
 });
 
 test("the warning chain is worded like the profile card", () => {
-  assert.equal(text("CHAIN_DISMISSAL", { sequence: chain() }), "Chuỗi cảnh báo: 2 lần theo quyết định + 1 dự kiến — thuộc diện buộc thôi học (TB 1270), cần xét");
+  assert.equal(text("CHAIN_DISMISSAL", { sequence: chain() }), "Chuỗi cảnh báo: 2 lần theo quyết định + 1 dự kiến — cần xét thôi học theo Thông báo 1270 (chưa phải quyết định thôi học)");
   assert.equal(text("CHAIN_DISMISSAL", { sequence: chain({ official: 1, level: 2 }) }),
-    "Chuỗi cảnh báo: 1 lần theo quyết định + 1 dự kiến — dự kiến thuộc diện buộc thôi học (TB 1270)");
+    "Chuỗi cảnh báo: 1 lần theo quyết định + 1 dự kiến — có thể bị xét thôi học theo Thông báo 1270 (chưa phải quyết định thôi học)");
   assert.equal(text("CHAIN_DISMISSAL", { sequence: chain({ official: 3, provisional: 0, level: 3, threshold: 3 }) }),
-    "Chuỗi cảnh báo: 3 lần theo quyết định — thuộc diện buộc thôi học (QĐ 600), cần xét");
+    "Chuỗi cảnh báo: 3 lần theo quyết định — cần xét thôi học theo Quyết định 600 (chưa phải quyết định thôi học)");
   assert.equal(text("CHAIN_ATTENTION", { sequence: chain({ official: 2, provisional: 0, level: 2, status: "ATTENTION", insufficientTermIds: ["x"], threshold: 3 }) }),
     "Chuỗi cảnh báo: 2 lần theo quyết định (còn kỳ chưa đủ căn cứ)");
   assert.equal(text("CHAIN_ATTENTION", { sequence: chain({ official: 2, provisional: 1, level: 2, status: "ATTENTION", threshold: 3 }) }),
@@ -155,6 +155,9 @@ test("debt signals start at the watch line and name what is not registered again
   assert.equal(text("DEBT_NEAR_LIMIT", debt(25)), "Đang nợ 25 tín chỉ, đã trên 24");
   assert.equal(text("DEBT_NOT_REGISTERED", debt(6, 2)), "Chưa đăng ký lại 2 học phần còn nợ: Môn 0 (N0), Môn 1 (N1)");
   assert.match(text("DEBT_NOT_REGISTERED", debt(12, 4)), /và 1 học phần khác$/);
+  // The sentence names three; the whole list travels with it so each can be checked.
+  assert.deepEqual(signals(debt(12, 5)).find(signal => signal.code === "DEBT_NOT_REGISTERED")?.courses, owed(5));
+  assert.equal("courses" in signals(debt(13)).find(signal => signal.code === "DEBT_NEAR_LIMIT")!, false);
 });
 
 test("the line over 24 is stated only when this term's other courses can reach it", () => {

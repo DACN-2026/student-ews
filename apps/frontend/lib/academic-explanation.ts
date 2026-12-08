@@ -20,6 +20,13 @@ const NUMERIC_SENTENCES: Array<[RegExp, (...found: string[]) => string]> = [
 /** Translate technical wording in saved academic explanations without modifying stored evidence. */
 export function academicExplanation(text: string) {
   return NUMERIC_SENTENCES.reduce((result, [shape, rewrite]) => result.replace(shape, rewrite), text)
+    .replace(/Kết quả đạt\/không đạt dùng isPass của API Trường;[^]*?hoặc tính lại GPA\./g, "Hãy hỏi sinh viên về việc thi bổ sung hoặc học lại.")
+    .replace(/Từ 2 kỳ cần ưu tiên hỗ trợ; không đếm [^.]*\./g, "Từ 2 kỳ cần ưu tiên hỗ trợ.")
+    // Stored evidence keeps the regulation's wording; on screen it must not read as a dismissal already made.
+    .replace(/Thuộc diện buộc thôi học, cần xét\./g, "Cần xét thôi học; đây chưa phải quyết định thôi học.")
+    .replace(/Dự kiến thuộc diện buộc thôi học nếu tính cả kỳ chưa có quyết định\./g,
+      "Có thể bị xét thôi học nếu tính cả kỳ chưa có quyết định; đây chưa phải quyết định thôi học.")
+    .replace(/thuộc diện buộc thôi học theo TB 1270, cần xét\./g, "cần xét thôi học theo TB 1270; đây chưa phải quyết định thôi học.")
     .replace(/khoảng cảnh báo sớm advisory\./g, "khoảng cảnh báo sớm.")
     .replace(/Advisory near-threshold không thể đánh giá khi rule GPA tích lũy nền chưa được đánh giá\./g,
       "Chưa xét được mức tiệm cận vì chưa đối chiếu được GPA tích lũy.")
@@ -31,5 +38,7 @@ export function academicExplanation(text: string) {
     .replace(/dữ liệu API(?: Trường)?\b/g, "dữ liệu của Trường")
     .replace(/\bAPI Trường\b/g, "hệ thống đào tạo của Trường")
     .replace(/\bAPI chưa có\b/g, "Hệ thống đào tạo của Trường chưa ghi nhận")
-    .replace(/semantics nguồn/g, "cách ghi nhận dữ liệu của Trường");
+    .replace(/semantics nguồn/g, "cách ghi nhận dữ liệu của Trường")
+    .replace(/lượt vắng thi VT\b/g, "lượt vắng thi")
+    .replace(/\bTB 1270\b/g, "Thông báo 1270");
 }

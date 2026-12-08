@@ -15,6 +15,8 @@ interface TabsProps {
   activeTab: string;
   onChange: (tabId: string) => void;
   className?: string;
+  /** On a phone, two tabs a row instead of a strip that cuts the last labels off. */
+  wrap?: boolean;
 }
 
 export default function Tabs({
@@ -22,11 +24,12 @@ export default function Tabs({
   activeTab,
   onChange,
   className = "",
+  wrap = false,
 }: TabsProps) {
   return (
     <div
       role="tablist"
-      className={`flex items-center space-x-1.5 border-b border-slate-200/90 overflow-x-auto scrollbar-hide ${className}`}
+      className={`flex items-center space-x-1.5 border-b border-slate-200/90 overflow-x-auto scrollbar-hide ${wrap ? "max-sm:grid max-sm:grid-cols-2 max-sm:space-x-0" : ""} ${className}`}
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
@@ -37,7 +40,7 @@ export default function Tabs({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
-            className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`flex items-center gap-2 ${wrap ? "max-sm:justify-center max-sm:px-2" : ""} px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               isActive
                 ? "border-[var(--color-primary)] text-slate-900 bg-[var(--color-primary-light)]/60 rounded-t-xl"
                 : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"

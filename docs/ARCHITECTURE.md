@@ -285,11 +285,9 @@ Không đổi schema và không xóa dữ liệu đã lưu: các bảng `graduat
 
 ### 7.1 Tín hiệu chốt điểm và điều kiện kích hoạt
 
-`AcademicTerm.gradesFinalizedAt` là tín hiệu có thẩm quyền cho biết điểm của một học kỳ đã được chốt. Kỳ chính chỉ đủ điều kiện đánh giá tự động khi trường này có giá trị; GPA hoặc độ phủ dữ liệu không được dùng để suy đoán trạng thái chốt điểm. Kỳ hè (`sIsSummer = true`) luôn nằm ngoài luồng cảnh báo sớm học vụ bình thường.
+`AcademicTerm.gradesFinalizedAt` cho biết một học kỳ đã được coi là chốt điểm. Kỳ chính chỉ đủ điều kiện đánh giá khi trường này có giá trị. Kỳ hè (`sIsSummer = true`) luôn nằm ngoài luồng cảnh báo sớm học vụ bình thường.
 
-Người có quyền `academic_term.manage` có thể dùng thao tác **Xác nhận đã chốt điểm học kỳ** tại quản lý đào tạo. Ngoài ra, khi báo cáo chưa có kết quả, `faculty_manager` có quyền `academic_warning.calculate` được chọn một kỳ chính và phải xác nhận rõ điểm đã chốt trước khi khởi tạo đánh giá trong phạm vi khoa. API dùng cùng `AcademicWarningAutomationService`, ghi thời điểm chốt và audit `academic_term.grades_finalize`; không tự chọn hoặc suy đoán kỳ đã chốt. Gọi lại cùng thao tác không đổi thời điểm đã lưu và chỉ thử lại những phạm vi chưa hoàn tất hoặc đã thất bại.
-
-Khi có tích hợp với hệ thống đào tạo nguồn, tích hợp đó phải thiết lập cùng tín hiệu `gradesFinalizedAt` và gọi cùng `AcademicWarningAutomationService`; không xây thêm một điều kiện kích hoạt dựa trên GPA hay một bộ máy đánh giá song song.
+Không có thao tác chốt điểm bằng tay. API dữ liệu của Trường không trả học kỳ hiện tại hay mốc chốt điểm, nên việc **cập nhật dữ liệu** suy ra: học kỳ hiện tại là kỳ chính mới nhất đã có đăng ký học phần; một kỳ chính đứng trước kỳ hiện tại, mới hơn kỳ đã chốt gần nhất và đã có ít nhất một điểm thì được đánh dấu chốt (audit `academic_term.grades_auto_finalize`) rồi đánh giá ngay bằng `AcademicWarningAutomationService`. Hệ quả: kết quả một kỳ chỉ có sau khi Trường có đăng ký học phần của kỳ chính tiếp theo; nếu lúc đó điểm còn nhập dở, các lần cập nhật sau tính lại khi điểm thay đổi.
 
 ### 7.2 Điều phối QĐ600 và đợt đánh giá
 
@@ -323,7 +321,7 @@ Giao diện cảnh báo hồ sơ và drawer dùng cùng `StudentWarningWorkspace
 
 [reports.ts](../apps/backend/lib/services/reports.ts) chỉ tổng hợp kết quả đã lưu của đợt `OFFICIAL` hoàn tất. Bộ lọc báo cáo không cung cấp học kỳ hè. Nếu chưa có đợt hoàn tất, giao diện giữ trạng thái rõ ràng “Chưa có đợt đánh giá cảnh báo học tập nào được hoàn tất”, không tạo kết quả giả từ danh sách sinh viên.
 
-Cán bộ khoa xem kết quả toàn khoa theo các CTĐT thuộc khoa. Cố vấn học tập chỉ xem sinh viên trong các lớp đang được phân công và không có quyền chạy đánh giá. Khi chưa có run, thao tác **Khởi tạo đánh giá** yêu cầu chọn kỳ chính và xác nhận chốt điểm; sau khi đã có run, thao tác đổi thành **Chạy lại đánh giá**. Cả hai chỉ dành cho người có quyền `academic_warning.calculate`, và hệ thống tự xác định phạm vi nội bộ.
+Cán bộ khoa xem kết quả toàn khoa theo các CTĐT thuộc khoa. Cố vấn học tập chỉ xem sinh viên trong các lớp đang được phân công và không có quyền chạy đánh giá. Đánh giá chạy trong lần cập nhật dữ liệu; người có quyền `academic_warning.calculate` chỉ tính lại một kỳ đã chốt (sau khi đổi cấu hình hoặc khi kết quả theo quy tắc cũ), và hệ thống tự xác định phạm vi nội bộ.
 
 Sau khi một đợt chính thức hoàn tất, quy trình can thiệp tạo hoặc cập nhật hồ sơ cho `MONITORING`, `HIGH_RISK` và `VERIFY_REQUIRED`. Trạng thái hồ sơ hỗ trợ vẫn độc lập với trạng thái cảnh báo học vụ; hoàn tất hỗ trợ không tự xóa kết quả cảnh báo đã lưu.
 

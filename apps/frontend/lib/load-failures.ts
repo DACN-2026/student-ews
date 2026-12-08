@@ -12,12 +12,11 @@ export function recordLoad(failures: LoadFailures, key: string, reason = ""): Lo
 }
 
 /** The lists the academic page shows for one tab, including those its plan form needs. */
-export function academicListsInView(tab: string, editorOpen: boolean): string[] {
+export function academicListsInView(tab: string): string[] {
   const lists = [tab === "terms" ? "years" : tab];
   if (tab === "terms") lists.push("terms");
   if (tab === "classes") lists.push("cohorts");
-  if (tab === "plans" || editorOpen) lists.push("years", "programs", "cohorts");
-  if (editorOpen) lists.push("terms");
+  if (tab === "plans") lists.push("years", "programs", "cohorts");
   return [...new Set(lists)];
 }
 

@@ -20,6 +20,10 @@ export interface Column<T> {
   align?: "left" | "center" | "right";
   /** On a card, takes the whole width under its label: for sentences and lists. */
   cardFull?: boolean;
+  /** On a card the value stands alone; its label is kept for screen readers. */
+  cardPlain?: boolean;
+  /** Left off the card, when the card's heading already shows it. */
+  cardHidden?: boolean;
   render?: (value: ApiData, record: T, index: number) => React.ReactNode;
 }
 interface DataTableProps<T> {
@@ -93,9 +97,9 @@ export default function DataTable<T extends Record<string, ApiData>>({
                     ))}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-                    {details.map(column => (
+                    {details.filter(column => !column.cardHidden).map(column => (
                       <div key={column.key} className={`min-w-0 break-words ${column.cardFull ? "col-span-2" : ""}`}>
-                        <dt className="text-slate-500">{column.title}</dt>
+                        <dt className={column.cardPlain ? "sr-only" : "text-slate-500"}>{column.title}</dt>
                         <dd className="mt-0.5">{cell(column, record, index)}</dd>
                       </div>
                     ))}
@@ -188,7 +192,7 @@ export default function DataTable<T extends Record<string, ApiData>>({
               type="button"
               disabled={pagination.currentPage <= 1}
               onClick={() => pagination.onChange(pagination.currentPage - 1)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600 transition-colors cursor-pointer"
+              className={`px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600 transition-colors cursor-pointer`}
             >
               Trang trước
             </button>
@@ -199,7 +203,7 @@ export default function DataTable<T extends Record<string, ApiData>>({
               type="button"
               disabled={pagination.currentPage >= totalPages}
               onClick={() => pagination.onChange(pagination.currentPage + 1)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600 transition-colors cursor-pointer"
+              className={`px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600 transition-colors cursor-pointer`}
             >
               Trang sau
             </button>

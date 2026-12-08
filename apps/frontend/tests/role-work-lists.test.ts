@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { canMarkContact, queueFiltersFromSearch } from "../lib/warning-queue";
-import { canSeeContactToday, CONTACT_PENDING_LINK, CONTACT_PENDING_PATH, CONTACT_URGENT_LINK, CONTACT_URGENT_PATH } from "../lib/contact-today";
+import { canSeeContactToday, CONTACT_PENDING_LINK, CONTACT_PENDING_PATH } from "../lib/contact-today";
 import { warningCardView } from "../lib/dashboard-cards";
 import { commonMilestone, earnedVersusPlanText, electiveShortText, owedRequiredText, rowNotes } from "../lib/progress-list";
 import { progressStatusView } from "../lib/progress-status";
 import { readStudentList, studentListParams, studentRowView, EMPTY_STUDENT_LIST } from "../lib/student-list-query";
 import { WARNING_STATE_LABELS } from "../lib/student-warning-view";
-import { readSignalLevel, signalColumnKeys } from "../lib/term-signals";
 
 const read = (file: string) => fs.readFileSync(file, "utf8");
 const may = (...granted: string[]) => (permission: string | string[]) => [permission].flat().some(item => granted.includes(item));
@@ -33,32 +32,15 @@ test("the contact block is for people who act on it and have a class to act for"
 
 test("the contact block opens the same list it counted", () => {
   assert.equal(CONTACT_PENDING_PATH, "/api/v1/academic-warnings/interventions?contacted=false&pageSize=1");
-  assert.equal(CONTACT_URGENT_PATH, "/api/v1/academic-warnings/signals?level=URGENT&pageSize=1");
   assert.equal(CONTACT_PENDING_LINK, "/reports?tab=queue&contacted=false");
-  assert.equal(CONTACT_URGENT_LINK, "/reports?tab=signals&level=URGENT");
   assert.equal(queueFiltersFromSearch(`?${CONTACT_PENDING_LINK.split("?")[1]}`).contacted, "false");
-  assert.equal(readSignalLevel(`?${CONTACT_URGENT_LINK.split("?")[1]}`), "URGENT");
-  assert.equal(readSignalLevel("?level=abc"), "");
   const dashboard = read("app/(dashboard)/dashboard/page.tsx");
   assert.match(dashboard, /<ContactToday \/>/);
   const block = read("components/dashboard/ContactToday.tsx");
   assert.match(block, /canSeeContactToday/);
   assert.match(block, /Thử lại/);
-  assert.match(block, /href=\{CONTACT_URGENT_LINK\}/);
+  assert.match(block, /href=\{CONTACT_PENDING_LINK\}/);
   assert.match(read("components/warnings/WarningQueueTab.tsx"), /queueFiltersFromSearch\(window\.location\.search\)/);
-});
-
-test("the signal table drops columns that repeat the viewer's own class", () => {
-  assert.deepEqual(signalColumnKeys({ isAdvisor: false, classCount: 10, canViewPhone: true }),
-    ["student", "class", "advisor", "level", "signals", "phone", "actions"]);
-  assert.deepEqual(signalColumnKeys({ isAdvisor: true, classCount: 1, canViewPhone: true }),
-    ["student", "level", "signals", "phone", "actions"]);
-  assert.deepEqual(signalColumnKeys({ isAdvisor: true, classCount: 2, canViewPhone: false }),
-    ["student", "class", "level", "signals", "actions"]);
-});
-
-test("the signal list turns into cards on a small screen", () => {
-  assert.match(read("components/warnings/EarlySignals.tsx"), /\bcards\b/);
 });
 
 test("the student list can be narrowed to paused students", () => {

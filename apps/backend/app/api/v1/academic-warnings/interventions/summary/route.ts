@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth/authorize";
 import { InterventionCasesService } from "@/lib/services/intervention-cases";
+import { outdatedResultsFor } from "@/lib/services/outdated-warning-results";
 import { apiErrorResponse } from "@/lib/utils/api-error";
 import { errorResponse, jsonResponse } from "@/lib/utils/api-response";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +17,10 @@ export async function GET(req: NextRequest) {
     if (academicTermId && !await prisma.academicTerm.findFirst({ where: { id: academicTermId, deletedAt: null }, select: { id: true } })) {
       return errorResponse("Không tìm thấy học kỳ.", "INVALID_ACADEMIC_TERM", 400);
     }
-    return jsonResponse(await InterventionCasesService.summary(auth.actor, { academicTermId }));
+    const [summary, outdatedResults] = await Promise.all([
+      InterventionCasesService.summary(auth.actor, { academicTermId }), outdatedResultsFor(auth.actor),
+    ]);
+    return jsonResponse({ ...summary, outdatedResults });
   } catch (error) {
     return apiErrorResponse(error, "Failed to summarize intervention cases");
   }

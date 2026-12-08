@@ -35,8 +35,10 @@ test("a reason saved under an older threshold shows the current one and asks for
 });
 
 test("the reason card uses the sequence count and the outdated note", async () => {
-  const source = (await import("node:fs")).readFileSync("components/warnings/StudentWarningWorkspace.tsx", "utf8");
-  assert.ok(source.includes("warningSequenceMetric(reason)"));
+  const source = (await import("node:fs")).readFileSync("components/warnings/WarningCaseReasons.tsx", "utf8");
+  // The row's figure is warningMetric, which counts a sequence the same way.
+  assert.ok(source.includes("reasonGroups(reasons, termLabel)"));
+  assert.ok((await import("node:fs")).readFileSync("lib/warning-reason-groups.ts", "utf8").includes("warningReasonRow(reason)"));
   assert.ok(source.includes("warningOutdatedThresholdNote(reason)"));
 });
 

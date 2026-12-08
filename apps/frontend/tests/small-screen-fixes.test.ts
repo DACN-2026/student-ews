@@ -3,7 +3,6 @@ import fs from "node:fs";
 import test from "node:test";
 import { academicExplanation } from "../lib/academic-explanation";
 import { loadIssueSummary } from "../lib/api-data";
-import { classFilterOptions } from "../lib/class-filter-options";
 import { formatDate, localDateStamp } from "../lib/dates";
 import { advisorPageTitle, dashboardHeading, isAdvisorWithoutClass, roleLabel } from "../lib/user-role";
 import { setApiCacheScope } from "../lib/api-client";
@@ -63,21 +62,6 @@ test("birth dates read the Vietnamese way and file names carry today's local dat
   const page = read("app/(dashboard)/students/page.tsx");
   assert.match(page, /birthDate: s\.birthDate \? formatDate\(s\.birthDate\)/);
   assert.doesNotMatch(page, /dBirthDate/); // a name the server never sends
-});
-
-test("a class appears once in the warning filter, whichever list named it", () => {
-  assert.deepEqual(classFilterOptions([
-    { classId: "id-2", classCode: "CTK47" },
-    { classCode: "ITK46A" },
-    { classId: "id-1", classCode: "ITK46A" },
-    { classId: "id-3", classCode: null, className: "Lớp chưa có mã" },
-    { classId: null, classCode: null },
-  ]), [
-    { value: "CTK47", label: "CTK47" },
-    { value: "ITK46A", label: "ITK46A" },
-    { value: "id-3", label: "Lớp chưa có mã" },
-  ]);
-  assert.match(read("components/warnings/EarlySignals.tsx"), /classFilterOptions\(/);
 });
 
 test("error and access messages say only what is known", () => {

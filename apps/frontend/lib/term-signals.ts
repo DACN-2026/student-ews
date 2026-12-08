@@ -1,9 +1,9 @@
-/** Wording and request paths for the support signals of the term in progress. */
+/** Wording for the support signals of the term in progress. */
 import { formatSyncTime, freshnessLabel } from "./data-sync";
 
 export type SignalLevel = "URGENT" | "ATTENTION" | "NOTE";
 
-export type TermSignal = { code: string; level: SignalLevel; text: string };
+export type TermSignal = { code: string; level: SignalLevel; text: string; courses?: Array<{ code: string; name: string }> };
 
 export type TermForecast = {
   registeredCredits: number; failHalfFrom: number | null; debtCredits: number | null; debtOver24From: number | null;
@@ -11,25 +11,25 @@ export type TermForecast = {
 
 type SignalHeader = { term: { id: string; label: string; isSummer: boolean } | null; dataUpdatedAt: string | null };
 
-export type SignalRow = {
-  studentId: string; studentCode: string; fullName: string; classId: string | null; classCode: string | null;
-  level: SignalLevel; signals: TermSignal[]; advisorName?: string | null; phone?: string;
-};
-
-export type SignalListResponse = SignalHeader & {
-  canViewPhone: boolean; items: SignalRow[]; total: number; page: number; pageSize: number;
-  codeCounts: Record<string, number | undefined>;
-};
-
 export type StudentSignalsResponse = SignalHeader & {
   watched: boolean; level: SignalLevel | null; signals: TermSignal[]; forecast: TermForecast | null; phone?: string;
 };
 
-export const SIGNAL_LEVEL_LABELS: Record<SignalLevel, string> = { URGENT: "Khẩn", ATTENTION: "Cần chú ý", NOTE: "Lưu ý" };
+/** A debt line that only repeats the figure of a listed reason says nothing more. */
+export function unsaidSignals(signals: TermSignal[] | undefined, reasons: Array<{ reasonCode: string; details: Record<string, unknown> }>) {
+  const listed = new Set(reasons.filter(reason => String(reason.details.ruleCode || reason.reasonCode).includes("ACCUMULATED_DEBT"))
+    .map(reason => Number(reason.details.observedValue)));
+  return signals?.filter(signal => signal.code !== "DEBT_NEAR_LIMIT" || signal.text.includes(";")
+    || !listed.has(Number(/nợ (\d+)/.exec(signal.text)?.[1])));
+}
 
-export const SIGNAL_LEVEL_STYLES: Record<SignalLevel, string> = {
-  URGENT: "bg-red-100 text-red-800", ATTENTION: "bg-amber-100 text-amber-800", NOTE: "bg-slate-100 text-slate-700",
-};
+/** One short line for the list; the student panel shows the whole sentence. */
+export function shortSignal({ code, text }: TermSignal) {
+  if (["DEBT_NOT_REGISTERED", "CONDUCT_WEAK", "NO_REGISTRATION_TWO_TERMS"].includes(code)) return text.split(": ")[0];
+  if (code === "DEBT_NEAR_LIMIT") return text.split(";")[0];
+  const conclusion = code === "CHAIN_DISMISSAL" ? text.split(" — ")[1]?.replace(/ theo [^(]+(?=\()/, " ") : "";
+  return conclusion ? conclusion[0].toUpperCase() + conclusion.slice(1) : text;
+}
 
 /** The kinds a list can be narrowed to, most urgent first. "CHAIN" covers both warning-chain signals. */
 export const SIGNAL_FILTERS: Array<{ value: string; label: string }> = [
@@ -45,32 +45,26 @@ export const SIGNAL_FILTERS: Array<{ value: string; label: string }> = [
   { value: "DEBT_NEAR_LIMIT", label: "Nợ nhiều tín chỉ" },
 ];
 
+const codesOf = (value: string) => value === "CHAIN" ? ["CHAIN_DISMISSAL", "CHAIN_ATTENTION"] : [value];
+
 export function signalCount(codeCounts: Record<string, number | undefined>, value: string) {
-  const codes = value === "CHAIN" ? ["CHAIN_DISMISSAL", "CHAIN_ATTENTION"] : [value];
-  return codes.reduce((sum, code) => sum + (codeCounts[code] || 0), 0);
+  return codesOf(value).reduce((sum, code) => sum + (codeCounts[code] || 0), 0);
 }
 
-type SignalQuery = { level?: string; code?: string; classId?: string; search?: string; page?: number };
+/** What makes a student urgent whatever the level says, most urgent first. */
+const URGENT_CODES = ["CHAIN_DISMISSAL", "NO_REGISTRATION_TWO_TERMS", "LEAVE_EXPIRED", "NO_REGISTRATION"];
 
-/** The level a link asked for, so another screen can open this list already narrowed. */
-export function readSignalLevel(query: string): "" | SignalLevel {
-  const level = new URLSearchParams(query).get("level");
-  return level && level in SIGNAL_LEVEL_LABELS ? level as SignalLevel : "";
-}
-
-/** An advisor with one class would read their own name and class on every row. */
-export function signalColumnKeys({ isAdvisor, classCount, canViewPhone }: { isAdvisor: boolean; classCount: number; canViewPhone: boolean }) {
-  return ["student", ...(classCount === 1 ? [] : ["class"]), ...(isAdvisor ? [] : ["advisor"]), "level", "signals",
-    ...(canViewPhone ? ["phone"] : []), "actions"];
-}
-
-export function signalsPath(filters: SignalQuery) {
-  const params = new URLSearchParams();
-  for (const key of ["level", "code", "classId", "search", "page"] as const) {
-    const value = String(filters[key] ?? "").trim();
-    if (value) params.set(key, value);
+/** The line under a row's level. A student listed for this term alone always gets one. */
+export function termNote(signals: TermSignal[] | undefined, { caseless, filter }: { caseless: boolean; filter: string }) {
+  const urgent = URGENT_CODES.map(code => signals?.find(signal => signal.code === code)).find(Boolean);
+  if (urgent) {
+    return SIGNAL_FILTERS.find(item => item.value === urgent.code)?.label
+      // The dismissal chain has its own wording; the panel keeps the "not yet a decision" remark.
+      ?? shortSignal(urgent).replace(/ \([^)]*\)$/, "");
   }
-  return `/api/v1/academic-warnings/signals${params.size ? `?${params.toString()}` : ""}`;
+  if (!caseless) return null;
+  const asked = signals?.find(signal => !filter || codesOf(filter).includes(signal.code));
+  return asked ? shortSignal(asked) : null;
 }
 
 export function signalFreshness(dataUpdatedAt: string | null) {

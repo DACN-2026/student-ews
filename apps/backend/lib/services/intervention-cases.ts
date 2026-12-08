@@ -17,9 +17,12 @@ import {
 } from "@/lib/services/warning-actions";
 
 import { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
-import { withoutRepeatedSignals } from "@/lib/services/warning-reason-display";
+import { withCurrentThreshold, withoutRepeatedSignals } from "@/lib/services/warning-reason-display";
+import { sequenceThreshold } from "./academic-standing-rules";
 import { CONTACT_EVENT_TYPES, currentContact } from "./intervention-contact";
 import { dismissalStanding } from "./warning-dismissal";
+import { visibleTermSignals, type StudentSignals } from "./term-signals";
+import type { SignalCode } from "../academic-timeline/term-signals";
 export { EARLY_WARNING_CASE_TYPE } from "@/lib/services/warning-case-types";
 export const ACTIVE_INTERVENTION_STATUSES = ["OPEN", "IN_PROGRESS", "ESCALATED", "REOPENED"] as const;
 /** current: cần can thiệp · closable: còn mở nhưng sinh viên đã hết cảnh báo · all: hồ sơ hiện hành ở mọi mức · history: đã hoàn tất. */
@@ -63,6 +66,10 @@ export type InterventionQueueFilters = {
   /** ANY: the dismissal line is reached by decision or by the expected term; or only one of them. */
   dismissal?: "ANY" | "DECIDED" | "EXPECTED";
   contacted?: boolean;
+  /** A kind of thing seen in the term in progress; "CHAIN" covers both warning-chain signals. */
+  signal?: SignalCode | "CHAIN";
+  /** "class": by class and name; otherwise the students to act on come first. */
+  sort?: "class";
   search?: string;
   page: number;
   pageSize: number;
@@ -141,12 +148,12 @@ function validateQueueFilters(filters: Pick<InterventionQueueFilters, "status" |
 
 async function scopedQueueRows(
   actor: Actor,
-  filters: Omit<InterventionQueueFilters, "page" | "pageSize"> & { caseId?: string } = {},
+  filters: Omit<InterventionQueueFilters, "page" | "pageSize"> & { caseId?: string; studentIds?: string[] } = {},
   includeHistorical = false,
 ) {
   validateQueueFilters(filters);
   const now = new Date();
-  const cases = await prisma.warningAction.findMany({
+  const found = await prisma.warningAction.findMany({
     where: {
       caseType: EARLY_WARNING_CASE_TYPE,
       ...(includeHistorical ? {} : await monitoredStudentResultWhere()),
@@ -161,6 +168,9 @@ async function scopedQueueRows(
       } : {}),
     },
   });
+  // Narrowed here: the monitoring filter above already constrains studentId.
+  const wanted = filters.studentIds && new Set(filters.studentIds);
+  const cases = wanted ? found.filter(item => wanted.has(item.studentId)) : found;
   if (!cases.length) return [];
 
   const resultIds = cases.flatMap((item) => item.latestWarningResultId ? [item.latestWarningResultId] : []);
@@ -540,13 +550,16 @@ function currentInterventionRows(rows: InterventionRow[]) {
 const QUEUE_LEVEL_ORDER = ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"];
 const queueLevel = (status: string | null) => { const index = QUEUE_LEVEL_ORDER.indexOf(status ?? ""); return index < 0 ? QUEUE_LEVEL_ORDER.length : index; };
 const REASON_SEVERITY: Record<string, number> = { high: 3, medium: 2, low: 1 };
+const severityRank = (severity: string) => REASON_SEVERITY[severity.toLowerCase()] ?? 0;
+/** The list and the student panel name the reasons in this order, the most serious first. */
+const bySeriousness = (a: { severity: string; reasonCode: string }, b: { severity: string; reasonCode: string }) =>
+  severityRank(b.severity) - severityRank(a.severity) || a.reasonCode.localeCompare(b.reasonCode);
 
 /** Titles of the latest result's rules that are breached or close to it. */
 async function loadQueueReasons(resultIds: string[]) {
   const reasons = resultIds.length ? await prisma.academicWarningReason.findMany({ where: { studentResultId: { in: resultIds } },
     select: { studentResultId: true, reasonCode: true, severity: true, title: true, details: true } }) : [];
-  const rank = (severity: string) => REASON_SEVERITY[severity.toLowerCase()] ?? 0;
-  reasons.sort((a, b) => rank(b.severity) - rank(a.severity) || a.reasonCode.localeCompare(b.reasonCode));
+  reasons.sort(bySeriousness);
   const byResult = new Map<string, typeof reasons>();
   for (const reason of reasons) byResult.set(reason.studentResultId, [...(byResult.get(reason.studentResultId) || []), reason]);
   const titles = new Map<string, string[]>();
@@ -595,6 +608,12 @@ async function loadSummerGains(rows: InterventionRow[]) {
 
 const resultIdsOf = (rows: InterventionRow[]) => rows.flatMap(row => row.latestWarningResultId ? [row.latestWarningResultId] : []);
 
+async function loadContactorNames(standing: Map<string, Standing>) {
+  const ids = [...new Set([...standing.values()].flatMap(item => item.contactedBy ? [item.contactedBy] : []))];
+  if (!ids.length) return new Map<string, string>();
+  return new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map(user => [user.id, user.fullName]));
+}
+
 type Standing = { dismissal: "DECIDED" | "EXPECTED" | null; contactedAt: Date | null; contactedBy: string | null };
 
 /** Where each case stands on the dismissal line, and whether the student has been contacted in the term assessed. */
@@ -623,8 +642,7 @@ async function explainQueueRows(rows: InterventionRow[], titles?: Map<string, st
     loadSummerGains(rows),
     known ?? loadStanding(rows),
   ]);
-  const contactedIds = [...new Set([...standing.values()].flatMap(item => item.contactedBy ? [item.contactedBy] : []))];
-  const contactors = contactedIds.length ? new Map((await prisma.user.findMany({ where: { id: { in: contactedIds } }, select: { id: true, fullName: true } })).map(user => [user.id, user.fullName])) : new Map<string, string>();
+  const contactors = await loadContactorNames(standing);
   return rows.map(row => ({ ...row,
     dismissal: standing.get(row.caseId)?.dismissal ?? null,
     contactedAt: standing.get(row.caseId)?.contactedAt ?? null,
@@ -635,30 +653,78 @@ async function explainQueueRows(rows: InterventionRow[], titles?: Map<string, st
   }));
 }
 
+/** The term in progress, limited by the caller to the students the actor may see. */
+export type TermSignalView = { label: string; rows: StudentSignals[] };
+
+/** A student the list holds for the term in progress alone has no case, so nothing to mark. */
+/** The warning-chain threshold that applies today to the term a saved result assessed. */
+async function sequenceThresholdNow({ runId, sProgramCode }: { runId: string; sProgramCode: string | null }) {
+  if (!sProgramCode) return null;
+  const run = await prisma.academicWarningRun.findFirst({ where: { id: runId }, select: { assessmentAcademicTermId: true } });
+  const term = run && await prisma.academicTerm.findFirst({ where: { id: run.assessmentAcademicTermId }, select: { academicYearId: true, sTermOrder: true } });
+  const year = term && await prisma.academicYear.findFirst({ where: { id: term.academicYearId }, select: { sYearCode: true } });
+  const program = year && await prisma.trainingProgram.findFirst({ where: { sProgramCode, deletedAt: null }, select: { sStudyType: true } });
+  return program ? sequenceThreshold(program.sStudyType || "", { academicYearCode: year.sYearCode, termOrder: term.sTermOrder }) : null;
+}
+
+function caselessItem(row: StudentSignals) {
+  return {
+    caseId: `signal-${row.studentId}`,
+    caseless: true,
+    student: { id: row.studentId, studentCode: row.studentCode, fullName: row.fullName, classId: row.classId, classCode: row.classCode, className: null, programCode: null },
+    latestBusinessStatus: row.level === "URGENT" ? "HIGH_RISK" : row.level === "ATTENTION" ? "MONITORING" : "NOTE",
+    dismissal: null, contactedAt: null, contactedByName: null, reasons: [] as string[], thisTerm: row.signals,
+    advisorName: null as string | null, afterSummer: null as string | null,
+  };
+}
+
 export class InterventionCasesService {
-  static async list(filters: InterventionQueueFilters, actor: Actor) {
+  /** The list of warnings still opens when the term in progress cannot be read, unless it was filtered by it. */
+  static async termInProgress(actor: Actor, required: boolean): Promise<TermSignalView | null> {
+    try {
+      const { snapshot, rows } = await visibleTermSignals(actor);
+      return snapshot.term ? { label: snapshot.term.label, rows } : null;
+    } catch (error) {
+      if (required) throw error;
+      console.error("Cannot read the signals of the term in progress", error);
+      return null;
+    }
+  }
+
+  static async list(filters: InterventionQueueFilters, actor: Actor, term?: TermSignalView | null) {
     validateQueueFilters(filters);
     // Select the current support record before applying status/risk filters.
     // Otherwise an old resolved episode can appear when the current one is open.
-    const scopedRows = await scopedQueueRows(actor, { ...filters, status: undefined, businessStatus: undefined, overdue: undefined, academicTermId: undefined });
+    const allScoped = await scopedQueueRows(actor, { ...filters, status: undefined, businessStatus: undefined, overdue: undefined,
+      academicTermId: undefined, classId: undefined, search: undefined });
+    const search = filters.search?.trim().toLocaleLowerCase("vi") || "";
+    const inClass = (student: { classId: string | null; classCode: string | null }) =>
+      !filters.classId || student.classId === filters.classId || student.classCode === filters.classId;
+    const searched = (student: { studentCode: string | null; fullName: string | null }) =>
+      !search || `${student.studentCode || ""} ${student.fullName || ""}`.toLocaleLowerCase("vi").includes(search);
+    const scopedRows = allScoped.filter(row => inClass(row.student) && searched(row.student));
     const currentRows = currentInterventionRows(scopedRows);
     const candidates = filters.view === "history" ? scopedRows.filter(row => row.interventionStatus === "RESOLVED") : currentRows;
+    const termOf = new Map(term?.rows.map(row => [row.studentId, row]));
+    const wanted: SignalCode[] = filters.signal === "CHAIN" ? ["CHAIN_DISMISSAL", "CHAIN_ATTENTION"] : filters.signal ? [filters.signal] : [];
+    const asked = (row: StudentSignals | undefined) => !wanted.length || Boolean(row?.signals.some(signal => wanted.includes(signal.code)));
     // Tab Cần can thiệp mặc định chỉ chứa Vàng/Đỏ hiện hành. Hồ sơ đã
     // vượt khỏi ngưỡng vẫn được giữ nguyên để tra cứu lịch sử; trạng thái
     // "Hoàn tất" của can thiệp không tự thay đổi kết quả cảnh báo học vụ.
     const view = filters.view ?? "current";
+    const allowed = !filters.businessStatus ? null
+      : normalizeWarningBusinessStatus(filters.businessStatus) === "NORMAL" ? ["NORMAL", "PARTIAL_NO_RISK"]
+        : filters.businessStatus === "HIGH_RISK_OR_VERIFY" ? ["HIGH_RISK", "VERIFY_REQUIRED"] : [filters.businessStatus];
     const matching = candidates.filter(row => {
       if (view === "closable" && !isBackToNormal({ status: row.interventionStatus, latestBusinessStatus: row.latestBusinessStatus })) return false;
       if (filters.academicTermId && row.assessmentAcademicTermId !== filters.academicTermId) return false;
       if (filters.status && (filters.status === "ACTIVE_PROCESSING"
         ? !["IN_PROGRESS", "ESCALATED", "REOPENED"].includes(row.interventionStatus)
         : row.interventionStatus !== filters.status)) return false;
-      if (filters.businessStatus) {
-        const allowed = normalizeWarningBusinessStatus(filters.businessStatus) === "NORMAL"
-          ? ["NORMAL", "PARTIAL_NO_RISK"] : filters.businessStatus === "HIGH_RISK_OR_VERIFY"
-            ? ["HIGH_RISK", "VERIFY_REQUIRED"] : [filters.businessStatus];
+      if (allowed) {
         if (!row.latestBusinessStatus || !allowed.includes(row.latestBusinessStatus)) return false;
       } else if (view === "current" && filters.status !== "RESOLVED" && !isInterventionTriggerStatus(row.latestBusinessStatus)) return false;
+      if (!asked(termOf.get(row.student.id))) return false;
       return filters.overdue === undefined || row.overdue === filters.overdue;
     });
     const standing = await loadStanding(matching);
@@ -667,26 +733,55 @@ export class InterventionCasesService {
       if (filters.dismissal && (filters.dismissal === "ANY" ? !info?.dismissal : info?.dismissal !== filters.dismissal)) return false;
       return filters.contacted === undefined || Boolean(info?.contactedAt) === filters.contacted;
     });
-    const contactRank = (row: InterventionRow) => standing.get(row.caseId)?.contactedAt ? 1 : 0;
-    const dismissalRank = (row: InterventionRow) => standing.get(row.caseId)?.dismissal === "DECIDED" ? 0 : standing.get(row.caseId)?.dismissal === "EXPECTED" ? 1 : 2;
+
+    // Students without a listed warning who have something to follow this term. Only a case can carry a status,
+    // a dismissal line or a contact mark, so those filters leave these students out.
+    const listed = new Set(currentInterventionRows(allScoped).filter(row => isInterventionTriggerStatus(row.latestBusinessStatus)
+      && (!filters.academicTermId || row.assessmentAcademicTermId === filters.academicTermId)).map(row => row.student.id));
+    const unlisted = (term?.rows ?? []).filter(row => row.level && !listed.has(row.studentId) && inClass(row));
+    const followed = (row: StudentSignals) => row.level === "URGENT" || row.level === "ATTENTION";
+    const joinable = view === "current" && !filters.status && filters.overdue === undefined && !filters.dismissal && filters.contacted === undefined;
+    const caseless = !joinable ? [] : unlisted.filter(row => searched(row) && (wanted.length ? asked(row) : followed(row))).map(caselessItem)
+      .filter(item => !allowed || allowed.includes(item.latestBusinessStatus));
+
     // Within one level the queue that asks for action puts more shown reasons first, so it reads them for every row.
     const titles = view === "current" ? await loadQueueReasons(resultIdsOf(rows)) : undefined;
-    const reasonCount = (row: InterventionRow) => titles?.get(row.latestWarningResultId ?? "")?.length ?? 0;
-    rows.sort((left, right) => (view === "current"
-      ? contactRank(left) - contactRank(right) || dismissalRank(left) - dismissalRank(right)
-        || queueLevel(left.latestBusinessStatus) - queueLevel(right.latestBusinessStatus) || reasonCount(right) - reasonCount(left)
+    const dismissalRank = (dismissal: Standing["dismissal"] | undefined) => dismissal === "DECIDED" ? 0 : dismissal === "EXPECTED" ? 1 : 2;
+    const entries = [
+      ...rows.map(row => ({ row, item: null, student: row.student, id: row.caseId, level: row.latestBusinessStatus,
+        contact: standing.get(row.caseId)?.contactedAt ? 1 : 0, dismissal: dismissalRank(standing.get(row.caseId)?.dismissal),
+        reasons: titles?.get(row.latestWarningResultId ?? "")?.length ?? 0 })),
+      ...caseless.map(item => ({ row: null, item, student: item.student, id: item.caseId, level: item.latestBusinessStatus,
+        contact: 0, dismissal: 2, reasons: 0 })),
+    ];
+    entries.sort((left, right) => (view === "current" && filters.sort !== "class"
+      ? left.contact - right.contact || left.dismissal - right.dismissal || queueLevel(left.level) - queueLevel(right.level) || right.reasons - left.reasons
       : 0) || compareStudentOrder(
-      { id: left.caseId, classCode: left.student.classCode, fullName: left.student.fullName, studentCode: left.student.studentCode },
-      { id: right.caseId, classCode: right.student.classCode, fullName: right.student.fullName, studentCode: right.student.studentCode },
+      { id: left.id, classCode: left.student.classCode, fullName: left.student.fullName, studentCode: left.student.studentCode },
+      { id: right.id, classCode: right.student.classCode, fullName: right.student.fullName, studentCode: right.student.studentCode },
     ));
-    const total = rows.length;
+    const total = entries.length;
     const skip = (filters.page - 1) * filters.pageSize;
+    const pageEntries = entries.slice(skip, skip + filters.pageSize);
+    const explained = new Map((await explainQueueRows(pageEntries.flatMap(entry => entry.row ?? []), titles, standing)).map(row => {
+      // The debt total repeats a warning reason, and so does the chain once the saved result shows the dismissal line.
+      const thisTerm = (termOf.get(row.student.id)?.signals ?? []).filter(signal =>
+        signal.code !== "DEBT_NEAR_LIMIT" && !(row.dismissal && signal.code.startsWith("CHAIN_")));
+      return [row.caseId, { ...row, caseless: false, thisTerm }] as const;
+    }));
+
+    const codeCounts: Partial<Record<SignalCode, number>> = {};
+    for (const row of term?.rows ?? []) {
+      if (inClass(row) && searched(row)) for (const signal of row.signals) codeCounts[signal.code] = (codeCounts[signal.code] || 0) + 1;
+    }
     return {
-      items: await explainQueueRows(rows.slice(skip, skip + filters.pageSize), titles, standing),
+      items: pageEntries.map(entry => entry.row ? explained.get(entry.row.caseId)! : entry.item!),
       total,
       page: filters.page,
       pageSize: filters.pageSize,
       totalPages: Math.ceil(total / filters.pageSize),
+      /** `only` counts the students added for this term in the class looked at, whatever else is filtered. */
+      inTerm: term ? { label: term.label, only: unlisted.filter(followed).length, codeCounts } : null,
     };
   }
 
@@ -819,6 +914,8 @@ export class InterventionCasesService {
               businessStatus: true,
               regulatoryCoverage: true,
               ruleResults: true,
+              runId: true,
+              sProgramCode: true,
             },
           })
         : null,
@@ -827,9 +924,11 @@ export class InterventionCasesService {
     const reasons = result
       ? await prisma.academicWarningReason.findMany({
           where: { studentResultId: result.id },
-          orderBy: [{ severity: "desc" }, { reasonCode: "asc" }],
         })
       : [];
+    reasons.sort(bySeriousness);
+    const threshold = result && reasons.some(reason => reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")
+      ? await sequenceThresholdNow(result) : null;
     return {
       case: { ...queueCase, ...(await (async () => {
         const [explained] = await explainQueueRows([queueCase]);
@@ -841,7 +940,7 @@ export class InterventionCasesService {
         regulatoryCoverage: result.regulatoryCoverage,
         ruleResults: result.ruleResults,
         reasons: withoutRepeatedSignals(reasons).map((reason) => {
-          const details = jsonObject(reason.details);
+          const details = withCurrentThreshold(reason.reasonCode, jsonObject(reason.details), threshold);
           return {
             reasonCode: reason.reasonCode,
             severity: reason.severity,

@@ -11,19 +11,12 @@ export async function POST(request: NextRequest, { params }: Params) {
     const auth = await requirePermission("academic_warning.calculate", request);
     if (!auth.authorized) return auth.response;
     const { termId } = await params;
-    const body = await request.json().catch(() => ({})) as { confirmGradesFinalized?: boolean };
     const facultyCode = await AcademicWarningAutomationService.actorFacultyCode(auth.actor);
-    const result = body.confirmGradesFinalized === true
-      ? await AcademicWarningAutomationService.finalizeGradesAndRun({
-          termId,
-          actorId: auth.actor.userId,
-          facultyCode,
-        })
-      : await AcademicWarningAutomationService.runForFinalizedMainTerm({
-          termId,
-          actorId: auth.actor.userId,
-          facultyCode,
-        });
+    const result = await AcademicWarningAutomationService.runForFinalizedMainTerm({
+      termId,
+      actorId: auth.actor.userId,
+      facultyCode,
+    });
     return jsonResponse(result);
   } catch (error) {
     return apiErrorResponse(error, "Failed to retry academic warning evaluation");

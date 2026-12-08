@@ -8,6 +8,7 @@ import { academicWarningProgressSignal } from "./academic-warning-progress";
 import { loadAcademicDebt, type AcademicDebtCalculation } from "./academic-debt";
 import { calculateAssessmentTermFailedCredits } from "./academic-warning-capabilities";
 import { loadAcademicStandingSources } from "./academic-standing";
+import { teachingSemesterSurplus } from "../semester-teaching-requirements";
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -51,6 +52,25 @@ function canonical(value: unknown): string {
 export function sameDebtEvidence(recorded: Record<string, unknown>, current: Partial<AcademicDebtCalculation>) {
   return sameCodes(recorded.outstandingCourses, current.outstandingCourses || [])
     && ["electiveSelections", "replacements"].every((key) => canonical(recorded[key]) === canonical(current[key as keyof AcademicDebtCalculation]));
+}
+
+type AssessedRow = { courseCode: string; courseName: string; credits: number; semesterNo?: number; status: string; requirementType: string;
+  countedScore10?: number | null; countedScore4?: number | null; countedLetterCode?: string | null; attemptCount?: number; passedAcademicYear?: string | null; passedTermCode?: string | null };
+/** A curriculum course with the result that counts for it, as shown to whoever checks a warning. */
+export function evidenceCourse(course: AssessedRow) {
+  return { courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo, status: course.status, requirementType: course.requirementType,
+    score10: course.countedScore10 ?? null, score4: course.countedScore4 ?? null, letter: course.countedLetterCode ?? null, attemptCount: course.attemptCount,
+    passedAcademicYear: course.passedAcademicYear ?? null, passedTermCode: course.passedTermCode ?? null };
+}
+
+type PlannedRow = { courseCode: string; courseName: string; credits: number; requirementType: string; status?: string };
+/** The courses of the elective choice that holds one of these codes; without a plan, those courses themselves. */
+export function electiveChoiceCourses<T extends PlannedRow>(semester: number, programCode: string, memberCodes: string[], courses: T[]): T[] {
+  // Counting every course as passed makes the teaching plan name the curriculum courses of each of its choices.
+  const choice = teachingSemesterSurplus(semester, programCode, courses.map((course) => ({ ...course, status: "PASSED" })))
+    ?.groups.find((group) => group.passedCourses.some((course) => memberCodes.includes(course.courseCode)));
+  const codes = choice ? choice.passedCourses.map((course) => course.courseCode) : memberCodes;
+  return courses.filter((course) => codes.includes(course.courseCode));
 }
 
 /** Keep the recorded warning intact; verify current sources at its assessment cutoff. */
@@ -123,11 +143,17 @@ export class AcademicWarningEvidenceService {
         unavailableSources.push("Đăng ký và quyết định học vụ");
       }
     }
+    // Each elective choice still owed is shown course by course, with the results at the same cutoff.
+    const electiveSelections = Array.isArray(recordedDebt.electiveSelections) ? (recordedDebt.electiveSelections as NonNullable<AcademicDebtCalculation["electiveSelections"]>).map((selection) => {
+      const planned = (sameProgram && progress?.semesters.find((semester) => semester.semesterNo === selection.semesterNo)?.courses.filter((course) => !course.isConditional)) || [];
+      const choice = electiveChoiceCourses(selection.semesterNo, result.sProgramCode || "", selection.failedCourseCodes, planned);
+      return { ...selection, choiceCourses: choice.length ? choice.map(evidenceCourse) : undefined };
+    }) : undefined;
     return {
       context: { resultId: result.id, academicYear: year.sYearCode, termCode: term.sTermCode, programCode: result.sProgramCode, capturedAt: run.sourceCapturedAt?.toISOString() ?? result.createdAt.toISOString(), checkedAt: new Date().toISOString() },
       checks, unavailableSources,
       courseNames: Object.fromEntries(progress?.semesters.flatMap((semester) => semester.courses.map((course) => [course.courseCode, course.courseName])) || []),
-      debt: evidenceNumber(recordedDebt.accumulatedDebtCredits) == null ? null : recordedDebt as Partial<AcademicDebtCalculation>,
+      debt: evidenceNumber(recordedDebt.accumulatedDebtCredits) == null ? null : { ...recordedDebt as Partial<AcademicDebtCalculation>, electiveSelections },
       term: { gpa4: evidenceNumber(summary?.gpa4), cumulativeGpa4: evidenceNumber(summary?.cumulativeGpa4), registeredCredits: failed.dataStatus === "COMPLETE" ? failed.registeredCredits : null, failedCredits: failed.dataStatus === "COMPLETE" ? failed.failedCredits : null,
         courses: offerings.filter((offering) => !isConditionalCourse(offering.sCurriculumId, offering.sCourseName)).map((offering) => {
           const grade = gradesById.get(offering.id);
@@ -138,12 +164,10 @@ export class AcademicWarningEvidenceService {
         }) },
       progress: progress && sameProgram ? { latestSemester: progress.scheduleProgress.latestCompletedSemester, expectedCredits: progress.scheduleProgress.expectedCreditsToDate, earnedCredits: progress.scheduleProgress.earnedCreditsToDate,
         electiveMissingCredits: Math.max(0, progress.scheduleProgress.expectedElectiveCredits - progress.scheduleProgress.earnedElectiveCredits),
-        missingRequiredCourses: progress.scheduleProgress.missingRequiredCourses.map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, semesterNo: course.semesterNo, status: course.status, letter: course.countedLetterCode ?? null })),
+        missingRequiredCourses: progress.scheduleProgress.missingRequiredCourses.map(evidenceCourse),
         semesters: progress.semesters.filter((semester) => semester.semesterNo <= progress.scheduleProgress.latestCompletedSemester).map((semester) => ({ semesterNo: semester.semesterNo, plannedCredits: semester.plannedCredits ?? null, earnedCredits: semester.completedCredits,
           mandatoryCredits: semester.mandatoryCredits ?? null, electivePlannedCredits: semester.electivePlannedCredits ?? null,
-          courses: semester.courses.filter((course) => !course.isConditional).map((course) => ({ courseCode: course.courseCode, courseName: course.courseName, credits: course.credits, status: course.status, requirementType: course.requirementType,
-            score10: course.countedScore10 ?? null, score4: course.countedScore4 ?? null, letter: course.countedLetterCode ?? null, attemptCount: course.attemptCount,
-            passedAcademicYear: course.passedAcademicYear ?? null, passedTermCode: course.passedTermCode ?? null })) })) } : null,
+          courses: semester.courses.filter((course) => !course.isConditional).map(evidenceCourse) })) } : null,
     };
   }
 }

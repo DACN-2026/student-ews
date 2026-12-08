@@ -42,7 +42,7 @@ const ROLE_METADATA_MAP: Record<string, RoleMetadata> = {
     badgeBg: "bg-blue-100 text-blue-800",
   },
   class_advisor: {
-    label: "GVCN / CVHT",
+    label: "Cố vấn học tập",
     defaultScope: "Lớp được phân công",
     description: "Quản lý và theo dõi lớp được phân công",
     colorClass: "text-emerald-700 bg-emerald-50 border-emerald-200/80",
@@ -212,7 +212,7 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     id: "academic",
     name: "Đào tạo",
     hintCode: "academic_term, grade, decision, fee_policy",
-    description: "Chốt điểm học kỳ; xem bảng điểm, quyết định học vụ & chính sách học phí",
+    description: "Xem danh mục đào tạo, bảng điểm, quyết định học vụ & chính sách học phí",
     icon: "M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222",
     permissionCodes: [
       "academic_term.manage",
@@ -225,7 +225,7 @@ const BUSINESS_MODULES: BusinessModuleConfig[] = [
     id: "progress",
     name: "Tiến độ đào tạo",
     hintCode: "progress",
-    description: "Theo dõi tiến độ học tập sinh viên, kế hoạch mở môn và chạy tính toán tiến độ",
+    description: "Theo dõi tiến độ học tập sinh viên, xem kế hoạch mở môn và chạy tính toán tiến độ",
     icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4",
     permissionCodes: [
       "progress.read",
@@ -280,11 +280,11 @@ const PERMISSION_LABEL_MAP: Record<string, {
 
   // 2. Đào tạo
   "academic_term.manage": {
-    name: "Chốt điểm học kỳ",
+    name: "Xem danh mục đào tạo",
     moduleId: "academic",
-    action: "MANAGE",
-    actionLabel: "Quản lý",
-    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
+    action: "READ",
+    actionLabel: "Xem",
+    badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
   "grade.read": {
     name: "Xem bảng điểm học phần & GPA",
@@ -317,11 +317,11 @@ const PERMISSION_LABEL_MAP: Record<string, {
     badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
   "progress.plan.manage": {
-    name: "Quản lý kế hoạch tiến độ & mở môn",
+    name: "Xem kế hoạch đào tạo",
     moduleId: "progress",
-    action: "MANAGE",
-    actionLabel: "Quản lý",
-    badgeStyle: "bg-purple-50 text-purple-700 border-purple-200",
+    action: "READ",
+    actionLabel: "Xem",
+    badgeStyle: "bg-slate-100 text-slate-700 border-slate-200",
   },
   "progress.calculate": {
     name: "Chạy tính toán tiến độ đào tạo",
@@ -1310,7 +1310,7 @@ export default function RbacPage() {
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       <span className="text-xs font-bold text-slate-900">Lớp được phân công</span>
                     </div>
-                    <div className="text-xs text-slate-500">GVCN / Cố vấn học tập (class_advisor)</div>
+                    <div className="text-xs text-slate-500">Cố vấn học tập (class_advisor)</div>
                     <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                       Chỉ được xem hồ sơ học vụ và điểm số của sinh viên thuộc các lớp sinh hoạt được phân công phụ trách.
                     </p>
@@ -1405,7 +1405,7 @@ export default function RbacPage() {
                 <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
-                      Phân công Cố vấn học tập / GVCN ({advisors.length})
+                      Phân công Cố vấn học tập ({advisors.length})
                     </h3>
                     <p className="text-xs text-slate-500">
                       Cố vấn học tập chỉ có quyền truy cập hồ sơ và điểm số của lớp học được phân công
@@ -1671,7 +1671,7 @@ export default function RbacPage() {
 
               <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
                 {(roles.length > 0 ? roles : [
-                  { code: "class_advisor", name: "GVCN / CVHT" },
+                  { code: "class_advisor", name: "Cố vấn học tập" },
                   { code: "faculty_manager", name: "Ban chủ nhiệm Khoa" },
                   { code: "admin", name: "Quản trị hệ thống" }
                 ]).map((r) => {
@@ -2547,8 +2547,8 @@ export default function RbacPage() {
         <form onSubmit={handleSaveAssignment} className="space-y-4">
           {eligibleAdvisors.length === 0 && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 leading-relaxed">
-              <strong>Lưu ý:</strong> Hiện tại chưa có tài khoản nào được cấp vai trò GVCN / CVHT (<code>class_advisor</code>).
-              Vui lòng tạo tài khoản mới hoặc gán vai trò GVCN cho giảng viên trước khi phân công lớp.
+              <strong>Lưu ý:</strong> Hiện tại chưa có tài khoản nào được cấp vai trò Cố vấn học tập (<code>class_advisor</code>).
+              Vui lòng tạo tài khoản mới hoặc gán vai trò Cố vấn học tập cho giảng viên trước khi phân công lớp.
             </div>
           )}
 
@@ -2562,7 +2562,7 @@ export default function RbacPage() {
               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
             >
               {eligibleAdvisors.length === 0 ? (
-                <option value="" disabled>Chưa có giảng viên có vai trò GVCN / CVHT</option>
+                <option value="" disabled>Chưa có giảng viên có vai trò Cố vấn học tập</option>
               ) : (
                 eligibleAdvisors.map((u) => {
                   const label = u.fullName.toLowerCase().includes("cố vấn")
@@ -2576,7 +2576,7 @@ export default function RbacPage() {
                 })
               )}
             </select>
-            <p className="text-xs text-slate-400 mt-1">Chỉ hiển thị các tài khoản đã được cấp vai trò GVCN / CVHT</p>
+            <p className="text-xs text-slate-400 mt-1">Chỉ hiển thị các tài khoản đã được cấp vai trò Cố vấn học tập</p>
           </div>
 
           <div>

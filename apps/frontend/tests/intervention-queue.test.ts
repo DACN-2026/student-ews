@@ -9,11 +9,10 @@ test("classes without an advisor are counted and named", () => {
     "2 lớp chưa có cố vấn (15 sinh viên): A, B.");
 });
 
-test("the queue shows reasons, and the advisors tab opens from the access page", () => {
+test("the queue shows the phone, and the advisors tab opens from the access page", () => {
   const tab = fs.readFileSync("components/warnings/WarningQueueTab.tsx", "utf8");
-  assert.match(tab, />Lý do chính<|title: "Lý do chính"/);
   assert.doesNotMatch(tab, />Cố vấn</, "the by-class table has no advisor column; the banner names classes without an account");
-  assert.match(tab, /href=\{`tel:\$\{item\.phone\}`\}/);
+  assert.match(tab, /<PhoneNumber phone=\{item\.phone\} \/>/);
   assert.match(fs.readFileSync("app/(dashboard)/rbac/page.tsx", "utf8"), /URLSearchParams\(window\.location\.search\)\.get\("tab"\)/);
 });
 

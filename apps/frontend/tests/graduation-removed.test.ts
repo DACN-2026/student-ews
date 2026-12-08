@@ -22,7 +22,8 @@ test("the old address opens the progress page", async () => {
   assert.deepEqual(await nextConfig.redirects?.(), [{ source: "/graduation-forecast", destination: "/training-progress", permanent: false }]);
 });
 
-test("the debt card of a warning opens the student's progress", () => {
-  const source = read("components/warnings/WarningVerification.tsx");
-  assert.match(source, /\{debtReason && <button type="button" aria-haspopup="dialog" onClick=\{onOpenProgress\}/);
+test("a debt or progress warning still opens the student's progress", () => {
+  const source = read("components/warnings/StudentWarningWorkspace.tsx");
+  assert.match(source, /\{progressRelated && <button type="button" aria-haspopup="dialog"/);
+  assert.match(source, /<WarningStudentDetailModal /);
 });

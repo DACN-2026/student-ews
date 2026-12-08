@@ -8,14 +8,14 @@ import { FileText } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { useState, useEffect, useRef } from "react";
 import FeeTermNote from "@/components/students/FeeTermNote";
-import StudentWarningSequenceCard from "@/components/warnings/StudentWarningSequenceCard";
-import StudentTermSignalsCard from "@/components/warnings/StudentTermSignalsCard";
 import NeedsActionPanel from "@/components/students/NeedsActionPanel";
 import ProfileFigures from "@/components/students/ProfileFigures";
-import { actionPanel, contactState, isOneLine } from "@/lib/profile-attention";
+import { actionPanel, contactState, warningCounts } from "@/lib/profile-attention";
+import { canMarkContact } from "@/lib/warning-queue";
 import { useStudentAttention } from "@/lib/use-student-attention";
 import { decisionKindLabel, decisionSummary, decisionTermLabel } from "@/lib/decision-label";
 import { beforeLeave, frozenProfile, hasConductScore, PROFILE_TAB_PERMISSION, nextTab, parseProfileTab, conductTone, headerResources, profileResources, profileTabs, resourcesToLoad, type ProfileTab } from "@/lib/student-profile";
+import { profileTabAddress, warningReturnHref } from "@/lib/profile-return";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -31,7 +31,7 @@ import type { FeePolicyItem } from "@/lib/fee-policy-types";
 import dynamic from "next/dynamic";
 const TranscriptTab = dynamic(() => import("@/components/students/TranscriptTab"), { loading: () => <LoadingState variant="detail" label="Đang tải bảng điểm…" /> });
 const StudentWarningWorkspace = dynamic(() => import("@/components/warnings/StudentWarningWorkspace"), { loading: () => <LoadingState variant="detail" label="Đang tải chi tiết cảnh báo…" /> });
-import { isMainConductTerm, studentWarningEndpoint, visibleWarningReasons, warningRuleCode, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
+import { isMainConductTerm, studentWarningEndpoint, visibleWarningReasons, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
 import { latestTermWithGpa } from "@/lib/student-academic-display";
 import { decimal } from "@/lib/format-number";
 import DataTable from "@/components/ui/DataTable";
@@ -109,7 +109,9 @@ export default function StudentDetailPage() {
   const params = useParams();
   const studentId = params?.id as string;
   const router = useRouter();
-  const requestedTab = parseProfileTab(useSearchParams().get("tab"));
+  const searchParams = useSearchParams();
+  const requestedTab = parseProfileTab(searchParams.get("tab"));
+  const warningReturn = warningReturnHref(searchParams.toString());
 
   const [activeTab, setActiveTab] = useState<ProfileTab>(requestedTab);
   const [warningWorkspaceOpened, setWarningWorkspaceOpened] = useState(requestedTab === "warnings");
@@ -119,7 +121,7 @@ export default function StudentDetailPage() {
   /** The address keeps the tab, so a reload or a shared link opens the same one. */
   const selectTab = (tab: ProfileTab) => {
     showTab(tab);
-    window.history.replaceState(null, "", tab === "overview" ? window.location.pathname : `${window.location.pathname}?tab=${tab}`);
+    window.history.replaceState(null, "", profileTabAddress(window.location.pathname, tab, warningReturn));
   };
   useEffect(() => {
     setActiveTab(requestedTab);
@@ -330,12 +332,13 @@ export default function StudentDetailPage() {
     ? { ...contactState(activeInterventionCase), open: activeInterventionCase.interventionStatus !== "RESOLVED" } : null;
   const needsAction = actionPanel({
     sequence: attention.sequence, signals: attention.signals, frozen,
-    warning: { state: warningData?.presentationState ?? null, reasons: warningReasons.map(reason => reason.title || "Tiêu chí cần theo dõi"),
+    warning: { state: warningData?.presentationState ?? null,
       failed: failedResources.includes("warnings"), loading: !warningData && !failedResources.includes("warnings") },
     openCase: Boolean(support?.open), caseFailed: failedResources.includes("interventions"),
   });
-  // A card shares the row with the chart; a single line stays above it.
-  const sideBySide = canReadWarnings && !isOneLine(needsAction, Boolean(support?.open));
+  const contactable = Boolean(support?.open) && canMarkContact(user?.role, can) && !activeInterventionCase?.readOnly;
+  const contactChanged = (next: { contactedAt: string | null; contactedByName: string | null }) =>
+    setActiveInterventionCase((current: ApiData) => current ? { ...current, ...next } : current);
 
   const retryFailed = () => { retryResources.current = failedResources; setTabRetry((value) => value + 1); };
 
@@ -343,24 +346,19 @@ export default function StudentDetailPage() {
     can, feeCount: feePoliciesData.length, feeFailed: failedResources.includes("fee-policies"), activeTab,
     warningFlag: !frozen && ["HIGH_RISK", "VERIFY_REQUIRED", "MONITORING"].includes(warningData?.presentationState),
   });
-  // The two summaries of the term: shown where the reader judges the student, not above every tab.
-  const termSummaryCards = canReadWarnings && <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-    <StudentWarningSequenceCard studentId={studentId} frozen={Boolean(frozen)} />
-    <StudentTermSignalsCard studentId={studentId} suspended={frozen === "SUSPENDED"} />
-  </div>;
 
   return (
     <div className="p-4 sm:p-6 space-y-4 max-w-7xl mx-auto">
       {/* Top Breadcrumb / Back Button */}
       <div>
         <button
-          onClick={() => router.push(studentListHref())}
+          onClick={() => warningReturn ? router.push(warningReturn) : router.push(studentListHref())}
           className="inline-flex items-center gap-1.5 max-md:min-h-11 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] transition-colors cursor-pointer"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          <span>Quay lại Danh sách Sinh viên</span>
+          <span>{warningReturn ? "Quay lại Cảnh báo học tập" : "Quay lại Danh sách Sinh viên"}</span>
         </button>
       </div>
 
@@ -455,19 +453,20 @@ export default function StudentDetailPage() {
       {/* 1. Overview Tab */}
       {activeTab === "overview" && !tabLoading && (
         <div className="space-y-6">
-          <div className={sideBySide ? "grid grid-cols-1 gap-6 xl:grid-cols-5" : "space-y-6"}>
-          {canReadWarnings && <div className={sideBySide ? "grid min-w-0 xl:col-span-2" : undefined}><NeedsActionPanel
+          {canReadWarnings && <NeedsActionPanel
             panel={needsAction}
+            evaluationState={warningData?.presentationState ?? null}
             evaluationLabel={warningData ? warningPresentationLabel : null}
             evaluationTerm={warningTerm ? shortTerm(warningTerm.termCode, warningTerm.academicYear) : null}
             previous={Boolean(frozen)}
+            {...warningCounts(warningReasons, attention.signals, attention.sequence, Boolean(frozen))}
             support={support}
-            hasDebtCourses={warningReasons.some(reason => warningRuleCode(reason).includes("ACCUMULATED_DEBT"))}
+            canContact={contactable || Boolean(!frozen && attention.signals?.phone)}
             onOpenWarnings={() => selectTab("warnings")}
             onRetry={() => { attention.retry(); retryFailed(); }}
-          /></div>}
+          />}
           {/* GPA Trend Chart */}
-          <div className={`flex min-w-0 flex-col bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 shadow-xs ${sideBySide ? "xl:col-span-3" : ""}`}>
+          <div className="flex min-w-0 flex-col bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 shadow-xs">
             <h3 className="text-base font-bold text-slate-900 mb-1" style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}>
               Diễn biến Điểm trung bình (GPA) qua các Học kỳ
             </h3>
@@ -485,7 +484,6 @@ export default function StudentDetailPage() {
               </div>}
               </div>
             </div>
-          </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -775,16 +773,14 @@ export default function StudentDetailPage() {
         <div hidden={activeTab !== "warnings" || tabLoading}>
         <StudentWarningWorkspace
           key={student.id}
-          student={{ id: student.id, fullName: sName, studentCode: sCode, classCode: sClass, programCode: sProgram, advisorName: student.advisor?.fullName ?? null, isInClass: student.isInClass, isSuspended: student.isSuspended, suspension: student.suspension }}
+          student={{ id: student.id, fullName: sName, studentCode: sCode, classCode: sClass, programCode: sProgram, isInClass: student.isInClass, isSuspended: student.isSuspended, suspension: student.suspension }}
           warning={warningData}
           interventionCase={activeInterventionCase}
           decisions={decisionsData}
-          context={termSummaryCards}
-          onContactChanged={next => setActiveInterventionCase((current: ApiData) => current ? { ...current, ...next } : current)}
+          onContactChanged={contactChanged}
           warningFailed={failedResources.includes("warnings")}
           caseFailed={failedResources.includes("interventions")}
           onRetry={retryFailed}
-          onUpdated={(warning, interventionCase) => { setWarningData(warning); setActiveInterventionCase(interventionCase); }}
         />
         </div>
       )}

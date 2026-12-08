@@ -9,7 +9,7 @@ const view = (sequence: object | null, over: Partial<StudentWarningSequenceView>
 test("decided and provisional warnings stay distinguishable", () => {
   const text = warningSequenceText(view({ official: 2, provisional: 1, level: 3, status: "DISMISSAL_RISK", endTermOutcome: "BREACHED" }));
   assert.equal(text.headline, "2 lần theo quyết định + 1 dự kiến");
-  assert.equal(text.badge, "Thuộc diện buộc thôi học, cần xét");
+  assert.equal(text.badge, "Cần xét thôi học (chưa phải quyết định thôi học)");
   assert.ok(text.notes.includes("HK02 2025-2026: hệ thống tính chạm tiêu chí Điều 18. Dự kiến, chưa phải quyết định."));
 });
 
@@ -38,10 +38,10 @@ test("a provisional term after a gap is not added to the decided count", () => {
 test("the badge says whether the School's decisions alone reach the line", () => {
   const read = (sequence: object) => warningSequenceText(view({ status: "DISMISSAL_RISK", endTermOutcome: "BREACHED", ...sequence }));
   const decided = read({ official: 2, level: 2, threshold: 2 });
-  assert.equal(decided.badge, "Thuộc diện buộc thôi học, cần xét");
-  assert.ok(decided.notes.includes("Mốc đang áp dụng: từ 2 học kỳ liên tiếp (TB 1270)."));
-  assert.equal(read({ official: 1, provisional: 1, level: 2, threshold: 2 }).badge, "Dự kiến thuộc diện buộc thôi học");
-  assert.ok(read({ official: 3, level: 3, threshold: 3 }).notes.includes("Mốc đang áp dụng: từ 3 học kỳ liên tiếp (QĐ 600)."));
+  assert.equal(decided.badge, "Cần xét thôi học (chưa phải quyết định thôi học)");
+  assert.ok(decided.notes.includes("Mốc đang áp dụng: từ 2 học kỳ liên tiếp (Thông báo 1270)."));
+  assert.equal(read({ official: 1, provisional: 1, level: 2, threshold: 2 }).badge, "Có thể bị xét thôi học (chưa phải quyết định thôi học)");
+  assert.ok(read({ official: 3, level: 3, threshold: 3 }).notes.includes("Mốc đang áp dụng: từ 3 học kỳ liên tiếp (Quyết định 600)."));
   const none = warningSequenceText(view({ endTermOutcome: "NOT_BREACHED", threshold: 2 }));
   assert.ok(!none.notes.some(note => note.startsWith("Mốc đang áp dụng")));
 });

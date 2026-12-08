@@ -55,7 +55,7 @@ import { assertCohortTrainingProgramPair } from "@/lib/services/academic-warning
 import { calculateAcademicWarningProgressSignals } from "@/lib/services/academic-warning-progress";
 import { assessmentTermExamAbsences, loadEarlyWarningSources, verifiedRepeatedFailureSource } from "./early-warning-sources";
 import { EMPTY_EARLY_WARNING_SOURCES } from "./early-warning-signals";
-import { shownReasonCount, withoutRepeatedSignals } from "./warning-reason-display";
+import { shownReasonCount, withCurrentThreshold, withoutRepeatedSignals } from "./warning-reason-display";
 import { findEarlyWarningPolicy } from "./early-warning-policy";
 import { loadAcademicStandingSources } from "./academic-standing";
 import { assessAcademicStanding, resolveFirstMainSemester, sequenceThreshold } from "./academic-standing-rules";
@@ -1857,7 +1857,6 @@ export class AcademicWarningsService {
           orderBy: [{ severity: "asc" }, { reasonCode: "asc" }],
         })
       : [];
-    // A reason saved before the dismissal threshold moved is marked with the one that applies now.
     let currentSequenceThreshold: number | null = null;
     const latestTerm = latestWarning ? termMap.get(runMap.get(latestWarning.runId)?.assessmentAcademicTermId || "") : null;
     if (latestWarning?.sProgramCode && latestTerm && reasons.some((reason) => reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")) {
@@ -1865,12 +1864,7 @@ export class AcademicWarningsService {
       if (program) currentSequenceThreshold = sequenceThreshold(program.sStudyType || "",
         { academicYearCode: academicYearCodeById.get(latestTerm.academicYearId) || "", termOrder: latestTerm.sTermOrder });
     }
-    const reasonDetails = (reason: (typeof reasons)[number]) => {
-      const details = reason.details as Record<string, unknown> | null;
-      return reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW" && currentSequenceThreshold !== null
-        && details && Number(details.thresholdValue) !== currentSequenceThreshold
-        ? { ...details, currentThresholdValue: currentSequenceThreshold } : reason.details;
-    };
+    const reasonDetails = (reason: (typeof reasons)[number]) => withCurrentThreshold(reason.reasonCode, reason.details, currentSequenceThreshold);
     const dataStatus = latestWarning
       ? warningDataStatusFromStored(latestWarning.dataError)
       : "INSUFFICIENT";

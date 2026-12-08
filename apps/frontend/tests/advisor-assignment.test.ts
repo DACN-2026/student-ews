@@ -25,10 +25,10 @@ test("after a change the table shows the new advisor, and the old one is free to
   assert.deepEqual(cleared.advisors.map(item => item.classCodes), [[], []]);
 });
 
-test("the board and administrators get the button, in the warning queue, and nobody else", () => {
-  const tab = fs.readFileSync("components/warnings/WarningQueueTab.tsx", "utf8");
+test("the button is on the classes tab, which only the board and administrators get, and needs the assign permission", () => {
+  const tab = fs.readFileSync("components/warnings/WarningClassesTab.tsx", "utf8");
   assert.match(tab, /AdvisorAssignmentDialog/);
-  assert.match(tab, /isBoard && can\("academic_warning\.case\.assign"\)/);
+  assert.match(tab, /can\("academic_warning\.case\.assign"\)/);
   const dialog = fs.readFileSync("components/warnings/AdvisorAssignmentDialog.tsx", "utf8");
   assert.match(dialog, /\/api\/v1\/academic-warnings\/advisor-assignments/);
   assert.match(dialog, /method: "PUT"/);

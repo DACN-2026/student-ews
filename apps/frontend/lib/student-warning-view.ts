@@ -118,6 +118,35 @@ export function warningReasonSummary(reason: ProfileWarningReason) {
   }
   return typeof details.explanation === "string" ? academicExplanation(details.explanation) : "Xem số liệu và bảng điểm của tiêu chí này để xác nhận nguyên nhân.";
 }
+/** The measured value of a reason, in the unit of its rule. */
+export function warningMetric(reason: ProfileWarningReason) {
+  const sequence = warningSequenceMetric(reason);
+  if (sequence) return sequence;
+  const number = numericWarningValue(reason.details.observedValue);
+  if (number == null) return "Chưa có số liệu";
+  const code = warningRuleCode(reason);
+  if (code === "EARLY_EXAM_ABSENCE") return `${number} học phần · ${numericWarningValue(reason.details.absenceCredits) ?? "—"} TC`;
+  if (code.includes("NO_REGISTRATION_CONSECUTIVE") || code === "ACADEMIC_WARNING_SEQUENCE_REVIEW") return `${number} kỳ`;
+  if (code === "EARLY_NO_REGISTRATION") return `${number} học phần`;
+  if (code === "ACADEMIC_REPRIEVE_FOLLOWUP") return "Cần rà soát hồ sơ";
+  if (code.includes("CONDUCT")) return `${number} điểm`;
+  if (code.includes("REPEATED")) return `${number} lần`;
+  return code.includes("CREDIT_RATIO") ? `${Math.round(number * 100)}%` : code.includes("GPA") ? decimal(number) : `${number} TC`;
+}
+/** The closed line of a reason: what it is, how much, and the line that was crossed. */
+export function warningReasonRow(reason: ProfileWarningReason) {
+  const code = warningRuleCode(reason);
+  const missing = Array.isArray(reason.details.missingRequiredCourses) ? reason.details.missingRequiredCourses.length : 0;
+  // Enough credits overall with required courses left over: "0 TC" would read as nothing wrong.
+  const onlyRequired = code.includes("PROGRESS") && numericWarningValue(reason.details.observedValue) === 0 && missing > 0;
+  const metric = onlyRequired ? `${missing} môn bắt buộc` : warningMetric(reason);
+  const figure = metric === "Chưa có số liệu" ? null : metric;
+  const label = warningThresholdLabel(reason);
+  const comparable = figure && !onlyRequired && code !== "EARLY_EXAM_ABSENCE"
+    && !["Chưa có ngưỡng", "Cần đối chiếu hồ sơ", "Chưa ghi nhận đăng ký"].includes(label);
+  const title = reason.title || "Tiêu chí cần theo dõi";
+  return { title: figure?.endsWith(" TC") ? title.replace(/ \d+ tín chỉ$/, "") : title, figure, threshold: comparable ? label : null };
+}
 export function warningThresholdLabel(reason: ProfileWarningReason) {
   const code = warningRuleCode(reason);
   if (code === "EARLY_EXAM_ABSENCE") return "Có lượt vắng thi trong kỳ";
@@ -138,55 +167,14 @@ export function warningThresholdLabel(reason: ProfileWarningReason) {
   return `> ${value} tín chỉ`;
 }
 
-const TERM_GPA_LEVEL_CODES = new Set(["QD600_TERM_GPA", "QD600_TERM_GPA_FIRST_TERM", "EARLY_LOW_TERM_GPA"]);
-export type TermGpaWarningGroup = {
-  reasons: ProfileWarningReason[];
-  observedValue: number | null;
-  regulatoryThreshold: number | null;
-  earlyThreshold: number | null;
-  regulatoryBreached: boolean;
-  regulatoryReason: ProfileWarningReason | null;
-  earlyReason: ProfileWarningReason | null;
-};
-
-export function termGpaWarningGroup(reasons: ProfileWarningReason[], storedRules: unknown): TermGpaWarningGroup | null {
-  const grouped = reasons.filter(reason => TERM_GPA_LEVEL_CODES.has(warningRuleCode(reason)));
-  if (!grouped.length) return null;
-  const values = new Set(grouped.map(reason => numericWarningValue(reason.details.observedValue)).filter(value => value !== null));
-  // Conflicting recorded measurements must remain visible for verification.
-  if (values.size > 1) return null;
-  const rules = warningRuleResults(storedRules);
-  const ruleReason = (codes: string[]) => {
-    const reason = grouped.find(reason => codes.includes(warningRuleCode(reason)));
-    if (reason) return reason;
-    const rule = rules.find(rule => codes.includes(String(rule.ruleCode)));
-    return rule ? { reasonCode: String(rule.ruleCode), severity: "medium", title: null, details: rule } : null;
-  };
-  const regulatoryReason = ruleReason(["QD600_TERM_GPA", "QD600_TERM_GPA_FIRST_TERM"]);
-  const earlyReason = ruleReason(["EARLY_LOW_TERM_GPA"]);
-  return {
-    reasons: grouped,
-    observedValue: values.values().next().value ?? null,
-    regulatoryThreshold: numericWarningValue(regulatoryReason?.details.thresholdValue),
-    earlyThreshold: numericWarningValue(earlyReason?.details.thresholdValue),
-    regulatoryBreached: regulatoryReason?.details.evaluationStatus !== "NOT_EVALUATED" && regulatoryReason?.details.isThresholdBreached === true,
-    regulatoryReason,
-    earlyReason,
-  };
-}
-export function warningRegulatoryAssessment(value: unknown) {
-  const rules = warningRuleResults(value).filter(rule => rule.sourceType === "REGULATORY");
-  if (rules.some(rule => rule.evaluationStatus === "EVALUATED" && rule.isThresholdBreached === true)) return "Chạm ngưỡng QĐ600";
-  return rules.length === 4 && rules.every(rule => rule.evaluationStatus === "EVALUATED") ? "Chưa chạm ngưỡng QĐ600" : "Chưa đánh giá đủ các tiêu chí QĐ600";
-}
 export function warningSupportSuggestions(codes: string[]) {
   const suggestions = new Set<string>();
   for (const code of codes) {
     if (code === "EARLY_EXAM_ABSENCE") suggestions.add("Rà soát các học phần sinh viên vắng thi (VT), đối chiếu kết quả đạt hoặc không đạt do Trường ghi nhận và hướng dẫn thi bổ sung hoặc học lại theo quy định.");
-    if (code.includes("NO_REGISTRATION") || code === "EARLY_MISSING_TERM_DATA") suggestions.add("Liên hệ sinh viên, đối chiếu đăng ký đúng chương trình và dữ liệu nguồn. Nếu cần nghỉ học, phối hợp hoàn tất thủ tục và xác minh quyết định có hiệu lực trong kỳ; không chờ thêm một kỳ mới xử lý.");
+    if (code.includes("NO_REGISTRATION") || code === "EARLY_MISSING_TERM_DATA") suggestions.add("Liên hệ sinh viên, đối chiếu đăng ký đúng chương trình và dữ liệu của Trường. Nếu cần nghỉ học, phối hợp hoàn tất thủ tục và xác minh quyết định có hiệu lực trong kỳ; không chờ thêm một kỳ mới xử lý.");
     if (code.startsWith("ACADEMIC_") && code !== "ACADEMIC_STUDY_DURATION_REVIEW") suggestions.add("Phối hợp đơn vị phụ trách rà soát quyết định cảnh báo và cứu xét; thống nhất phương án hỗ trợ và lịch theo dõi với sinh viên.");
     if (code.includes("GPA")) suggestions.add("Trao đổi nguyên nhân kết quả học tập thấp hoặc suy giảm; thống nhất kế hoạch học và theo dõi kết quả môn tiếp theo.");
-    if (code.includes("CREDIT_RATIO") || code.includes("REPEATED")) suggestions.add("Rà soát các môn không đạt, ưu tiên môn tiên quyết và lập kế hoạch học lại với CVHT.");
+    if (code.includes("CREDIT_RATIO") || code.includes("REPEATED")) suggestions.add("Rà soát các môn không đạt, ưu tiên môn tiên quyết và lập kế hoạch học lại với cố vấn học tập.");
     if (code.includes("DEBT") || code.includes("PROGRESS")) suggestions.add("Đối chiếu học phần bắt buộc còn thiếu và khả năng mở lớp; lập lộ trình đăng ký phù hợp để giải quyết nợ, tránh chậm tiến độ thêm.");
     if (code.includes("CONDUCT")) suggestions.add("Trao đổi về khó khăn trong học tập, sinh hoạt và rèn luyện; xác nhận điểm đã công nhận và nhu cầu hỗ trợ của sinh viên.");
   }

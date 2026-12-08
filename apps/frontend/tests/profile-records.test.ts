@@ -50,7 +50,6 @@ test("the overview says each thing once: one panel to act on, no second status c
   for (const kept of ["<ProfileFigures", "Dự kiến rời lớp"]) assert.ok(profile.includes(kept), kept);
   // The header is for reading: no call link and no PDF of the whole profile.
   assert.doesNotMatch(profile, /tel:|Gọi \{phone\}|Xuất PDF hồ sơ|type=student-profile/);
-  assert.doesNotMatch(source("components/warnings/StudentTermSignalsCard.tsx"), /Số điện thoại/);
 });
 
 test("the warning level and the conduct score each name their term", () => {

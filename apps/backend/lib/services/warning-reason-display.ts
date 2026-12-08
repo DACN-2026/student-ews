@@ -27,6 +27,13 @@ export function withoutRepeatedSignals<T extends Reason>(reasons: T[]): T[] {
   });
 }
 
+/** A reason saved before the dismissal threshold moved is marked with the one that applies now. */
+export function withCurrentThreshold<T>(reasonCode: string, details: T, current: number | null): T {
+  const saved = fields(details);
+  return reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW" && current !== null && details && Number(saved.thresholdValue) !== current
+    ? { ...saved, currentThresholdValue: current } as T : details;
+}
+
 /** A stored result's reason count, matching the reasons that are listed. */
 export function shownReasonCount(storedCount: number, ruleResults: unknown) {
   const reasons = (Array.isArray(ruleResults) ? ruleResults : []).map(rule => ({ reasonCode: String(fields(rule).ruleCode), details: rule }))

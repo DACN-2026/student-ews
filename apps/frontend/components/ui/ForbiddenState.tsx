@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useAuthStore } from "@/stores/authStore";
-import { roleLabel } from "@/lib/user-role";
+import { facultyLabel, roleLabel } from "@/lib/user-role";
 
 interface ForbiddenStateProps {
   title?: string;
@@ -60,7 +60,7 @@ export default function ForbiddenState({
           {user?.facultyCode && (
             <div className="flex justify-between">
               <span className="text-slate-500">Khoa trực thuộc:</span>
-              <span className="font-medium text-slate-700">Khoa {user.facultyCode}</span>
+              <span className="font-medium text-slate-700">{facultyLabel(user.facultyCode)}</span>
             </div>
           )}
           {user?.className && (

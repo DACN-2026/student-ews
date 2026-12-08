@@ -5,7 +5,7 @@
 Đăng nhập tại `/login`. Dữ liệu hiển thị phụ thuộc role và phạm vi được phân:
 
 - Ban chủ nhiệm/quản trị có thể xem toàn hệ thống hoặc toàn khoa.
-- Cố vấn học tập chỉ xem các lớp đã được phân công. Ban chủ nhiệm Khoa và quản trị viên phân công ngay trong **Cảnh báo học tập** bằng nút **Phân công cố vấn**: chọn tài khoản cho từng lớp, thay đổi được lưu ngay. Mỗi tài khoản phụ trách một lớp trong một học kỳ; đổi cố vấn thì cố vấn cũ không còn xem được lớp. Lớp mới mỗi năm học cần được chọn lại. Tài khoản cố vấn mới do quản trị viên tạo ở trang Phân quyền.
+- Cố vấn học tập chỉ xem các lớp đã được phân công. Ban chủ nhiệm Khoa và quản trị viên có thêm tab **Danh sách lớp** trong **Cảnh báo học tập** (cố vấn không thấy tab này): bảng các lớp, chọn một lớp để mở danh sách sinh viên của lớp, và nút **Phân công cố vấn**: chọn tài khoản cho từng lớp, thay đổi được lưu ngay. Mỗi tài khoản phụ trách một lớp trong một học kỳ; đổi cố vấn thì cố vấn cũ không còn xem được lớp. Lớp mới mỗi năm học cần được chọn lại. Tài khoản cố vấn mới do quản trị viên tạo ở trang Phân quyền.
 - Nút tạo/cập nhật hỗ trợ và xuất báo cáo chỉ xuất hiện khi tài khoản có quyền tương ứng.
 
 Nếu một sinh viên hoặc báo cáo nằm ngoài phạm vi, hệ thống trả `404` để không làm lộ sự tồn tại của hồ sơ.
@@ -28,7 +28,7 @@ Hết thời hạn nghỉ ghi trong văn bản không tự mở lại hồ sơ. 
 
 Tại **Tổng quan**, chọn kỳ, chương trình đào tạo và lớp. Mỗi chỉ số ghi rõ kỳ/cutoff và hiển thị “chưa có dữ liệu” thay vì suy diễn thành 0%.
 
-Quản trị viên và cố vấn học tập thấy khối **Cần liên hệ** ở đầu trang: hồ sơ quá hạn theo dõi và tín hiệu khẩn trong kỳ đang học, tính theo hiện tại chứ không theo bộ lọc bên dưới. Bấm tên để mở hồ sơ; số điện thoại (khi tài khoản được xem) bấm để gọi.
+Quản trị viên và cố vấn học tập thấy khối **Cần liên hệ** ở đầu trang: số sinh viên chưa liên hệ, tính theo hiện tại chứ không theo bộ lọc bên dưới. Bấm số đó để mở **Danh sách sinh viên** đã lọc sẵn.
 
 Ô chọn kỳ ở Tổng quan, Tiến độ đào tạo và Cảnh báo học tập ghi ngay ở mục đầu kỳ đang hiện, ví dụ "Mới nhất · Học kỳ 2 · 2025–2026". Mỗi trang có kỳ mới nhất riêng: Tổng quan và Cảnh báo lấy kỳ đã có số liệu. Tiến độ đào tạo ghi "Mới nhất · trước Học kỳ 1 · 2026–2027": yêu cầu tính đến trước kỳ đang học, kết quả lấy theo dữ liệu đến hôm nay, nên số có thể khác thẻ Tiến độ ở Tổng quan. Bấm thẻ đó để mở trang Tiến độ đúng kỳ thẻ đang đếm. Đang tải hoặc tải lỗi thì ô chọn chỉ ghi "Mới nhất".
 
@@ -36,18 +36,19 @@ Danh sách ở **Tiến độ đào tạo** có các cột: **Trạng thái**, *
 
 Đầu chi tiết tiến độ có mục **Toàn chương trình đào tạo**: tín chỉ đã đạt so với tổng tín chỉ chương trình yêu cầu, GPA tích lũy (hệ 4) theo tổng kết của học kỳ ghi bên dưới, Giáo dục thể chất và Giáo dục quốc phòng (đã đạt, được công nhận hoặc miễn, đang chờ điểm, còn thiếu học phần). Sinh viên **Đúng tiến độ** nghĩa là không nợ yêu cầu nào của các học kỳ đã qua, chưa có nghĩa đã đủ điều kiện tốt nghiệp. Hệ thống không xét tốt nghiệp: công nhận tốt nghiệp, gồm chuẩn ngoại ngữ, kỷ luật và pháp lý, do Trường thực hiện.
 
-Danh sách **Cần can thiệp** xếp theo mức; trong cùng mức, hồ sơ nhiều lý do (cột "Lý do", gồm cả gần ngưỡng) đứng trước, rồi theo lớp và tên. Ngày theo dõi tiếp, nếu có, ghi dưới "Trạng thái xử lý" và in đỏ khi quá hạn. Ô lọc kỳ chỉ liệt kê kỳ đã có kết quả đánh giá.
+Trang **Cảnh báo học tập** có các tab **Tổng quan**, **Danh sách lớp** (chỉ Ban chủ nhiệm Khoa và quản trị viên) và **Danh sách sinh viên**. Cố vấn học tập mở trang là vào ngay **Danh sách sinh viên**. Ô lọc kỳ ở Tổng quan chỉ liệt kê kỳ đã có kết quả đánh giá.
 
-Trang **Cảnh báo học tập** gồm bốn tab: **Tổng quan**, **Cần can thiệp**, **Tín hiệu sớm** và **Lịch sử can thiệp**. Trong biểu đồ hoặc bảng theo lớp, bấm vào nhóm để mở danh sách sinh viên chi tiết.
+- **Danh sách sinh viên** là một danh sách duy nhất, mỗi sinh viên một dòng: những sinh viên cần liên hệ sau khi có điểm của học kỳ ghi ở đầu danh sách, và những em chỉ có việc cần theo dõi ở học kỳ đang học. Người chưa liên hệ đứng trước, rồi đến diện cần xét thôi học, mức và số lý do; ô **Cần liên hệ trước** đổi được sang xếp theo lớp, tên. Dưới mức, dòng nào gấp thì ghi thêm một ý: xét thôi học, chưa đăng ký học phần hoặc hết hạn nghỉ. Bấm vào một dòng để xem mức, việc cần làm, số điện thoại và mọi lý do. Trong khung đó, mỗi lý do ghi sẵn con số và ngưỡng; bấm vào là thấy dữ liệu để đối chiếu: học phần còn nợ, bảng điểm học kỳ, tiến độ, môn vắng thi hoặc các học kỳ trong chuỗi cảnh báo. Nhắn hoặc gọi xong thì bấm **Đánh dấu đã liên hệ** (có **Hoàn tác**). Cố vấn của lớp và quản trị viên đánh dấu được; Ban chủ nhiệm Khoa chỉ xem.
+- **Danh sách lớp** đếm sinh viên cần liên hệ của từng lớp; bấm tên cột để sắp xếp, bấm lớp để xem sinh viên của lớp, **← Danh sách lớp** để quay lại. **Phân công cố vấn** lưu ngay khi chọn; thay hoặc bỏ người đang phụ trách thì hỏi lại.
+- Mục **Kỳ này** trong khung chi tiết (và ghi chú dưới mức ở danh sách) là việc cần xác minh ở học kỳ đang học, khi chưa có điểm cuối kỳ (chưa đăng ký học phần, nghỉ hết hạn, rèn luyện yếu…); không phải quyết định cảnh báo học vụ. Ô **Mọi việc kỳ này** lọc theo từng loại; sinh viên chỉ có ghi chú nhẹ (mức **Lưu ý**) chỉ vào danh sách khi lọc đúng loại đó. Em ghi **Chỉ có việc kỳ này** không có cảnh báo từ điểm nên chưa đánh dấu đã liên hệ được, và không nằm trong bộ lọc **Chưa liên hệ**.
+- Khi kết quả của học kỳ gần nhất còn tính theo quy tắc cũ, đầu trang báo rõ; người có quyền cấu hình cảnh báo bấm **Tính lại** ở trang Cấu hình.
+- Hồ sơ sinh viên mở từ danh sách trên có nút **Quay lại Cảnh báo học tập**.
 
-- **Xuất Excel** và **Xuất PDF** ở đầu trang tải báo cáo cảnh báo của kỳ đang chọn.
-- **Tín hiệu sớm** liệt kê sinh viên cần chú ý trong kỳ đang học (khẩn hoặc cần chú ý), lọc theo mức, loại tín hiệu, lớp và tên. Danh sách có nút xuất Excel và PDF riêng. Tín hiệu là việc cần xác minh, không phải quyết định cảnh báo học vụ.
-
-Mức Bình thường / Cần chú ý / Nguy cơ cao là phân mức theo dõi nội bộ. Xem riêng **Đối chiếu học vụ** để biết có tiêu chí đã chạm ngưỡng QĐ600, chưa chạm ngưỡng hay chưa đủ dữ liệu đối chiếu. Mức Bình thường chỉ phản ánh những tiêu chí đã đánh giá được; không bảo đảm mọi nguồn dữ liệu đều đầy đủ. Hệ thống không thay thế quyết định chính thức của trường.
+Mức Bình thường / Cần chú ý / Nguy cơ cao là phân mức theo dõi nội bộ. Mỗi lý do ghi ngưỡng đã so và căn cứ của ngưỡng đó. Mức Bình thường chỉ phản ánh những tiêu chí đã đánh giá được; không bảo đảm mọi nguồn dữ liệu đều đầy đủ. Hệ thống không thay thế quyết định chính thức của trường.
 
 Sinh viên đang được theo dõi, thuộc khóa/CTĐT cấu hình nhưng thiếu bảng tổng hợp đúng chương trình trong kỳ xét được đưa vào **Nguy cơ cao – cần ưu tiên xác minh**, kể cả khi chưa ghi nhận đăng ký. Đây là ưu tiên liên hệ và xử lý hồ sơ, không gán GPA bằng 0 hoặc tự kết luận vi phạm học vụ. Nếu có quyết định nghỉ hợp lệ bao phủ kỳ đó hoặc đã thôi học/chuyển khỏi chương trình, hệ thống loại khỏi phân tích theo hiệu lực quyết định. Quyết định khác, nguyện vọng học chậm, quyết định hết hiệu lực hoặc kỳ trước thời điểm nhập học không được suy diễn thành không đăng ký trái quy định.
 
-Mốc buộc thôi học theo Thông báo 1270/TB-ĐHĐL (06/08/2025) được áp dụng từ học kỳ II 2024–2025 trở đi cho mọi khóa chính quy: cảnh báo học tập từ 2 học kỳ liên tiếp, hoặc 2 học kỳ chính liền nhau không đăng ký học phần. Kỳ xét sớm hơn và hình thức đào tạo khác đối chiếu QĐ600 Điều 18 khoản 2(a), quá 2 lần liên tiếp (từ 3). Hệ thống chỉ ghi **thuộc diện buộc thôi học, cần xét** khi riêng các quyết định của Trường đã đạt mốc; nếu phải tính cả kết quả chưa có quyết định thì ghi **dự kiến**. Hệ thống không tự ra quyết định buộc thôi học.
+Mốc buộc thôi học theo Thông báo 1270/TB-ĐHĐL (06/08/2025) được áp dụng từ học kỳ II 2024–2025 trở đi cho mọi khóa chính quy: cảnh báo học tập từ 2 học kỳ liên tiếp, hoặc 2 học kỳ chính liền nhau không đăng ký học phần. Kỳ xét sớm hơn và hình thức đào tạo khác đối chiếu QĐ600 Điều 18 khoản 2(a), quá 2 lần liên tiếp (từ 3). Hệ thống chỉ ghi **cần xét thôi học** khi riêng các quyết định cảnh báo của Trường đã đạt mốc; nếu phải tính cả kết quả chưa có quyết định thì ghi **dự kiến** hoặc **có thể bị xét thôi học**. Cả hai đều chưa phải quyết định thôi học. Hệ thống không tự ra quyết định buộc thôi học.
 
 Phần xét cứu xét của TB1270 vẫn chỉ dành cho đợt HKII 2024–2025, K45–K48 chính quy. Mức nội bộ từ 2 kỳ ưu tiên hỗ trợ, không thay quyết định xử lý học vụ.
 
@@ -61,11 +62,15 @@ Từ danh sách sinh viên, mở một hồ sơ để xem:
 - tiến độ CTĐT, nguyên nhân cảnh báo và nhật ký hỗ trợ;
 - timeline hợp nhất cảnh báo, quyết định và hỗ trợ.
 
+Tab **Tổng quan** mở đầu bằng khối tóm tắt **Cảnh báo học tập**: mức, việc không thể chờ (ví dụ diện xét thôi học), số lý do cảnh báo và số việc của kỳ đang học, tình trạng liên hệ. Xem chi tiết, lấy số điện thoại và đánh dấu đã liên hệ chỉ làm ở tab Cảnh báo học tập, qua nút **Xem chi tiết và liên hệ**.
+
+Tab **Cảnh báo học tập** của hồ sơ đọc từ trên xuống: mức và **Việc cần làm**, số điện thoại và ngay bên cạnh là nút **Đánh dấu đã liên hệ**; **Lý do cảnh báo**, mỗi dòng ghi sẵn nguyên nhân (môn nào, nợ gì), số liệu và ngưỡng; các quy tắc cùng dựa trên một bảng được gộp một dòng (tỷ lệ tín chỉ không đạt, GPA kỳ và vắng thi thành **Kết quả học kỳ**). Bấm vào dòng để đối chiếu: các bảng học phần có điểm hệ 10, hệ 4 và điểm chữ (môn không đạt tách riêng môn đạt; tự chọn còn thiếu liệt kê từng môn trong nhóm: đã trượt, đã đạt, chưa học) hoặc bảng GPA từng học kỳ, dấu kiểm với số liệu kỳ xét; **Căn cứ và cách tính** chứa phần giải thích; **Kỳ này**; cuối tab là **Lịch sử đánh giá theo học kỳ**, **Quyết định học vụ** và **Phần chưa đánh giá được**, đóng sẵn. Số điện thoại chỉ hiện với quản trị viên và cố vấn của lớp.
+
 Bảng điểm theo chương trình đào tạo (và chi tiết tiến độ) chỉ hiện đến học kỳ sinh viên đang học theo lộ trình của chính sinh viên, kể cả người học chậm so với khóa. Học kỳ sau đó chỉ xuất hiện khi sinh viên đã học trước, và chỉ liệt kê các môn đó.
 
 Chọn **Xuất PDF hồ sơ** để tạo bản tổng hợp đầy đủ. Mục quyết định và mục chính sách học phí có nút **Xuất Excel** riêng. File luôn được tạo ở backend theo đúng data scope của tài khoản. Nếu không tải được, trang hiện lý do ngay cạnh nút.
 
-Chức năng **Cảnh báo học tập** chỉ xét học kỳ chính trước đã có kết quả; kỳ đang học không được đưa vào phân mức này. Chi tiết hiển thị rõ học kỳ của kết quả đã lưu. Không có khối theo dõi kỳ hiện tại hoặc khối đối chiếu đăng ký/quyết định riêng trong màn hình cảnh báo.
+Kết quả **cảnh báo học tập** chỉ xét học kỳ chính trước đã có kết quả; kỳ đang học không được đưa vào phân mức này. Chi tiết hiển thị rõ học kỳ của kết quả đã lưu. Việc của kỳ đang học hiện riêng ở mục **Kỳ này** và không đổi kết quả đã lưu.
 
 Quyết định nguồn vẫn được dùng ở backend để xác định phạm vi theo kỳ: nghỉ hợp lệ thì đóng băng, học lại hợp lệ thì khôi phục, thôi học/chuyển đi thì ngừng theo dõi. Xem văn bản tại tab **Quyết định** trong hồ sơ sinh viên. Hệ thống ưu tiên kỳ hiệu lực nêu rõ trong nội dung trước kỳ ghi nhận nguồn; khi chưa rõ cần đối chiếu văn bản. Bản ghi đã xóa/hủy không được dùng. Khi dữ liệu kỳ đã xét thay đổi, người có quyền tính cảnh báo **Chạy lại đánh giá** để cập nhật kết quả đã lưu; lịch sử cũ vẫn giữ.
 
@@ -77,7 +82,7 @@ Lý do chính đáng và quyết định nghỉ được chấp thuận, có hi�
 
 ## 4. Ghi nhận và xử lý hỗ trợ
 
-Học phần **VT** được theo dõi riêng bằng số học phần, số tín chỉ và danh sách môn của kỳ xét, kể cả học phần điều kiện. GVCN/CVHT cần xác minh lý do vắng thi, phê duyệt hoãn thi và kết quả bổ sung; hệ thống không tự quy VT thành GPA 0 hoặc tín chỉ F. Khi còn VT chưa xác minh, tỷ lệ tín chỉ không đạt chưa được đối chiếu QĐ600; VT lịch sử chưa được giải quyết cũng không dùng để kết luận tổng nợ F. Đây là tín hiệu hỗ trợ, không phải quyết định cảnh báo học vụ.
+Học phần **VT** được theo dõi riêng bằng số học phần, số tín chỉ và danh sách môn của kỳ xét, kể cả học phần điều kiện. Cố vấn học tập cần xác minh lý do vắng thi, phê duyệt hoãn thi và kết quả bổ sung; hệ thống không tự quy VT thành GPA 0 hoặc tín chỉ F. Khi còn VT chưa xác minh, tỷ lệ tín chỉ không đạt chưa được đối chiếu QĐ600; VT lịch sử chưa được giải quyết cũng không dùng để kết luận tổng nợ F. Đây là tín hiệu hỗ trợ, không phải quyết định cảnh báo học vụ.
 
 Học phần **đang học / chờ điểm** không tự phát sinh nợ F và không tự xóa nợ đã xác định. Kết quả đạt trước mốc xét vẫn được giữ khi học cải thiện; học lại chỉ giải quyết nợ khi có kết quả đạt hoặc thay thế hợp lệ. Chi tiết cảnh báo hiển thị riêng các môn chờ điểm và kết quả đã biết. Điểm trống không có cờ chờ điểm vẫn là kết quả chưa rõ cần đối chiếu. Sinh viên chưa ghi nhận đăng ký kỳ trước tiếp tục chưa có dữ liệu để đánh giá GPA và tỷ lệ tín chỉ không đạt.
 
@@ -128,6 +133,6 @@ Theo dõi rèn luyện chỉ dùng nguồn điểm đã được xác nhận là
 - **Không chuyển được trạng thái hỗ trợ:** tải lại hồ sơ và chọn đúng bước chuyển hợp lệ.
 - **Xám/chưa đủ dữ liệu:** kiểm tra tổng hợp GPA của kỳ; không được coi trạng thái này là an toàn.
 
-Học phần có trong danh mục CTĐT chung nhưng chưa xác nhận thuộc chuyên ngành được hiển thị tại **Học phần chờ xác nhận phạm vi CTĐT**, kèm mã môn, tín chỉ, kỳ học, danh mục nguồn và trạng thái điểm. CVHT đối chiếu môn được phép học, thay thế hoặc CTĐT cá nhân; môn chờ điểm chưa tạo nợ F. Cấu trúc dữ liệu và thuật giải nâng cao không được ghép với môn cơ bản.
+Học phần có trong danh mục CTĐT chung nhưng chưa xác nhận thuộc chuyên ngành được hiển thị tại **Học phần chờ xác nhận phạm vi CTĐT**, kèm mã môn, tín chỉ, kỳ học, danh mục nguồn và trạng thái điểm. Cố vấn học tập đối chiếu môn được phép học, thay thế hoặc CTĐT cá nhân; môn chờ điểm chưa tạo nợ F. Cấu trúc dữ liệu và thuật giải nâng cao không được ghép với môn cơ bản.
 
 Các lượt Toán rời rạc kỳ hè K47 mang mã `TN1008D` được nhóm với `20TN1202` để tính một nghĩa vụ 4 TC. Bảng điểm giữ từng lượt học; VT vẫn cần xác minh. Kết quả học lại đạt chỉ giải quyết nợ tại mốc xét sau kết quả đó, không sửa ngược cảnh báo của kỳ trước.

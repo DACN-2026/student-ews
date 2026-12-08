@@ -5,8 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
-import { canSeeContactToday, CONTACT_PENDING_LINK, CONTACT_PENDING_PATH, CONTACT_URGENT_LINK, CONTACT_URGENT_PATH, urgentEmptyText } from "@/lib/contact-today";
-import type { SignalListResponse } from "@/lib/term-signals";
+import { canSeeContactToday, CONTACT_PENDING_LINK, CONTACT_PENDING_PATH } from "@/lib/contact-today";
 import { useAuthStore } from "@/stores/authStore";
 
 type Counted = { total: number };
@@ -44,13 +43,12 @@ function Count({ label, total, loading, emptyText, href, onRetry }: {
   );
 }
 
-/** How many students wait to be contacted, with the way to each list. */
+/** How many students wait to be contacted, with the way to the list. */
 export default function ContactToday() {
   const user = useAuthStore((state) => state.user);
   const can = useAuthStore((state) => state.can);
   const wanted = canSeeContactToday(user, can);
   const cases = useList<Counted>(CONTACT_PENDING_PATH, wanted);
-  const signals = useList<SignalListResponse>(CONTACT_URGENT_PATH, wanted);
   if (!wanted) return null;
 
   return (
@@ -60,9 +58,7 @@ export default function ContactToday() {
         <p className="text-xs text-slate-500">Tính đến hiện tại, không theo bộ lọc</p>
       </div>
       <Count label="sinh viên chưa liên hệ" total={cases.data?.total ?? null} loading={cases.loading} onRetry={cases.retry}
-        emptyText="Đã liên hệ hết sinh viên cần chú ý." href={CONTACT_PENDING_LINK} />
-      <Count label="tín hiệu khẩn trong kỳ" total={signals.data?.total ?? null} loading={signals.loading} onRetry={signals.retry}
-        emptyText={urgentEmptyText(signals.data)} href={CONTACT_URGENT_LINK} />
+        emptyText="Đã liên hệ hết sinh viên trong danh sách." href={CONTACT_PENDING_LINK} />
     </section>
   );
 }

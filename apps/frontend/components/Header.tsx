@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
-import { roleLabel } from "@/lib/user-role";
+import { facultyLabel, roleLabel } from "@/lib/user-role";
 
 interface HeaderProps {
   title?: string;
@@ -17,12 +17,12 @@ export default function Header({ title = "Cổng quản trị CNTT", onMenuToggl
     if (!user) return "";
     if (user.role === "SYSTEM_ADMIN") return "Toàn hệ thống";
     if (user.role === "FACULTY_BOARD") {
-      return user.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa";
+      return facultyLabel(user.facultyCode);
     }
     if (user.role === "CLASS_ADVISOR") {
       return user.className ? `Lớp ${user.className}` : (user.classFullName || "Chưa được phân lớp");
     }
-    return user.facultyCode ? `Khoa ${user.facultyCode}` : "";
+    return user.facultyCode ? facultyLabel(user.facultyCode) : "";
   };
 
   const roleName = roleLabel(user?.role);

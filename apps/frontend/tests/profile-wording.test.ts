@@ -53,7 +53,7 @@ test("keyboard users can skip the menu, and the browser tab names the student", 
 
 test("the small controls of a student record are tall enough for a thumb", () => {
   for (const path of ["app/(dashboard)/students/[id]/page.tsx", "components/students/TermTranscript.tsx", "components/students/NeedsActionPanel.tsx",
-    "components/warnings/StudentTermSignalsCard.tsx", "components/warnings/StudentWarningSequenceCard.tsx"]) {
+    "components/warnings/StudentWarningWorkspace.tsx"]) {
     assert.match(source(path), /max-md:min-h-11/, path);
   }
 });

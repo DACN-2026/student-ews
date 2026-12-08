@@ -5,7 +5,7 @@ type RoleOwner = Pick<User, "role" | "className"> | null | undefined;
 const ROLE_LABELS: Record<Role, string> = {
   SYSTEM_ADMIN: "Quản trị hệ thống",
   FACULTY_BOARD: "Ban chủ nhiệm Khoa",
-  CLASS_ADVISOR: "GVCN / CVHT",
+  CLASS_ADVISOR: "Cố vấn học tập",
   FACULTY_STAFF: "Giáo vụ Khoa",
   STUDENT_AFFAIRS_ASSISTANT: "Trợ lý CTSV",
   COMMS_ASSISTANT: "Tổ Truyền thông",
@@ -14,6 +14,11 @@ const ROLE_LABELS: Record<Role, string> = {
 
 /** Empty while the account is still unknown, so no role is claimed in the meantime. */
 export const roleLabel = (role?: Role) => role ? ROLE_LABELS[role] : "";
+
+/** The School data carries only the faculty code, so the one faculty the app serves is named here. */
+const FACULTY_NAMES: Record<string, string> = { CT: "Khoa Công nghệ Thông tin" };
+
+export const facultyLabel = (code?: string | null) => code ? FACULTY_NAMES[code] ?? `Khoa ${code}` : "Phạm vi Khoa";
 
 export function dashboardHeading(user: RoleOwner) {
   if (user?.role === "CLASS_ADVISOR") return {

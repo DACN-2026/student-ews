@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { academicsTitle, classLabel, planStatusLabel } from "../lib/academic-labels";
+import { classLabel, planStatusLabel } from "../lib/academic-labels";
 import { decisionKindLabel, decisionSummary, decisionTermLabel } from "../lib/decision-label";
 import { hasConductScore, profileTabs } from "../lib/student-profile";
 import { shortTerm } from "../lib/term-choice";
@@ -56,8 +56,6 @@ test("classes, plan states and the academics heading read plainly", () => {
   assert.equal(classLabel("A1", "Lớp A"), "A1 - Lớp A");
   assert.equal(classLabel("A1", null), "A1");
   assert.deepEqual(["draft", "locked", "archived", "other"].map(planStatusLabel), ["Bản nháp", "Đã khóa", "Lưu trữ", "Chưa xác định"]);
-  assert.equal(academicsTitle(true), "Quản trị Đào tạo & Khung Chương trình");
-  assert.equal(academicsTitle(false), "Đào tạo & Khung Chương trình");
 });
 
 test("the academics pages invent nothing and drop what the School does not give", () => {
@@ -75,7 +73,6 @@ test("screens use plain words for saved results and rules", () => {
   assert.match(verification, /Số liệu đã thay đổi sau khi đánh giá/);
   assert.match(verification, /Chưa kiểm tra xong/);
   assert.doesNotMatch(verification, /kết quả đã lưu|kết quả cảnh báo đã lưu/i);
-  assert.doesNotMatch(source("components/warnings/WarningTermGpaCard.tsx"), /kết quả (học kỳ )?đã lưu/i);
   assert.doesNotMatch(source("app/(dashboard)/reports/page.tsx"), /Legacy|Đánh giá một phần/);
 });
 

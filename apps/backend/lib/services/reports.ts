@@ -231,12 +231,26 @@ export class ReportsService {
     const mainTerms = terms.filter((term) => !term.sIsSummer);
     const reportTerms = filters.academicYearId ? mainTerms.filter((term) => term.academicYearId === filters.academicYearId) : mainTerms;
     const reportTermIds = reportTerms.map((term) => term.id);
+    const asComparable = (term: (typeof terms)[number]) => ({
+      id: term.id,
+      academicYearId: term.academicYearId,
+      academicYearCode: yearMap.get(term.academicYearId)?.sYearCode || "",
+      termOrder: term.sTermOrder,
+      isSummer: term.sIsSummer,
+      startDate: term.startDate,
+      endDate: term.endDate,
+    });
+    const orderedTerms = reportTerms.slice().sort((left, right) => compareAcademicTerms(asComparable(left), asComparable(right)));
+    // Everything else speaks of the chosen term alone; the trend beside it also needs the main terms leading up to it.
+    const trendTermIds = requestedTerm
+      ? orderedTerms.slice(0, orderedTerms.findIndex((term) => term.id === requestedTerm.id) + 1).slice(-5).map((term) => term.id)
+      : [];
     const runs = await prisma.academicWarningRun.findMany({
       where: {
         status: "completed",
         runMode: "OFFICIAL",
-        ...(filters.academicTermId
-          ? { assessmentAcademicTermId: filters.academicTermId }
+        ...(requestedTerm
+          ? { assessmentAcademicTermId: { in: trendTermIds } }
           : filters.academicYearId ? { assessmentAcademicTermId: { in: reportTermIds } } : {}),
         ...(filters.cohortId ? { cohortId: filters.cohortId } : {}),
         ...(filters.programCode ? { trainingProgramId: { in: programs.map((program) => program.id) } } : {}),
@@ -266,16 +280,6 @@ export class ReportsService {
     });
     const resultRunIds = new Set(allResults.map((result) => result.runId));
     const availableRuns = latestRuns.filter((run) => resultRunIds.has(run.id));
-    const asComparable = (term: (typeof terms)[number]) => ({
-      id: term.id,
-      academicYearId: term.academicYearId,
-      academicYearCode: yearMap.get(term.academicYearId)?.sYearCode || "",
-      termOrder: term.sTermOrder,
-      isSummer: term.sIsSummer,
-      startDate: term.startDate,
-      endDate: term.endDate,
-    });
-    const orderedTerms = reportTerms.slice().sort((left, right) => compareAcademicTerms(asComparable(left), asComparable(right)));
     const trend = orderedTerms.flatMap((term) => {
       const periodRunIds = new Set(availableRuns.filter((run) => run.assessmentAcademicTermId === term.id).map((run) => run.id));
       const rows = allResults.filter((result) => periodRunIds.has(result.runId));
@@ -289,6 +293,13 @@ export class ReportsService {
         isSummer: term.sIsSummer,
         ...summarizePersistedWarningResults(rows),
       }];
+    });
+    // A term some cohort had not entered yet holds fewer students: the trend keeps only terms with every cohort of its newest one.
+    const cohortsOf = (termId: string) => new Set(availableRuns.filter((run) => run.assessmentAcademicTermId === termId).map((run) => run.cohortId));
+    const newestCohorts = trend.length ? [...cohortsOf(trend[trend.length - 1].academicTermId)] : [];
+    const comparableTrend = trend.filter((point) => {
+      const cohorts = cohortsOf(point.academicTermId);
+      return newestCohorts.every((id) => cohorts.has(id));
     });
     const latestPeriod = requestedTerm
       ? trend.find((point) => point.academicTermId === requestedTerm.id) || {
@@ -576,7 +587,7 @@ export class ReportsService {
         generatedAt: new Date().toISOString(),
       },
       latestPeriod,
-      trend: trend.filter((point) => !point.isSummer).slice(-5),
+      trend: comparableTrend.slice(-5),
       classBreakdown,
       reportContext: {
         hasCompletedOfficialRun: evaluationState.hasCompletedOfficialRun,

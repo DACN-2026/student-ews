@@ -4,14 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch, hasApiData, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
-import { advisorGapText } from "@/lib/intervention-queue";
-import { EMPTY_QUEUE_FILTERS, canMarkContact, classProgress, queueApiQuery, queueFiltersFromSearch, queueFiltersToSearch, type QueueFilters } from "@/lib/warning-queue";
+import { profileLinkFromWarnings } from "@/lib/profile-return";
+import { warningSupportSuggestions, type ProfileWarningReason } from "@/lib/student-warning-view";
+import { SIGNAL_FILTERS, signalCount, termNote, type TermSignal, unsaidSignals } from "@/lib/term-signals";
+import { EMPTY_QUEUE_FILTERS, canMarkContact, chipLabel, queueApiQuery, queueCountLine, queueFiltersFromSearch, queueFiltersToSearch, type QueueFilters } from "@/lib/warning-queue";
 import { useAuthStore } from "@/stores/authStore";
 import DataTable, { type Column } from "@/components/ui/DataTable";
+import FilterBar from "@/components/ui/FilterBar";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
 import LoadingState from "@/components/ui/LoadingState";
 import ContactButton, { type ContactState } from "./ContactButton";
-import AdvisorAssignmentDialog from "./AdvisorAssignmentDialog";
+import { CaseReasons, TermSection } from "./WarningCaseReasons";
 
 export type QueueSummary = {
   total: number;
@@ -19,6 +22,7 @@ export type QueueSummary = {
   academicTermId: string | null;
   dismissal: { decided: number; expected: number };
   classesWithoutAdvisor?: Array<{ classCode: string; studentCount: number }>;
+  outdatedResults?: { id: string; label: string } | null;
   byClass?: Array<{ classId: string; classCode: string | null; total: number; decided: number; expected: number; highRisk: number; verifyRequired: number; monitoring: number; contacted: number; advisorName: string | null }>;
 };
 
@@ -26,34 +30,59 @@ type QueueItem = {
   caseId: string;
   student: { id: string; studentCode: string | null; fullName: string | null; classId: string | null; classCode: string | null; className: string | null };
   latestBusinessStatus: string | null;
-  reasons?: string[];
   phone?: string;
   dismissal: "DECIDED" | "EXPECTED" | null;
   contactedAt: string | null;
   contactedByName: string | null;
+  /** Listed for the term in progress alone: no warning case, so no contact mark. */
+  caseless?: boolean;
+  thisTerm?: TermSignal[];
 };
-type QueueResponse = { canViewPhone?: boolean; items: QueueItem[]; total: number; page: number; pageSize: number };
-type DetailReason = { reasonCode: string; title: string | null; nearThreshold: boolean; thresholdBreached: boolean; details: { explanation?: string } };
-type CaseDetail = { case: QueueItem & { readOnly?: boolean }; currentWarning: { reasons: DetailReason[] } | null };
+type InTerm = { label: string; only: number; codeCounts: Record<string, number | undefined> };
+type QueueResponse = { canViewPhone?: boolean; items: QueueItem[]; total: number; page: number; pageSize: number; inTerm?: InTerm | null };
+type DetailReason = ProfileWarningReason & { nearThreshold: boolean; thresholdBreached: boolean };
+type CaseDetail = { case: QueueItem & { readOnly?: boolean }; currentWarning: { resultId: string; reasons: DetailReason[] } | null };
 
 const PAGE_SIZE = 20;
-const LEVEL = { HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Nguy cơ cao", MONITORING: "Cần chú ý" } as Record<string, string>;
-const select = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]";
+const LEVEL = { HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Nguy cơ cao", MONITORING: "Cần chú ý", NOTE: "Lưu ý" } as Record<string, string>;
+const CASE_ID = /^(signal-)?[0-9a-f-]{36}$/i;
+const PROFILE_LINK = "inline-block text-xs font-semibold text-[var(--color-primary)] hover:underline";
+const select = "rounded-xl border border-slate-200 bg-white max-md:min-h-10 px-3 py-2 text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]";
+// Two to a row on a phone, so the filters do not push the first student off the screen.
+const dropdown = `${select} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[45%] max-sm:px-2`;
 
-function LevelBadge({ item }: { item: QueueItem }) {
+function LevelBadge({ item, note }: { item: Pick<QueueItem, "latestBusinessStatus" | "dismissal">; note?: string | null }) {
   const high = item.latestBusinessStatus === "HIGH_RISK" || item.latestBusinessStatus === "VERIFY_REQUIRED";
   return (
     <div className="flex flex-col items-start gap-1">
-      <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${high ? "text-red-700" : "text-amber-700"}`}>
-        <span className={`h-2 w-2 rounded-full ${high ? "bg-red-500" : "bg-amber-500"}`} />{LEVEL[item.latestBusinessStatus ?? ""] ?? "—"}
-      </span>
-      {item.dismissal && <span className="rounded-md bg-slate-900 px-1.5 py-0.5 text-xs font-semibold text-white">{item.dismissal === "DECIDED" ? "Cần xét thôi học" : "Dự kiến cần xét thôi học"}</span>}
+      <span className={`whitespace-nowrap text-xs font-semibold ${high ? "text-red-700" : item.latestBusinessStatus === "NOTE" ? "text-slate-600" : "text-amber-700"}`}>{LEVEL[item.latestBusinessStatus ?? ""] ?? "—"}</span>
+      {item.dismissal && <span className="text-xs font-semibold text-slate-900">{item.dismissal === "DECIDED" ? "Cần xét thôi học" : "Dự kiến cần xét thôi học"}</span>}
+      {note && <span className="max-w-[220px] text-xs font-semibold text-slate-900">{note}</span>}
     </div>
   );
 }
 
-function CaseDrawerBody({ caseId, item, canMark, actorName, onContact }: {
-  caseId: string; item: QueueItem | undefined; canMark: boolean; actorName: string; onContact: (next: ContactState) => void;
+function PhoneNumber({ phone }: { phone: string }) {
+  return <span className="whitespace-nowrap font-mono text-xs font-semibold text-slate-800">{phone}</span>;
+}
+
+/** A student listed for the term in progress alone has no case to load. */
+function TermOnlyBody({ item, termLabel, inTermLabel }: { item: QueueItem; termLabel: string; inTermLabel?: string }) {
+  return (
+    <div className="space-y-5">
+      <section aria-label="Mức và liên hệ" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <LevelBadge item={item} />
+        <p className="text-xs leading-5 text-slate-700">Không có cảnh báo từ điểm {termLabel}, chỉ có việc của kỳ đang học, nên chưa đánh dấu đã liên hệ được.</p>
+        {item.phone && <PhoneNumber phone={item.phone} />}
+      </section>
+      <TermSection studentId={item.student.id} label={inTermLabel} signals={item.thisTerm} />
+      <Link href={profileLinkFromWarnings(item.student.id, window.location.search, false)} className={PROFILE_LINK}>Xem hồ sơ sinh viên →</Link>
+    </div>
+  );
+}
+
+function CaseDrawerBody({ caseId, item, termLabel, inTermLabel, canMark, actorName, onContact }: {
+  caseId: string; item: QueueItem | undefined; termLabel: string; inTermLabel?: string; canMark: boolean; actorName: string; onContact: (next: ContactState) => void;
 }) {
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [error, setError] = useState("");
@@ -69,45 +98,40 @@ function CaseDrawerBody({ caseId, item, canMark, actorName, onContact }: {
     })();
     return () => controller.abort();
   }, [caseId]);
-  if (error) return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</p>;
+  if (error) return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">{error}</p>;
   if (!detail) return <LoadingState variant="detail" label="Đang tải hồ sơ…" />;
   const current = detail.case;
   const reasons = (detail.currentWarning?.reasons ?? []).filter(reason => reason.thresholdBreached || reason.nearThreshold);
   const contact: ContactState = { contactedAt: item?.contactedAt ?? current.contactedAt, contactedByName: item?.contactedByName ?? current.contactedByName };
+  const steps = current.readOnly ? [] : warningSupportSuggestions(reasons.map(reason => reason.reasonCode)).slice(0, 2);
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <ContactButton caseId={caseId} contact={contact} canMark={canMark && !current.readOnly} actorName={actorName} onChange={onContact} />
-        {item?.phone && <a href={`tel:${item.phone}`} className="font-mono text-sm font-semibold text-slate-800 underline-offset-2 hover:underline">{item.phone}</a>}
-      </div>
-      <section aria-label="Lý do chính">
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-bold text-slate-900">Lý do chính</h3>
-          {current.dismissal && <span className="rounded-md bg-slate-900 px-1.5 py-0.5 text-xs font-semibold text-white">{current.dismissal === "DECIDED" ? "Cần xét thôi học" : "Dự kiến cần xét thôi học"}</span>}
-        </div>
-        {reasons.length ? <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-slate-800">{reasons.map(reason => <li key={reason.reasonCode}>{reason.title}</li>)}</ul>
-          : <p className="text-sm text-slate-500">Kết quả mới nhất không còn lý do cảnh báo.</p>}
-      </section>
-      {reasons.some(reason => reason.details?.explanation) && (
-        <details className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Minh chứng</summary>
-          <div className="mt-3 space-y-3">
-            {reasons.map(reason => reason.details?.explanation ? <div key={reason.reasonCode}><div className="font-semibold text-slate-800">{reason.title}</div><p className="mt-0.5 text-xs leading-5 text-slate-600">{reason.details.explanation}</p></div> : null)}
+      <section aria-label="Mức và việc cần làm" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <LevelBadge item={current} />
+        {steps.length > 0 && (
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Việc cần làm</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-800">{steps.map(step => <li key={step}>{step}</li>)}</ul>
           </div>
-        </details>
-      )}
-      <Link href={`/students/${current.student.id}?tab=warnings`} className="inline-block text-sm font-semibold text-[var(--color-primary)] hover:underline">Xem hồ sơ sinh viên →</Link>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
+        <ContactButton caseId={caseId} contact={contact} canMark={canMark && !current.readOnly} actorName={actorName} onChange={onContact} />
+        {item?.phone && <PhoneNumber phone={item.phone} />}
+        </div>
+      </section>
+      <CaseReasons caseId={caseId} studentId={current.student.id} resultId={detail.currentWarning?.resultId} termLabel={termLabel} reasons={reasons} />
+      <TermSection studentId={current.student.id} label={inTermLabel} signals={unsaidSignals(item?.thisTerm, reasons)} />
+      <Link href={profileLinkFromWarnings(current.student.id, window.location.search, true)} className={PROFILE_LINK}>Xem hồ sơ sinh viên →</Link>
     </div>
   );
 }
 
-/** Danh sách cần chú ý: who to contact, in the term assessed, with the filters kept in the address. */
-export default function WarningQueueTab({ termId, termLabel, summary, isBoard, hideClassContext, onChanged }: {
-  termId: string; termLabel: string; summary: QueueSummary | null; isBoard: boolean; hideClassContext: boolean; onChanged: () => void;
+/** Danh sách sinh viên: who to contact, in the term assessed, with the filters kept in the address. */
+export default function WarningQueueTab({ termId, termLabel, summary, isBoard, hideClassContext, onBackToClasses, onChanged }: {
+  termId: string; termLabel: string; summary: QueueSummary | null; isBoard: boolean; hideClassContext: boolean; onBackToClasses: () => void; onChanged: () => void;
 }) {
   const { user, can } = useAuthStore();
   const canMark = canMarkContact(user?.role, can);
-  const [assigning, setAssigning] = useState(false);
   const [filters, setFilters] = useState<QueueFilters>(() => typeof window === "undefined" ? EMPTY_QUEUE_FILTERS : queueFiltersFromSearch(window.location.search));
   const [search, setSearch] = useState(filters.search);
   const [data, setData] = useState<QueueResponse | null>(null);
@@ -116,17 +140,18 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
   const [caseId, setCaseId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     const id = new URLSearchParams(window.location.search).get("caseId");
-    return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+    return id && CASE_ID.test(id) ? id : null;
   });
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The address holds the filters, so a reload or a shared link shows the same list.
+  // The address holds the filters, so a reload or a shared link shows the same list. It is written outside the
+  // state update, because Next reacts to it by updating its router.
+  const latest = useRef(filters);
   const change = useCallback((next: Partial<QueueFilters>) => {
-    setFilters(previous => {
-      const merged = { ...previous, page: 1, ...next };
-      window.history.replaceState(null, "", `${window.location.pathname}?${queueFiltersToSearch(merged, window.location.search)}`);
-      return merged;
-    });
+    const merged = { ...latest.current, page: 1, ...next };
+    latest.current = merged;
+    window.history.replaceState(null, "", `${window.location.pathname}?${queueFiltersToSearch(merged, window.location.search)}`);
+    setFilters(merged);
   }, []);
 
   useEffect(() => {
@@ -152,6 +177,11 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
     if (debounce.current) clearTimeout(debounce.current);
     debounce.current = setTimeout(() => change({ search: value }), 350);
   };
+  const resetFilters = () => {
+    if (debounce.current) clearTimeout(debounce.current);
+    setSearch("");
+    change(EMPTY_QUEUE_FILTERS);
+  };
   const contactChanged = (id: string, next: ContactState) => {
     setData(previous => previous ? { ...previous, items: previous.items.map(item => item.caseId === id ? { ...item, ...next } : item) } : previous);
     invalidateApiCache();
@@ -167,7 +197,6 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
   const byClass = summary?.byClass ?? [];
   const classCodes = byClass.map(group => group.classCode || group.classId);
   const single = !isBoard && byClass.length === 1 ? byClass[0] : null;
-  const gap = isBoard ? advisorGapText(summary?.classesWithoutAdvisor ?? []) : null;
   // The counts follow the class being looked at.
   const scope = filters.classId ? byClass.find(group => (group.classCode || group.classId) === filters.classId) : null;
   const total = scope?.total ?? summary?.total ?? 0;
@@ -176,99 +205,82 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
   const expected = scope?.expected ?? summary?.dismissal.expected ?? 0;
   const chip = (label: string, active: boolean, next: Partial<QueueFilters>) => (
     <button type="button" aria-pressed={active} onClick={() => change({ dismissal: "", contacted: "", ...next })}
-      className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold ${active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}</button>
+      className={`max-md:min-h-10 cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold ${active ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{label}</button>
   );
+  const shownClass = filters.classId || single?.classCode || "";
+  const level = filters.businessStatus;
+  const narrowed = level || filters.signal;
+  const inTerm = data?.inTerm;
+  const termOnly = inTerm?.only ?? 0;
   const selected = caseId ? data?.items.find(item => item.caseId === caseId) : undefined;
+  // One line under the level, so a dismissal line already there is not followed by another.
+  const note = (item: QueueItem) => item.dismissal ? null : termNote(item.thisTerm, { caseless: Boolean(item.caseless), filter: filters.signal });
   const columns: Column<QueueItem & Record<string, ApiData>>[] = [
     { key: "student", title: "Sinh viên", render: (_, item) => (
       <div className="min-w-[160px]">
         <div className="font-semibold text-slate-900">{item.student.fullName || "—"}</div>
         <div className="font-mono text-xs text-slate-500">{[item.student.studentCode, !hideClassContext && item.student.classCode].filter(Boolean).join(" · ")}</div>
+        <div className="md:hidden"><LevelBadge item={item} note={note(item)} /></div>
       </div>) },
-    { key: "level", title: "Mức", render: (_, item) => <LevelBadge item={item} /> },
-    { key: "reasons", title: "Lý do chính", align: "left", cardFull: true, render: (_, item) => (
-      <div className="min-w-[200px] space-y-0.5 leading-5">
-        {item.reasons?.length ? item.reasons.slice(0, 3).map(reason => <div key={reason}>{reason}</div>) : <span className="text-slate-400">—</span>}
-        {item.reasons && item.reasons.length > 3 && <div className="text-slate-500">+{item.reasons.length - 3} lý do khác</div>}
-      </div>) },
-    ...(data?.canViewPhone ? [{ key: "phone", title: "Điện thoại", render: (_: ApiData, item: QueueItem) => item.phone
-      ? <a href={`tel:${item.phone}`} onClick={event => event.stopPropagation()} className="whitespace-nowrap font-mono text-slate-700 underline-offset-2 hover:underline">{item.phone}</a> : <span className="text-slate-400">—</span> }] : []),
-    { key: "contact", title: "Liên hệ", render: (_, item) => (
-      <ContactButton caseId={item.caseId} contact={item} canMark={canMark} actorName={user?.fullName ?? ""} onChange={next => contactChanged(item.caseId, next)} />) },
+    { key: "level", title: "Mức", cardHidden: true, render: (_, item) => <LevelBadge item={item} note={note(item)} /> },
+    ...(data?.canViewPhone ? [{ key: "phone", title: "Điện thoại", cardFull: true, cardPlain: true, render: (_: ApiData, item: QueueItem) => item.phone
+      ? <PhoneNumber phone={item.phone} /> : <span className="text-slate-400">—</span> }] : []),
+    { key: "contact", title: "Liên hệ", width: 230, cardPlain: true, render: (_, item) => item.caseless
+      ? <span className="text-xs text-slate-500">Chỉ có việc kỳ này</span>
+      : <ContactButton caseId={item.caseId} contact={item} canMark={canMark} actorName={user?.fullName ?? ""} onChange={next => contactChanged(item.caseId, next)} /> },
   ] as Column<QueueItem & Record<string, ApiData>>[];
 
   return (
     <div className="space-y-4">
-      {isBoard && can("academic_warning.case.assign") && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {gap ? <p role="status" className="min-w-0 flex-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">{gap}</p> : <span />}
-          <button type="button" onClick={() => setAssigning(true)} className="min-h-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-700">Phân công cố vấn</button>
-          <AdvisorAssignmentDialog isOpen={assigning} termId={termId} onClose={() => setAssigning(false)} onChanged={onChanged} />
-        </div>
-      )}
-      {gap && !(isBoard && can("academic_warning.case.assign")) && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">{gap}</p>}
-      {isBoard && byClass.length > 0 && !filters.classId && (
-        <section aria-label="Theo lớp" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead><tr className="border-b border-slate-200 bg-slate-50/80 text-slate-500">
-                <th scope="col" className="px-2 sm:px-3 py-3 font-semibold">Lớp</th>
-                <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Cần xét thôi học</th>
-                <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Nguy cơ cao</th>
-                <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Cần chú ý</th>
-                <th scope="col" className="px-2 sm:px-3 py-3 text-center font-semibold">Đã liên hệ</th>
-              </tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {byClass.map(group => {
-                  const code = group.classCode || group.classId;
-                  return (
-                    <tr key={group.classId} className="hover:bg-slate-50/80">
-                      <th scope="row" className="px-2 sm:px-3 py-2.5 font-semibold text-slate-800"><button type="button" onClick={() => change({ classId: code })} className="cursor-pointer text-left underline-offset-2 hover:underline">{code}</button></th>
-                      <td className="px-2 sm:px-3 py-2.5 text-center font-mono">{group.decided + group.expected ? <span className="font-bold text-slate-900">{group.decided}{group.expected ? <span className="font-normal text-slate-500"> (+{group.expected} dự kiến)</span> : null}</span> : <span className="text-slate-400">0</span>}</td>
-                      <td className="px-2 sm:px-3 py-2.5 text-center font-mono font-bold text-red-700">{group.highRisk + group.verifyRequired}</td>
-                      <td className="px-2 sm:px-3 py-2.5 text-center font-mono font-bold text-amber-700">{group.monitoring}</td>
-                      <td className="px-2 sm:px-3 py-2.5 text-center font-mono">{classProgress(group.contacted, group.total)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-      {(single || filters.classId) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
           <h2 className="text-sm font-bold text-slate-900">
-            {filters.classId ? `Lớp ${filters.classId}` : `Lớp ${single?.classCode ?? ""}`} · sau điểm {termLabel}
-            {` · Đã liên hệ ${classProgress(filters.classId ? byClass.find(group => (group.classCode || group.classId) === filters.classId)?.contacted ?? 0 : single?.contacted ?? 0, filters.classId ? byClass.find(group => (group.classCode || group.classId) === filters.classId)?.total ?? 0 : single?.total ?? 0)}`}
+            {shownClass ? `Lớp ${shownClass} · ` : ""}Sau khi có điểm {termLabel}
           </h2>
-          {filters.classId && isBoard && <button type="button" onClick={() => change({ classId: "" })} className="cursor-pointer text-xs font-semibold text-[var(--color-primary)] hover:underline">← Tất cả lớp</button>}
+          <p className="mt-0.5 text-xs text-slate-600">
+            {queueCountLine({ level, signal: filters.signal, matched: loading || !data ? null : data.total, total, contacted, termOnly, termLabel: inTerm?.label })}
+            {narrowed && <button type="button" onClick={() => change({ businessStatus: "", signal: "" })} className="ml-2 cursor-pointer font-semibold text-[var(--color-primary)] underline">{filters.signal ? "Bỏ lọc" : "Bỏ lọc mức"}</button>}
+          </p>
+          {data && !inTerm && <p className="text-xs text-slate-500">Chưa có việc của kỳ đang học; danh sách chỉ gồm cảnh báo sau điểm.</p>}
         </div>
-      )}
-      {!single && !filters.classId && <p className="text-xs text-slate-600">Sau điểm {termLabel} · {total} sinh viên cần chú ý · Đã liên hệ {classProgress(contacted, total)}</p>}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc danh sách">
-        {chip(`Tất cả (${total})`, !filters.dismissal && !filters.contacted, {})}
-        {decided > 0 && chip(`Cần xét thôi học · theo quyết định (${decided})`, filters.dismissal === "DECIDED", { dismissal: "DECIDED" })}
-        {expected > 0 && chip(`Cần xét thôi học · dự kiến (${expected})`, filters.dismissal === "EXPECTED", { dismissal: "EXPECTED" })}
-        {chip(`Chưa liên hệ (${Math.max(0, total - contacted)})`, filters.contacted === "false", { contacted: "false" })}
-        <select value={filters.businessStatus} onChange={event => change({ businessStatus: event.target.value })} className={select} aria-label="Mức cảnh báo">
+        {filters.classId && isBoard && <button type="button" onClick={onBackToClasses} className="max-md:min-h-10 cursor-pointer text-xs font-semibold text-[var(--color-primary)] hover:underline">← Danh sách lớp</button>}
+      </div>
+      <FilterBar onReset={resetFilters} className="max-sm:p-3">
+        {chip(chipLabel("Tất cả", total + termOnly, narrowed), !filters.dismissal && !filters.contacted, {})}
+        {decided > 0 && chip(chipLabel("Cần xét thôi học · theo quyết định", decided, narrowed), filters.dismissal === "DECIDED", { dismissal: "DECIDED" })}
+        {expected > 0 && chip(chipLabel("Cần xét thôi học · dự kiến", expected, narrowed), filters.dismissal === "EXPECTED", { dismissal: "EXPECTED" })}
+        {chip(chipLabel("Chưa liên hệ", Math.max(0, total - contacted), narrowed), filters.contacted === "false", { contacted: "false" })}
+        <select value={filters.businessStatus} onChange={event => change({ businessStatus: event.target.value })} className={dropdown} aria-label="Mức cảnh báo">
           <option value="">Mọi mức</option>
           <option value="HIGH_RISK_OR_VERIFY">Nguy cơ cao</option>
           <option value="MONITORING">Cần chú ý</option>
         </select>
+        {(inTerm || filters.signal) && (
+          <select value={filters.signal} onChange={event => change({ signal: event.target.value })} className={`${dropdown} max-w-full`} aria-label="Việc kỳ này">
+            <option value="">Mọi việc kỳ này</option>
+            {SIGNAL_FILTERS.map(item => {
+              const count = signalCount(inTerm?.codeCounts ?? {}, item.value);
+              return count || item.value === filters.signal ? <option key={item.value} value={item.value}>{item.label} ({count})</option> : null;
+            })}
+          </select>
+        )}
         {isBoard && classCodes.length > 0 && (
-          <select value={filters.classId} onChange={event => change({ classId: event.target.value })} className={select} aria-label="Lớp">
+          <select value={filters.classId} onChange={event => change({ classId: event.target.value })} className={dropdown} aria-label="Lớp">
             <option value="">Tất cả lớp</option>
             {classCodes.map(code => <option key={code} value={code}>{code}</option>)}
           </select>
         )}
+        <select value={filters.sort} onChange={event => change({ sort: event.target.value as QueueFilters["sort"] })} className={dropdown} aria-label="Sắp xếp">
+          <option value="">Cần liên hệ trước</option>
+          <option value="class">{isBoard ? "Theo lớp, tên" : "Theo tên"}</option>
+        </select>
         <input type="search" value={search} onChange={event => typeSearch(event.target.value)} placeholder="Tìm MSSV hoặc tên…" aria-label="Tìm sinh viên" className={`${select} min-w-[180px] flex-1`} />
-      </div>
+      </FilterBar>
       {loading ? <LoadingState variant="table" label="Đang tải danh sách…" /> : error ? (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{error}
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-xs text-red-800">{error}
           <button type="button" onClick={() => { invalidateApiCache(); change({}); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></div>
       ) : !data?.items.length ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">{filters.dismissal || filters.contacted || filters.businessStatus || filters.classId || filters.search ? "Không có sinh viên nào khớp bộ lọc." : "Hiện không có sinh viên nào cần chú ý trong phạm vi của bạn."}</p>
+        <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">{filters.dismissal || filters.contacted || filters.businessStatus || filters.classId || filters.signal || filters.search ? "Không có sinh viên nào khớp bộ lọc." : "Hiện không có sinh viên nào cần liên hệ trong phạm vi của bạn."}</p>
       ) : (
         <DataTable<QueueItem & Record<string, ApiData>> cards columns={columns} data={data.items as (QueueItem & Record<string, ApiData>)[]} rowKey={item => item.caseId}
           pagination={{ currentPage: data.page, pageSize: data.pageSize, total: data.total, onChange: page => change({ page }) }}
@@ -277,8 +289,12 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
       <SlideOverDrawer isOpen={Boolean(caseId)} onClose={() => openCase(null)} width="xl"
         title={selected?.student.fullName || "Chi tiết sinh viên"}
         subtitle={selected ? [selected.student.studentCode, selected.student.classCode].filter(Boolean).join(" • ") : undefined}
-        footer={<button type="button" onClick={() => openCase(null)} className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">Đóng</button>}>
-        {caseId && <CaseDrawerBody key={caseId} caseId={caseId} item={selected} canMark={canMark} actorName={user?.fullName ?? ""} onContact={next => contactChanged(caseId, next)} />}
+        footer={<button type="button" onClick={() => openCase(null)} className="cursor-pointer max-md:min-h-10 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">Đóng</button>}>
+        {caseId && (!caseId.startsWith("signal-")
+          ? <CaseDrawerBody key={caseId} caseId={caseId} item={selected} termLabel={termLabel} inTermLabel={inTerm?.label} canMark={canMark} actorName={user?.fullName ?? ""} onContact={next => contactChanged(caseId, next)} />
+          : selected ? <TermOnlyBody item={selected} termLabel={termLabel} inTermLabel={inTerm?.label} />
+            : loading ? <LoadingState variant="detail" label="Đang tải hồ sơ…" />
+              : <p className="text-xs text-slate-600">Sinh viên này không còn trong danh sách đang xem.</p>)}
       </SlideOverDrawer>
     </div>
   );

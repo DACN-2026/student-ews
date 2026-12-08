@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-const SYSTEM_WRITES = [/^\/api\/v1\/(auth|rbac|academic-warnings|graduation-evaluations|training-progress)\b/, /\/finalize-grades$/];
+const SYSTEM_WRITES = [/^\/api\/v1\/(auth|rbac|academic-warnings|graduation-evaluations|training-progress)\b/];
 const REMOVED = /"(student\.(create|update|delete|import)|grade\.import|decision\.(create|update|delete|import)|fee_policy\.(create|update|delete|import)|class\.manage)"/;
 function sources(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

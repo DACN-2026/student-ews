@@ -17,7 +17,7 @@ export default function WarningStudentDetailModal({ target, student, onClose }: 
   const viewClass = "rounded-lg border border-slate-300 px-3 py-2 font-semibold aria-pressed:bg-slate-900 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-lime-600";
   return <Modal isOpen onClose={onClose} maxWidth="6xl"
     title={`Tiến độ học tập • ${student.fullName || student.studentCode}`}
-    description={<div className="flex flex-wrap gap-x-2 gap-y-1"><strong className="font-mono">{student.studentCode}</strong><span>• Lớp: {student.classCode || "—"}</span><span>• CTĐT: {student.programCode || "—"}</span></div>}
+    description={<div className="flex flex-wrap gap-x-2 gap-y-1"><strong className="font-mono">{student.studentCode}</strong><span>• Lớp: {student.classCode || "—"}</span><span>• Chương trình đào tạo: {student.programCode || "—"}</span></div>}
     footer={<button type="button" onClick={onClose} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600">Đóng</button>}
   >
     <div className="space-y-4">

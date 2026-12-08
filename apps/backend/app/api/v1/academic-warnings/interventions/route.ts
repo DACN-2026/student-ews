@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth/authorize";
+import { SIGNAL_CODES, type SignalCode } from "@/lib/academic-timeline/term-signals";
 import { InterventionCasesService, type InterventionQueueFilters } from "@/lib/services/intervention-cases";
 import { canViewStudentPhones, loadStudentPhones } from "@/lib/services/student-contact";
 import { apiErrorResponse } from "@/lib/utils/api-error";
@@ -29,9 +30,16 @@ export async function GET(req: NextRequest) {
     } catch (error) {
       return errorResponse(error instanceof Error ? error.message : "Bộ lọc không hợp lệ.", "INVALID_FILTER", 400);
     }
+    const signal = searchParams.get("signal") || undefined;
+    if (signal && signal !== "CHAIN" && !SIGNAL_CODES.includes(signal as SignalCode)) {
+      return errorResponse("Bộ lọc việc kỳ này không hợp lệ.", "INVALID_FILTER", 400);
+    }
     const { page, pageSize } = parsePagination(searchParams, 100);
+    const view = (searchParams.get("view") || "current") as InterventionQueueFilters["view"];
+    // The history and per-student look-ups do not show the term in progress.
+    const term = view === "current" || signal ? await InterventionCasesService.termInProgress(auth.actor, Boolean(signal)) : null;
     const queue = await InterventionCasesService.list({
-      view: (searchParams.get("view") || "current") as InterventionQueueFilters["view"],
+      view,
       status: searchParams.get("status") || undefined,
       businessStatus: searchParams.get("businessStatus") || undefined,
       classId: searchParams.get("classId") || undefined,
@@ -39,10 +47,12 @@ export async function GET(req: NextRequest) {
       overdue,
       contacted,
       dismissal: dismissal as InterventionQueueFilters["dismissal"],
+      signal: signal as InterventionQueueFilters["signal"],
+      sort: searchParams.get("sort") === "class" ? "class" : undefined,
       search: searchParams.get("search") || searchParams.get("q") || undefined,
       page,
       pageSize,
-    }, auth.actor);
+    }, auth.actor, term);
     // Phone numbers are added here only, so exports and other callers of the list never carry them.
     const phones = await loadStudentPhones(auth.actor, queue.items.map(item => ({ studentId: item.student.id, classId: item.student.classId })));
     return jsonResponse({ ...queue, canViewPhone: canViewStudentPhones(auth.actor),

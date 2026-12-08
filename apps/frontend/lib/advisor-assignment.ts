@@ -11,6 +11,15 @@ export function accountOption(account: AdvisorAccount, classCode: string) {
   };
 }
 
+/** Taking a class away from someone is asked first; filling an empty class is not. */
+export function replaceConfirmText(current: AdvisorAssignments, classId: string, userId: string | null) {
+  const target = current.classes.find(item => item.classId === classId);
+  if (!target?.advisorUserId || target.advisorUserId === userId) return null;
+  const old = target.advisorName ?? "cố vấn hiện tại";
+  const next = current.advisors.find(item => item.id === userId)?.fullName;
+  return next ? `Thay ${old} bằng ${next} cho lớp ${target.classCode}?` : `Bỏ ${old} khỏi lớp ${target.classCode}?`;
+}
+
 /** The lists as they stand once the class has `userId` (or no one) as its advisor. */
 export function replaceAdvisor(current: AdvisorAssignments, classId: string, userId: string | null): AdvisorAssignments {
   const target = current.classes.find(item => item.classId === classId);

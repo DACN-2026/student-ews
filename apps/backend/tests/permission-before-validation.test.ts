@@ -7,7 +7,6 @@ import { prisma } from "../lib/prisma";
 import { POST as warningRun } from "../app/api/v1/academic-warnings/runs/route";
 import { POST as completionRun } from "../app/api/v1/training-progress/completion/runs/route";
 import { POST as completionPreview } from "../app/api/v1/training-progress/completion-runs/preview/route";
-import { POST as planCreate } from "../app/api/v1/training-progress/plans/route";
 import { GET as conductDetail } from "../app/api/v1/students/[id]/conduct/[termId]/route";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -19,7 +18,6 @@ const cases: Array<[string, string, unknown]> = [
   ["warning run", "POST", warningRun],
   ["completion run", "POST", completionRun],
   ["completion preview", "POST", completionPreview],
-  ["plan create", "POST", planCreate],
   ["conduct detail", "GET", conductDetail],
 ];
 

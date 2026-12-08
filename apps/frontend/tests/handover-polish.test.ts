@@ -7,7 +7,6 @@ import { decimal } from "../lib/format-number";
 import DataTable from "../components/ui/DataTable";
 import { warningThresholdLabel } from "../lib/student-warning-view";
 import { buildStudentWarningTimeline } from "../lib/warning-history";
-import { urgentEmptyText } from "../lib/contact-today";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -32,12 +31,6 @@ test("profile tables become cards on a phone instead of squeezing seven columns"
   const profile = read("app/(dashboard)/students/[id]/page.tsx");
   assert.doesNotMatch(profile, /<table/);
   assert.equal(profile.match(/<DataTable[^]*?\bcards\b/g)?.length, 3);
-});
-
-test("the queue lists the three gravest reasons and says how many more there are", () => {
-  const tab = read("components/warnings/WarningQueueTab.tsx");
-  assert.match(tab, /item\.reasons\.slice\(0, 3\)/);
-  assert.match(tab, /\+\{item\.reasons\.length - 3\} lý do khác/);
 });
 
 test("headings and cards carry no leftover numbering or made-up role list", () => {
@@ -132,11 +125,14 @@ test("a phone shows each course of the progress detail in a short card, and a se
 });
 
 test("the warnings-by-class table fits a phone without sliding sideways", () => {
-  const tab = read("components/warnings/WarningQueueTab.tsx");
-  const table = [...tab.matchAll(/<table\b[^]*?<\/table>/g)].map((found) => found[0]).find((found) => found.includes(">Nguy cơ cao</th>")) ?? "";
+  const tab = read("components/warnings/WarningClassesTab.tsx");
+  const table = tab.match(/<table\b[^]*?<\/table>/)?.[0] ?? "";
+  assert.match(table, /header\("high", "Nguy cơ cao"\)/);
   const cells = [...table.matchAll(/<t[hd]\b[^>]*?className=\{?[`"]([^`"]*)[`"]/g)].map((found) => found[1]);
-  assert.equal(cells.length, 10);
-  for (const classes of cells) assert.match(classes, /(^| )px-2 sm:px-3( |$)/);
+  assert.equal(cells.length, 5);
+  // The five headings share one cell, drawn outside the table markup.
+  const heading = tab.match(/<th scope="col" aria-sort=[^]*?className=\{`([^`]*)`/)?.[1] ?? "";
+  for (const classes of [heading, ...cells]) assert.match(classes, /(^| )px-2 sm:px-4( |$)/);
 });
 
 test("the sidebar footer states the data scope without a second label that looks like a link", () => {
@@ -156,13 +152,6 @@ test("the student list names the assessed term over every figure taken from it",
 test("a term assessed only as short of data is shown, not called unassessed", () => {
   const page = read("app/(dashboard)/reports/page.tsx");
   assert.match(page, /Math\.max\(report\.counts\.evaluated, report\.evaluationState\.persistedResultCount\)/);
-});
-
-test("without a current term the urgent column says so instead of reporting nobody", () => {
-  assert.equal(urgentEmptyText({ term: { id: "t" } }), "Không có tín hiệu khẩn.");
-  assert.equal(urgentEmptyText({ term: null }), "Chưa xác định được học kỳ đang học nên chưa có tín hiệu.");
-  assert.equal(urgentEmptyText(null), "Không có tín hiệu khẩn.");
-  assert.match(read("components/dashboard/ContactToday.tsx"), /emptyText=\{urgentEmptyText\(signals\.data\)\}/);
 });
 
 test("the dashboard does not call figures from the last source update real-time", () => {

@@ -54,7 +54,7 @@ Chức năng Dự kiến Sinh viên Tốt nghiệp đã được gỡ ngày 03/1
 ### 4.3. Chức năng Cảnh báo Học vụ và Nhật ký Hỗ trợ
 Hệ thống dùng quy tắc nghiệp vụ QĐ600 Điều 18 để nhận diện sinh viên cần theo dõi; đây không phải chức năng AI hay dự báo xác suất. Phiên bản hiện tại được ghi rõ là **đánh giá một phần** vì vẫn giữ nguyên các khả năng chưa hỗ trợ trong bộ quy tắc.
 **Luồng hoạt động (Operational Flow):**
-1. **Xác nhận chốt điểm:** Người có quyền xác nhận một học kỳ chính đã chốt điểm. Hệ thống lưu `AcademicTerm.gradesFinalizedAt`; không suy đoán việc chốt điểm từ GPA. Học kỳ hè không tham gia luồng này.
+1. **Tự chốt khi cập nhật dữ liệu:** Không có thao tác chốt điểm bằng tay. Khi dữ liệu của Trường đã có đăng ký học phần của kỳ chính sau, việc cập nhật dữ liệu đánh dấu kỳ trước (đã có điểm) là chốt (`AcademicTerm.gradesFinalizedAt`) rồi đánh giá. Học kỳ hè không tham gia luồng này.
 2. **Tự xác định phạm vi:** Hệ thống đọc các UUID khóa học được cấu hình trong chính sách QĐ600 và tự suy ra các cặp khóa–CTĐT có sinh viên thực tế. Người dùng không chọn khóa hoặc CTĐT và hệ thống không phân tích mã K46–K49 khi chạy.
 3. **Chạy và lưu đợt cảnh báo:** Lớp điều phối gọi lại `AcademicWarningRun` và bộ đánh giá QĐ600 hiện có. Mỗi sinh viên nhận một trạng thái `NORMAL`, `MONITORING`, `HIGH_RISK`, `VERIFY_REQUIRED` hoặc `INSUFFICIENT_DATA`; kết quả, lý do, snapshot và hash được lưu để báo cáo đọc lại. Đợt hoàn tất được bỏ qua, đợt thất bại có thể thử lại và thao tác đồng thời không tạo run trùng.
 4. **Xử lý Nhật ký Hỗ trợ (Warning Action):**
@@ -63,7 +63,7 @@ Hệ thống dùng quy tắc nghiệp vụ QĐ600 Điều 18 để nhận diện
    - CVHT lập hồ sơ hành động hỗ trợ (`WarningAction`), ghi lại nguyên nhân thực tế và biện pháp giải quyết. 
    - Trạng thái hồ sơ được cập nhật chặt chẽ: `OPEN` (Mới tạo) -> `IN_PROGRESS` (Đang xử lý) -> `RESOLVED` (Hoàn tất hỗ trợ). Quá trình chuyển đổi trạng thái và ai là người thực hiện đều được lưu vào Audit Log để đảm bảo trách nhiệm. Lưu ý, trạng thái `RESOLVED` chỉ có nghĩa là hoàn tất quy trình hỗ trợ, không đồng nghĩa sinh viên tự động hết cảnh báo nếu số liệu học tập chưa cải thiện ở kỳ sau.
 
-Nguồn tích hợp đào tạo trong tương lai phải thiết lập cùng tín hiệu `gradesFinalizedAt` và gọi cùng dịch vụ điều phối, không tạo một logic kích hoạt song song.
+Nếu sau này nguồn dữ liệu có mốc chốt điểm riêng, mốc đó phải thay cho cách suy ra ở trên và gọi cùng dịch vụ điều phối, không tạo một logic kích hoạt song song.
 
 ### 4.4. Báo cáo, Thống kê và Xuất dữ liệu
 - **Dashboard và báo cáo cảnh báo**: Chỉ tổng hợp kết quả đã lưu của run chính thức đã hoàn tất; không tính lại từ GPA. Kỳ hè không xuất hiện trong bộ lọc. Khi chưa có run, giao diện hiển thị rõ trạng thái chưa có kết quả thay vì suy diễn sinh viên là an toàn hoặc thiếu dữ liệu.

@@ -44,12 +44,17 @@ export function parseSignalFilters(params: URLSearchParams) {
     classId: params.get("classId") || undefined, search: params.get("search") || undefined };
 }
 
-/** One page of the signals the actor may see, each row naming its class advisor. */
-export async function listSignals(actor: Actor, filters: ReturnType<typeof parseSignalFilters>, page: number, pageSize: number) {
-  // The snapshot covers the whole School; the actor's scope is applied to every request.
+/** The snapshot covers the whole School; the actor's scope is applied to every request. */
+export async function visibleTermSignals(actor: Actor) {
   const [snapshot, scope] = await Promise.all([loadSignalSnapshot(), studentScopeWhere(actor)]);
   const visible = await prisma.student.findMany({ where: { AND: [{ deletedAt: null }, signalStudentWhere(), scope] }, select: { id: true } });
-  const selected = selectSignalPage(visible.flatMap(student => snapshot.students.get(student.id) ?? []), { ...filters, page, pageSize });
+  return { snapshot, rows: visible.flatMap(student => snapshot.students.get(student.id) ?? []) };
+}
+
+/** One page of the signals the actor may see, each row naming its class advisor. */
+export async function listSignals(actor: Actor, filters: ReturnType<typeof parseSignalFilters>, page: number, pageSize: number) {
+  const { snapshot, rows } = await visibleTermSignals(actor);
+  const selected = selectSignalPage(rows, { ...filters, page, pageSize });
   const advisors = await loadClassAdvisorNames([...new Set(selected.items.flatMap(item => item.classId ?? []))]);
   return { term: snapshot.term, dataUpdatedAt: snapshot.dataUpdatedAt, ...selected,
     items: selected.items.map(item => ({ ...item, advisorName: (item.classId && advisors.get(item.classId)) || null })) };

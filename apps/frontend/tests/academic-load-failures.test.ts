@@ -20,17 +20,16 @@ test("only the lists on screen are reported, each reason once", () => {
 });
 
 test("each academic tab knows which lists it shows", () => {
-  assert.deepEqual(academicListsInView("terms", false), ["years", "terms"]);
-  assert.deepEqual(academicListsInView("classes", false), ["classes", "cohorts"]);
-  assert.deepEqual(academicListsInView("plans", false), ["plans", "years", "programs", "cohorts"]);
-  assert.deepEqual(academicListsInView("courses", false), ["courses"]);
-  assert.deepEqual(academicListsInView("plans", true), ["plans", "years", "programs", "cohorts", "terms"]);
+  assert.deepEqual(academicListsInView("terms"), ["years", "terms"]);
+  assert.deepEqual(academicListsInView("classes"), ["classes", "cohorts"]);
+  assert.deepEqual(academicListsInView("plans"), ["plans", "years", "programs", "cohorts"]);
+  assert.deepEqual(academicListsInView("courses"), ["courses"]);
 });
 
 test("the academic page reports failures per list and never counts a failed list as empty", () => {
   const page = academics();
   assert.doesNotMatch(page, /catalogError/);
-  assert.match(page, /failureText\(loadFailures, academicListsInView\(activeTab, showPlanEditorModal\)\)/);
+  assert.match(page, /failureText\(loadFailures, academicListsInView\(activeTab\)\)/);
   assert.match(page, /\) : loadFailures\[activeTab === "terms" \? "years" : activeTab\] !== undefined \? \(/);
   assert.match(page, /Chưa tải được danh sách này/);
   assert.match(page, /loadFailures\.cohorts !== undefined \? "Chưa tải được" : "Chưa gán"/);
@@ -49,17 +48,6 @@ test("a plan that failed to load never shows another plan", () => {
   assert.doesNotMatch(page, /alert\("Lỗi khi tải chi tiết kế hoạch đào tạo"\)/);
   assert.match(page, /\) : planDetailError \? \(/);
   assert.match(page, /handleViewPlanCourses\(viewedPlanId\)/);
-});
-
-test("a plan cannot be saved with courses that did not load for the chosen program", () => {
-  const page = academics();
-  assert.match(page, /setProgramCoursesForPlan\(\[\]\);\s*setSelectedPlanCourses\(\{\}\);\s*setPlanCoursesState\(\{ status: "loading" \}\)/);
-  assert.match(page, /planCoursesState\.status === "failed" \? \(/);
-  assert.match(page, /Chưa tải được học phần của chương trình này/);
-  assert.match(page, /if \(planCoursesState\.status !== "ready"\) return;/);
-  assert.match(page, /disabled=\{planSubmitting \|\| planCoursesState\.status !== "ready"\}/);
-  assert.match(page, /Chưa tải được học kỳ\./);
-  assert.match(page, /disabled=\{\["years", "programs", "cohorts"\]\.some\(/);
 });
 
 test("the changes of an update run can be loaded again", () => {
@@ -81,7 +69,6 @@ test("figures of another term are hidden when the chosen term failed to load", (
   assert.match(page, /setReport\(nextReport\);\s*setReportSelection\(termId\);/);
   assert.match(page, /const otherTermShown = Boolean\(loadError && report && reportSelection !== selectedTermId\);/);
   assert.match(page, /\{!otherTermShown && \(\s*<>/);
-  assert.match(page, /report\?\.latestPeriod && !otherTermShown \?/);
 });
 
 test("a warning report that fails to load gives the reason the server sent", () => {

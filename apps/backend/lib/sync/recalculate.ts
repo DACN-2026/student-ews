@@ -68,15 +68,17 @@ export const defaultSteps: RecalculationSteps = {
       orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }], select: { cohortId: true, trainingProgramId: true } });
     await each(latestPerScope(runs), scope => TrainingProgressService.triggerCompletionRun({ ...scope, assessmentAcademicTermId: termId }));
   },
-  // A finalized term gets a new evaluation only when its input changed. Finalizing a term stays a person's action.
+  // A term the data has moved past is marked finalized first; a finalized term gets a new evaluation only when its input changed.
   warnings: async (scope, actorId) => {
+    const ended = new Set(await AcademicWarningAutomationService.finalizeEndedTerms(actorId));
     const [terms, years] = await Promise.all([
       prisma.academicTerm.findMany({ where: { deletedAt: null } }),
       prisma.academicYear.findMany({ where: { deletedAt: null }, select: { id: true, sYearCode: true } }),
     ]);
     const yearCodes = new Map(years.map(year => [year.id, year.sYearCode]));
-    const affected = termsToRecalculate(scope.terms, terms.map(term => ({ id: term.id, key: `${yearCodes.get(term.academicYearId)}|${term.sTermCode}`,
-      isSummer: term.sIsSummer, finalized: Boolean(term.gradesFinalizedAt) && !term.isCurrent })), scope.fromPreviousOf, scope.latest);
+    const rows = terms.map(term => ({ id: term.id, key: `${yearCodes.get(term.academicYearId)}|${term.sTermCode}`,
+      isSummer: term.sIsSummer, finalized: Boolean(term.gradesFinalizedAt) && !term.isCurrent }));
+    const affected = termsToRecalculate([...scope.terms, ...rows.filter(row => ended.has(row.id)).map(row => row.key)], rows, scope.fromPreviousOf, scope.latest);
     await each(affected, async termId => {
       const result = await AcademicWarningAutomationService.runForFinalizedMainTerm({ termId, actorId, refreshSources: true, syncInterventions: true });
       if (result.failed) throw new Error(result.results.find(item => item.status === "failed")?.errorMessage || "Không đánh giá được một phạm vi.");
@@ -84,14 +86,14 @@ export const defaultSteps: RecalculationSteps = {
   },
 };
 
-const warningResultsOutdated = async () => Boolean(await AcademicWarningAutomationService.outdatedResultsTerm());
+const warningResultsOutdated = () => AcademicWarningAutomationService.resultsBehind();
 
 /** Every step is attempted; the data stays updated whatever happens here.
- * Without changes, only warning results left behind by newer rules can differ. */
+ * Without changes, only warning results that are behind (`resultsBehind`) can differ. */
 export async function recalculate(scope: RecalculationScope, actorId: string | null, steps: RecalculationSteps = defaultSteps,
   outdated: () => Promise<boolean> = warningResultsOutdated) {
   const results: RecalculationResult[] = [];
-  const stale = await outdated().catch(error => { console.error("Could not tell whether warning results use older rules", error); return false; });
+  const stale = await outdated().catch(error => { console.error("Could not tell whether warning results are behind", error); return false; });
   const target: RecalculationScope = stale ? { ...scope, latest: true } : scope;
   const wanted: RecalculationStep[] = scope.any ? ["departures", "progress", "warnings"] : stale ? ["warnings"] : [];
   for (const step of wanted) {

@@ -1,9 +1,9 @@
 "use client";
 
-import LoadingState, { LoadingIndicator } from "@/components/ui/LoadingState";
+import LoadingState from "@/components/ui/LoadingState";
 
 import TableAction from "@/components/ui/TableAction";
-import { LoaderCircle, BookOpen, Eye, LockKeyhole, CircleCheck, Archive } from "lucide-react";
+import { BookOpen, Eye } from "lucide-react";
 import TextLabel from "@/components/ui/TextLabel";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { apiFetch } from "@/lib/api-client";
@@ -17,9 +17,8 @@ import Modal from "@/components/ui/Modal";
 import ForbiddenState from "@/components/ui/ForbiddenState";
 import { useAuthStore } from "@/stores/authStore";
 import { academicsTab, type AcademicsTab } from "@/lib/page-links";
-import { academicsTitle, classLabel, planStatusLabel } from "@/lib/academic-labels";
+import { classLabel, planStatusLabel } from "@/lib/academic-labels";
 import { shortTerm } from "@/lib/term-choice";
-import { termWarningAction } from "@/lib/term-warning-action";
 import { studySemesterLabel } from "@/lib/study-semester";
 
 export default function AcademicsPage() {
@@ -28,7 +27,7 @@ export default function AcademicsPage() {
   const isFacultyBoard = user?.role === "FACULTY_BOARD";
 
   const scopeBadgeText = isClassAdvisor
-    ? "GVCN / CVHT • Chỉ xem"
+    ? "Cố vấn học tập • Chỉ xem"
     : isFacultyBoard
     ? `Ban chủ nhiệm Khoa • ${user?.facultyCode ? `Khoa ${user.facultyCode}` : "Phạm vi Khoa"}`
     : null;
@@ -46,7 +45,6 @@ export default function AcademicsPage() {
   const [selectedYearId, setSelectedYearId] = useState<string>("");
   const [terms, setTerms] = useState<ApiData[]>([]);
   const [termsLoading, setTermsLoading] = useState(false);
-  const [finalizingTermId, setFinalizingTermId] = useState<string | null>(null);
   const [programs, setPrograms] = useState<ApiData[]>([]);
   const [courses, setCourses] = useState<ApiData[]>([]);
   const [classes, setClasses] = useState<ApiData[]>([]);
@@ -56,45 +54,26 @@ export default function AcademicsPage() {
   // Search in tabs
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Router and Plan Detail & Editor State
+  // Router and Plan Detail State
   const router = useRouter();
   const [showPlanCoursesModal, setShowPlanCoursesModal] = useState(false);
   const [selectedPlanDetail, setSelectedPlanDetail] = useState<ApiData | null>(null);
   const [planCoursesLoading, setPlanCoursesLoading] = useState(false);
   const [planDetailError, setPlanDetailError] = useState("");
   const [viewedPlanId, setViewedPlanId] = useState("");
-  // Only the latest request may fill a dialog.
+  // Only the latest request may fill the dialog.
   const planDetailRequest = useRef(0);
-  const programCoursesRequest = useRef(0);
-
-  const [showPlanEditorModal, setShowPlanEditorModal] = useState(false);
-  const [planEditorForm, setPlanEditorForm] = useState({
-    cohortId: "",
-    trainingProgramId: "",
-    academicYearId: "",
-    academicTermId: "",
-    curriculumSemesterNo: 1,
-    requiredElectiveCredits: 0,
-    isProgramFinal: false,
-  });
-  const [programCoursesForPlan, setProgramCoursesForPlan] = useState<ApiData[]>([]);
-  const [selectedPlanCourses, setSelectedPlanCourses] = useState<
-    Record<string, { requirementType: string; choiceGroupCode: string; isRegistrationRequired: boolean }>
-  >({});
-  const [planSubmitting, setPlanSubmitting] = useState(false);
-  const [planCoursesState, setPlanCoursesState] = useState<{ status: "loading" | "ready" | "failed"; reason?: string; tickFirstSemester?: boolean }>({ status: "ready" });
 
   const loadedCatalogs = useRef(new Set<string>());
   const [loadFailures, setLoadFailures] = useState<LoadFailures>({});
   const [catalogRetry, setCatalogRetry] = useState(0);
 
-  // Fetch only the active tab and options needed by an open form.
+  // Fetch only what the active tab shows.
   useEffect(() => {
     const controller = new AbortController();
     const needed: string[] = [activeTab === "terms" ? "years" : activeTab];
     if (activeTab === "classes") needed.push("cohorts");
     if (activeTab === "plans") needed.push("years", "programs", "cohorts");
-    if (showPlanEditorModal) needed.push("years", "programs", "cohorts");
     const missing = [...new Set(needed)].filter((key) => !loadedCatalogs.current.has(key));
     if (!missing.length) { setLoading(false); return; }
     setLoading(true);
@@ -116,11 +95,11 @@ export default function AcademicsPage() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [activeTab, showPlanEditorModal, catalogRetry]);
+  }, [activeTab, catalogRetry]);
 
-  // Load terms only while their tab or the plan editor needs them.
+  // Load terms only while their tab is open.
   useEffect(() => {
-    if (!selectedYearId || activeTab !== "terms" && !showPlanEditorModal) return;
+    if (!selectedYearId || activeTab !== "terms") return;
     const controller = new AbortController();
     async function loadTerms() {
       // The terms on screen may belong to the year chosen before.
@@ -139,7 +118,7 @@ export default function AcademicsPage() {
     }
     void loadTerms();
     return () => controller.abort();
-  }, [selectedYearId, activeTab, showPlanEditorModal, catalogRetry]);
+  }, [selectedYearId, activeTab, catalogRetry]);
 
   // Tab definitions
   const tabs: TabItem[] = [
@@ -151,32 +130,6 @@ export default function AcademicsPage() {
     { id: "classes", label: "Lớp học", badge: classes.length || undefined },
     { id: "plans", label: "Kế hoạch đào tạo", badge: plans.length || undefined },
   ];
-
-  const handleFinalizeTermGrades = async (term: ApiData) => {
-    if (!selectedYearId || !term.id || term.isSummer || term.bIsSummer) return;
-    const year = years.find((item) => String(item.id) === String(selectedYearId));
-    const label = shortTerm(term.sTermCode || term.termCode, year?.sYearCode || year?.yearCode);
-    const action = termWarningAction(label, Boolean(term.gradesFinalizedAt));
-    if (!window.confirm(action.confirm)) return;
-    try {
-      setFinalizingTermId(String(term.id));
-      const response = await apiFetch(`/api/v1/academic-years/${selectedYearId}/terms/${term.id}/finalize-grades`, {
-        method: "POST",
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error?.message || "Không tính được cảnh báo của học kỳ này.");
-      const termsResponse = await apiFetch(`/api/v1/academic-years/${selectedYearId}/terms`);
-      if (termsResponse.ok) {
-        const json = await termsResponse.json();
-        setTerms(json.items || json || []);
-      }
-      alert(action.done(data?.evaluation ?? {}));
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Không tính được cảnh báo của học kỳ này.");
-    } finally {
-      setFinalizingTermId(null);
-    }
-  };
 
   // Plan view courses
   const handleViewPlanCourses = async (planId: string) => {
@@ -196,200 +149,11 @@ export default function AcademicsPage() {
     }
   };
 
-  // Courses of the program chosen in the plan form. Opening the form ticks the first semester.
-  const loadPlanProgramCourses = async (programId: string, tickFirstSemester: boolean) => {
-    const request = ++programCoursesRequest.current;
-    setProgramCoursesForPlan([]);
-    setSelectedPlanCourses({});
-    setPlanCoursesState({ status: "loading" });
-    try {
-      const json = await readApiJson<ApiData>(await apiFetch(`/api/v1/training-programs/${programId}/courses?forPlan=true`));
-      if (request !== programCoursesRequest.current) return;
-      const items: ApiData[] = Array.isArray(json.items) ? json.items : Array.isArray(json) ? json : [];
-      setProgramCoursesForPlan(items);
-      if (tickFirstSemester) {
-        const initSelected: Parameters<typeof setSelectedPlanCourses>[0] = {};
-        items.forEach((c: ApiData) => {
-          if (c.semesterNo === 1) {
-            initSelected[c.courseId] = {
-              requirementType: c.requirementType === "Tự Chọn" ? "elective" : "mandatory",
-              choiceGroupCode: "",
-              isRegistrationRequired: c.requirementType === "Bắt Buộc",
-            };
-          }
-        });
-        setSelectedPlanCourses(initSelected);
-      }
-      setPlanCoursesState({ status: "ready" });
-    } catch (error) {
-      if (request === programCoursesRequest.current) setPlanCoursesState({ status: "failed", tickFirstSemester, reason: error instanceof Error ? error.message : "Không thể tải học phần." });
-    }
-  };
-
-  // Plan open editor
-  const handleOpenPlanEditor = async () => {
-    if (loading) return;
-    const defaultCohort = cohorts[0]?.id || "";
-    const defaultProgram = programs[0]?.id || "";
-    const defaultYear = years[0]?.id || "";
-    const defaultTerm = years[0]?.terms?.find((term: ApiData) => !term.isSummer)?.id || "";
-
-    setPlanEditorForm({
-      cohortId: defaultCohort,
-      trainingProgramId: defaultProgram,
-      academicYearId: defaultYear,
-      academicTermId: defaultTerm,
-      curriculumSemesterNo: 1,
-      requiredElectiveCredits: 0,
-      isProgramFinal: false,
-    });
-    setShowPlanEditorModal(true);
-
-    if (defaultProgram) {
-      await loadPlanProgramCourses(defaultProgram, true);
-    } else {
-      setProgramCoursesForPlan([]);
-      setSelectedPlanCourses({});
-      setPlanCoursesState({ status: "ready" });
-    }
-  };
-
-  const handlePlanProgramChange = async (progId: string) => {
-    setPlanEditorForm((prev) => ({ ...prev, trainingProgramId: progId }));
-    await loadPlanProgramCourses(progId, false);
-  };
-
-  const handleTogglePlanCourse = (c: ApiData) => {
-    setSelectedPlanCourses((prev) => {
-      const next = { ...prev };
-      if (next[c.courseId]) {
-        delete next[c.courseId];
-      } else {
-        next[c.courseId] = {
-          requirementType: c.requirementType === "Tự Chọn" ? "elective" : "mandatory",
-          choiceGroupCode: "",
-          isRegistrationRequired: c.requirementType === "Bắt Buộc",
-        };
-      }
-      return next;
-    });
-  };
-
-  const handleSavePlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (planCoursesState.status !== "ready") return;
-    if (!planEditorForm.cohortId || !planEditorForm.academicTermId) {
-      alert("Vui lòng chọn Khóa và Học kỳ áp dụng!");
-      return;
-    }
-
-    const courseIds = Object.entries(selectedPlanCourses).map(([courseId, cfg]) => {
-      const orig = programCoursesForPlan.find((p) => p.courseId === courseId);
-      return {
-        courseId,
-        courseCode: orig?.courseCode,
-        courseName: orig?.courseName,
-        credits: orig?.credits || 3,
-        requirementType: cfg.requirementType,
-        choiceGroupCode: cfg.choiceGroupCode || undefined,
-        isRegistrationRequired: cfg.isRegistrationRequired,
-      };
-    });
-
-    try {
-      setPlanSubmitting(true);
-      const res = await apiFetch("/api/v1/training-progress/plans", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cohortId: planEditorForm.cohortId,
-          trainingProgramId: planEditorForm.trainingProgramId,
-          academicTermId: planEditorForm.academicTermId,
-          curriculumSemesterNo: Number(planEditorForm.curriculumSemesterNo),
-          requiredElectiveCredits: Number(planEditorForm.requiredElectiveCredits),
-          isProgramFinal: planEditorForm.isProgramFinal,
-          courseIds,
-        }),
-      });
-
-      if (res.ok) {
-        setShowPlanEditorModal(false);
-        alert("Đã tạo kế hoạch đào tạo thành công!");
-        const plRes = await apiFetch("/api/v1/training-progress/plans?includeArchived=true&pageSize=100");
-        if (plRes.ok) {
-          const plJson = await plRes.json();
-          setPlans(Array.isArray(plJson.items) ? plJson.items : Array.isArray(plJson) ? plJson : []);
-        }
-      } else {
-        const err = await res.json();
-        alert(err.error?.message || "Lỗi khi tạo kế hoạch đào tạo");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Lỗi kết nối máy chủ");
-    } finally {
-      setPlanSubmitting(false);
-    }
-  };
-
-  const handleLockPlan = async (planId: string) => {
-    if (!confirm("Khóa kế hoạch đào tạo? Sau khi khóa, kế hoạch sẽ trở thành căn cứ tính toán tiến độ.")) return;
-    try {
-      const res = await apiFetch(`/api/v1/training-progress/plans/${planId}/lock`, { method: "POST" });
-      if (res.ok) {
-        alert("Đã khóa kế hoạch đào tạo thành công!");
-        const plRes = await apiFetch("/api/v1/training-progress/plans?includeArchived=true&pageSize=100");
-        if (plRes.ok) {
-          const plJson = await plRes.json();
-          setPlans(Array.isArray(plJson.items) ? plJson.items : Array.isArray(plJson) ? plJson : []);
-        }
-      } else {
-        const err = await res.json();
-        alert(err.error?.message || "Lỗi khi khóa kế hoạch");
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleActivatePlan = async (planId: string) => {
-    try {
-      const res = await apiFetch(`/api/v1/training-progress/plans/${planId}/activate`, { method: "POST" });
-      if (res.ok) {
-        alert("Đã kích hoạt kế hoạch hiện hành!");
-        const plRes = await apiFetch("/api/v1/training-progress/plans?includeArchived=true&pageSize=100");
-        if (plRes.ok) {
-          const plJson = await plRes.json();
-          setPlans(Array.isArray(plJson.items) ? plJson.items : Array.isArray(plJson) ? plJson : []);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleArchivePlan = async (planId: string) => {
-    if (!confirm("Lưu trữ kế hoạch này?")) return;
-    try {
-      const res = await apiFetch(`/api/v1/training-progress/plans/${planId}/archive`, { method: "POST" });
-      if (res.ok) {
-        alert("Đã chuyển kế hoạch vào lưu trữ!");
-        const plRes = await apiFetch("/api/v1/training-progress/plans?includeArchived=true&pageSize=100");
-        if (plRes.ok) {
-          const plJson = await plRes.json();
-          setPlans(Array.isArray(plJson.items) ? plJson.items : Array.isArray(plJson) ? plJson : []);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   if (status !== "loading" && status !== "idle" && !can(["academic_term.manage", "progress.read", "progress.plan.manage"])) {
     return <ForbiddenState />;
   }
 
-  const listFailure = failureText(loadFailures, academicListsInView(activeTab, showPlanEditorModal));
+  const listFailure = failureText(loadFailures, academicListsInView(activeTab));
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -401,7 +165,7 @@ export default function AcademicsPage() {
               className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight"
               style={{ fontFamily: "Be Vietnam Pro, sans-serif" }}
             >
-              {academicsTitle(can(["progress.plan.manage", "academic_term.manage"]))}
+              Đào tạo &amp; Khung Chương trình
             </h1>
             {scopeBadgeText && (
               <TextLabel className="inline-flex items-center text-xs font-medium text-emerald-700">
@@ -412,7 +176,7 @@ export default function AcademicsPage() {
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Cơ cấu năm học, học kỳ, khung CTĐT, học phần, khóa và lớp sinh viên
           </p>
-          <p className="mt-0.5 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem. Kế hoạch đào tạo và chốt điểm do hệ thống quản lý.</p>
+          <p className="mt-0.5 text-xs text-slate-400">Dữ liệu lấy từ hệ thống của Trường, chỉ xem.</p>
         </div>
 
       </div>
@@ -499,13 +263,12 @@ export default function AcademicsPage() {
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Tên học kỳ</th>
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Hiện tại</th>
                         <th scope="col" className="py-3 px-4 text-center table-cell-center">Chốt điểm</th>
-                        <th scope="col" className="py-3 px-4 text-center table-cell-center">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {terms.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-8 text-center text-slate-400">
+                          <td colSpan={4} className="py-8 text-center text-slate-400">
                             {loadFailures.terms !== undefined ? "Chưa tải được học kỳ của năm này. Bấm \"Thử lại\" ở trên." : "Năm học này chưa có học kỳ nào được thiết lập."}
                           </td>
                         </tr>
@@ -514,7 +277,7 @@ export default function AcademicsPage() {
                           <Fragment key={t.id}>
                             {(index === 0 || Boolean(terms[index - 1]?.isSummer) !== Boolean(t.isSummer)) && (
                               <tr className={t.isSummer ? "bg-amber-50/70" : "bg-slate-50/70"}>
-                                <td colSpan={5} className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${t.isSummer ? "text-amber-800" : "text-slate-500"}`}>
+                                <td colSpan={4} className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${t.isSummer ? "text-amber-800" : "text-slate-500"}`}>
                                   {t.isSummer ? "Kỳ phụ" : "Học kỳ chính"}
                                 </td>
                               </tr>
@@ -541,20 +304,6 @@ export default function AcademicsPage() {
                                   </span>
                                 ) : (
                                   <span className="text-xs text-amber-700">Chưa chốt</span>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4 text-center table-cell-center">
-                                {can("academic_term.manage") && !(t.isSummer || t.bIsSummer) && (
-                                  <button
-                                    type="button"
-                                    disabled={finalizingTermId !== null}
-                                    aria-busy={finalizingTermId === t.id || undefined}
-                                    onClick={() => void handleFinalizeTermGrades(t)}
-                                    className="inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-300 px-3 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:pointer-events-none disabled:opacity-50"
-                                  >
-                                    {finalizingTermId === t.id && <LoaderCircle size={14} aria-hidden="true" className="motion-safe:animate-spin" />}
-                                    {finalizingTermId === t.id ? "Đang tính…" : termWarningAction("", Boolean(t.gradesFinalizedAt)).button}
-                                  </button>
                                 )}
                               </td>
                             </tr>
@@ -756,20 +505,6 @@ export default function AcademicsPage() {
                     Kế hoạch mở môn và chỉ tiêu tín chỉ để đối soát tiến độ sinh viên
                   </p>
                 </div>
-                {can("progress.plan.manage") && (
-                  <button
-                    type="button"
-                    onClick={handleOpenPlanEditor}
-                    disabled={["years", "programs", "cohorts"].some((key) => loadFailures[key] !== undefined)}
-                    className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary)]/90 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                    <span>Tạo Kế hoạch mới</span>
-                  </button>
-                )}
               </div>
 
               <div className="flex flex-col">
@@ -849,29 +584,6 @@ export default function AcademicsPage() {
                                     tone="blue"
                                     onClick={() => handleViewPlanCourses(pl.id)}
                                   />
-                                  {can("progress.plan.manage") && pl.status === "draft" && (
-                                    <TableAction
-                                      icon={LockKeyhole}
-                                      label="Khóa kế hoạch để tính toán"
-                                      tone="emerald"
-                                      onClick={() => handleLockPlan(pl.id)}
-                                    />
-                                  )}
-                                  {can("progress.plan.manage") && pl.status === "locked" && !pl.isCurrent && (
-                                    <TableAction
-                                      icon={CircleCheck}
-                                      label="Kích hoạt làm kế hoạch hiện hành"
-                                      tone="violet"
-                                      onClick={() => handleActivatePlan(pl.id)}
-                                    />
-                                  )}
-                                  {can("progress.plan.manage") && pl.status !== "archived" && (
-                                    <TableAction
-                                      icon={Archive}
-                                      label="Lưu trữ kế hoạch"
-                                      onClick={() => handleArchivePlan(pl.id)}
-                                    />
-                                  )}
                                 </td>
                               </tr>
                             ))}
@@ -1011,235 +723,6 @@ export default function AcademicsPage() {
             </div>
           </div>
         ) : null}
-      </Modal>
-
-      {/* Modal: Tạo Kế hoạch Đào tạo mới (PlanEditorModal) */}
-      <Modal
-        isOpen={showPlanEditorModal}
-        busy={planSubmitting}
-        onClose={() => setShowPlanEditorModal(false)}
-        title="Tạo Kế hoạch Đào tạo mới (Học kỳ)"
-        maxWidth="2xl"
-      >
-        <form onSubmit={handleSavePlan} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Khóa sinh viên <span className="text-red-500">*</span>
-              </label>
-              <select aria-label="Khóa sinh viên"
-                required
-                value={planEditorForm.cohortId}
-                onChange={(e) => setPlanEditorForm({ ...planEditorForm, cohortId: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-              >
-                {cohorts.map((co) => (
-                  <option key={co.id} value={co.id}>
-                    {co.cohortCode} - {co.cohortName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Chương trình đào tạo <span className="text-red-500">*</span>
-              </label>
-              <select aria-label="Chương trình đào tạo"
-                required
-                value={planEditorForm.trainingProgramId}
-                onChange={(e) => handlePlanProgramChange(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-              >
-                {programs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.programCode} - {p.programName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Học kỳ áp dụng <span className="text-red-500">*</span>
-              </label>
-              <select aria-label="Học kỳ áp dụng"
-                required
-                value={planEditorForm.academicTermId}
-                onChange={(e) => setPlanEditorForm({ ...planEditorForm, academicTermId: e.target.value })}
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-              >
-                {terms.filter((t) => !t.isSummer).map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.termName || t.termCode}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-slate-500">Kỳ hè không có milestone hoặc kế hoạch đào tạo riêng.</p>
-              {loadFailures.terms !== undefined && (
-                <p role="alert" className="mt-1 text-xs text-rose-700">
-                  Chưa tải được học kỳ.
-                  <button type="button" onClick={() => setCatalogRetry((value) => value + 1)} className="ml-1 cursor-pointer font-semibold underline">Thử lại</button>
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Học kỳ lộ trình <span className="text-red-500">*</span>
-              </label>
-              <select aria-label="Học kỳ lộ trình"
-                required
-                value={planEditorForm.curriculumSemesterNo}
-                onChange={(e) =>
-                  setPlanEditorForm({ ...planEditorForm, curriculumSemesterNo: Number(e.target.value) })
-                }
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
-              >
-                {Array.from({ length: 12 }, (_, index) => index + 1).map(no => <option key={no} value={no}>{studySemesterLabel(no)}</option>)}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                TC tự chọn yêu cầu
-              </label>
-              <input aria-label="Tín chỉ tự chọn yêu cầu"
-                type="number"
-                min={0}
-                max={30}
-                value={planEditorForm.requiredElectiveCredits}
-                onChange={(e) =>
-                  setPlanEditorForm({ ...planEditorForm, requiredElectiveCredits: parseInt(e.target.value) || 0 })
-                }
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="isFinal"
-              checked={planEditorForm.isProgramFinal}
-              onChange={(e) => setPlanEditorForm({ ...planEditorForm, isProgramFinal: e.target.checked })}
-              className="rounded text-[var(--color-primary)]"
-            />
-            <label htmlFor="isFinal" className="text-xs font-semibold text-slate-700 cursor-pointer">
-              Đánh dấu là Kế hoạch cuối cùng của CTĐT (Kế hoạch hoàn thành tốt nghiệp)
-            </label>
-          </div>
-
-          {/* Course Pick list from Program */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700">
-                Chọn học phần mở trong kế hoạch này ({Object.keys(selectedPlanCourses).length} đã chọn)
-              </label>
-              <span className="text-xs text-slate-400">
-                Lấy từ CTĐT {programs.find((p) => p.id === planEditorForm.trainingProgramId)?.programCode}
-              </span>
-            </div>
-
-            <div className="border border-slate-200 rounded-xl max-h-56 overflow-y-auto divide-y divide-slate-100">
-              {planCoursesState.status === "loading" ? (
-                <div className="p-4 text-center"><LoadingIndicator label="Đang tải học phần…" /></div>
-              ) : planCoursesState.status === "failed" ? (
-                <div role="alert" className="p-4 text-center text-xs text-rose-700">
-                  Chưa tải được học phần của chương trình này. {planCoursesState.reason}
-                  <button type="button" onClick={() => loadPlanProgramCourses(planEditorForm.trainingProgramId, Boolean(planCoursesState.tickFirstSemester))} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button>
-                </div>
-              ) : programCoursesForPlan.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-400">
-                  CTĐT chưa có học phần nào. Hãy thêm học phần vào CTĐT trước.
-                </div>
-              ) : (
-                programCoursesForPlan.map((c) => {
-                  const isChecked = Boolean(selectedPlanCourses[c.courseId]);
-                  const cfg = selectedPlanCourses[c.courseId] || {
-                    requirementType: c.requirementType === "Tự Chọn" ? "elective" : "mandatory",
-                    choiceGroupCode: "",
-                    isRegistrationRequired: c.requirementType === "Bắt Buộc",
-                  };
-                  return (
-                    <div
-                      key={c.id || c.courseId}
-                      className={`p-2.5 flex items-center justify-between text-xs gap-2 ${isChecked ? "bg-emerald-50/40" : "hover:bg-slate-50"
-                        }`}
-                    >
-                      <div className="flex items-center gap-2 flex-1">
-                        <input aria-label={`Chọn học phần ${c.courseName}`}
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleTogglePlanCourse(c)}
-                          className="rounded text-[var(--color-primary)]"
-                        />
-                        <div>
-                          <span className="font-mono font-bold text-slate-900 mr-2">{c.courseCode}</span>
-                          <span className="font-semibold text-slate-800">{c.courseName}</span>
-                          <span className="text-emerald-700 font-mono font-bold ml-2">({c.credits} TC)</span>
-                          {c.addedByRule && (
-                            <span title="Chương trình đào tạo và kế hoạch giảng dạy yêu cầu; dữ liệu nguồn chưa ghi" className="ml-2 inline-block whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">Theo quy định</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {isChecked && (
-                        <div className="flex items-center gap-2">
-                          <select aria-label="Loại yêu cầu của học phần"
-                            value={cfg.requirementType}
-                            onChange={(e) =>
-                              setSelectedPlanCourses((prev) => ({
-                                ...prev,
-                                [c.courseId]: { ...cfg, requirementType: e.target.value },
-                              }))
-                            }
-                            className="bg-white border border-slate-200 rounded px-2 py-1 text-xs"
-                          >
-                            <option value="mandatory">Bắt buộc</option>
-                            <option value="elective">Tự chọn</option>
-                          </select>
-
-                          <input aria-label="Nhóm lựa chọn"
-                            type="text"
-                            placeholder="Nhóm chọn (VD: NHOM1)"
-                            value={cfg.choiceGroupCode}
-                            onChange={(e) =>
-                              setSelectedPlanCourses((prev) => ({
-                                ...prev,
-                                [c.courseId]: { ...cfg, choiceGroupCode: e.target.value },
-                              }))
-                            }
-                            className="w-28 bg-white border border-slate-200 rounded px-2 py-1 text-xs font-mono"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setShowPlanEditorModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={planSubmitting || planCoursesState.status !== "ready"}
-              className="px-5 py-2 text-xs font-semibold text-white bg-[var(--color-primary)] hover:opacity-90 rounded-xl disabled:opacity-50"
-            >
-              {planSubmitting ? "Đang tạo..." : "Lưu Kế hoạch Đào tạo"}
-            </button>
-          </div>
-        </form>
       </Modal>
 
     </div>

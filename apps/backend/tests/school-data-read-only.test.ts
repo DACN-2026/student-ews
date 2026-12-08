@@ -7,9 +7,8 @@ import { requiredPermission } from "../lib/auth/api-permissions";
 const SCHOOL = /^[A-Z]+ \/(students|grades|decisions|fee-policies|fee-policy-types|classes|cohorts|courses|academic-years|training-programs)(\/|$)/;
 const operations: string[] = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/fixtures/api-operations.json"), "utf8"));
 
-test("school data has no write operation except finalizing a term's grades", () => {
-  assert.deepEqual(operations.filter(item => SCHOOL.test(item) && !item.startsWith("GET ")),
-    ["POST /academic-years/{param}/terms/{param}/finalize-grades"]);
+test("school data has no write operation", () => {
+  assert.deepEqual(operations.filter(item => SCHOOL.test(item) && !item.startsWith("GET ")), []);
 });
 
 const REMOVED = ["student.create", "student.update", "student.delete", "student.import", "grade.import",

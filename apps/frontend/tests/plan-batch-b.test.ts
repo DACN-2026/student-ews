@@ -8,10 +8,7 @@ const read = (file: string) => fs.readFileSync(file, "utf8");
 
 test("S5: opening the warnings page only reads", () => {
   assert.doesNotMatch(read("app/(dashboard)/reports/page.tsx"), /academic-warnings\/reconcile/);
-  // A failed evaluation is run again from the term itself, not by visiting another page.
-  const academics = read("app/(dashboard)/academics/page.tsx");
-  assert.doesNotMatch(academics, /chạy lại an toàn tại trang Cảnh báo học tập/);
-  assert.match(read("lib/term-warning-action.ts"), /bấm “Tính lại cảnh báo” ở học kỳ này/);
+  assert.doesNotMatch(read("app/(dashboard)/academics/page.tsx"), /chạy lại an toàn tại trang Cảnh báo học tập/);
 });
 
 test("S6, E23: a partial share is never shown as all or nothing", () => {
@@ -45,7 +42,7 @@ test("E25: a blocked page explains itself without permission codes", () => {
 test("S5, E13: the empty warnings page promises no background work and stays quiet for an advisor without a class", () => {
   const reports = read("app/(dashboard)/reports/page.tsx");
   assert.doesNotMatch(reports, /Hệ thống đang đánh giá cảnh báo/);
-  assert.match(reports, /Kết quả có sau khi học kỳ chính được chốt điểm/);
+  assert.match(reports, /Kết quả một học kỳ được tính khi cập nhật dữ liệu/);
   assert.match(reports, /!report\.hasCompletedOfficialRun && !\(isClassAdvisor && !user\?\.className\) && \(/);
 });
 

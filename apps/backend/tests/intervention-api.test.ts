@@ -189,7 +189,7 @@ test("early warning configuration requires management permission and preserves r
   }
 });
 
-test("faculty warning action can explicitly finalize a main term or safely retry it", async () => {
+test("faculty warning action works a term out again and never finalizes it, whatever the request says", async () => {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "warning-term-action-secret-32-characters";
   const actor: Actor = {
@@ -202,10 +202,6 @@ test("faculty warning action can explicitly finalize a main term or safely retry
   const cleanups: Array<() => void> = [
     installActor(actor),
     mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"),
-    mockMethod(AcademicWarningAutomationService, "finalizeGradesAndRun", async (input: { facultyCode?: string | null }) => {
-      calls.push(`finalize:${input.facultyCode}`);
-      return { evaluation: { scopeCount: 7, completed: 7, skipped: 0, failed: 0 } };
-    }),
     mockMethod(AcademicWarningAutomationService, "runForFinalizedMainTerm", async (input: { facultyCode?: string | null }) => {
       calls.push(`retry:${input.facultyCode}`);
       return { scopeCount: 7, completed: 0, skipped: 7, failed: 0 };
@@ -213,7 +209,7 @@ test("faculty warning action can explicitly finalize a main term or safely retry
   ];
   try {
     const params = { params: Promise.resolve({ termId: CASE_ID }) };
-    const finalizeResponse = await postWarningTermRetry(await requestFor(
+    const askedToFinalize = await postWarningTermRetry(await requestFor(
       actor,
       `http://backend:3001/api/v1/academic-warnings/terms/${CASE_ID}/retry`,
       { method: "POST", body: JSON.stringify({ confirmGradesFinalized: true }) },
@@ -223,9 +219,9 @@ test("faculty warning action can explicitly finalize a main term or safely retry
       `http://backend:3001/api/v1/academic-warnings/terms/${CASE_ID}/retry`,
       { method: "POST", body: JSON.stringify({ confirmGradesFinalized: false }) },
     ), params);
-    assert.equal(finalizeResponse.status, 200);
+    assert.equal(askedToFinalize.status, 200);
     assert.equal(retryResponse.status, 200);
-    assert.deepEqual(calls, ["finalize:CT", "retry:CT"]);
+    assert.deepEqual(calls, ["retry:CT", "retry:CT"]);
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
@@ -245,11 +241,16 @@ test("work queue list and summary require academic_warning.read and pass scoped 
   const cleanups: Array<() => void> = [installActor(actor)];
   let captured: any;
   try {
-    cleanups.push(mockMethod(InterventionCasesService, "list", async (filters: any, receivedActor: Actor) => {
-      captured = { filters, receivedActor };
+    cleanups.push(mockMethod(InterventionCasesService, "list", async (filters: any, receivedActor: Actor, term: any) => {
+      captured = { filters, receivedActor, term };
       return { items: [], total: 0, page: filters.page, pageSize: filters.pageSize, totalPages: 0 };
     }));
+    const term = { label: "HK01 2026-2027", rows: [] };
+    const asked: boolean[] = [];
+    cleanups.push(mockMethod(InterventionCasesService, "termInProgress", async (_actor: Actor, required: boolean) => { asked.push(required); return term; }));
     cleanups.push(mockMethod(InterventionCasesService, "summary", async () => ({ open: 0, total: 0 })));
+    cleanups.push(mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"));
+    cleanups.push(mockMethod(AcademicWarningAutomationService, "outdatedResultsTerm", async () => null));
     const response = await listInterventions(await requestFor(
       actor,
       "http://backend:3001/api/v1/academic-warnings/interventions?status=OPEN&businessStatus=HIGH_RISK&overdue=true&search=SV001&page=2&pageSize=10",
@@ -264,6 +265,8 @@ test("work queue list and summary require academic_warning.read and pass scoped 
       overdue: true,
       dismissal: undefined,
       contacted: undefined,
+      signal: undefined,
+      sort: undefined,
       search: "SV001",
       page: 2,
       pageSize: 10,
@@ -277,8 +280,46 @@ test("work queue list and summary require academic_warning.read and pass scoped 
     assert.equal(split.status, 200);
     assert.equal(captured.filters.dismissal, "DECIDED");
     assert.equal(captured.filters.contacted, false);
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?sort=class"));
+    assert.equal(captured.filters.sort, "class");
     assert.equal((await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?dismissal=SOON"))).status, 400);
+    // The term in progress goes with the current list, and is required only when the list is filtered by it.
+    asked.length = 0;
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions"));
+    assert.equal(captured.term, term);
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?signal=CHAIN"));
+    assert.equal(captured.filters.signal, "CHAIN");
+    await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?view=all"));
+    assert.equal(captured.term, null);
+    assert.deepEqual(asked, [false, true]);
+    assert.equal((await listInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions?signal=SOON"))).status, 400);
     assert.equal((await summarizeInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions/summary"))).status, 200);
+  } finally {
+    cleanups.reverse().forEach((cleanup) => cleanup());
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("the summary says when the results were computed under older rules, and still answers if that check fails", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = "intervention-api-outdated-secret-32-characters";
+  const actor: Actor = { userId: ADVISOR_ID, username: "advisor.old", fullName: "Advisor", grants: [{ role: "class_advisor", scope: "assigned_classes", permission: "academic_warning.read" }] };
+  let broken = false;
+  const cleanups: Array<() => void> = [installActor(actor),
+    mockMethod(InterventionCasesService, "summary", async () => ({ total: 3 })),
+    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => "CT"),
+    mockMethod(AcademicWarningAutomationService, "outdatedResultsTerm", async (facultyCode: string) => {
+      if (broken) throw new Error("no database");
+      return { id: "term", label: `HK02 ${facultyCode}` };
+    }),
+    mockMethod(console, "error", () => {}),
+  ];
+  const read = async () => (await summarizeInterventions(await requestFor(actor, "http://backend:3001/api/v1/academic-warnings/interventions/summary"))).json();
+  try {
+    assert.deepEqual(await read(), { total: 3, outdatedResults: { id: "term", label: "HK02 CT" } });
+    broken = true;
+    assert.deepEqual(await read(), { total: 3, outdatedResults: null });
   } finally {
     cleanups.reverse().forEach((cleanup) => cleanup());
     if (previousSecret === undefined) delete process.env.JWT_SECRET;
@@ -321,6 +362,8 @@ test("report coverage and intervention summary validate filters and retain warni
     mockMethod(prisma.academicTerm, "findFirst", async ({ where }: { where: { id: string } }) => where.id === CASE_ID ? { id: CASE_ID } : null),
     mockMethod(ReportsService, "academicWarningStudents", async (filters: Record<string, unknown>) => { reports.push(filters); return { items: [], total: 0 }; }),
     mockMethod(InterventionCasesService, "summary", async (_actor: Actor, filters: Record<string, unknown>) => { summaries.push(filters); return { total: 0 }; }),
+    mockMethod(AcademicWarningAutomationService, "actorFacultyCode", async () => null),
+    mockMethod(AcademicWarningAutomationService, "outdatedResultsTerm", async () => null),
   ];
   try {
     assert.equal((await getWarningReport(await requestFor(actor, `http://backend/api/v1/reports/academic-warnings?assessmentStatus=unassessed&academicTermId=${CASE_ID}`))).status, 200);
