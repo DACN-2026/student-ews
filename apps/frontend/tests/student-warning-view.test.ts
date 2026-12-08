@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { visibleWarningReasons, warningSupportSuggestions } from "../lib/student-warning-view";
+import { visibleWarningReasons } from "../lib/student-warning-view";
 import { isMainConductTerm, numericWarningValue, warningReasonSummary, warningRuleResults, warningSemesterHistory, warningThresholdLabel, type ProfileWarningReason, type ProfileWarningScan } from "../lib/student-warning-view";
 import { getHumanUnEvaluatedExplanation, getLegalInfo } from "../lib/warning-rule-details";
 import { warningPendingDebtCourses, warningCurriculumReviewCourses } from "../lib/student-warning-view";
@@ -72,22 +72,20 @@ test("known base-catalog courses have a distinct curriculum review with validate
   assert.deepEqual(warningCurriculumReviewCourses([]),[]);
   assert.equal(getHumanUnEvaluatedExplanation(rule),rule.explanation);
 });
-test("VT guidance and pending debt data distinguish verification from confirmed F debt", () => {
+test("VT threshold wording and pending debt data distinguish verification from confirmed F debt", () => {
   assert.equal(warningThresholdLabel({ reasonCode: "EARLY_EXAM_ABSENCE", severity: "medium", title: null, details: {thresholdValue:1} }), "Có lượt vắng thi trong kỳ");
-  assert.ok(warningSupportSuggestions(["EARLY_EXAM_ABSENCE"]).some(text => text.includes("kết quả đạt hoặc không đạt do Trường ghi nhận")));
   assert.equal(getHumanUnEvaluatedExplanation({ruleCode:"QD600_ACCUMULATED_DEBT_CREDITS",reasonCode:"EXAM_ABSENCE_REQUIRES_VERIFICATION",explanation:"VT cần xác minh"}), "VT cần xác minh");
   assert.deepEqual(warningPendingDebtCourses([{ruleCode:"QD600_ACCUMULATED_DEBT_CREDITS",pendingDebtCourses:[
     {courseCode:"A",courseName:"Môn A",credits:3,previousOutcome:"FAILED"}, {courseCode:"B",courseName:"Môn B",credits:null,previousOutcome:"NONE"},
   ]}]), [{courseCode:"A",courseName:"Môn A",credits:3,previousOutcome:"FAILED"}]);
 });
 
-test("standing alerts use semester units, verification guidance and scoped legal explanations", () => {
+test("standing alerts use semester units, verification wording and scoped legal explanations", () => {
   const reason = (reasonCode: string, thresholdValue: number | null): ProfileWarningReason => ({ reasonCode, severity: "high", title: null, details: { thresholdValue } });
   assert.equal(warningThresholdLabel(reason("EARLY_MISSING_TERM_DATA", null)), "Cần đối chiếu hồ sơ");
   assert.equal(warningThresholdLabel(reason("EARLY_NO_REGISTRATION_CONSECUTIVE", 2)), "từ 2 kỳ liên tiếp");
   assert.equal(warningThresholdLabel(reason("ACADEMIC_WARNING_SEQUENCE_REVIEW", 3)), "từ 3 kỳ liên tiếp");
   assert.match(getLegalInfo(reason("EARLY_NO_REGISTRATION", 1)).summary, /HKII 2024–2025/);
-  assert.ok(warningSupportSuggestions(["EARLY_MISSING_TERM_DATA"]).some(text => text.includes("quyết định")));
 });
 
 test("conduct history excludes HK3 and summer records while retaining pending main semesters", () => {
@@ -146,27 +144,23 @@ test("missing criteria and their explanations survive both stored rule formats",
   assert.deepEqual(warningRuleResults(null), []);
 });
 
-test("retired maximum-duration criterion is omitted from saved rule formats and support suggestions", () => {
+test("retired maximum-duration criterion is omitted from saved rule formats", () => {
   const retired = { ruleCode: "ACADEMIC_STUDY_DURATION_REVIEW", evaluationStatus: "NOT_EVALUATED" };
   const active = { ruleCode: "QD600_TERM_GPA", evaluationStatus: "EVALUATED" };
   for (const stored of [[retired, active], { rules: [retired, active] }]) {
     assert.deepEqual(warningRuleResults(stored), [active]);
   }
-  assert.deepEqual(warningSupportSuggestions([retired.ruleCode]), []);
-  assert.doesNotMatch(warningSupportSuggestions(["ACADEMIC_WARNING_SEQUENCE_REVIEW"]).join(" "), /hạn đào tạo/);
 });
 test("progress basis explains mandatory courses even when total credits satisfy the plan", () => {
   assert.match(getLegalInfo({ details: { ruleCode: "TRAINING_PROGRESS_CREDIT_DEFICIT" } }).summary, /Đủ tổng tín chỉ nhưng còn học phần bắt buộc/);
   assert.match(getLegalInfo({ details: { ruleCode: "QD600_FAILED_CREDIT_RATIO" } }).title, /Điều 18/);
 });
 
-test("early signals have internal provenance, correct units and support guidance", () => {
+test("early signals have internal provenance, correct units", () => {
   const reason = { reasonCode: "EARLY_CONDUCT_SCORE_DROP", severity: "medium", title: null, details: { thresholdValue: 10 } };
   assert.equal(warningThresholdLabel(reason), "giảm từ 10 điểm");
   assert.match(getLegalInfo(reason).title, /theo dõi sớm/);
   assert.equal(warningThresholdLabel({ ...reason, reasonCode: "EARLY_REPEATED_COURSE_FAILURE", details: { thresholdValue: 2 } }), "từ 2 lần");
   assert.equal(warningThresholdLabel({ ...reason, reasonCode: "EARLY_FAILED_CREDIT_RATIO", details: { thresholdValue: 0.3 } }), "từ 30%");
-  assert.equal(warningSupportSuggestions(["EARLY_TERM_GPA_DROP", "EARLY_CUMULATIVE_GPA_DROP"]).length, 1);
-  assert.equal(warningSupportSuggestions(["EARLY_LOW_CONDUCT_SCORE"]).length, 1);
   assert.doesNotMatch(getLegalInfo({ ruleCode: "QD600_TERM_GPA" }).summary, /1[.,]10|hai học kỳ liên tiếp/);
 });

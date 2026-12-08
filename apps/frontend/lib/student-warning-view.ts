@@ -144,8 +144,11 @@ export function warningReasonRow(reason: ProfileWarningReason) {
   const label = warningThresholdLabel(reason);
   const comparable = figure && !onlyRequired && code !== "EARLY_EXAM_ABSENCE"
     && !["Chưa có ngưỡng", "Cần đối chiếu hồ sơ", "Chưa ghi nhận đăng ký"].includes(label);
-  const title = reason.title || "Tiêu chí cần theo dõi";
-  return { title: figure?.endsWith(" TC") ? title.replace(/ \d+ tín chỉ$/, "") : title, figure, threshold: comparable ? label : null };
+  // What to do about a line is not part of its name.
+  const title = (reason.title || "Tiêu chí cần theo dõi").replace(/ — ưu tiên hỗ trợ$/, "");
+  return { title: figure?.endsWith(" TC") ? title.replace(/ \d+ tín chỉ$/, "") : title, figure,
+    // The name of a sequence already says the terms follow each other.
+    threshold: !comparable ? null : code === "ACADEMIC_WARNING_SEQUENCE_REVIEW" ? label.replace(/ liên tiếp$/, "") : label };
 }
 export function warningThresholdLabel(reason: ProfileWarningReason) {
   const code = warningRuleCode(reason);
@@ -167,19 +170,6 @@ export function warningThresholdLabel(reason: ProfileWarningReason) {
   return `> ${value} tín chỉ`;
 }
 
-export function warningSupportSuggestions(codes: string[]) {
-  const suggestions = new Set<string>();
-  for (const code of codes) {
-    if (code === "EARLY_EXAM_ABSENCE") suggestions.add("Rà soát các học phần sinh viên vắng thi (VT), đối chiếu kết quả đạt hoặc không đạt do Trường ghi nhận và hướng dẫn thi bổ sung hoặc học lại theo quy định.");
-    if (code.includes("NO_REGISTRATION") || code === "EARLY_MISSING_TERM_DATA") suggestions.add("Liên hệ sinh viên, đối chiếu đăng ký đúng chương trình và dữ liệu của Trường. Nếu cần nghỉ học, phối hợp hoàn tất thủ tục và xác minh quyết định có hiệu lực trong kỳ; không chờ thêm một kỳ mới xử lý.");
-    if (code.startsWith("ACADEMIC_") && code !== "ACADEMIC_STUDY_DURATION_REVIEW") suggestions.add("Phối hợp đơn vị phụ trách rà soát quyết định cảnh báo và cứu xét; thống nhất phương án hỗ trợ và lịch theo dõi với sinh viên.");
-    if (code.includes("GPA")) suggestions.add("Trao đổi nguyên nhân kết quả học tập thấp hoặc suy giảm; thống nhất kế hoạch học và theo dõi kết quả môn tiếp theo.");
-    if (code.includes("CREDIT_RATIO") || code.includes("REPEATED")) suggestions.add("Rà soát các môn không đạt, ưu tiên môn tiên quyết và lập kế hoạch học lại với cố vấn học tập.");
-    if (code.includes("DEBT") || code.includes("PROGRESS")) suggestions.add("Đối chiếu học phần bắt buộc còn thiếu và khả năng mở lớp; lập lộ trình đăng ký phù hợp để giải quyết nợ, tránh chậm tiến độ thêm.");
-    if (code.includes("CONDUCT")) suggestions.add("Trao đổi về khó khăn trong học tập, sinh hoạt và rèn luyện; xác nhận điểm đã công nhận và nhu cầu hỗ trợ của sinh viên.");
-  }
-  return [...suggestions];
-}
 // A rerun is not an additional semester of warning. Show one official result per term in academic order.
 export function warningSemesterHistory(scans: ProfileWarningScan[]) {
   const byTerm = new Map<string, ProfileWarningScan>();

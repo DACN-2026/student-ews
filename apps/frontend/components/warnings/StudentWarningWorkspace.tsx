@@ -8,10 +8,13 @@ import { readApiJson } from "@/lib/api-data";
 import { useAuthStore } from "@/stores/authStore";
 import { type InterventionStatus, type WarningBusinessStatus } from "@/lib/intervention-workflow";
 import { formatHistoryDate, type SupportEpisode, type WarningHistoryEvent } from "@/lib/warning-history";
-import { visibleWarningReasons, warningCurriculumReviewCourses, warningPendingDebtCourses, warningPendingProgressCourses, warningRuleCode, warningSemesterHistory, warningSupportSuggestions, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
+import { visibleWarningReasons, warningCurriculumReviewCourses, warningPendingDebtCourses, warningPendingProgressCourses, warningRuleCode, warningSemesterHistory, WARNING_STATE_LABELS, type ProfileWarningReason, type ProfileWarningScan } from "@/lib/student-warning-view";
 import { getHumanUnEvaluatedExplanation, humanRuleName } from "@/lib/warning-rule-details";
 import { LoadingIndicator } from "@/components/ui/LoadingState";
 import ContactButton from "./ContactButton";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import SupportLog from "./SupportLog";
+import { supportLogEntries } from "@/lib/support-log";
 import { canMarkContact } from "@/lib/warning-queue";
 import WarningStudentDetailModal, { type WarningStudentDetailTarget } from "./WarningStudentDetailModal";
 import { CaseReasons, TermSection } from "./WarningCaseReasons";
@@ -82,6 +85,8 @@ export default function StudentWarningWorkspace({ student, warning, intervention
   const [loadedDetail, setDetail] = useState<StudentInterventionDetail | null>(null);
   const [loadFailure, setLoadFailure] = useState<{ caseId: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
+  useUnsavedChanges(unsaved);
   const [sourceTarget, setSourceTarget] = useState<WarningStudentDetailTarget | null>(null);
   const studentPath = `/api/v1/academic-warnings/students/${encodeURIComponent(student.id)}`;
   const term = useRead<StudentSignalsResponse>(`${studentPath}/signals`);
@@ -113,7 +118,6 @@ export default function StudentWarningWorkspace({ student, warning, intervention
   const historicalCase = Boolean(caseId && warning?.warningInfo?.id && current?.latestWarningResultId !== warning.warningInfo.id);
   const state = warning?.presentationState || "INSUFFICIENT_DATA";
   const reasons = visibleWarningReasons(warning?.warningReasons || []);
-  const steps = frozen ? [] : warningSupportSuggestions(reasons.map(warningRuleCode));
   const progressRelated = reasons.some(reason => /ACCUMULATED_DEBT|PROGRESS/.test(warningRuleCode(reason)));
   const academicDecisions = decisions.filter(item => item.isAcademicWarning);
 
@@ -156,9 +160,10 @@ export default function StudentWarningWorkspace({ student, warning, intervention
   const contactable = canMarkContact(user?.role, can) && !frozen && !current?.readOnly && current?.interventionStatus !== "RESOLVED";
   // A student with nothing recorded gets the result alone; a paused or departed one keeps only a past contact.
   const needsContact = frozen ? Boolean(current?.contactedAt) : Boolean(caseId || caseFailed || reasons.length || signals.length || warning?.warningActions?.length);
+  const supportLog = supportLogEntries(warning?.interventionHistory, detail?.history);
+  const canRecord = Boolean(detail) && contactable && can(["academic_warning.action.create"]);
   const levelClass = student.isSuspended ? "text-slate-700" : state === "HIGH_RISK" || state === "VERIFY_REQUIRED" ? "text-red-600"
     : state === "MONITORING" ? "text-amber-700" : state === "INSUFFICIENT_DATA" ? "text-slate-600" : "text-emerald-700";
-  const stepList = (items: string[]) => <ul className="mt-1 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-800">{items.map(step => <li key={step}>{step}</li>)}</ul>;
 
   return <div className="space-y-5" data-student-warning-workspace data-warning-result-id={warning?.warningInfo?.id} data-intervention-case-id={caseId}>
     {historicalCase && <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-800">{caseAssessment ? `Hồ sơ can thiệp đang xem gắn với ${shortTerm(caseAssessment.termCode, caseAssessment.academicYear)}. ` : "Hồ sơ can thiệp đang xem chưa liên kết với kết quả đánh giá mới nhất. "}Số liệu học vụ bên dưới là kết quả chính thức mới nhất, cùng nguồn với hồ sơ sinh viên. Các cập nhật can thiệp được lưu vào hồ sơ đang mở.</p>}
@@ -166,27 +171,25 @@ export default function StudentWarningWorkspace({ student, warning, intervention
       : student.isSuspended ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700">Hồ sơ được đóng băng từ {shortTerm(student.suspension?.fromTerm, student.suspension?.fromYear)} theo quyết định {student.suspension?.decisionNumber}. Sinh viên vẫn thuộc lớp. Các kết quả bên dưới là lịch sử trước kỳ nghỉ; dừng tính cảnh báo, nhắc việc và hỗ trợ mới đến khi quyết định tiếp nhận học lại có hiệu lực.</p>
       : null}
 
-    <section aria-label="Mức và việc cần làm" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h2 className={`text-sm font-bold ${levelClass}`}>{student.isSuspended ? "Đang nghỉ học tạm thời · Cảnh báo lịch sử" : WARNING_STATE_LABELS[state]}</h2>
-        {!warning?.warningInfo && <span className="text-xs text-slate-600">{arrived || "Chưa có kỳ đánh giá chính thức."}</span>}
+    <section aria-label="Mức và liên hệ" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <h2 className={`text-sm font-bold ${levelClass}`}>{student.isSuspended ? "Đang nghỉ học tạm thời · Cảnh báo lịch sử" : WARNING_STATE_LABELS[state]}</h2>
+          {!warning?.warningInfo && <span className="text-xs text-slate-600">{arrived || "Chưa có kỳ đánh giá chính thức."}</span>}
+        </div>
+        {needsContact && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {phone && <p className="text-xs leading-5 text-slate-600">Số điện thoại: <span className="font-mono font-semibold text-slate-800">{phone}</span></p>}
+          {caseId ? <>
+            {!detail && !loadError && <LoadingIndicator label="Đang tải hồ sơ…" />}
+            {loadError && <p role="alert" className="text-xs text-amber-900">{loadError}<button type="button" onClick={() => { setLoadFailure(null); setAttempt(value => value + 1); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
+            {detail && <ContactButton fit caseId={caseId} contact={{ contactedAt: current?.contactedAt ?? null, contactedByName: current?.contactedByName ?? null }} canMark={contactable} actorName={user?.fullName ?? ""}
+              onChange={next => { setDetail(previous => previous ? { ...previous, case: { ...previous.case, ...next } } : previous); onContactChanged?.(next); }} />}
+          </> : caseFailed ? <p role="alert" className="text-xs text-amber-900">Chưa tải được hồ sơ can thiệp.{retryLink}</p>
+            : <p className="basis-full text-xs leading-5 text-slate-600">{reasons.length ? "Chưa có hồ sơ cần liên hệ. Cần kiểm tra kết quả cảnh báo."
+              : signals.length ? "Chỉ có việc của kỳ đang học nên chưa đánh dấu đã liên hệ được." : "Chưa có hồ sơ cần liên hệ."}</p>}
+        </div>}
       </div>
-      {steps.length > 0 && <div>
-        <h3 className="text-sm font-bold text-slate-900">Việc cần làm</h3>
-        {stepList(steps.slice(0, 2))}
-        {steps.length > 2 && <details className="mt-1"><summary className="cursor-pointer text-xs font-semibold text-slate-600 max-md:min-h-11">Thêm {steps.length - 2} gợi ý</summary>{stepList(steps.slice(2))}</details>}
-      </div>}
-      {needsContact && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-3">
-        {phone && <p className="text-xs leading-5 text-slate-600">Số điện thoại: <span className="font-mono font-semibold text-slate-800">{phone}</span></p>}
-        {caseId ? <>
-          {!detail && !loadError && <LoadingIndicator label="Đang tải hồ sơ…" />}
-          {loadError && <p role="alert" className="text-xs text-amber-900">{loadError}<button type="button" onClick={() => { setLoadFailure(null); setAttempt(value => value + 1); }} className="ml-2 cursor-pointer font-semibold underline">Thử lại</button></p>}
-          {detail && <ContactButton fit caseId={caseId} contact={{ contactedAt: current?.contactedAt ?? null, contactedByName: current?.contactedByName ?? null }} canMark={contactable} actorName={user?.fullName ?? ""}
-            onChange={next => { setDetail(previous => previous ? { ...previous, case: { ...previous.case, ...next } } : previous); onContactChanged?.(next); }} />}
-        </> : caseFailed ? <p role="alert" className="text-xs text-amber-900">Chưa tải được hồ sơ can thiệp.{retryLink}</p>
-          : <p className="basis-full text-xs leading-5 text-slate-600">{reasons.length ? "Chưa có hồ sơ cần liên hệ. Cần kiểm tra kết quả cảnh báo."
-            : signals.length ? "Chỉ có việc của kỳ đang học nên chưa đánh dấu đã liên hệ được." : "Chưa có hồ sơ cần liên hệ."}</p>}
-      </div>}
+      {(canRecord || supportLog.length > 0) && <SupportLog key={caseId} caseId={caseId} entries={supportLog} canWrite={canRecord} onSaved={() => setAttempt(value => value + 1)} onDraft={setUnsaved} />}
     </section>
 
     {warning?.warningInfo && <div>

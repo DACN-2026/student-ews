@@ -5,16 +5,20 @@ import Link from "next/link";
 import { apiFetch, hasApiData, invalidateApiCache } from "@/lib/api-client";
 import { readApiJson } from "@/lib/api-data";
 import { profileLinkFromWarnings } from "@/lib/profile-return";
-import { warningSupportSuggestions, type ProfileWarningReason } from "@/lib/student-warning-view";
+import { type ProfileWarningReason } from "@/lib/student-warning-view";
 import { SIGNAL_FILTERS, signalCount, termNote, type TermSignal, unsaidSignals } from "@/lib/term-signals";
 import { EMPTY_QUEUE_FILTERS, canMarkContact, chipLabel, queueApiQuery, queueCountLine, queueFiltersFromSearch, queueFiltersToSearch, type QueueFilters } from "@/lib/warning-queue";
 import { useAuthStore } from "@/stores/authStore";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import FilterBar from "@/components/ui/FilterBar";
 import SlideOverDrawer from "@/components/ui/SlideOverDrawer";
+import { DISCARD_FORM_MESSAGE } from "@/lib/use-unsaved-changes";
 import LoadingState from "@/components/ui/LoadingState";
 import ContactButton, { type ContactState } from "./ContactButton";
 import { CaseReasons, TermSection } from "./WarningCaseReasons";
+import SupportLog from "./SupportLog";
+import { supportLogEntries } from "@/lib/support-log";
+import type { WarningHistoryEvent } from "@/lib/warning-history";
 
 export type QueueSummary = {
   total: number;
@@ -41,7 +45,7 @@ type QueueItem = {
 type InTerm = { label: string; only: number; codeCounts: Record<string, number | undefined> };
 type QueueResponse = { canViewPhone?: boolean; items: QueueItem[]; total: number; page: number; pageSize: number; inTerm?: InTerm | null };
 type DetailReason = ProfileWarningReason & { nearThreshold: boolean; thresholdBreached: boolean };
-type CaseDetail = { case: QueueItem & { readOnly?: boolean }; currentWarning: { resultId: string; reasons: DetailReason[] } | null };
+type CaseDetail = { case: QueueItem & { readOnly?: boolean; interventionStatus?: string }; currentWarning: { resultId: string; reasons: DetailReason[] } | null; supportLog?: WarningHistoryEvent[] };
 
 const PAGE_SIZE = 20;
 const LEVEL = { HIGH_RISK: "Nguy cơ cao", VERIFY_REQUIRED: "Nguy cơ cao", MONITORING: "Cần chú ý", NOTE: "Lưu ý" } as Record<string, string>;
@@ -81,11 +85,13 @@ function TermOnlyBody({ item, termLabel, inTermLabel }: { item: QueueItem; termL
   );
 }
 
-function CaseDrawerBody({ caseId, item, termLabel, inTermLabel, canMark, actorName, onContact }: {
-  caseId: string; item: QueueItem | undefined; termLabel: string; inTermLabel?: string; canMark: boolean; actorName: string; onContact: (next: ContactState) => void;
+function CaseDrawerBody({ caseId, item, termLabel, inTermLabel, canMark, actorName, onContact, onDraft }: {
+  caseId: string; item: QueueItem | undefined; termLabel: string; inTermLabel?: string; canMark: boolean; actorName: string; onContact: (next: ContactState) => void; onDraft: (unsaved: boolean) => void;
 }) {
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const { can } = useAuthStore();
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -97,27 +103,31 @@ function CaseDrawerBody({ caseId, item, termLabel, inTermLabel, canMark, actorNa
       } catch (failure) { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được hồ sơ."); }
     })();
     return () => controller.abort();
-  }, [caseId]);
+  }, [caseId, attempt]);
   if (error) return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">{error}</p>;
   if (!detail) return <LoadingState variant="detail" label="Đang tải hồ sơ…" />;
   const current = detail.case;
   const reasons = (detail.currentWarning?.reasons ?? []).filter(reason => reason.thresholdBreached || reason.nearThreshold);
-  const contact: ContactState = { contactedAt: item?.contactedAt ?? current.contactedAt, contactedByName: item?.contactedByName ?? current.contactedByName };
-  const steps = current.readOnly ? [] : warningSupportSuggestions(reasons.map(reason => reason.reasonCode)).slice(0, 2);
+  // The list row changes with each tap; a null on it means "not contacted", not "ask the detail".
+  const source = item ?? current;
+  const contact: ContactState = { contactedAt: source.contactedAt, contactedByName: source.contactedByName };
+  const contactChanged = (next: ContactState) => {
+    setDetail(previous => previous ? { ...previous, case: { ...previous.case, ...next } } : previous);
+    onContact(next);
+  };
+  const supportLog = supportLogEntries(detail.supportLog);
+  const canRecord = canMark && !current.readOnly && current.interventionStatus !== "RESOLVED" && can(["academic_warning.action.create"]);
   return (
     <div className="space-y-5">
-      <section aria-label="Mức và việc cần làm" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <LevelBadge item={current} />
-        {steps.length > 0 && (
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Việc cần làm</h3>
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-800">{steps.map(step => <li key={step}>{step}</li>)}</ul>
+      <section aria-label="Mức và liên hệ" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <LevelBadge item={current} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {item?.phone && <PhoneNumber phone={item.phone} />}
+            <ContactButton fit caseId={caseId} contact={contact} canMark={canMark && !current.readOnly} actorName={actorName} onChange={contactChanged} />
           </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
-        <ContactButton caseId={caseId} contact={contact} canMark={canMark && !current.readOnly} actorName={actorName} onChange={onContact} />
-        {item?.phone && <PhoneNumber phone={item.phone} />}
         </div>
+        {(canRecord || supportLog.length > 0) && <SupportLog caseId={caseId} entries={supportLog} canWrite={canRecord} onSaved={() => setAttempt(value => value + 1)} onDraft={onDraft} />}
       </section>
       <CaseReasons caseId={caseId} studentId={current.student.id} resultId={detail.currentWarning?.resultId} termLabel={termLabel} reasons={reasons} />
       <TermSection studentId={current.student.id} label={inTermLabel} signals={unsaidSignals(item?.thisTerm, reasons)} />
@@ -142,6 +152,7 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
     const id = new URLSearchParams(window.location.search).get("caseId");
     return id && CASE_ID.test(id) ? id : null;
   });
+  const [unsaved, setUnsaved] = useState(false);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The address holds the filters, so a reload or a shared link shows the same list. It is written outside the
@@ -193,6 +204,9 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
     if (id) params.set("caseId", id); else params.delete("caseId");
     window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   };
+
+  // The drawer asks for its own close button, backdrop and Escape; the footer button has to ask too.
+  const closePanel = () => { if (!unsaved || window.confirm(DISCARD_FORM_MESSAGE)) openCase(null); };
 
   const byClass = summary?.byClass ?? [];
   const classCodes = byClass.map(group => group.classCode || group.classId);
@@ -286,12 +300,12 @@ export default function WarningQueueTab({ termId, termLabel, summary, isBoard, h
           pagination={{ currentPage: data.page, pageSize: data.pageSize, total: data.total, onChange: page => change({ page }) }}
           onRowClick={item => openCase(item.caseId)} />
       )}
-      <SlideOverDrawer isOpen={Boolean(caseId)} onClose={() => openCase(null)} width="xl"
+      <SlideOverDrawer isOpen={Boolean(caseId)} onClose={() => openCase(null)} width="xl" hasUnsavedChanges={unsaved}
         title={selected?.student.fullName || "Chi tiết sinh viên"}
         subtitle={selected ? [selected.student.studentCode, selected.student.classCode].filter(Boolean).join(" • ") : undefined}
-        footer={<button type="button" onClick={() => openCase(null)} className="cursor-pointer max-md:min-h-10 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">Đóng</button>}>
+        footer={<button type="button" onClick={closePanel} className="cursor-pointer max-md:min-h-10 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">Đóng</button>}>
         {caseId && (!caseId.startsWith("signal-")
-          ? <CaseDrawerBody key={caseId} caseId={caseId} item={selected} termLabel={termLabel} inTermLabel={inTerm?.label} canMark={canMark} actorName={user?.fullName ?? ""} onContact={next => contactChanged(caseId, next)} />
+          ? <CaseDrawerBody key={caseId} caseId={caseId} item={selected} termLabel={termLabel} inTermLabel={inTerm?.label} canMark={canMark} actorName={user?.fullName ?? ""} onContact={next => contactChanged(caseId, next)} onDraft={setUnsaved} />
           : selected ? <TermOnlyBody item={selected} termLabel={termLabel} inTermLabel={inTerm?.label} />
             : loading ? <LoadingState variant="detail" label="Đang tải hồ sơ…" />
               : <p className="text-xs text-slate-600">Sinh viên này không còn trong danh sách đang xem.</p>)}
