@@ -48,10 +48,13 @@ test("this term shows the forecast even with no signal", () => {
   assert.equal(renderToStaticMarkup(createElement(TermSection, { studentId: "s", signals: [] })), "");
 });
 
-test("the profile tab reads like the student panel: what to do, why, this term, then the records", () => {
+test("the profile tab reads like the student panel: contact, the follow-up log, why, this term, then the records", () => {
   const source = workspace();
   const at = (text: string) => { const index = source.indexOf(text); assert.ok(index >= 0, text); return index; };
-  assert.ok(at("Việc cần làm") < at("<CaseReasons"));
+  // Calling the student comes first; what was written before sits under it.
+  assert.ok(at("<ContactButton") < at("<SupportLog"));
+  assert.ok(at("<SupportLog") < at("<CaseReasons"));
+  assert.doesNotMatch(source, /Việc cần làm|warningSupportSuggestions/);
   // The last use is the one in the page itself; the first only covers a result that failed to load.
   const thisTerm = source.lastIndexOf("{termSection}");
   assert.ok(at("<CaseReasons") < thisTerm);

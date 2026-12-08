@@ -59,7 +59,7 @@ export function warningCounts(reasons: ProfileWarningReason[], signals: StudentS
   const termSignals = !frozen && signals?.watched ? unsaidSignals(signals.signals, reasons) ?? [] : [];
   // The line the tab adds for a past chain counts beside other things, never as a thing of its own.
   const termCount = termSignals.length ? profileTermLines(termSignals, sequence ?? null, frozen).length : 0;
-  return { reasonCount: reasonGroups(reasons, "").length, termCount, termLabel: signals?.term?.label };
+  return { reasonCount: reasonGroups(reasons).length, termCount, termLabel: signals?.term?.label };
 }
 
 /** Whether the student has been contacted about the term now assessed. */

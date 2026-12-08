@@ -319,13 +319,13 @@ export function evidenceCause(data: WarningEvidence, kind: EvidenceKind, gpa = f
   return kind === "failedRatio" || kind === "termGpa" ? termCoursesCause(data.term, gpa) : null;
 }
 
-/** The cause under a closed line, once the records have arrived. */
+/** The cause at the head of an opened line, once the records have arrived. */
 export function WarningReasonCause({ ruleCodes }: { ruleCodes: string[] }) {
   const { data } = useContext(VerificationContext);
   const codes = ruleCodes.filter((code) => !code.includes("DROP"));
   const kind = codes.map(evidenceKind).find(Boolean);
   const text = data && kind ? evidenceCause(data, kind, codes.some((code) => evidenceKind(code) === "termGpa")) : null;
-  return text ? <span className="block text-slate-600">{text}</span> : null;
+  return <div className="text-xs"><Cause text={text} /></div>;
 }
 
 /** How the figures of one reason are counted; kept with its basis, out of the way of the figures. */

@@ -927,6 +927,11 @@ export class InterventionCasesService {
         })
       : [];
     reasons.sort(bySeriousness);
+    const studentCases = await prisma.warningAction.findMany({
+      where: { studentId: queueCase.student.id, caseType: EARLY_WARNING_CASE_TYPE }, select: { id: true },
+    });
+    const supportLog = (await loadWarningActionHistory(studentCases.map(item => item.id)))
+      .filter(event => event.eventType === "INTERVENTION_RECORDED");
     const threshold = result && reasons.some(reason => reason.reasonCode === "ACADEMIC_WARNING_SEQUENCE_REVIEW")
       ? await sequenceThresholdNow(result) : null;
     return {
@@ -957,6 +962,8 @@ export class InterventionCasesService {
         }),
       } : null,
       history,
+      /** Every note about this student, whichever case it was written on: the same set the profile shows. */
+      supportLog,
       activities: history.flatMap((event) => {
         if (event.eventType !== "INTERVENTION_RECORDED") return [];
         const details = jsonObject(event.details);

@@ -71,7 +71,7 @@ test("a missed exam recorded as not passed is red, as in the debt list", () => {
   assert.match(detail("termGpa", { ...evidence, term: { ...evidence.term, courses: [missed] } }), /text-red-700">VT<\/span><\/td>/);
 });
 
-test("a term's figure says its cause on the line, and lists the courses not passed apart from the rest", () => {
+test("a term's figure has its cause above the lists, and lists the courses not passed apart from the rest", () => {
   const html = detail("failedRatio");
   assert.equal(evidenceCause(evidence, "failedRatio"), "1 trên 2 môn của kỳ không đạt (16/20 tín chỉ), do vắng thi.");
   // The line above the list says it, so the list does not say it again.

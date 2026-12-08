@@ -1008,6 +1008,12 @@ test("case detail is scope-safe, chronological, and exposes warning evidence wit
     assert.equal(detail.activities[0].content, "Reminder");
     assert.equal(detail.history.at(-1)?.eventType, "INTERVENTION_RECORDED");
     assert.deepEqual(detail.history, await loadWarningActionHistory([interventionCase.id]));
+    // The log is the student's: what an earlier, closed case recorded is still read beside the open one.
+    state.cases.push({ ...interventionCase, id: "earlier-case", status: "RESOLVED" });
+    state.events.push({ ...state.events.find(row => row.id === "activity-event")!, id: "earlier-note", warningActionId: "earlier-case", createdAt: new Date("2020-01-01") });
+    const withEarlier = await InterventionCasesService.getDetail(interventionCase.id, adminActor);
+    assert.deepEqual(withEarlier.supportLog.map(event => event.id), ["earlier-note", "activity-event"]);
+    assert.deepEqual(withEarlier.history, detail.history, "the case history itself stays that case's own");
     assert.equal("sourceSnapshot" in detail, false);
     await assert.rejects(
       InterventionCasesService.getDetail(interventionCase.id, outsideAdvisor),

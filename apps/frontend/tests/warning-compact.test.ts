@@ -7,13 +7,13 @@ const read = (file: string) => fs.readFileSync(file, "utf8");
 const queue = read("components/warnings/WarningQueueTab.tsx");
 const reports = read("app/(dashboard)/reports/page.tsx");
 
-test("the student panel starts with the level and what to do next", () => {
+test("the student panel starts with the level and the contact, then the follow-up log, with no advice list", () => {
   const body = queue.slice(queue.indexOf("function CaseDrawerBody"), queue.indexOf("export default function WarningQueueTab"));
   const at = (text: string) => { const index = body.indexOf(text, body.indexOf("return (\n    <div")); assert.ok(index >= 0, text); return index; };
-  assert.ok(at("<LevelBadge") < at("Việc cần làm"));
-  assert.ok(at("Việc cần làm") < at("<ContactButton"));
-  assert.ok(at("<ContactButton") < at("<CaseReasons"));
-  assert.match(body, /warningSupportSuggestions\(reasons\.map\(reason => reason\.reasonCode\)\)\.slice\(0, 2\)/);
+  assert.ok(at("<LevelBadge") < at("<ContactButton"));
+  assert.ok(at("<ContactButton") < at("<SupportLog"));
+  assert.ok(at("<SupportLog") < at("<CaseReasons"));
+  assert.doesNotMatch(body, /Việc cần làm|warningSupportSuggestions/);
 });
 
 test("a signal is one short line in the list; the panel keeps the whole sentence", () => {

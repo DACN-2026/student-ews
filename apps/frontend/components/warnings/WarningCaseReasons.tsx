@@ -40,14 +40,14 @@ function reasonBasis(reason: ProfileWarningReason) {
   return { name, text: `${getLegalInfo(reason).summary}${regulatory ? " Đây là thông tin đối chiếu, không thay thế quyết định xử lý học vụ." : ""}` };
 }
 
-/** A line that opens onto the data behind it; `cause` can be read without opening. */
-function Opening({ title, cause, aside, children }: { title: string; cause?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+/** A line that opens onto the data behind it; `note` is the little that cannot wait for that. */
+function Opening({ title, note, aside, children }: { title: string; note?: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 py-2.5 text-xs hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-primary)] max-md:min-h-10">
         <span className="flex min-w-0 flex-1 basis-52 items-start gap-1.5 leading-5 text-slate-800">
           <ChevronDown size={14} aria-hidden="true" className="mt-0.5 shrink-0 -rotate-90 text-slate-500 group-open:rotate-0" />
-          <span className="min-w-0"><span className="block font-semibold text-slate-900">{title}</span>{cause}</span>
+          <span className="min-w-0"><span className="block font-semibold text-slate-900">{title}</span>{note && <span className="block text-slate-600">{note}</span>}</span>
         </span>
         {aside}
       </summary>
@@ -100,16 +100,20 @@ function ReasonLine({ group, studentId, verifiable, termLabel, causes }: { group
   const gradesShown = verifiable && group.kind === "term" && fetched.length > 0;
   return (
     <Opening title={group.title}
-      cause={sequence ? <span className="block text-slate-600">Thuộc diện xét thôi học, chưa phải quyết định thôi học.</span> : verifiable && <WarningReasonCause ruleCodes={codes} />}
+      note={sequence ? "Diện xét thôi học, chưa phải quyết định." : undefined}
       aside={group.figures.length > 0 && (
-        <span className="ml-auto text-right leading-5">
-          {group.figures.map((figure) => <span key={`${figure.label}-${figure.figure}`} className="block">
-            {figure.label && <span className="mr-1.5 text-slate-500">{figure.label}</span>}
-            <strong className="font-semibold text-slate-900">{figure.figure}</strong>
-            {figure.threshold && <span className="ml-2 text-slate-500">ngưỡng {figure.threshold}</span>}
-          </span>)}
+        // Thresholds keep one column, so the figures of every line end on the same edge.
+        <span className="ml-auto grid grid-cols-[auto_11rem] items-baseline gap-x-3 leading-5 max-sm:ml-5 max-sm:w-full max-sm:grid-cols-[auto_minmax(0,1fr)]">
+          {group.figures.map((figure) => <Fragment key={`${figure.label}-${figure.figure}`}>
+            <span className="text-right max-sm:text-left">
+              {figure.label && <span className="mr-1.5 text-slate-500">{figure.label}</span>}
+              <strong className="font-semibold text-slate-900">{figure.figure}</strong>
+            </span>
+            <span className="text-slate-500">{figure.threshold && `ngưỡng ${figure.threshold}`}</span>
+          </Fragment>)}
         </span>
       )}>
+      {verifiable && !sequence && <WarningReasonCause ruleCodes={codes} />}
       {group.reasons.map((reason) => {
         const outdated = warningOutdatedThresholdNote(reason);
         return <Fragment key={reason.reasonCode}>
@@ -152,12 +156,12 @@ function ReasonLine({ group, studentId, verifiable, termLabel, causes }: { group
 export function CaseReasons({ caseId, studentId, resultId, termLabel, reasons, title = "Lý do cảnh báo", empty = "Kết quả mới nhất không còn lý do cảnh báo." }: {
   caseId?: string; studentId: string; resultId?: string; termLabel: string; reasons: ProfileWarningReason[]; title?: string; empty?: string;
 }) {
-  const list = <ul className={LIST}>{reasonGroups(reasons, termLabel).map((group) => <li key={group.key}><ReasonLine group={group} studentId={studentId} verifiable={Boolean(caseId)} termLabel={termLabel} causes={provisionalCauses(reasons)} /></li>)}</ul>;
+  const list = <ul className={LIST}>{reasonGroups(reasons).map((group) => <li key={group.key}><ReasonLine group={group} studentId={studentId} verifiable={Boolean(caseId)} termLabel={termLabel} causes={provisionalCauses(reasons)} /></li>)}</ul>;
   return (
     <section aria-label="Lý do cảnh báo">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-        {reasons.length > 0 && <p className="text-xs text-slate-500">{termLabel && `Số liệu ${termLabel} · `}bấm vào dòng để {caseId ? "đối chiếu" : "xem thêm"}</p>}
+        {reasons.length > 0 && termLabel && <p className="text-xs text-slate-500">Số liệu {termLabel}</p>}
       </div>
       {!reasons.length ? <p className="text-xs text-slate-500">{empty}</p> : !caseId ? list : (
         <WarningVerificationProvider caseId={caseId} resultId={resultId}>
