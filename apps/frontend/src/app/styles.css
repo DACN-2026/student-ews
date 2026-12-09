@@ -256,6 +256,13 @@ input {
   overflow-y: hidden;
 }
 
+/* A table inside an expanded row: antd pulls it out by 8px on each side to sit flush in the row
+   (negative margins), so a clipping box around it draws a scrollbar for those 8px and cuts the
+   last rows. Its own table already scrolls sideways when its columns need more room. */
+.admin-shell .ant-table-expanded-row .catalog-table-scroll {
+  overflow: visible;
+}
+
 .admin-shell .catalog-history-modal {
   max-width: calc(100vw - 32px);
 }
