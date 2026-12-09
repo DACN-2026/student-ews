@@ -128,7 +128,7 @@ UPDATE student_conduct_scores c SET source_data = pg_temp.patch(c.source_data, j
 FROM fake f WHERE f.id = c.student_id;
 
 UPDATE student_decisions d SET source_data = pg_temp.patch(d.source_data, jsonb_build_object(
-  'StudentID', f.new_id, 'SignStaff', NULL, 'UpdateStaff', NULL))
+  'StudentID', f.new_id, 'SignStaff', '', 'UpdateStaff', NULL))
 FROM fake f WHERE f.id = d.student_id;
 
 UPDATE student_tuition_exemptions t SET source_data = pg_temp.patch(t.source_data, jsonb_build_object(
