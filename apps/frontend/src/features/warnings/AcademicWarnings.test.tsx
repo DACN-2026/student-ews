@@ -43,7 +43,7 @@ const earlyResult = {
 };
 const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ early = false } = {}) {
+function api({ early = false, hidden = false } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -63,7 +63,7 @@ function api({ early = false } = {}) {
     if (path.endsWith("/criteria-sets") && method === "GET") return response([set]);
     if (path.endsWith("/criteria-sets") && method === "POST") return response({ ...set, id: 2, is_default: false }, 201);
     if (path.startsWith("/api/v1/academic-warnings/criteria-sets/") && method === "PUT") return response(set);
-    if (path.endsWith("/runs") && method === "GET") return response([early ? earlyRun : run]);
+    if (path.endsWith("/runs") && method === "GET") return response([hidden ? { ...run, totals_hidden: true, student_count: 0, level_counts: [] } : early ? earlyRun : run]);
     if (path.endsWith("/runs") && method === "POST") return response({ ...run, id: 8 }, 201);
     if (path.endsWith("/assessments")) return response({ items: [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
     if (path.startsWith("/api/v1/academic-warnings/assessments/")) return response({ id: 3, review_status: "DISMISSED", review_note: "Đã bảo lưu", reviewed_at: "2026-11-06T09:00:00Z" });
@@ -101,6 +101,13 @@ it("opens the stored results of the current term with each criterion's level", a
   fireEvent.click(screen.getByText("Vi phạm (1)"));
   await waitFor(() => expect(assessmentCalls(calls).some((call) => call.url.includes("level=4"))).toBe(true));
   expect(getAdminPage("/bo-tieu-chi-canh-bao")).toMatchObject({ key: "/bo-tieu-chi-canh-bao", title: "Bộ tiêu chí cảnh báo", group: "Theo dõi & báo cáo" });
+});
+
+it("leaves the faculty total out of the last run for an advisor and asks only for the assigned classes", async () => {
+  const calls = api({ hidden: true });
+  mount("/canh-bao-hoc-tap");
+  expect(await screen.findByText(/Lần chạy gần nhất: #7/)).toHaveTextContent(/Tất cả sinh viên$/);
+  await waitFor(() => expect(calls.some((call) => call.url.includes("/catalog/student-classes?") && call.url.includes("assigned=1"))).toBe(true));
 });
 
 it("records a review and runs the term again with the default set", async () => {

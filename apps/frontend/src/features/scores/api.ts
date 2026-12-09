@@ -51,7 +51,8 @@ export const termRefSchema = z.object({ academic_term_id: z.number(), academic_y
 export type TermRef = z.infer<typeof termRefSchema>;
 const termScoreStatusSchema = termRefSchema.extend({
   is_current: z.boolean(), finalized: z.boolean(), finalized_at: z.string().nullable(), finalized_by: z.string(),
-  check: z.object({ registered_students: z.number(), pending_students: z.number(), term_results: z.number(), zero_gpa_students: z.number(), without_term_result: z.number() }),
+  // Null for an account limited to its classes: the counts cover the whole faculty.
+  check: z.object({ registered_students: z.number(), pending_students: z.number(), term_results: z.number(), zero_gpa_students: z.number(), without_term_result: z.number() }).nullable(),
   latest_finalized: termRefSchema.nullable(),
 });
 export type TermScoreStatus = z.infer<typeof termScoreStatusSchema>;

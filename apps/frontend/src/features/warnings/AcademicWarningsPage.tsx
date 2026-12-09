@@ -218,7 +218,7 @@ export default function AcademicWarningsPage() {
             <div className="catalog-toolbar">
               {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy đánh giá</Button>}
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
-              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}, {run.student_count} sinh viên{run.scores_finalized ? "" : " · đánh giá đầu kỳ, chưa chốt điểm"}{run.copy_source ? `, chép tiêu chí từ ${termName(run.copy_source)}` : ""}</Typography.Text>}
+              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}{run.scores_finalized ? "" : " · đánh giá đầu kỳ, chưa chốt điểm"}{run.copy_source ? `, chép tiêu chí từ ${termName(run.copy_source)}` : ""}</Typography.Text>}
             </div>
             <div className="catalog-filters">
               <Select className="catalog-filter" aria-label="Năm học" placeholder="Chọn năm học" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}

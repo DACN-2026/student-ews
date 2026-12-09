@@ -47,6 +47,8 @@ export async function conductCatalogOptions(resource: "academic-years" | "academ
  for (let page = 1; ; page++) {
   const params = new URLSearchParams({page:String(page),page_size:"100"});
   if(parentId !== undefined)params.set("parent_id",String(parentId));
+  // An advisor is only offered the classes assigned to them.
+  if(resource === "student-classes")params.set("assigned","1");
   const result = await fetchJSON("/api/v1/catalog/" + resource + "?" + params, catalogPageSchema);
   items.push(...result.items);
   if(items.length >= result.pagination.total_count || result.items.length === 0)return items;

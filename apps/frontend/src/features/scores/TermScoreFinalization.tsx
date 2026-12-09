@@ -23,14 +23,14 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
   if (!s) return null;
   const term = `${s.year_study}/${s.term_code}`;
   const c = s.check;
-  const checks = <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+  const checks = c && <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
     { key: "registered", label: "SV có đăng ký", children: c.registered_students },
     { key: "pending", label: "SV còn học phần chờ điểm", children: c.pending_students },
     { key: "results", label: "SV có tổng hợp học kỳ", children: c.term_results },
     { key: "zero", label: "SV có TB học kỳ = 0", children: c.zero_gpa_students },
     { key: "missing", label: "SV có đăng ký, chưa có tổng hợp", children: c.without_term_result },
   ]} />;
-  const incomplete = c.pending_students > 0 || c.without_term_result > 0;
+  const incomplete = c !== null && (c.pending_students > 0 || c.without_term_result > 0);
   if (s.finalized) {
     return <Alert type="success" showIcon title={`Kỳ ${term} đã chốt điểm${s.finalized_at ? ` lúc ${dateTime(s.finalized_at)}` : ""}${s.finalized_by ? ` bởi ${s.finalized_by}` : " (chốt khi nâng cấp hệ thống)"}.`}
       description="Điểm và tổng hợp học kỳ của kỳ này được dùng cho thống kê, dashboard và cảnh báo học tập. Muốn nhập điểm thay đổi kỳ này, cần mở lại kỳ trước."
@@ -50,7 +50,7 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
       okButtonProps={{ danger: incomplete }} onOk={() => change.mutate(true)} onCancel={() => setConfirming(false)}>
       <Space orientation="vertical" size="middle" className="w-full">
         {checks}
-        {incomplete
+        {c && incomplete
           ? <Alert type="warning" showIcon title="Kỳ chưa đủ điểm." description={`${c.pending_students} SV còn học phần chờ điểm, ${c.without_term_result} SV chưa có tổng hợp học kỳ. Sau khi chốt, số liệu hiện có được dùng như kết quả chính thức.`} />
           : <Typography.Text>Mọi sinh viên có đăng ký đã có điểm và tổng hợp học kỳ.</Typography.Text>}
         <Typography.Text type="secondary">Sau khi chốt, nhập điểm hoặc đăng ký làm thay đổi kỳ này sẽ bị từ chối cho tới khi mở lại kỳ. Nên chạy lại đánh giá cảnh báo học tập cho kỳ sau khi chốt.</Typography.Text>

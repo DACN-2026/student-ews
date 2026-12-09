@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -35,14 +36,19 @@ type TermScoreStatus struct {
 	Finalized   bool               `json:"finalized"`
 	FinalizedAt pgtype.Timestamptz `json:"finalized_at"`
 	// FinalizedBy is empty for terms finalized by the migration.
-	FinalizedBy string         `json:"finalized_by"`
-	Check       TermScoreCheck `json:"check"`
+	FinalizedBy string `json:"finalized_by"`
+	// Check counts the whole faculty, so it is nil for an account limited to its classes.
+	Check *TermScoreCheck `json:"check"`
 	// LatestFinalized is the latest finalized term, where scores can be read; nil when none is.
 	LatestFinalized *TermRef `json:"latest_finalized"`
 }
 
 func (s *Service) TermScoreStatus(ctx context.Context, termID int64) (TermScoreStatus, error) {
-	return termScoreStatus(ctx, s.q, termID)
+	result, err := termScoreStatus(ctx, s.q, termID)
+	if auth.ScopeAccountID(ctx).Valid {
+		result.Check = nil
+	}
+	return result, err
 }
 
 func termScoreStatus(ctx context.Context, q *db.Queries, termID int64) (TermScoreStatus, error) {
@@ -57,7 +63,7 @@ func termScoreStatus(ctx context.Context, q *db.Queries, termID int64) (TermScor
 	if err != nil {
 		return result, err
 	}
-	result.Check = TermScoreCheck{check.RegisteredStudents, check.PendingStudents, check.TermResults, check.ZeroGpaStudents, check.WithoutTermResult}
+	result.Check = &TermScoreCheck{check.RegisteredStudents, check.PendingStudents, check.TermResults, check.ZeroGpaStudents, check.WithoutTermResult}
 	result.LatestFinalized, err = latestFinalizedTerm(ctx, q)
 	return result, err
 }

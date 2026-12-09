@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	dbgen "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -87,6 +90,8 @@ type ListParams struct {
 	Code     string
 	Name     string
 	ParentID int64
+	// Assigned limits the student classes to those of the actor when the actor is an advisor only.
+	Assigned bool
 }
 
 type Pagination struct {
@@ -128,6 +133,9 @@ func (s *Service) List(ctx context.Context, resource string, params ListParams) 
 		filters.ParentID = pgtype.Int8{Int64: params.ParentID, Valid: true}
 		countFilters.ParentID = filters.ParentID
 	}
+	if scope := auth.ScopeAccountID(ctx); params.Assigned && resource == "student-classes" && scope.Valid {
+		return s.listAssignedClasses(ctx, scope, filters, params)
+	}
 	items, err := s.queries.ListCatalogRecords(ctx, filters)
 	if err != nil {
 		return Page{}, fmt.Errorf("list catalog records: %w", err)
@@ -141,6 +149,39 @@ func (s *Service) List(ctx context.Context, resource string, params ListParams) 
 		page.Items = append(page.Items, json.RawMessage(item))
 	}
 	return page, nil
+}
+
+// listAssignedClasses is List for the student classes an advisor was ever assigned (SPEC 13 §4). A
+// faculty has only tens of classes, so the matching records are read at once and paged here.
+func (s *Service) listAssignedClasses(ctx context.Context, scope pgtype.Int2, filters dbgen.ListCatalogRecordsParams, params ListParams) (Page, error) {
+	rows, err := s.pool.Query(ctx, "SELECT DISTINCT student_class_id FROM advisor_assignments WHERE account_id = $1", scope)
+	if err != nil {
+		return Page{}, fmt.Errorf("list assigned classes: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return Page{}, fmt.Errorf("list assigned classes: %w", err)
+	}
+	filters.PageOffset, filters.PageSize = 0, math.MaxInt32
+	records, err := s.queries.ListCatalogRecords(ctx, filters)
+	if err != nil {
+		return Page{}, fmt.Errorf("list catalog records: %w", err)
+	}
+	assigned := []json.RawMessage{}
+	for _, record := range records {
+		var class struct {
+			ID int64 `json:"id"`
+		}
+		if err := json.Unmarshal(record, &class); err != nil {
+			return Page{}, fmt.Errorf("decode catalog record: %w", err)
+		}
+		if slices.Contains(ids, class.ID) {
+			assigned = append(assigned, json.RawMessage(record))
+		}
+	}
+	first := min(int(params.Page-1)*int(params.PageSize), len(assigned))
+	last := min(first+int(params.PageSize), len(assigned))
+	return Page{Items: assigned[first:last], Pagination: Pagination{Page: params.Page, PageSize: params.PageSize, TotalCount: int64(len(assigned))}}, nil
 }
 
 func (s *Service) Get(ctx context.Context, resource string, id int64) (json.RawMessage, error) {

@@ -245,6 +245,8 @@ type Run struct {
 	ScoresFinalized bool `json:"scores_finalized"`
 	// LevelCounts counts the evaluated students per level, indexed by level.
 	LevelCounts []int32 `json:"level_counts"`
+	// TotalsHidden is true when StudentCount and LevelCounts are withheld: they cover the whole faculty.
+	TotalsHidden bool `json:"totals_hidden"`
 	// CopySource is the term the score criteria were copied from, nil when none were (SPEC 09 §5.1).
 	CopySource *RunCopySource     `json:"copy_source"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
@@ -563,7 +565,11 @@ func (s *Service) ListRuns(ctx context.Context, termID int64) ([]Run, error) {
 		if r.AcademicWarningRun.CopySourceTermID.Valid {
 			source = &RunCopySource{r.AcademicWarningRun.CopySourceTermID.Int64, r.CopySourceYearID, r.CopySourceYearCode, r.CopySourceTermCode, r.AcademicWarningRun.CopiedCriteria}
 		}
-		result = append(result, run(r.AcademicWarningRun, r.YearCode, r.TermCode, r.CriteriaSetCode, r.CriteriaSetName, r.CohortCodes, r.ClassCodes, source))
+		listed := run(r.AcademicWarningRun, r.YearCode, r.TermCode, r.CriteriaSetCode, r.CriteriaSetName, r.CohortCodes, r.ClassCodes, source)
+		if auth.ScopeAccountID(ctx).Valid {
+			listed.StudentCount, listed.LevelCounts, listed.TotalsHidden = 0, []int32{}, true
+		}
+		result = append(result, listed)
 	}
 	return result, nil
 }

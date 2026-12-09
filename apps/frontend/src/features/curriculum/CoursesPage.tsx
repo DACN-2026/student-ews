@@ -96,14 +96,16 @@ export default function CoursesPage() {
                 placeholder="Tìm mã / tên"
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <Button
-                onClick={() => {
-                  setEditor("new");
-                  form.resetFields();
-                }}
-              >
-                Thêm học phần chuẩn
-              </Button>
+              {canWrite && (
+                <Button
+                  onClick={() => {
+                    setEditor("new");
+                    form.resetFields();
+                  }}
+                >
+                  Thêm học phần chuẩn
+                </Button>
+              )}
             </div>
             {(courses.error || items.error) && (
               <Alert

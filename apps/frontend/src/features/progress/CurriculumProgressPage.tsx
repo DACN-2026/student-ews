@@ -150,7 +150,7 @@ function TermResults() {
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
         {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy kiểm tra</Button>}
-        {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}{run.created_by && ` bởi ${run.created_by}`}, {runScopeLabel(run)}, {run.student_count} sinh viên</Typography.Text>}
+        {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}{run.created_by && ` bởi ${run.created_by}`}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
       </div>
       <div className="catalog-filters">
         <Select className="catalog-filter" aria-label="Năm học" placeholder="Năm học" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}

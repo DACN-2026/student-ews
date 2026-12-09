@@ -22,19 +22,29 @@ type CurriculumProgressScope struct {
 }
 
 type CurriculumProgressRun struct {
-	ID              int64              `json:"id"`
-	AcademicYearID  int64              `json:"academic_year_id"`
-	AcademicTermID  int64              `json:"academic_term_id"`
-	YearCode        string             `json:"year_code"`
-	TermCode        string             `json:"term_code"`
-	CohortIDs       []int64            `json:"cohort_ids"`
-	StudentClassIDs []int64            `json:"student_class_ids"`
-	CohortCodes     []string           `json:"cohort_codes"`
-	ClassCodes      []string           `json:"class_codes"`
-	StudentCount    int32              `json:"student_count"`
-	StatusCounts    map[string]int     `json:"status_counts"`
-	CreatedBy       string             `json:"created_by"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	ID              int64          `json:"id"`
+	AcademicYearID  int64          `json:"academic_year_id"`
+	AcademicTermID  int64          `json:"academic_term_id"`
+	YearCode        string         `json:"year_code"`
+	TermCode        string         `json:"term_code"`
+	CohortIDs       []int64        `json:"cohort_ids"`
+	StudentClassIDs []int64        `json:"student_class_ids"`
+	CohortCodes     []string       `json:"cohort_codes"`
+	ClassCodes      []string       `json:"class_codes"`
+	StudentCount    int32          `json:"student_count"`
+	StatusCounts    map[string]int `json:"status_counts"`
+	// TotalsHidden is true when StudentCount and StatusCounts are withheld: they cover the whole faculty.
+	TotalsHidden bool               `json:"totals_hidden"`
+	CreatedBy    string             `json:"created_by"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+// scoped withholds the faculty-wide totals from an account limited to its classes.
+func (r CurriculumProgressRun) scoped(ctx context.Context) CurriculumProgressRun {
+	if auth.ScopeAccountID(ctx).Valid {
+		r.StudentCount, r.StatusCounts, r.TotalsHidden = 0, map[string]int{}, true
+	}
+	return r
 }
 
 func progressRun(r db.CurriculumProgressRun, yearCode, termCode string, cohortCodes, classCodes []string, createdBy string) CurriculumProgressRun {
@@ -209,7 +219,7 @@ func (s *Service) ListCurriculumProgressRuns(ctx context.Context, termID int64) 
 	}
 	result := []CurriculumProgressRun{}
 	for _, r := range rows {
-		result = append(result, progressRun(r.CurriculumProgressRun, r.YearCode, r.TermCode, r.CohortCodes, r.ClassCodes, r.CreatedByName))
+		result = append(result, progressRun(r.CurriculumProgressRun, r.YearCode, r.TermCode, r.CohortCodes, r.ClassCodes, r.CreatedByName).scoped(ctx))
 	}
 	return result, nil
 }
@@ -292,7 +302,7 @@ func (s *Service) CurriculumProgress(ctx context.Context, params CurriculumProgr
 	}
 	if len(runs) > 0 {
 		r := runs[0]
-		latest := progressRun(r.CurriculumProgressRun, r.YearCode, r.TermCode, r.CohortCodes, r.ClassCodes, r.CreatedByName)
+		latest := progressRun(r.CurriculumProgressRun, r.YearCode, r.TermCode, r.CohortCodes, r.ClassCodes, r.CreatedByName).scoped(ctx)
 		result.LatestRun = &latest
 	}
 	rows, err := q.ListCurriculumProgressAssessments(ctx, db.ListCurriculumProgressAssessmentsParams{AcademicTermID: params.AcademicTermID, CohortID: cohortID, StudentClassID: classID, ScopeAccountID: auth.ScopeAccountID(ctx)})

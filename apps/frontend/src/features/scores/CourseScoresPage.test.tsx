@@ -19,7 +19,7 @@ const course = (overrides = {}) => ({
 });
 const response = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
 
-function api(handler: (url: string, init?: RequestInit) => unknown) {
+function api(handler: (url: string, init?: RequestInit) => unknown, finalization: object = {}) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -31,7 +31,7 @@ function api(handler: (url: string, init?: RequestInit) => unknown) {
     if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
     if (path.endsWith("/student-classes")) return catalog([{ id: 30, code: "CTK46A" }]);
     if (path.endsWith("/finalization")) return response({ academic_term_id: 20, academic_year_id: 10, year_study: "2026-2027", term_code: "HK01", is_current: true, finalized: false, finalized_at: null, finalized_by: "",
-      check: { registered_students: 714, pending_students: 714, term_results: 714, zero_gpa_students: 130, without_term_result: 0 }, latest_finalized: null });
+      check: { registered_students: 714, pending_students: 714, term_results: 714, zero_gpa_students: 130, without_term_result: 0 }, latest_finalized: null, ...finalization });
     return response(handler(url, init));
   });
   return calls;
@@ -46,6 +46,13 @@ function mount(path: string) {
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
+
+it("shows no faculty counts when the finalization comes without them", async () => {
+  api(() => ({ items: [result({})], pagination: { page: 1, page_size: 20, total_count: 1 } }), { check: null });
+  mount("/diem-so");
+  expect(await screen.findByText(/chưa chốt điểm\./)).toBeInTheDocument();
+  expect(screen.queryByText("SV có đăng ký")).not.toBeInTheDocument();
+});
 
 it("lists source term results for the current term and shows empty values as a dash", async () => {
   const calls = api(() => ({ items: [result({ term_gpa_4: null, term_gpa_10: null, term_passed_credits: null })], pagination: { page: 1, page_size: 20, total_count: 1 } }));

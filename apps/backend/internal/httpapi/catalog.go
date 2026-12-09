@@ -82,6 +82,7 @@ func listCatalogRecordsHandler(service *catalog.Service) http.HandlerFunc {
 		}
 		result, err := service.List(r.Context(), r.PathValue("resource"), catalog.ListParams{
 			Page: page, PageSize: pageSize, Code: r.URL.Query().Get("code"), Name: r.URL.Query().Get("name"), ParentID: parentID,
+			Assigned: r.URL.Query().Get("assigned") == "1",
 		})
 		writeCatalogResult(w, r, result, err)
 	}

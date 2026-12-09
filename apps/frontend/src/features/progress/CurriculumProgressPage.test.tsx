@@ -54,7 +54,7 @@ const comparison = { rows: [
 ] };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ finalized = true } = {}) {
+function api({ finalized = true, hidden = false } = {}) {
   const calls: { url: string; body?: string }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -71,7 +71,7 @@ function api({ finalized = true } = {}) {
     if (path.endsWith("/curriculum-progress/runs")) return response(run, 201);
     if (path.endsWith("/curriculum-progress/cohort-comparison")) return response(comparison);
     if (path.endsWith("/curriculum-progress") && path.startsWith("/api/v1/students/")) return response({ assessed: true, progress: detail, updated_at: "2026-11-16T02:00:00Z", terms: [term(10, "HK01", 40), term(11, "HK02", 54)] });
-    return response(report);
+    return response(hidden ? { ...report, latest_run: { ...run, totals_hidden: true, student_count: 0, status_counts: {} } } : report);
   });
   return calls;
 }
@@ -84,6 +84,12 @@ function mount(path: string) {
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
+
+it("leaves the faculty total out of the last run for an advisor", async () => {
+  api({ hidden: true });
+  mount("/doi-chieu-tien-do");
+  expect(await screen.findByText(/Lần chạy gần nhất: #7/)).toHaveTextContent(/toàn Khoa$/);
+});
 
 it("lists the stored results of the current term for the whole faculty", async () => {
   const calls = api();

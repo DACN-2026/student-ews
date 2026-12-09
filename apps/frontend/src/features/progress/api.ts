@@ -15,6 +15,8 @@ const runSchema = z.object({
   id: z.number(), academic_year_id: z.number(), academic_term_id: z.number(), year_code: z.string(), term_code: z.string(),
   cohort_ids: z.array(z.number()), student_class_ids: z.array(z.number()), cohort_codes: z.array(z.string()), class_codes: z.array(z.string()),
   student_count: z.number(), status_counts: z.record(z.string(), z.number()), created_by: z.string(), created_at: z.string(),
+  // True when the two counts are withheld: they cover the whole faculty.
+  totals_hidden: z.boolean().optional(),
 });
 export type CurriculumProgressRun = z.infer<typeof runSchema>;
 export type RunScope = { cohort_ids: number[]; student_class_ids: number[] };
