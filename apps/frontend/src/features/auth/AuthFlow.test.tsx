@@ -86,7 +86,9 @@ describe("admin authentication flow", () => {
     const adminChecksBeforeNavigation = fetchMock.mock.calls.filter(
       ([input]) => String(input).split("?")[0] === "/api/v1/auth/me",
     ).length;
-    fireEvent.click(screen.getByRole("link", { name: "Tổ chức & ngành đào tạo" }));
+    // Only the group of the current page is open; open Danh mục to reach its pages.
+    fireEvent.click(screen.getByRole("menuitem", { name: "Danh mục" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Tổ chức & ngành đào tạo" }));
     expect(await screen.findByRole("status", { name: "Kỳ hiện tại: Chưa đặt" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("link", { name: "Tổ chức & ngành đào tạo" })).toHaveAttribute("aria-current", "page"));
     expect(fetchMock.mock.calls.filter(
@@ -228,7 +230,8 @@ describe("admin authentication flow", () => {
     expect(screen.queryByRole("link", { name: "Phân quyền" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Nhật ký hệ thống" })).not.toBeInTheDocument();
     expect(screen.queryByText("Hệ thống")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Báo cáo thống kê" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Theo dõi & báo cáo" }));
+    expect(await screen.findByRole("link", { name: "Báo cáo thống kê" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Nhập JSON/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
     expect(await screen.findByText("Nguyễn Văn A")).toBeInTheDocument();

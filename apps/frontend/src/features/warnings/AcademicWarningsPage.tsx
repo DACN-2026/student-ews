@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Checkbox, Descriptions, Form, Input, Modal, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Descriptions, Form, Modal, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import { Link, useSearchParams } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
@@ -12,6 +12,7 @@ import {
 import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewModal from "./ReviewModal";
 import { useCan } from "../auth/session";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
@@ -230,7 +231,7 @@ export default function AcademicWarningsPage() {
                 options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} onChange={(value) => update({ review: value })} />
               <Select className="catalog-filter" aria-label="Lớp" placeholder="Tất cả lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
                 options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
-              <Input className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onChange={(event) => update({ search: event.target.value })} />
+              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
             </div>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem hoặc chạy đánh giá." />}
@@ -252,7 +253,7 @@ export default function AcademicWarningsPage() {
                 rowKey="id"
                 loading={results.isFetching && !results.data}
                 dataSource={typeof termId === "number" ? results.data?.items ?? [] : []}
-                scroll={{ x: 1100 }}
+                scroll={{ x: 1000 }}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[

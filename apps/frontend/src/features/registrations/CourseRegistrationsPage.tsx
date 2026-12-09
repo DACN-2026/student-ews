@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Input, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
@@ -8,6 +8,7 @@ import { listCourseRegistrationTerms, type CourseRegistrationTermSummary } from 
 import ComparisonBadge from "./ComparisonBadge";
 import CourseRegistrationImport from "./CourseRegistrationImport";
 import { useCan } from "../auth/session";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 export const registrationDetailPath = (row: Pick<CourseRegistrationTermSummary, "student_id" | "academic_term_id">) =>
   `/dang-ky-hoc-phan/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
@@ -75,8 +76,8 @@ export default function CourseRegistrationsPage() {
               <Select className="catalog-filter" aria-label="CTĐT nguồn" placeholder="Tất cả CTĐT" allowClear showSearch value={program || undefined}
                 options={(summaries.data?.study_programs ?? []).map((code) => ({ value: code, label: code }))}
                 onChange={(value) => update({ program: value })} />
-              <Input className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onChange={(event) => update({ search: event.target.value })} />
-              <Input className="catalog-filter" aria-label="Có học phần" placeholder="Có học phần: mã hoặc tên" allowClear value={course} onChange={(event) => update({ course: event.target.value })} />
+              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
+              <DebouncedInput className="catalog-filter" aria-label="Có học phần" placeholder="Có học phần: mã hoặc tên" allowClear value={course} onValueChange={(next) => update({ course: next })} />
             </div>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {summaries.isError && <Alert type="error" showIcon title={summaries.error.message} action={<Button onClick={() => void summaries.refetch()}>Thử lại</Button>} />}
@@ -85,7 +86,7 @@ export default function CourseRegistrationsPage() {
                 rowKey={(row) => `${row.student_id}-${row.academic_term_id}`}
                 loading={summaries.isFetching && !summaries.data}
                 dataSource={summaries.data?.items ?? []}
-                scroll={{ x: 1100 }}
+                scroll={{ x: 1000 }}
                 locale={{ emptyText: "Chưa có đăng ký học phần phù hợp." }}
                 onRow={(row) => ({ onClick: () => openStudent(row), style: { cursor: "pointer" } })}
                 columns={[

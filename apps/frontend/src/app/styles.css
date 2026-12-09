@@ -251,6 +251,9 @@ input {
   width: 100%;
   min-width: 0;
   overflow-x: auto;
+  /* The box grows with its rows, so it never scrolls vertically; this stops a sub-pixel
+     rounding gap from drawing a vertical scrollbar next to a one-row table. */
+  overflow-y: hidden;
 }
 
 .admin-shell .catalog-history-modal {

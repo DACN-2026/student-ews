@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Input, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table, Tag, Typography } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
 import { registrationProgress, type StudentRegistrationProgress } from "./api";
 import { registrationDetailPath } from "./CourseRegistrationsPage";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -90,7 +91,7 @@ export default function RegistrationProgressPage() {
               <Select className="catalog-filter" aria-label="Lớp" placeholder="Chọn lớp" showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
                 options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
                 onChange={(value) => update({ class: value })} />
-              <Input className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onChange={(event) => update({ search: event.target.value })} />
+              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
             </div>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {classId === undefined && <Alert type="info" showIcon title="Chọn lớp và học kỳ để kiểm tra tiến độ đăng ký." />}

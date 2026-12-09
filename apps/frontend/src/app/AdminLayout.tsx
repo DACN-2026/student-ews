@@ -11,7 +11,7 @@ import {
 import AccountMenu from "./AccountMenu";
 import BrandLogos from "../shared/ui/BrandLogos";
 import { SessionContext } from "../features/auth/session";
-import { adminNavigationGroups, getAdminPage, navigationItemsFor } from "./navigation";
+import { getAdminPage, navigationItemsFor } from "./navigation";
 
 const mobileBreakpoint = "(max-width: 991px)";
 
@@ -39,6 +39,15 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
     () => window.matchMedia?.(mobileBreakpoint).matches ?? false,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Only the group of the current page is open, so the menu fits without its own scrollbar.
+  const navigationItems = navigationItemsFor(session);
+  const currentGroupKey = navigationItems.find(
+    (item) => "children" in item && item.children.some((child) => child.key === page.key),
+  )?.key;
+  const [openKeys, setOpenKeys] = useState<string[]>(() => (currentGroupKey ? [currentGroupKey] : []));
+  useEffect(() => {
+    if (currentGroupKey) setOpenKeys([currentGroupKey]);
+  }, [currentGroupKey]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
   const currentTerm = currentTermQuery.data;
@@ -113,8 +122,12 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
         mode="inline"
         inlineCollapsed={!isMobile && collapsed}
         selectedKeys={[page.key]}
-        defaultOpenKeys={[...adminNavigationGroups.map((group) => group.key), "/danh-muc"]}
-        items={navigationItemsFor(session).map((item) => ({
+        openKeys={openKeys}
+        onOpenChange={(keys) => {
+          const opened = keys.find((key) => !openKeys.includes(key));
+          setOpenKeys(opened ? [opened] : keys);
+        }}
+        items={navigationItems.map((item) => ({
           ...item,
           title: item.label,
           ...("children" in item ? {

@@ -12,6 +12,7 @@ import {
   accountHistory, copyAssignments, createAccount, createAssignments, deleteAssignment, listAccounts, listAssignments, listRoles,
   permissionLabels, resetPassword, updateAccount, type Account,
 } from "./api";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 const formatTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—";
 const roleOptions = roleCodes.map((code) => ({ value: code, label: roleLabels[code] }));
@@ -100,8 +101,8 @@ function AccountsTab() {
     <Space orientation="vertical" size="middle" className="w-full">
       {notice && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice("")} />}
       <div className="catalog-filters">
-        <Input className="catalog-filter" aria-label="Tìm tài khoản" placeholder="Tên đăng nhập, họ tên, email" allowClear
-          value={filters.q} onChange={(event) => update("q", event.target.value)} />
+        <DebouncedInput className="catalog-filter" aria-label="Tìm tài khoản" placeholder="Tên đăng nhập, họ tên, email" allowClear
+          value={filters.q} onValueChange={(q) => update("q", q)} />
         <Select className="catalog-filter" aria-label="Vai trò" placeholder="Mọi vai trò" allowClear value={filters.role || undefined}
           options={roleOptions} onChange={(value) => update("role", value)} />
         <Select className="catalog-filter" aria-label="Trạng thái" placeholder="Mọi trạng thái" allowClear value={filters.active || undefined}

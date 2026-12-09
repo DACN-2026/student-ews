@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Input, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
@@ -8,6 +8,7 @@ import { amount, gpa, listTermResults, type TermResult } from "./api";
 import CourseScoreImport from "./CourseScoreImport";
 import TermScoreFinalization from "./TermScoreFinalization";
 import { useCan } from "../auth/session";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 export const scoreDetailPath = (row: Pick<TermResult, "student_id" | "academic_term_id">) =>
   `/diem-so/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
@@ -68,7 +69,7 @@ export default function CourseScoresPage() {
               <Select className="catalog-filter" aria-label="Lớp nguồn" placeholder="Tất cả lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
-              <Input className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onChange={(event) => update({ search: event.target.value })} />
+              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
             </div>
             {termId !== undefined && <TermScoreFinalization termId={termId} />}
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
@@ -78,7 +79,7 @@ export default function CourseScoresPage() {
                 rowKey={(row) => `${row.student_id}-${row.academic_term_id}`}
                 loading={results.isFetching && !results.data}
                 dataSource={results.data?.items ?? []}
-                scroll={{ x: 1100 }}
+                scroll={{ x: 1000 }}
                 locale={{ emptyText: "Chưa có điểm phù hợp." }}
                 onRow={(row) => ({ onClick: () => void navigate(scoreDetailPath(row), { state: { from: location.search } }), style: { cursor: "pointer" } })}
                 columns={[

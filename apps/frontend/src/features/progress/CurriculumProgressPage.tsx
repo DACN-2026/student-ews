@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Form, Input, Modal, Progress, Select, Space, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Form, Modal, Progress, Select, Space, Table, Tabs, Tag, Typography } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { useCan } from "../auth/session";
@@ -8,6 +8,7 @@ import { conductCatalogOptions } from "../conduct/api";
 import { termScoreStatus } from "../scores/api";
 import CohortComparison from "./CohortComparison";
 import { createProgressRun, curriculumProgress, type CurriculumProgressRun, type CurriculumProgressSummary, type RunScope } from "./api";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 export const curriculumStatus: Record<string, { label: string; color?: string }> = {
   IN_PROGRESS: { label: "Đang thực hiện", color: "blue" },
@@ -164,7 +165,7 @@ function TermResults() {
         <Select className="catalog-filter" aria-label="Lớp" placeholder="Tất cả lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
           options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
           onChange={(value) => update({ class: value })} />
-        <Input className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onChange={(event) => update({ search: event.target.value })} />
+        <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
       </div>
       {(years.isError || terms.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ, khóa hoặc lớp." />}
       {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem kết quả kiểm tra hoàn thành khung." />}

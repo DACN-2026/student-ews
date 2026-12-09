@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Input, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions, listConductScores, type ConductScore } from "./api";
 import ConductScoreImport from "./ConductScoreImport";
 import { useCan } from "../auth/session";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 
 export const labels: Record<string,string> = {
  YearStudy:"Năm học nguồn",TermId:"Học kỳ nguồn",Id:"Lớp metadata",Orders:"Số thứ tự nguồn",
@@ -74,7 +75,7 @@ export default function ConductScoresPage() {
               <Select className="catalog-filter" aria-label="Lớp nguồn" placeholder="Tất cả lớp nguồn" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
-              <Input className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onChange={(event) => update({ search: event.target.value })} />
+              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
             </div>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
@@ -83,7 +84,7 @@ export default function ConductScoresPage() {
                 rowKey="id"
                 loading={scores.isFetching && !scores.data}
                 dataSource={scores.data?.items ?? []}
-                scroll={{ x: 1100 }}
+                scroll={{ x: 1000 }}
                 locale={{ emptyText: "Chưa có điểm rèn luyện phù hợp." }}
                 onRow={(row) => ({ onClick: () => void navigate(conductDetailPath(row), { state: { from: location.search } }), style: { cursor: "pointer" } })}
                 columns={[
