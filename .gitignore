@@ -21,3 +21,9 @@ Thumbs.db
 # Database dumps (contain real data)
 *.dump
 *.backup
+
+# Editor backup, swap and undo files (may contain .env contents)
+*.un~
+*.swp
+*.swo
+*~
