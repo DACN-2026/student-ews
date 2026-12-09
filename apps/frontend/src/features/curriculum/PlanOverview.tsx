@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { Alert, Select, Space, Table, Typography } from "antd";
+import { getPlanOverview, type Version } from "./api";
+import { errorMessage, IssueTable, StatusTag } from "./CurriculumTables";
+import { planDetailPath, planTrackLabels } from "./frameworkNavigation";
+import PlanCourses, { PlanSummary } from "./PlanCourses";
+
+export default function PlanOverview({
+  versions,
+  current,
+}: {
+  versions: Version[];
+  current: Version;
+}) {
+  // One option per scope of the cohort; 0 is the scope without a specialization (SPEC 19).
+  const cohortPlans = versions.filter(
+    (v) =>
+      v.kind === "PLAN" &&
+      v.major_id === current.major_id &&
+      v.cohort_id === current.cohort_id,
+  );
+  const options = [
+    ...new Map(
+      cohortPlans.map((v) => [
+        v.specialization_id ?? 0,
+        {
+          value: v.specialization_id ?? 0,
+          label:
+            planTrackLabels[v.document.plan_track ?? ""] ??
+            `Chuyên ngành #${v.specialization_id}`,
+        },
+      ]),
+    ).values(),
+  ];
+  const [specializationID, setSpecializationID] = useState<number>(
+    current.specialization_id ?? 0,
+  );
+  const result = useQuery({
+    queryKey: [
+      "curriculum",
+      "plan-overview",
+      current.major_id,
+      current.cohort_id,
+      specializationID,
+    ],
+    queryFn: () =>
+      getPlanOverview(
+        current.major_id!,
+        current.cohort_id!,
+        specializationID,
+      ),
+    enabled: !!current.major_id && !!current.cohort_id,
+  });
+  return (
+    <Space orientation="vertical" size="middle" className="w-full">
+      <Typography.Paragraph type="secondary">
+        Toàn khóa gồm các kế hoạch học kỳ của đúng một CTĐT áp dụng (chung hoặc
+        từng chuyên ngành), không lấy kế hoạch của CTĐT khác. Dữ liệu được tổng
+        hợp khi xem; không tạo thêm bản kế hoạch ghép.
+      </Typography.Paragraph>
+      <div className="catalog-toolbar">
+        <Select
+          aria-label="Phạm vi kế hoạch"
+          placeholder="Chọn phạm vi"
+          className="catalog-filter"
+          value={specializationID}
+          onChange={setSpecializationID}
+          options={options}
+        />
+      </div>
+      {result.isFetching && (
+        <Typography.Text>Đang tổng hợp kế hoạch…</Typography.Text>
+      )}
+      {result.error && (
+        <Alert type="error" title={errorMessage(result.error)} />
+      )}
+      {result.data && (
+        <>
+          <PlanSummary
+            document={result.data.document}
+            matches={result.data.matches}
+            totals={result.data.totals}
+          />
+          <Table
+            rowKey="version_id"
+            size="small"
+            pagination={false}
+            scroll={{ x: 600 }}
+            dataSource={result.data.terms}
+            columns={[
+              { title: "Kỳ", dataIndex: "semester", width: 60 },
+              {
+                title: "Học kỳ thực tế",
+                render: (_, term) => `${term.term_code} ${term.academic_year}`,
+              },
+              {
+                title: "Kế hoạch",
+                render: (_, term) => (
+                  <Link to={planDetailPath(term.version_id)}>{term.code}</Link>
+                ),
+              },
+              {
+                title: "Trạng thái",
+                render: (_, term) => <StatusTag status={term.status} />,
+              },
+              {
+                title: "TC phải đăng ký",
+                render: (_, term) => term.totals.to_register,
+              },
+              {
+                title: "TC không tích lũy",
+                render: (_, term) => term.totals.to_register_non_accumulating,
+              },
+            ]}
+          />
+          {result.data.issues.length > 0 && (
+            <IssueTable issues={result.data.issues} />
+          )}
+          <PlanCourses
+            document={result.data.document}
+            matches={result.data.matches}
+          />
+        </>
+      )}
+    </Space>
+  );
+}

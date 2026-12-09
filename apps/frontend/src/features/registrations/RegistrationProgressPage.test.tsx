@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ConfigProvider } from "antd";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import RegistrationProgressPage from "./RegistrationProgressPage";
+
+const student = (overrides = {}) => ({
+  student_id: "900001", name: "Đúng Tiến Độ", study_status: "Còn học", active: true, study_program_code: "CQ22CT-PM",
+  plan_status: "OK", plan_code: "KH-HK01", registered: true, course_count: 5, credits: 16, plan_credits: 16, out_of_plan: 0,
+  missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], status: "ON_TRACK", ...overrides,
+});
+const report = (overrides = {}) => ({
+  student_class_id: 30, class_code: "CTK46A", academic_term_id: 20, year_study: "2026-2027", term_code: "HK01",
+  term_has_data: true,
+  counts: { NOT_REGISTERED: 1, NEEDS_ATTENTION: 1, ON_TRACK: 1 },
+  items: [
+    student({ student_id: "900002", name: "Chưa Đăng Ký", registered: false, course_count: 0, credits: 0, status: "NOT_REGISTERED" }),
+    student({
+      student_id: "900003", name: "Thiếu Môn", credits: 10, out_of_plan: 1, status: "NEEDS_ATTENTION",
+      missing_mandatory: [{ course_code: "20CT3001", course_name: "Cơ sở dữ liệu", credits: 4, registered_in: [] }],
+      short_groups: [{ code: "GENERAL", name: "Tự chọn", minimum_credits: 6, registered_credits: 3, status: "SHORT", passed_earlier: [] }],
+      outstanding_debts: [{ course_code: "20CT2001", course_name: "Lập trình", credits: 3, plan_rule: "MANDATORY", retaking: false, attempts: [{ year_study: "2025-2026", term_code: "HK02", result_status: "FAILED" }] }],
+    }),
+    student(),
+  ],
+  ...overrides,
+});
+const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+function api(body: unknown) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    const path = new URL(url, "http://localhost").pathname;
+    const catalog = (items: unknown[]) => response({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
+    if (path.endsWith("/academic-terms/current")) return response({ item: { id: 20, academic_year_id: 10, code: "HK01" } });
+    if (path.endsWith("/academic-years")) return catalog([{ id: 10, code: "2026-2027" }]);
+    if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
+    if (path.endsWith("/student-classes")) return catalog([{ id: 30, code: "CTK46A" }]);
+    return response(body);
+  });
+  return calls;
+}
+function mount(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/tien-do-dang-ky" element={<RegistrationProgressPage />} />
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+}
+beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+it("asks for a class before checking", async () => {
+  const calls = api(report());
+  mount("/tien-do-dang-ky");
+  expect(await screen.findByText("Chọn lớp và học kỳ để kiểm tra tiến độ đăng ký.")).toBeInTheDocument();
+  expect(calls.some((url) => url.includes("/progress"))).toBe(false);
+});
+
+it("checks the class in the current term and filters by status", async () => {
+  const calls = api(report());
+  mount("/tien-do-dang-ky?class=30");
+  expect(await screen.findByText("Chưa Đăng Ký")).toBeInTheDocument();
+  const request = new URL(calls.find((url) => url.includes("/progress"))!, "http://localhost");
+  expect(Object.fromEntries(request.searchParams)).toEqual({ student_class_id: "30", academic_term_id: "20" });
+  expect(screen.getByText("1 môn bắt buộc")).toBeInTheDocument();
+  expect(screen.getByText("1 nhóm tự chọn")).toBeInTheDocument();
+  expect(screen.getByText("1 ngoài kế hoạch")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "900002" })).toHaveAttribute("href", "/dang-ky-hoc-phan/900002");
+  expect(screen.getByRole("link", { name: "900003" })).toHaveAttribute("href", "/dang-ky-hoc-phan/900003/20");
+
+  fireEvent.click(screen.getByText("Cần xem (1)"));
+  await waitFor(() => expect(screen.queryByText("Chưa Đăng Ký")).not.toBeInTheDocument());
+  expect(screen.getByText("Thiếu Môn")).toBeInTheDocument();
+  expect(screen.queryByText("Đúng Tiến Độ")).not.toBeInTheDocument();
+});
+
+it("warns that a term without imported registrations concludes nothing", async () => {
+  api(report({ term_has_data: false, counts: { NO_DATA: 1 }, items: [student({ registered: false, status: "NO_DATA" })] }));
+  mount("/tien-do-dang-ky?class=30");
+  expect(await screen.findByText(/chưa có dữ liệu đăng ký nào được nhập/)).toBeInTheDocument();
+});

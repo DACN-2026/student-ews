@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Tag } from "antd";
+import { Link } from "react-router";
+import { studentProfilePath } from "../students/studentNavigation";
+import { criterionNames, debtStatuses, evidenceStatuses, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
+import LevelTag from "./LevelTag";
+import { useCan } from "../auth/session";
+
+const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
+
+function DebtCourses({ courses }: { courses: DebtCourse[] }) {
+  return (
+    <Table<DebtCourse>
+      rowKey="course_code" size="small" pagination={false} dataSource={courses}
+      columns={[
+        { title: "Học phần", key: "course", render: (_, c) => `${c.course_code} — ${c.course_name}` },
+        { title: "TC", dataIndex: "credits" },
+        { title: "Tình trạng", dataIndex: "status", render: (value: string) => <Tag color={debtStatuses[value]?.color}>{debtStatuses[value]?.label ?? value}</Tag> },
+        { title: "Ghi chú", dataIndex: "note", render: (value?: string) => value || "—" },
+      ]}
+    />
+  );
+}
+
+// ReviewModal shows the evidence of one student's term and records the review (SPEC 09 §5).
+export default function ReviewModal({ row, title, onClose }: { row: WarningResult; title?: string; onClose: () => void }) {
+  const canReview = useCan("warnings.review");
+  const client = useQueryClient();
+  const [status, setStatus] = useState(row.review_status);
+  const [note, setNote] = useState(row.review_note);
+  const save = useMutation({
+    mutationFn: () => reviewResult(row.id, { review_status: status, review_note: note }),
+    // Both the term list and the student's history show the review.
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["academic-warnings"] }); onClose(); },
+  });
+  return (
+    <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()}
+      footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>Lưu xem xét</Button>}</Space>}>
+      <Space orientation="vertical" size="middle" className="w-full">
+        <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+          { key: "profile", label: "Hồ sơ", children: <Link to={studentProfilePath(row.student_id)}>Mở hồ sơ 360</Link> },
+          { key: "class", label: "Lớp", children: row.class_code || "—" },
+          { key: "level", label: "Mức cảnh báo", children: <LevelTag level={row.level} /> },
+          { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
+          { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
+          { key: "updated", label: "Đánh giá lúc", children: `${dateTime(row.updated_at)} (đợt #${row.run_id})` },
+        ]} />
+        <Table<Evidence>
+          rowKey="criterion_type" size="small" pagination={false} dataSource={row.evidence}
+          expandable={{
+            rowExpandable: (e) => (e.courses?.length ?? 0) > 0,
+            expandedRowRender: (e) => <DebtCourses courses={e.courses ?? []} />,
+          }}
+          columns={[
+            { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
+            { title: "Mức", dataIndex: "level", render: (value: number | null, e) => value === null ? <Tag color={evidenceStatuses[e.status]?.color}>{evidenceStatuses[e.status]?.label ?? e.status}</Tag> : <LevelTag level={value} /> },
+            { title: "Căn cứ", dataIndex: "detail" },
+            { title: "Nguồn", key: "source", render: (_, e) => e.copied_from
+              ? `Chép từ kỳ ${termName(e.copied_from)}${e.copied_from.run_id ? ` (đợt #${e.copied_from.run_id})` : ""}`
+              : "Kỳ hiện tại" },
+          ]}
+        />
+        <Radio.Group disabled={!canReview} value={status} onChange={(event) => setStatus(event.target.value as string)}
+          options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} />
+        <Input.TextArea disabled={!canReview} aria-label="Ghi chú xem xét" placeholder="Ghi chú: lý do bỏ qua, đã liên hệ, …" maxLength={2000} autoSize={{ minRows: 2, maxRows: 6 }} value={note} onChange={(event) => setNote(event.target.value)} />
+        {save.isError && <Alert type="error" showIcon title={save.error.message} />}
+      </Space>
+    </Modal>
+  );
+}

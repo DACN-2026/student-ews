@@ -1,0 +1,808 @@
+import { useState } from "react";
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+} from "react-router";
+import {
+  frameworkPath,
+  frameworkTabs,
+  frameworkDetailPath,
+  appliedPath,
+  appliedTabs,
+  appliedDetailPath,
+  planPath,
+  planTabs,
+  planDetailPath,
+  planTrackLabels,
+} from "./frameworkNavigation";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Alert,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
+import {
+  getCatalogRecords,
+  type CatalogResource,
+  type CatalogRecord,
+} from "../../shared/api/client";
+import {
+  allVersions,
+  getPlanSummary,
+  getVersion,
+  previewImport,
+  commitImport,
+  type ImportRequest,
+  type Preview,
+  type Version,
+  type Detail,
+  type Document,
+} from "./api";
+import {
+  labels,
+  StatusTag,
+  statusLabels,
+  errorMessage,
+  itemColumns,
+  CreditSummary,
+  IssueTable,
+} from "./CurriculumTables";
+import VersionDetail from "./CurriculumDetail";
+import DocumentEditor from "./CurriculumEditor";
+import AppliedCurriculumModal from "./AppliedCurriculumModal";
+import PlanCurriculumModal from "./PlanCurriculumModal";
+import PlanImportModal from "./PlanImportModal";
+import { useCan } from "../auth/session";
+async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
+  const items: CatalogRecord[] = [];
+  let page = 1;
+  for (;;) {
+    const batch = await getCatalogRecords(resource, { page, page_size: 100 });
+    items.push(...batch.items);
+    if (items.length >= batch.pagination.total_count) return items;
+    page++;
+  }
+}
+export default function CurriculumPage({ kind }: { kind: string }) {
+  const canWrite = useCan("curriculum.write");
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const { versionId, tab } = useParams();
+  const hasDetailRoute = ["FRAMEWORK", "APPLIED", "PLAN"].includes(kind);
+  const pagePath =
+    kind === "PLAN"
+      ? planPath
+      : kind === "APPLIED"
+        ? appliedPath
+        : frameworkPath;
+  const pageTabs =
+    kind === "PLAN"
+      ? planTabs
+      : kind === "APPLIED"
+        ? appliedTabs
+        : frameworkTabs;
+  const detailPath =
+    kind === "PLAN"
+      ? planDetailPath
+      : kind === "APPLIED"
+        ? appliedDetailPath
+        : frameworkDetailPath;
+  const detailPage = hasDetailRoute && versionId !== undefined;
+  const routeID =
+    versionId &&
+    /^[1-9][0-9]*$/.test(versionId) &&
+    Number.isSafeInteger(Number(versionId))
+      ? Number(versionId)
+      : undefined;
+  const defaultTab =
+    kind === "APPLIED" ? "dashboard" : kind === "PLAN" ? "summary" : "items";
+  const activeTab = tab && Object.hasOwn(pageTabs, tab) ? tab : defaultTab;
+  const [selected, setSelected] = useState<number>();
+  const [search, setSearch] = useState("");
+  // Applied curricula open on the effective (published) ones; archived versions are a filter away.
+  const [status, setStatus] = useState<string | undefined>(
+    kind === "APPLIED" ? "PUBLISHED" : undefined,
+  );
+  const [cohortFilter, setCohortFilter] = useState<number>();
+  const [semesterFilter, setSemesterFilter] = useState<number>();
+  const [trackFilter, setTrackFilter] = useState<string>();
+  const [open, setOpen] = useState(false);
+  const [planImportOpen, setPlanImportOpen] = useState(false);
+  const [source, setSource] = useState<unknown>();
+  const [sourceText, setSourceText] = useState("");
+  const [preview, setPreview] = useState<Preview>();
+  const [request, setRequest] = useState<ImportRequest>();
+  const [importError, setImportError] = useState<string>();
+  const [editTarget, setEditTarget] = useState<Version>();
+  const [appliedInitial, setAppliedInitial] = useState<Detail>();
+  const [form] = Form.useForm();
+  const versions = useQuery({
+    queryKey: ["curriculum", "versions"],
+    queryFn: allVersions,
+  });
+  const planSummary = useQuery({
+    queryKey: ["curriculum", "plan-summary"],
+    queryFn: getPlanSummary,
+    enabled: kind === "PLAN" && !detailPage,
+  });
+  const planStatus = new Map(
+    (planSummary.data?.plans ?? []).map((plan) => [plan.version_id, plan]),
+  );
+  const detail = useQuery({
+    queryKey: ["curriculum", detailPage ? routeID : selected],
+    queryFn: () => getVersion((detailPage ? routeID : selected)!),
+    enabled: detailPage ? routeID !== undefined : selected !== undefined,
+  });
+  const metadata = useQuery({
+    queryKey: ["curriculum", "catalogs"],
+    queryFn: async () => {
+      const [majors, cohorts, specializations, terms, years] =
+        await Promise.all([
+          catalogs("majors"),
+          catalogs("cohorts"),
+          catalogs("specializations"),
+          catalogs("academic-terms"),
+          catalogs("academic-years"),
+        ]);
+      return { majors, cohorts, specializations, terms, years };
+    },
+  });
+  const save = useMutation({
+    mutationFn: commitImport,
+    onSuccess: async (result) => {
+      setOpen(false);
+      if (hasDetailRoute) {
+        void navigate(
+          detailPath(
+            result.version.id,
+            routeID === result.version.id ? activeTab : defaultTab,
+          ),
+        );
+      } else {
+        setSelected(result.version.id);
+      }
+      await client.invalidateQueries({ queryKey: ["curriculum"] });
+    },
+    onError: (e) => setImportError(errorMessage(e)),
+  });
+  const previewMutation = useMutation({
+    mutationFn: previewImport,
+    onSuccess: (result) => {
+      setPreview(result);
+      setImportError(undefined);
+    },
+    onError: (e) => setImportError(errorMessage(e)),
+  });
+  const currentKind = kind === "COURSES" ? "FRAMEWORK" : kind;
+  const cohortOf = (v: Version) =>
+    metadata.data?.cohorts.find((c) => c.id === v.cohort_id);
+  const cohortLabel = (v: Version) => {
+    const cohort = cohortOf(v);
+    return cohort ? `${String(cohort.name ?? "")} · ${String(cohort.code ?? "")}` : "Chưa gán khóa";
+  };
+  // Cohorts in code order (DHCQ2022 = K46 first); a version without a cohort goes last.
+  const cohortKey = (v: Version) =>
+    v.cohort_id == null ? "\uffff" : String(cohortOf(v)?.code ?? v.cohort_id);
+  const byCohort = (a: Version, b: Version) =>
+    cohortKey(a).localeCompare(cohortKey(b), "vi", { numeric: true });
+  const list = (versions.data ?? [])
+    .filter(
+      (v) =>
+        v.kind === currentKind &&
+        (!status || v.status === status) &&
+        (!cohortFilter || v.cohort_id === cohortFilter) &&
+        (!semesterFilter || v.document.semester === semesterFilter) &&
+        (!trackFilter || v.document.plan_track === trackFilter) &&
+        `${v.code} ${v.name}`
+          .toLocaleLowerCase()
+          .includes(search.toLocaleLowerCase()),
+    )
+    .sort((a, b) =>
+      kind === "PLAN"
+        ? byCohort(a, b) ||
+          (a.document.semester ?? 0) - (b.document.semester ?? 0) ||
+          (a.specialization_id ?? 0) - (b.specialization_id ?? 0) ||
+          b.version - a.version
+        : kind !== "APPLIED"
+        ? 0
+        : byCohort(a, b) ||
+          // The common part (no specialization) precedes the specialized parts, newest version first.
+          (a.specialization_id ?? 0) - (b.specialization_id ?? 0) ||
+          a.code.localeCompare(b.code) ||
+          b.version - a.version,
+    );
+  function begin(edit?: Detail, revision = false) {
+    setAppliedInitial(edit);
+    form.resetFields();
+    setSourceText("");
+    setSource(edit?.document);
+    setEditTarget(edit && !revision ? edit.version : undefined);
+    setPreview(undefined);
+    setRequest(undefined);
+    setImportError(undefined);
+    form.setFieldsValue(
+      edit ? { ...edit.version, track: "SOFTWARE" } : { track: "SOFTWARE" },
+    );
+    setOpen(true);
+  }
+  async function prepare() {
+    try {
+      const values = await form.validateFields();
+      if (!source) {
+        setImportError("Chọn tệp dữ liệu nguồn.");
+        return;
+      }
+      const body: ImportRequest = {
+        kind: currentKind,
+        source: sourceText ? undefined : source,
+        source_text: sourceText || undefined,
+        ...values,
+        target_id: editTarget?.id,
+        expected_revision: editTarget?.revision ?? 0,
+        idempotency_key: crypto.randomUUID(),
+      };
+      setRequest(body);
+      previewMutation.mutate(body);
+    } catch {
+      /* Form shows missing fields. */
+    }
+  }
+  const options = (items: CatalogRecord[] | undefined) =>
+    (items ?? []).map((r) => ({
+      value: r.id,
+      label: `${r.code ?? ""} — ${r.name ?? ""}`,
+    }));
+  const listView = (
+    <Space orientation="vertical" size="middle" className="w-full">
+      <div className="catalog-toolbar">
+        <Input.Search
+          className="catalog-filter"
+          placeholder="Tìm mã hoặc tên chương trình"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {(kind === "APPLIED" || kind === "PLAN") && (
+          <Select
+            allowClear
+            placeholder="Tất cả khóa"
+            aria-label="Khóa"
+            value={cohortFilter}
+            onChange={setCohortFilter}
+            className="catalog-filter"
+            options={(metadata.data?.cohorts ?? []).map((c) => ({
+              value: c.id,
+              label: `${String(c.name ?? "")} · ${String(c.code ?? "")}`,
+            }))}
+          />
+        )}
+        {kind === "PLAN" && (
+          <>
+            <Select
+              allowClear
+              placeholder="Tất cả phần"
+              aria-label="Phần kế hoạch"
+              value={trackFilter}
+              onChange={setTrackFilter}
+              className="catalog-filter"
+              options={Object.entries(planTrackLabels).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+            />
+            <Select
+              allowClear
+              placeholder="Tất cả học kỳ"
+              aria-label="Học kỳ"
+              value={semesterFilter}
+              onChange={setSemesterFilter}
+              className="catalog-filter"
+              options={Array.from({ length: 9 }, (_, i) => ({
+                value: i + 1,
+                label: `HK${i + 1}`,
+              }))}
+            />
+          </>
+        )}
+        <Select
+          allowClear
+          placeholder="Tất cả trạng thái"
+          aria-label="Trạng thái"
+          value={status}
+          onChange={setStatus}
+          className="catalog-filter"
+          options={Object.entries(statusLabels).map(
+            ([value, label]) => ({
+              value,
+              label,
+            }),
+          )}
+        />
+        {canWrite && <Button
+          type="primary"
+          onClick={() =>
+            kind === "PLAN" ? setPlanImportOpen(true) : begin()
+          }
+        >
+          Nhập dữ liệu
+        </Button>}
+        {canWrite && <Button
+          onClick={() => {
+            const initial: Document = {
+              schema_version: "curriculum.v1",
+              kind: currentKind,
+              ...(currentKind === "PLAN"
+                ? { plan_track: "COMMON" }
+                : {}),
+              code: "",
+              name: "",
+              ...(currentKind === "PLAN" ? { semester: 1 } : {}),
+              semester_count: currentKind === "FRAMEWORK" ? 8 : 9,
+              duration_years: currentKind === "FRAMEWORK" ? 4 : 4.5,
+              graduation_credits: null,
+              strategy: "SINGLE_SOURCE",
+              replacement_semesters: [],
+              framework_evidence: "",
+              items: [],
+              blocks: [],
+              selection_groups: [],
+              semester_summaries: [],
+            };
+            begin();
+            setSource(initial);
+          }}
+        >
+          Tạo mới
+        </Button>}
+      </div>
+      <div className="catalog-table-scroll">
+        <Table<Version>
+          scroll={{ x: true }}
+          rowKey="id"
+          loading={versions.isLoading}
+          dataSource={list}
+          pagination={{ pageSize: 10 }}
+          columns={[
+            ...(kind === "APPLIED"
+              ? [
+                  {
+                    title: "Khóa",
+                    key: "cohort",
+                    render: (_: unknown, v: Version) => cohortLabel(v),
+                    sorter: byCohort,
+                    sortDirections: ["ascend" as const, "descend" as const],
+                  },
+                ]
+              : []),
+            { title: "Mã", dataIndex: "code" },
+            // A term plan's name repeats its code, term and part.
+            ...(kind === "PLAN" ? [] : [{ title: "Tên", dataIndex: "name" }]),
+            ...(kind === "APPLIED"
+              ? [
+                  {
+                    title: "Phần",
+                    render: (_: unknown, v: Version) =>
+                      v.specialization_id == null ? (
+                        <Tag>Chung</Tag>
+                      ) : (
+                        <Tag color="blue">
+                          {String(
+                            metadata.data?.specializations.find(
+                              (s) => s.id === v.specialization_id,
+                            )?.name ?? "Chuyên ngành",
+                          )}
+                        </Tag>
+                      ),
+                  },
+                ]
+              : []),
+            ...(kind === "PLAN"
+              ? [
+                  {
+                    title: "Học kỳ",
+                    render: (_: unknown, v: Version) =>
+                      v.document.semester ? (
+                        <Space orientation="vertical" size={0}>
+                          <span>HK{v.document.semester}</span>
+                          <Typography.Text type="secondary">
+                            {v.document.term_code} {v.document.academic_year}
+                          </Typography.Text>
+                        </Space>
+                      ) : (
+                        "Mô hình cũ, cần nhập lại"
+                      ),
+                  },
+                  {
+                    title: "Phần kế hoạch",
+                    render: (_: unknown, v: Version) =>
+                      ({
+                        COMMON: "Chung",
+                        SOFTWARE: "Phần mềm",
+                        NETWORK: "Mạng máy tính",
+                      })[v.document.plan_track ?? ""] ??
+                      "Chưa xác định",
+                  },
+                  {
+                    title: "TC phải đăng ký",
+                    render: (_: unknown, v: Version) =>
+                      planStatus.get(v.id)?.totals.to_register ?? "—",
+                  },
+                  {
+                    title: "Cần đối chiếu",
+                    render: (_: unknown, v: Version) => {
+                      const plan = planStatus.get(v.id);
+                      if (!plan) return "—";
+                      return plan.unreconciled > 0 ? (
+                        <Link to={planDetailPath(v.id, "reconcile")}>
+                          <Tag color="warning">{plan.unreconciled} dòng</Tag>
+                        </Link>
+                      ) : (
+                        <Tag color="success">Đã đối chiếu</Tag>
+                      );
+                    },
+                  },
+                  {
+                    title: "Nguồn",
+                    render: (_: unknown, v: Version) =>
+                      v.document.cloned_from ? (
+                        <Tooltip
+                          title={`Chép từ ${v.document.cloned_from.code} v${v.document.cloned_from.version}`}
+                        >
+                          <Tag>Bản chép</Tag>
+                        </Tooltip>
+                      ) : (
+                        "Trực tiếp"
+                      ),
+                  },
+                ]
+              : []),
+            { title: "Phiên bản", dataIndex: "version" },
+            {
+              title: "Trạng thái",
+              dataIndex: "status",
+              render: (v: string) => <StatusTag status={v} />,
+            },
+            {
+              title: "",
+              render: (_, v) =>
+                hasDetailRoute ? (
+                  <Link to={detailPath(v.id)}>Chi tiết</Link>
+                ) : (
+                  <Button onClick={() => setSelected(v.id)}>
+                    Chi tiết
+                  </Button>
+                ),
+            },
+          ]}
+        />
+      </div>
+    </Space>
+  );
+  if (detailPage && routeID === undefined)
+    return <Navigate to={pagePath} replace />;
+  if (detailPage && tab !== activeTab)
+    return <Navigate to={detailPath(routeID!, activeTab)} replace />;
+  return (
+    <div className="admin-page catalog-page">
+      <h1 className="admin-visually-hidden">
+        {detailPage
+          ? (detail.data?.version.name ?? `Chi tiết ${labels[kind]}`)
+          : labels[kind]}
+      </h1>
+      <Space
+        orientation="vertical"
+        size="large"
+        className="catalog-page-content"
+      >
+        {detailPage && (
+          <div>
+            <Button onClick={() => void navigate(pagePath)}>
+              Quay lại danh sách
+            </Button>
+          </div>
+        )}
+        {detailPage && detail.isPending && (
+          <Card className="catalog-card" loading />
+        )}
+        {!detailPage && (
+          <Card className="catalog-card">
+            <Space orientation="vertical" size="middle" className="w-full">
+              {(versions.error || detail.error) && (
+                <Alert
+                  type="error"
+                  showIcon
+                  title={errorMessage(versions.error ?? detail.error)}
+                />
+              )}
+              {listView}
+            </Space>
+          </Card>
+        )}
+        {detailPage && detail.error && (
+          <Alert
+            type="error"
+            showIcon
+            title={errorMessage(detail.error)}
+            action={
+              <Button onClick={() => void detail.refetch()}>Thử lại</Button>
+            }
+          />
+        )}
+        {detailPage &&
+          detail.data &&
+          detail.data.version.kind !== currentKind && (
+            <Alert
+              type="error"
+              showIcon
+              title={`Phiên bản này không thuộc ${labels[kind]}.`}
+            />
+          )}
+        {detail.data &&
+          (!detailPage || detail.data.version.kind === currentKind) && (
+            <VersionDetail
+              key={detail.data.version.id}
+              detail={detail.data}
+              versions={versions.data ?? []}
+              onEdit={() => begin(detail.data)}
+              onRevision={() => begin(detail.data, true)}
+              activeTab={detailPage ? activeTab : undefined}
+              onTabChange={
+                detailPage
+                  ? (key) => void navigate(detailPath(routeID!, key))
+                  : undefined
+              }
+            />
+          )}
+      </Space>
+      {planImportOpen && (
+        <PlanImportModal
+          versions={versions.data ?? []}
+          specializations={metadata.data?.specializations}
+          onCancel={() => setPlanImportOpen(false)}
+          onDone={async () => {
+            setPlanImportOpen(false);
+            await client.invalidateQueries({ queryKey: ["curriculum"] });
+          }}
+        />
+      )}
+      {kind === "APPLIED" ? (
+        open && (
+          <AppliedCurriculumModal
+            initialDocument={isDocument(source) ? source : undefined}
+            initialVersion={appliedInitial?.version}
+            target={editTarget}
+            versions={versions.data ?? []}
+            catalogs={metadata.data}
+            catalogError={metadata.error}
+            onCancel={() => setOpen(false)}
+            onSave={(body) => save.mutateAsync(body)}
+          />
+        )
+      ) : kind === "PLAN" ? (
+        open && (
+          <PlanCurriculumModal
+            initialDocument={isDocument(source) ? source : undefined}
+            initialVersion={appliedInitial?.version}
+            target={editTarget}
+            versions={versions.data ?? []}
+            catalogs={metadata.data}
+            catalogError={metadata.error}
+            onCancel={() => setOpen(false)}
+            onSave={(body) => save.mutateAsync(body)}
+          />
+        )
+      ) : (
+        <Modal
+          open={open}
+          title={
+            editTarget ? "Chỉnh sửa bản nháp" : "Nhập / tạo phiên bản nháp"
+          }
+          width={1100}
+          onCancel={() => {
+            if (!save.isPending && !previewMutation.isPending) setOpen(false);
+          }}
+          footer={
+            <Space>
+              <Button
+                disabled={save.isPending || previewMutation.isPending}
+                onClick={prepare}
+              >
+                Xem trước
+              </Button>
+              <Button
+                type="primary"
+                loading={save.isPending}
+                disabled={
+                  !preview?.can_commit || !request || previewMutation.isPending
+                }
+                onClick={() =>
+                  save.mutate({
+                    ...request!,
+                    preview_token: preview!.preview_token,
+                    idempotency_key: request!.idempotency_key,
+                  })
+                }
+              >
+                Lưu bản nháp
+              </Button>
+            </Space>
+          }
+        >
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Alert
+              type="info"
+              title="Nhập CTĐT JSON gốc, kế hoạch K46 hoặc khung đã chuyển đổi. Chọn phạm vi từ danh mục; dữ liệu chưa tự công bố."
+            />
+            <input
+              aria-label="Tệp dữ liệu chương trình"
+              type="file"
+              accept=".json,application/json"
+              disabled={save.isPending || previewMutation.isPending}
+              onChange={async (e) => {
+                setPreview(undefined);
+                setRequest(undefined);
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.size > 10 * 1024 * 1024) {
+                  setImportError("Tệp vượt 10 MiB.");
+                  return;
+                }
+                try {
+                  const text = await file.text();
+                  setSource(JSON.parse(text));
+                  setSourceText(text);
+                  setImportError(undefined);
+                } catch {
+                  setSource(undefined);
+                  setImportError("Tệp JSON không hợp lệ.");
+                }
+              }}
+            />
+            <Form
+              form={form}
+              layout="inline"
+              disabled={save.isPending || previewMutation.isPending}
+              onValuesChange={() => {
+                setPreview(undefined);
+                setRequest(undefined);
+              }}
+            >
+              <Form.Item
+                name="major_id"
+                label="Ngành"
+                rules={[{ required: true }]}
+              >
+                <Select
+                  style={{ width: 200 }}
+                  options={options(metadata.data?.majors)}
+                />
+              </Form.Item>
+              {currentKind !== "FRAMEWORK" && (
+                <>
+                  <Form.Item
+                    name="cohort_id"
+                    label="Khóa"
+                    rules={[{ required: true }]}
+                  >
+                    <Select
+                      style={{ width: 130 }}
+                      options={options(metadata.data?.cohorts)}
+                    />
+                  </Form.Item>
+                  <Form.Item name="specialization_id" label="Chuyên ngành">
+                    <Select
+                      allowClear
+                      style={{ width: 220 }}
+                      options={options(metadata.data?.specializations)}
+                    />
+                  </Form.Item>
+                </>
+              )}
+              {currentKind === "PLAN" && (
+                <Form.Item name="track" label="Nhánh">
+                  <Select
+                    style={{ width: 160 }}
+                    options={[
+                      { value: "SOFTWARE", label: "Phần mềm" },
+                      { value: "NETWORK", label: "Mạng máy tính" },
+                    ]}
+                  />
+                </Form.Item>
+              )}
+              {currentKind !== "FRAMEWORK" && (
+                <>
+                  <Form.Item name="framework_id" label="Khung">
+                    <Select
+                      allowClear
+                      style={{ width: 230 }}
+                      options={(versions.data ?? [])
+                        .filter((v) => v.kind === "FRAMEWORK")
+                        .map((v) => ({
+                          value: v.id,
+                          label: `${v.name} — v${v.version}`,
+                        }))}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="base_id"
+                    label={
+                      currentKind === "PLAN" ? "CTĐT áp dụng" : "CTĐT cơ sở"
+                    }
+                  >
+                    <Select
+                      allowClear
+                      style={{ width: 230 }}
+                      options={(versions.data ?? [])
+                        .filter(
+                          (v) =>
+                            v.kind === "APPLIED" &&
+                            (currentKind === "PLAN" ||
+                              v.document.strategy === "SINGLE_SOURCE"),
+                        )
+                        .map((v) => ({
+                          value: v.id,
+                          label: `${v.code} — v${v.version}`,
+                        }))}
+                    />
+                  </Form.Item>
+                </>
+              )}
+            </Form>
+            {metadata.error && (
+              <Alert type="error" title={errorMessage(metadata.error)} />
+            )}
+            {importError && <Alert type="error" title={importError} />}
+            {isDocument(source) && (
+              <DocumentEditor
+                value={source}
+                onChange={(value) => {
+                  setSource(value);
+                  setSourceText("");
+                  setPreview(undefined);
+                  setRequest(undefined);
+                }}
+                disabled={save.isPending || previewMutation.isPending}
+              />
+            )}
+            {preview && (
+              <>
+                <CreditSummary detail={preview} />
+                <Typography.Text>
+                  {preview.document.items.length} dòng sau hợp thành
+                </Typography.Text>
+                <IssueTable issues={preview.issues} />
+                <Table
+                  rowKey="position"
+                  dataSource={preview.document.items}
+                  columns={itemColumns}
+                  pagination={{ pageSize: 10 }}
+                  scroll={{ x: 1000 }}
+                />
+              </>
+            )}
+          </Space>
+        </Modal>
+      )}
+    </div>
+  );
+}
+function isDocument(v: unknown): v is Document {
+  return (
+    !!v &&
+    typeof v === "object" &&
+    "schema_version" in v &&
+    v.schema_version === "curriculum.v1" &&
+    "items" in v &&
+    Array.isArray(v.items)
+  );
+}

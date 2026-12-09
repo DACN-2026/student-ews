@@ -1,0 +1,222 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ConfigProvider } from "antd";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getAdminPage } from "../../app/navigation";
+import AcademicWarningsPage from "./AcademicWarningsPage";
+import CriteriaSetsPage from "./CriteriaSetsPage";
+import CriteriaSetDetailPage from "./CriteriaSetDetailPage";
+
+const types = [
+  { criterion_type: "TERM_GPA", name: "TB học kỳ", description: "TB kỳ dưới ngưỡng.", default_params: { first_term_min: 0.8, min: 1, level_margins: [1, 0.5, 0.2] } },
+  { criterion_type: "CUMULATIVE_GPA_BY_YEAR", name: "TB tích lũy theo trình độ năm", description: "TB tích lũy dưới ngưỡng.", default_params: { credit_milestones: [35, 70, 105], min_by_year: [1.2, 1.4, 1.6, 1.8], level_margins: [1, 0.5, 0.2] } },
+];
+const criteria = types.map((type, index) => ({ criterion_type: type.criterion_type, params: type.default_params, is_enabled: true, sort_order: index + 1 }));
+const set = { id: 1, code: "QC-08-2021", name: "Theo quy chế", description: "", is_default: true, criteria, created_at: "2026-11-06T00:00:00Z", updated_at: "2026-11-06T00:00:00Z" };
+const run = { id: 7, academic_year_id: 10, academic_term_id: 20, year_code: "2026-2027", term_code: "HK01", criteria_set_id: 1, criteria_set_code: "QC-08-2021", criteria_set_name: "Theo quy chế",
+  criteria_snapshot: { criteria }, cohort_ids: [], student_class_ids: [], cohort_codes: [], class_codes: [], student_count: 38, scores_finalized: true, level_counts: [30, 5, 1, 1, 1], copy_source: null, created_at: "2026-11-06T08:00:00Z" };
+// An early run on HK01 that copied the cumulative GPA from the finalized HK02 of the year before (SPEC 09 §5.1).
+const earlyRun = { ...run, scores_finalized: false, copy_source: { academic_term_id: 19, academic_year_id: 9, year_code: "2025-2026", term_code: "HK02", criteria: ["CUMULATIVE_GPA_BY_YEAR"] } };
+const copySources = [
+  { academic_term_id: 18, academic_year_id: 9, year_code: "2025-2026", term_code: "HK03", student_count: 12 },
+  { academic_term_id: 19, academic_year_id: 9, year_code: "2025-2026", term_code: "HK02", student_count: 700 },
+];
+const result = {
+  id: 3, student_id: "900001", student_name: "Sinh Viên Mẫu", class_code: "CTK46A", level: 4, score: 0.86, at_risk_count: 1,
+  evidence: [
+    { criterion_type: "TERM_GPA", status: "MET", level: 0, value: 2, threshold: 1, detail: "TB học kỳ 2, ngưỡng dưới 1." },
+    { criterion_type: "CUMULATIVE_GPA_BY_YEAR", status: "VIOLATED", level: 4, value: 1.3, threshold: 1.4, detail: "TB tích lũy 1.3, trình độ năm thứ 2 (40 TC tích lũy), ngưỡng dưới 1.4." },
+    { criterion_type: "OUTSTANDING_FAILED_CREDITS", status: "MET", level: 1, value: 3, threshold: 24, detail: "Nợ đọng 3 TC, ngưỡng trên 24 TC.", courses: [
+      { course_code: "CT101", course_name: "Lập trình", credits: 3, status: "OUTSTANDING" },
+      { course_code: "CT202", course_name: "Đồ họa", credits: 3, status: "REPLACED", note: "Thay bằng CT203 Thị giác máy tính (đạt), cùng nhóm tự chọn Tự chọn 1." },
+    ] },
+  ],
+  has_official_warning: true, review_status: "PENDING", review_note: "", reviewed_at: null, run_id: 7, scores_finalized: true, updated_at: "2026-11-06T08:00:00Z",
+};
+const earlyResult = {
+  ...result, scores_finalized: false,
+  evidence: [
+    { criterion_type: "TERM_GPA", status: "PENDING_SCORES", level: null, value: null, threshold: null, detail: "Kỳ chưa chốt điểm; tiêu chí này được đánh giá sau khi chốt điểm kỳ." },
+    { ...result.evidence[1], copied_from: { academic_term_id: 19, year_code: "2025-2026", term_code: "HK02", assessment_id: 501, run_id: 6 } },
+  ],
+};
+const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+function api({ early = false } = {}) {
+  const calls: { method: string; url: string; body?: unknown }[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const path = new URL(url, "http://localhost").pathname;
+    const catalog = (items: unknown[]) => response({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
+    if (path.endsWith("/academic-terms/current")) return response({ item: { id: 20, academic_year_id: 10, code: "HK01" } });
+    if (path.endsWith("/academic-years")) return catalog([{ id: 10, code: "2026-2027" }]);
+    if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
+    if (path.endsWith("/student-classes")) return catalog([{ id: 30, code: "CTK46A", cohort_id: 40 }, { id: 31, code: "CTK47A", cohort_id: 41 }]);
+    if (path.endsWith("/cohorts")) return catalog([{ id: 40, code: "DHCQ2022", name: "K46" }, { id: 41, code: "DHCQ2023", name: "K47" }]);
+    if (path.endsWith("/run-preview")) return response(early
+      ? { scores_finalized: false, student_count: 38, registered_students: 38, pending_students: 38, term_result_students: 0, copy_sources: copySources, copy_source_students: url.includes("copy_source_term_id=19") ? 35 : 0 }
+      : { scores_finalized: true, student_count: 38, registered_students: 38, pending_students: 5, term_result_students: 30, copy_sources: [], copy_source_students: 0 });
+    if (path.endsWith("/criteria-types")) return response(types);
+    if (path.endsWith("/criteria-sets") && method === "GET") return response([set]);
+    if (path.endsWith("/criteria-sets") && method === "POST") return response({ ...set, id: 2, is_default: false }, 201);
+    if (path.startsWith("/api/v1/academic-warnings/criteria-sets/") && method === "PUT") return response(set);
+    if (path.endsWith("/runs") && method === "GET") return response([early ? earlyRun : run]);
+    if (path.endsWith("/runs") && method === "POST") return response({ ...run, id: 8 }, 201);
+    if (path.endsWith("/assessments")) return response({ items: [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
+    if (path.startsWith("/api/v1/academic-warnings/assessments/")) return response({ id: 3, review_status: "DISMISSED", review_note: "Đã bảo lưu", reviewed_at: "2026-11-06T09:00:00Z" });
+    return response({ error: { code: "not_found", message: "?", request_id: "x" } }, 404);
+  });
+  return calls;
+}
+function mount(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/canh-bao-hoc-tap" element={<AcademicWarningsPage />} />
+    <Route path="/bo-tieu-chi-canh-bao" element={<CriteriaSetsPage />} />
+    <Route path="/bo-tieu-chi-canh-bao/:setId" element={<CriteriaSetDetailPage />} />
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+}
+beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+const assessmentCalls = (calls: { url: string }[]) => calls.filter((call) => call.url.includes("/assessments?"));
+
+it("opens the stored results of the current term with each criterion's level", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap");
+  expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
+  expect(screen.getByText(/Lần chạy gần nhất: #7 lúc .*, bộ QC-08-2021, Tất cả sinh viên, 38 sinh viên/)).toBeInTheDocument();
+  expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm")).toBeInTheDocument();
+  expect(screen.getByText("TC nợ đọng: Theo dõi")).toBeInTheDocument();
+  expect(screen.getByText("86%")).toBeInTheDocument();
+  // A criterion at the safe level is not listed.
+  expect(screen.queryByText(/TB học kỳ:/)).not.toBeInTheDocument();
+  expect(screen.getByText("Tất cả (38)")).toBeInTheDocument();
+  expect(screen.getByText("Đã có QĐ")).toBeInTheDocument();
+  expect(assessmentCalls(calls).every((call) => call.url.includes("academic_term_id=20") && call.url.includes("level=&"))).toBe(true);
+  expect(calls.some((call) => call.url.endsWith("/runs?academic_term_id=20"))).toBe(true);
+  fireEvent.click(screen.getByText("Vi phạm (1)"));
+  await waitFor(() => expect(assessmentCalls(calls).some((call) => call.url.includes("level=4"))).toBe(true));
+  expect(getAdminPage("/bo-tieu-chi-canh-bao")).toMatchObject({ key: "/bo-tieu-chi-canh-bao", title: "Bộ tiêu chí cảnh báo", group: "Theo dõi & báo cáo" });
+});
+
+it("records a review and runs the term again with the default set", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap");
+  fireEvent.click(await screen.findByText("Sinh Viên Mẫu"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("TB tích lũy 1.3, trình độ năm thứ 2 (40 TC tích lũy), ngưỡng dưới 1.4.")).toBeInTheDocument();
+  expect(within(dialog).getByText("Theo dõi")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: /expand row/i }));
+  expect(await within(dialog).findByText("Thay bằng CT203 Thị giác máy tính (đạt), cùng nhóm tự chọn Tự chọn 1.")).toBeInTheDocument();
+  expect(within(dialog).getByText("Còn nợ")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByText("Bỏ qua"));
+  fireEvent.change(within(dialog).getByLabelText("Ghi chú xem xét"), { target: { value: "Đã bảo lưu" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Lưu xem xét" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "PATCH")).toMatchObject({ url: "/api/v1/academic-warnings/assessments/3", body: { review_status: "DISMISSED", review_note: "Đã bảo lưu" } }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole("button", { name: "Chạy đánh giá" }));
+  const runDialog = await screen.findByRole("dialog");
+  await within(runDialog).findByText("QC-08-2021 — Theo quy chế (mặc định)");
+  // The dialog states each criterion's rule and level ranges and warns that scores are still pending.
+  expect(within(runDialog).getByText("TB học kỳ dưới 0.8 ở học kỳ đầu, dưới 1 ở các kỳ sau")).toBeInTheDocument();
+  expect(within(runDialog).getAllByText("dưới ngưỡng + 1 · dưới ngưỡng + 0.5 · dưới ngưỡng + 0.2")).toHaveLength(2);
+  expect(within(runDialog).getByText("Dữ liệu đến hết học kỳ 2026-2027/HK01")).toBeInTheDocument();
+  expect(await within(runDialog).findByText("5 sinh viên còn học phần chờ điểm trong kỳ.")).toBeInTheDocument();
+  fireEvent.mouseDown(within(runDialog).getByLabelText("Khóa đánh giá"));
+  fireEvent.click(await screen.findByText("DHCQ2022 — K46"));
+  fireEvent.mouseDown(within(runDialog).getByLabelText("Lớp đánh giá"));
+  expect(screen.queryByTitle("CTK47A")).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByTitle("CTK46A"));
+  await waitFor(() => expect(calls.some((call) => call.url.includes("/run-preview?academic_term_id=20&cohort_ids=40&student_class_ids=30"))).toBe(true));
+  const before = assessmentCalls(calls).length;
+  fireEvent.click(within(runDialog).getByRole("button", { name: "Chạy đánh giá" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({ academic_term_id: 20, criteria_set_id: 1, cohort_ids: [40], student_class_ids: [30] }));
+  // The term's stored results are read again after the run.
+  await waitFor(() => expect(assessmentCalls(calls).length).toBeGreaterThan(before));
+});
+
+it("opens a set and edits the level margins of a criterion in a drawer", async () => {
+  const calls = api();
+  mount("/bo-tieu-chi-canh-bao");
+  expect(await screen.findByText("2/2")).toBeInTheDocument();
+  expect(screen.queryByText("Tổng trọng số")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "QC-08-2021" }));
+  // The set's page shows each criterion's rule and level ranges without opening a form.
+  expect(await screen.findByText("TB học kỳ dưới 0.8 ở học kỳ đầu, dưới 1 ở các kỳ sau")).toBeInTheDocument();
+  expect(screen.getAllByText("dưới ngưỡng + 0.2")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Cấu hình TB học kỳ" }));
+  const drawer = await screen.findByRole("dialog");
+  fireEvent.change(within(drawer).getByLabelText("TB học kỳ mức 3"), { target: { value: "0.3" } });
+  // The preview follows the draft before it is saved.
+  expect(within(drawer).getByText("dưới ngưỡng + 0.3")).toBeInTheDocument();
+  fireEvent.click(within(drawer).getByRole("button", { name: "Lưu tiêu chí" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "PUT")).toBeDefined());
+  const put = calls.find((call) => call.method === "PUT")!;
+  expect(put.url).toBe("/api/v1/academic-warnings/criteria-sets/1");
+  expect(put.body).toEqual({ code: "QC-08-2021", name: "Theo quy chế", description: "", criteria: [
+    { criterion_type: "TERM_GPA", params: { first_term_min: 0.8, min: 1, level_margins: [1, 0.5, 0.3] }, is_enabled: true },
+    { criterion_type: "CUMULATIVE_GPA_BY_YEAR", params: types[1].default_params, is_enabled: true },
+  ] });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+it("turns a criterion off from the set's page", async () => {
+  const calls = api();
+  mount("/bo-tieu-chi-canh-bao/1");
+  fireEvent.click(await screen.findByRole("switch", { name: "Bật TB tích lũy theo trình độ năm" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "PUT")?.body).toMatchObject({ criteria: [
+    { criterion_type: "TERM_GPA", is_enabled: true },
+    { criterion_type: "CUMULATIVE_GPA_BY_YEAR", is_enabled: false },
+  ] }));
+});
+
+it("creates a set with every criterion at its defaults and opens it", async () => {
+  const calls = api();
+  mount("/bo-tieu-chi-canh-bao");
+  const add = await screen.findByRole("button", { name: "Thêm bộ tiêu chí" });
+  await waitFor(() => expect(add).toBeEnabled());
+  fireEvent.click(add);
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Mã bộ"), { target: { value: "THU-NGHIEM" } });
+  fireEvent.change(within(dialog).getByLabelText("Tên bộ"), { target: { value: "Thử nghiệm" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Tạo bộ tiêu chí" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({ code: "THU-NGHIEM", name: "Thử nghiệm", description: "", criteria: [
+    { criterion_type: "TERM_GPA", params: types[0].default_params, is_enabled: true },
+    { criterion_type: "CUMULATIVE_GPA_BY_YEAR", params: types[1].default_params, is_enabled: true },
+  ] }));
+  // The mock lists only set 1, so the new set's page reports it missing.
+  expect(await screen.findByText("Không tìm thấy bộ tiêu chí.")).toBeInTheDocument();
+});
+
+it("copies the score criteria of an early run from the latest finalized main term and notes the source", async () => {
+  const calls = api({ early: true });
+  mount("/canh-bao-hoc-tap");
+  expect(await screen.findByText("Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí TB tích lũy theo trình độ năm lấy từ kết quả đã chốt của kỳ HK02 2025-2026; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.")).toBeInTheDocument();
+  expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm (kỳ HK02 2025-2026)")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Sinh Viên Mẫu"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Chép từ kỳ HK02 2025-2026 (đợt #6)")).toBeInTheDocument();
+  expect(within(dialog).getByText("Kỳ hiện tại")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole("button", { name: "Chạy đánh giá" }));
+  const runDialog = await screen.findByRole("dialog");
+  // The summer term is newer, but the latest main term is the default source.
+  expect(await within(runDialog).findByText("HK02 2025-2026 — 700 kết quả")).toBeInTheDocument();
+  expect(await within(runDialog).findByText(/^35\/38 sinh viên trong phạm vi có kết quả ở kỳ HK02 2025-2026/)).toBeInTheDocument();
+  await within(runDialog).findByText("QC-08-2021 — Theo quy chế (mặc định)");
+  // Only the enabled score criteria of the set can be copied; TB học kỳ is left to wait for the scores.
+  expect(within(runDialog).getByRole("checkbox", { name: "TC không đạt trong kỳ" })).toBeDisabled();
+  expect(within(runDialog).getByRole("checkbox", { name: "TC nợ đọng" })).not.toBeChecked();
+  fireEvent.click(within(runDialog).getByRole("checkbox", { name: "TB học kỳ" }));
+  fireEvent.click(within(runDialog).getByRole("button", { name: "Chạy đánh giá" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+    academic_term_id: 20, criteria_set_id: 1, cohort_ids: [], student_class_ids: [], copy_source_term_id: 19, copied_criteria: ["CUMULATIVE_GPA_BY_YEAR"],
+  }));
+});

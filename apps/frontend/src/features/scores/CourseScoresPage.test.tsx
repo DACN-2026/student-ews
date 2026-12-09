@@ -1,0 +1,141 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ConfigProvider } from "antd";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getAdminPage } from "../../app/navigation";
+import CourseScoreDetailPage from "./CourseScoreDetailPage";
+import CourseScoreImport from "./CourseScoreImport";
+import CourseScoresPage from "./CourseScoresPage";
+
+const result = (overrides = {}) => ({
+  student_id: "900001", name: "Sinh Viên Mẫu", academic_year_id: 10, academic_term_id: 20, year_study: "2026-2027", term_code: "HK01", class_code: "CTK46A",
+  term_gpa_4: 2.2, term_gpa_10: 6.46, term_passed_credits: 30, cumulative_gpa_4: 2.08, cumulative_gpa_10: 6.24, cumulative_passed_credits: 106, cumulative_studied_credits: 131,
+  classification: "Trung bình", ...overrides,
+});
+const course = (overrides = {}) => ({
+  id: 1, course_code: "20CT1203", course_name: "Đồ họa ứng dụng", credits: 3, is_non_accumulating: false, is_civic_activity: false, result_status: "FAILED",
+  score_imported: true, score_10: 2.3, score_4: 0, letter_grade: "F", attempt: 2, attempt_total: 2, ...overrides,
+});
+const response = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+
+function api(handler: (url: string, init?: RequestInit) => unknown) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push(url);
+    const path = new URL(url, "http://localhost").pathname;
+    const catalog = (items: unknown[]) => response({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
+    if (path.endsWith("/academic-terms/current")) return response({ item: { id: 20, academic_year_id: 10, code: "HK01" } });
+    if (path.endsWith("/academic-years")) return catalog([{ id: 10, code: "2026-2027" }]);
+    if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
+    if (path.endsWith("/student-classes")) return catalog([{ id: 30, code: "CTK46A" }]);
+    if (path.endsWith("/finalization")) return response({ academic_term_id: 20, academic_year_id: 10, year_study: "2026-2027", term_code: "HK01", is_current: true, finalized: false, finalized_at: null, finalized_by: "",
+      check: { registered_students: 714, pending_students: 714, term_results: 714, zero_gpa_students: 130, without_term_result: 0 }, latest_finalized: null });
+    return response(handler(url, init));
+  });
+  return calls;
+}
+function mount(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/diem-so" element={<CourseScoresPage />} />
+    <Route path="/diem-so/:studentId/:termId?" element={<CourseScoreDetailPage />} />
+    <Route path="/import" element={<CourseScoreImport onClose={() => {}} />} />
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+}
+beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+it("lists source term results for the current term and shows empty values as a dash", async () => {
+  const calls = api(() => ({ items: [result({ term_gpa_4: null, term_gpa_10: null, term_passed_credits: null })], pagination: { page: 1, page_size: 20, total_count: 1 } }));
+  mount("/diem-so");
+  expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
+  expect(screen.getByText("2.08")).toBeInTheDocument();
+  expect(screen.getAllByText("—")).toHaveLength(3);
+  expect(calls.filter((url) => url.includes("/term-results")).every((url) => url.includes("academic_term_id=20"))).toBe(true);
+  expect(getAdminPage("/diem-so/900001/20")?.section).toBe("Điểm học phần");
+});
+
+it("shows a term's source summary, absences and attempts without imported scores", async () => {
+  api(() => ({
+    student_id: "900001", name: "Sinh Viên Mẫu", class_code: "CTK46A", program_code: "CQ22CT-PM",
+    recognitions: [
+      { id: 1, kind: "TRANSFER", year_study: "", term_code: "", course_code: "20CT1101", course_name: "Nhập môn ngành CNTT", credits: 3, is_non_accumulating: false, score_10: 7.7, score_4: 3, letter_grade: "B" },
+      { id: 2, kind: "EXEMPT", year_study: "", term_code: "", course_code: "QP2103D", course_name: "Giáo dục quốc phòng và an ninh", credits: 2, is_non_accumulating: true, score_10: null, score_4: null, letter_grade: "M" },
+    ],
+    terms: [
+      { academic_term_id: 20, year_study: "2026-2027", term_code: "HK01", scores_finalized: false, result: null, courses: [course({ id: 4, score_imported: false, score_10: null, score_4: null, letter_grade: "", result_status: "PENDING", attempt: 1, attempt_total: 1 })] },
+      { academic_term_id: 19, year_study: "2025-2026", term_code: "HK02", scores_finalized: true, result: result({ academic_term_id: 19 }), courses: [
+        course(),
+        course({ id: 2, course_code: "20CT3103D", course_name: "Phát triển ứng dụng Web", score_10: null, score_4: null, letter_grade: "VT", result_status: "ABSENT", attempt: 1, attempt_total: 1 }),
+        course({ id: 3, course_code: "SHCD-CK2", course_name: "Sinh hoạt công dân 2", credits: 0, is_civic_activity: true, result_status: "PENDING", score_10: null, score_4: null, letter_grade: "", attempt: 0, attempt_total: 0 }),
+      ] },
+    ],
+  }));
+  mount("/diem-so/900001");
+  expect(await screen.findByText(/Chưa nhập điểm của kỳ này/)).toBeInTheDocument();
+  expect(screen.getByText("Miễn / chuyển điểm")).toBeInTheDocument();
+  expect(screen.getByText("Chuyển điểm")).toBeInTheDocument();
+  expect(screen.getByText("7.7")).toBeInTheDocument();
+  expect(screen.getByText("Miễn")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText("2025-2026 / HK02")[0]!);
+  expect(await screen.findByText("Trung bình")).toBeInTheDocument();
+  expect(screen.getByText("Lượt 2/2")).toBeInTheDocument();
+  expect(screen.getByText("VT")).toBeInTheDocument();
+  expect(screen.getByText("Vắng thi")).toBeInTheDocument();
+  expect(screen.queryByText("Sinh hoạt công dân 2")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("switch", { name: "Hiện sinh hoạt công dân" }));
+  expect(screen.getByText("Sinh hoạt công dân 2")).toBeInTheDocument();
+});
+
+it("blocks confirmation while the preview has errors and sends the unmodified file", async () => {
+  const contents = JSON.stringify([{ NamHoc: "2026-2027", DanhSachDiem: [] }]);
+  const bodies: string[] = [];
+  const preview = { student_id: "900001", total: 2, create: 0, update: 0, unchanged: 0, missing_from_file: 0, terms_create: 0, terms_update: 0, terms_unchanged: 0, terms: [], preview_token: "", needs_confirmation: false, confirmed: false };
+  let blocked = true;
+  api((url, init) => {
+    if (init?.body) bodies.push(String(init.body));
+    if (url.includes("/imports/preview")) return blocked
+      ? { ...preview, errors: [{ row: 1, message: "StudyUnitID 22120CT1101 chưa có đăng ký; cần nhập đăng ký học phần của file này trước." }] }
+      : { ...preview, create: 2, terms_create: 1, errors: [], preview_token: "token", terms: [{ year_study: "2026-2027", term_code: "HK01", rows: 2, scored: 1, absent: 1, term_gpa_4: 1.5, cumulative_gpa_4: 2.5, classification: "Khá" }] };
+    expect(url).toContain("preview_token=token");
+    return { ...preview, errors: [], confirmed: true };
+  });
+  mount("/import");
+  const file = new File([contents], "900001.json", { type: "application/json" });
+  Object.defineProperty(file, "text", { value: async () => contents });
+  fireEvent.change(screen.getByLabelText("File JSON điểm học phần"), { target: { files: [file] } });
+  await screen.findByText("900001.json");
+  const confirm = () => screen.getByRole("button", { name: "Xác nhận nhập" });
+  fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+  expect(await screen.findByText(/chưa có đăng ký/)).toBeInTheDocument();
+  expect(confirm()).toBeDisabled();
+  expect(bodies[0]).toBe(contents);
+  blocked = false;
+  fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+  expect(await screen.findByText("Khá")).toBeInTheDocument();
+  await waitFor(() => expect(confirm()).toBeEnabled());
+  fireEvent.click(confirm());
+  expect(await screen.findByText("Đã nhập điểm học phần thành công.")).toBeInTheDocument();
+});
+
+it("finalizes the scores of the selected term after confirming what is missing", async () => {
+  const posts: string[] = [];
+  const calls = api((url, init) => {
+    if (init?.method === "POST") {
+      posts.push(url);
+      return { academic_term_id: 20, academic_year_id: 10, year_study: "2026-2027", term_code: "HK01", is_current: true, finalized: true, finalized_at: "2026-11-15T09:00:00Z", finalized_by: "Chuyên viên A",
+        check: { registered_students: 714, pending_students: 714, term_results: 714, zero_gpa_students: 130, without_term_result: 0 }, latest_finalized: null };
+    }
+    return { items: [result()], pagination: { page: 1, page_size: 20, total_count: 1 } };
+  });
+  mount("/diem-so");
+  expect(await screen.findByText("Kỳ 2026-2027/HK01 chưa chốt điểm.")).toBeInTheDocument();
+  expect(calls.some((url) => url.endsWith("/course-scores/terms/20/finalization"))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Chốt điểm kỳ" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Kỳ chưa đủ điểm.")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Chốt điểm" }));
+  await waitFor(() => expect(posts).toEqual(["/api/v1/course-scores/terms/20/finalize"]));
+});

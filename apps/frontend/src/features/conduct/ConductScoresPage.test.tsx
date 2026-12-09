@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ConfigProvider } from "antd";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getAdminPage } from "../../app/navigation";
+import ConductScoreDetailPage from "./ConductScoreDetailPage";
+import ConductScoresPage from "./ConductScoresPage";
+import StudentConductScores from "./StudentConductScores";
+import type { ConductScore } from "./api";
+
+const score = (studentId = "001"): ConductScore => ({
+ id:1,academic_year_id:10,academic_term_id:20,student_class_id:30,student_id:studentId,name:"Nguyễn An",year_study:"2024-2025",term_id:"HK02",class_code:"CTK48A",
+ source_data:{YearStudy:"2024-2025",TermId:"HK02",Id:"CTK48A",Orders:1,StudentID:studentId,LastName:"Nguyễn ",FirstName:"An",BirthDay:"22/05/2006",ClassStudentID:"CTK48A",StudentScore:74,ClassScore:0,DepartmentScore:74,LastScore:null,StatusID:1,UpdateDay:"2025-08-18T08:31:00",UpdateStaff:"lnquynh"},
+ created_at:"2026-11-01T00:00:00Z",updated_at:"2026-11-01T00:00:00Z",imported_by:1,
+});
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers:{"Content-Type":"application/json"} });
+const page = (items: ConductScore[],total=items.length) => ({items,pagination:{page:1,page_size:20,total_count:total}});
+const result = {total:1,create:0,update:1,unchanged:0,errors:[],confirmed:false,preview_token:"first",needs_confirmation:false,changes:[{row:1,student_id:"001",before_data:score().source_data,after_data:score().source_data,warnings:["Ngày sinh nguồn khác hồ sơ hiện tại"]}]};
+function catalogFetch(handler: (input:RequestInfo|URL,init?:RequestInit)=>Promise<Response>, currentTerm: unknown = null) {
+ return async (input:RequestInfo|URL,init?:RequestInit) => {
+  const url=new URL(String(input),"http://localhost");
+  if(url.pathname.endsWith("/academic-terms/current"))return response({item:currentTerm});
+  const items = url.pathname.endsWith("/academic-years") ? [{id:10,code:"2024-2025"},{id:11,code:"2025-2026"}] : url.pathname.endsWith("/academic-terms") ? (url.searchParams.get("parent_id")==="10" ? [{id:20,academic_year_id:10,code:"HK02"}] : [{id:21,academic_year_id:11,code:"HK01"}]) : [{id:30,code:"CTK48A"},{id:31,code:"OLD"},{id:32,code:"A"}];
+  if(url.pathname.startsWith("/api/v1/catalog/"))return response({items,pagination:{page:1,page_size:100,total_count:items.length}});
+  return handler(input,init);
+ };
+}
+async function choose(label:string,value:string) {
+ fireEvent.mouseDown(screen.getByRole("combobox",{name:label}));
+ fireEvent.click(await screen.findByText(value,{selector:".ant-select-item-option-content"}));
+}
+function mount(path = "/ren-luyen") {
+ const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
+ return render(<QueryClientProvider client={client}><ConfigProvider theme={{token:{motion:false}}}><MemoryRouter initialEntries={[path]}><Routes>
+  <Route path="/ren-luyen" element={<ConductScoresPage/>}/>
+  <Route path="/ren-luyen/:studentId/:termId?" element={<ConductScoreDetailPage/>}/>
+ </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+}
+beforeEach(()=>vi.stubGlobal("ResizeObserver",class{observe(){} unobserve(){} disconnect(){}}));
+afterEach(()=>vi.unstubAllGlobals());
+
+it("opens the current term, distinguishes null from zero and keeps filters in the URL",async()=>{
+ const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async()=>response(page([score()],21)));
+ vi.stubGlobal("fetch",catalogFetch(mock,{id:20,academic_year_id:10,code:"HK02"}));mount();
+ expect(await screen.findByText("Chưa có điểm")).toBeInTheDocument();expect(screen.getByText("0")).toBeInTheDocument();
+ expect(screen.getByText("2024-2025 / HK02")).toBeInTheDocument();
+ const lists=()=>mock.mock.calls.map(([url])=>String(url)).filter((url)=>url.startsWith("/api/v1/conduct-scores?"));
+ expect(lists().every((url)=>url.includes("academic_year_id=10")&&url.includes("academic_term_id=20"))).toBe(true);
+ fireEvent.click(screen.getByTitle("2"));await waitFor(()=>expect(lists().some((url)=>url.includes("page=2"))).toBe(true));
+ await choose("Lớp nguồn","OLD");
+ await waitFor(()=>expect(lists().some((url)=>url.includes("page=1&")&&url.includes("class_code=OLD")&&url.includes("academic_term_id=20"))).toBe(true));
+ expect(screen.queryByRole("button",{name:"Chi tiết"})).not.toBeInTheDocument();
+ expect(getAdminPage("/ren-luyen/001/20")?.section).toBe("Điểm rèn luyện");
+});
+it("opens a student's term detail from the row with source fields and history",async()=>{
+ const other={...score(),id:2,academic_term_id:21,term_id:"HK01",year_study:"2025-2026",source_data:{...score().source_data,LastScore:80}};
+ vi.stubGlobal("fetch",catalogFetch(vi.fn(async(input:RequestInfo|URL)=>{
+  const url=String(input);
+  if(url.includes("/history"))return response({items:[{id:1,action:"import_create",admin_id:1,occurred_at:score().created_at,before_data:null,after_data:score()}],pagination:{page:1,page_size:20,total_count:1}});
+  if(url.startsWith("/api/v1/students/001/conduct-scores"))return response(page([other,score()]));
+  return response(page([score()]));
+ })));mount("/ren-luyen?year=all");
+ fireEvent.click(await screen.findByText("Nguyễn An"));
+ expect(await screen.findByText("2025-08-18T08:31:00")).toBeInTheDocument();
+ expect(screen.getByRole("link",{name:/2024-2025 \/ HK02/})).toHaveAttribute("aria-current","page");
+ expect(screen.getByText("Chính thức 80")).toBeInTheDocument();
+ expect(screen.getAllByText("Chưa có điểm").length).toBeGreaterThan(0);
+ expect(screen.getByText("Mã trạng thái nguồn (chưa diễn giải)")).toBeInTheDocument();
+ expect(screen.getByText("Nguyễn An",{selector:"span"})).toBeInTheDocument();
+ expect(screen.queryByText("Đã duyệt")).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Lịch sử"}));
+ expect(await screen.findByText("import_create")).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Đóng"}));
+ fireEvent.click(screen.getByRole("link",{name:/← Danh sách/}));
+ expect(await screen.findByRole("button",{name:"Nhập JSON"})).toBeInTheDocument();
+});
+it("lists a student's terms in the profile tab without mixing students",async()=>{
+ const mock=vi.fn(async(input:RequestInfo|URL)=>response(page([score(String(input).includes("/002/")?"002":"001")])));vi.stubGlobal("fetch",catalogFetch(mock));
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const tab=(id:string)=><QueryClientProvider client={client}><MemoryRouter><StudentConductScores key={id} studentId={id}/></MemoryRouter></QueryClientProvider>;
+ const {rerender}=render(tab("001"));
+ expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toHaveAttribute("href","/ren-luyen/001/20");
+ expect(screen.queryByRole("button",{name:"Nhập JSON"})).not.toBeInTheDocument();
+ rerender(tab("002"));expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toHaveAttribute("href","/ren-luyen/002/20");
+ expect(mock.mock.calls.some(([url])=>String(url)==="/api/v1/students/002/conduct-scores?page=1&page_size=100")).toBe(true);
+});
+it("selects catalog metadata with S9, shows summary only, rejects stale confirmation and resets on metadata/file changes",async()=>{
+ let stale=true;
+ const bodies: string[]=[];
+ const mock=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  if(init?.body)bodies.push(String(init.body));
+  const url=String(input);
+  if(url.includes("/preview"))return response({...result,preview_token:stale?"first":"fresh"});
+  if(url.includes("/confirm")){if(stale){stale=false;return response({...result,needs_confirmation:true})}return response({...result,confirmed:true})}
+  return response(page([]));
+ });vi.stubGlobal("fetch",catalogFetch(mock));mount();fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ for(const [label,value] of [["Năm học nhập","2024-2025"],["Học kỳ nhập","HK02"],["Lớp nhập","CTK48A"]])await choose(label,value);
+ const sourceRow:Record<string,unknown>={...score().source_data};
+ for(const key of ["YearStudy","TermId","Id"])delete sourceRow[key];
+ const file=new File(["[]"],"s9.json");Object.defineProperty(file,"text",{value:async()=>JSON.stringify([sourceRow])});
+ fireEvent.change(screen.getByLabelText("File JSON điểm rèn luyện"),{target:{files:[file]}});
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Xem trước"})).toBeEnabled());
+ fireEvent.click(screen.getByRole("button",{name:"Xem trước"}));await waitFor(()=>expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeEnabled());
+ expect(screen.getByText("1 hồ sơ: 0 mới, 1 cập nhật, 0 không đổi.")).toBeInTheDocument();
+ expect(screen.getByText(/1 hồ sơ có cảnh báo/)).toBeInTheDocument();
+ expect(screen.queryByText("Dòng 1 · 001")).not.toBeInTheDocument();
+ expect(screen.queryByText("Ngày sinh nguồn khác hồ sơ hiện tại")).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Xác nhận nhập"}));expect(await screen.findByText("Dữ liệu đã thay đổi. Hãy xem trước lại trước khi xác nhận.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"Xem trước"}));await waitFor(()=>expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeEnabled());
+ await choose("Lớp nhập","OLD");expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"Xem trước"}));await waitFor(()=>expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeEnabled());
+ fireEvent.click(screen.getByRole("button",{name:"Xác nhận nhập"}));expect(await screen.findByText("Đã nhập điểm rèn luyện thành công.")).toBeInTheDocument();
+ expect(mock.mock.calls.some(([url])=>String(url).includes("confirm?preview_token=fresh"))).toBe(true);
+ expect(JSON.parse(bodies[0])).toEqual({metadata:{YearStudy:"2024-2025",TermId:"HK02",Id:"CTK48A"},rows:[sourceRow]});
+ fireEvent.change(screen.getByLabelText("File JSON điểm rèn luyện"),{target:{files:[file]}});expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeDisabled();
+});
+it("reports row errors without enabling confirmation and retries list failures",async()=>{
+ let failed=true;
+ vi.stubGlobal("fetch",catalogFetch(vi.fn(async(input:RequestInfo|URL)=>{
+  if(String(input).includes("/imports/"))return response({...result,preview_token:"",changes:[],errors:[{row:1,message:"MSSV chưa có hồ sơ"}]});
+  if(failed){failed=false;return response({error:{code:"service_unavailable",message:"Thử lại sau",request_id:"test"}},503)}return response(page([]));
+ })));mount();expect(await screen.findByText("Thử lại sau")).toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"Thử lại"}));expect(await screen.findByText("Chưa có điểm rèn luyện phù hợp.")).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ for(const [label,value] of [["Năm học nhập","2024-2025"],["Học kỳ nhập","HK02"],["Lớp nhập","A"]])await choose(label,value);
+ const file=new File(["[]"],"s9.json");Object.defineProperty(file,"text",{value:async()=>"[]"});fireEvent.change(screen.getByLabelText("File JSON điểm rèn luyện"),{target:{files:[file]}});
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Xem trước"})).toBeEnabled());fireEvent.click(screen.getByRole("button",{name:"Xem trước"}));expect(await screen.findByText(/1 dòng lỗi/)).toBeInTheDocument();expect(screen.getByText("Dòng 1: MSSV chưa có hồ sơ")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeDisabled();
+});
+it("resets the selected term and preview when changing academic year",async()=>{
+ vi.stubGlobal("fetch",catalogFetch(async(input)=>String(input).includes("/imports/")?response(result):response(page([]))));
+ mount();fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ expect(screen.getByRole("combobox",{name:"Học kỳ nhập"})).toBeDisabled();
+ await choose("Năm học nhập","2024-2025");await choose("Học kỳ nhập","HK02");await choose("Lớp nhập","CTK48A");
+ const file=new File(["[]"],"empty.json");Object.defineProperty(file,"text",{value:async()=>"[]"});fireEvent.change(screen.getByLabelText("File JSON điểm rèn luyện"),{target:{files:[file]}});
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Xem trước"})).toBeEnabled());fireEvent.click(screen.getByRole("button",{name:"Xem trước"}));await waitFor(()=>expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeEnabled());
+ await choose("Năm học nhập","2025-2026");expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeDisabled();expect(screen.getByRole("button",{name:"Xem trước"})).toBeDisabled();
+ fireEvent.mouseDown(screen.getByRole("combobox",{name:"Học kỳ nhập"}));
+ expect(await screen.findByText("HK01",{selector:".ant-select-item-option-content"})).toBeInTheDocument();
+ expect(screen.queryByText("HK02",{selector:".ant-select-item-option-content"})).not.toBeInTheDocument();
+});
+it("blocks preview when catalog loading fails and allows retry",async()=>{
+ let fail=true;
+ const handler=catalogFetch(async()=>response(page([])));
+ vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  if(fail && String(input).includes("/catalog/academic-years"))return response({error:{code:"service_unavailable",message:"Lỗi danh mục",request_id:"test"}},503);
+  return handler(input,init);
+ }));mount();fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ expect(await within(screen.getByRole("dialog")).findByText("Không tải được danh mục năm học, học kỳ hoặc lớp.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Xem trước"})).toBeDisabled();
+ fail=false;fireEvent.click(screen.getByRole("button",{name:"Thử tải lại"}));await waitFor(()=>expect(screen.getByRole("combobox",{name:"Năm học nhập"})).toBeEnabled());
+ await choose("Năm học nhập","2024-2025");
+});

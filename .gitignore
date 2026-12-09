@@ -1,19 +1,23 @@
-node_modules/
-dist/
-build/
-.next/
-.next-*/
-.codex-qa/
-backups/
-.cache/
-.env*
+# Secrets
+.env
+.env.*
 !.env.example
-.vite/
-vite.config.*.timestamp-*
+
+# Dependencies and tools
+node_modules/
+.tools/
+
+# Build output
+dist/
+coverage/
 *.tsbuildinfo
-*-debug.log*
-logs/
-*.log
-.claude-replay.*
-.tmp-*
-.tmp/
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Database dumps (contain real data)
+*.dump
+*.backup

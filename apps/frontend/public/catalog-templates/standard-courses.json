@@ -1,0 +1,10 @@
+{
+  "schema_version": "standard-courses.v1",
+  "courses": [
+    {
+      "canonical_code": "20CT1101",
+      "canonical_name": "Nhập môn ngành Công nghệ Thông tin",
+      "credits": 3
+    }
+  ]
+}

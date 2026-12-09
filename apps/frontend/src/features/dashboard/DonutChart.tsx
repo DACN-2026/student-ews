@@ -1,0 +1,54 @@
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import type { StatisticsBucket } from "../reports/api";
+
+export type DonutSlice = { bucket: StatisticsBucket; color: string; note?: string };
+
+const share = (part: number, whole: number) => whole > 0 ? `${(Math.round((part / whole) * 1000) / 10).toLocaleString("vi-VN")}%` : "—";
+
+// Part-to-whole of a few ordered bands. The legend is the text view: every band with its count and
+// share, as a button that opens its students when there is a list; bands left out of the ring (no value) are named below.
+export default function DonutChart({ title, slices, rest = [], onSelect }: {
+  title: string; slices: DonutSlice[]; rest?: StatisticsBucket[]; onSelect?: (bucket: StatisticsBucket) => void;
+}) {
+  const measured = slices.reduce((sum, slice) => sum + slice.bucket.students, 0);
+  const plotted = slices.filter((slice) => slice.bucket.students > 0);
+  return <figure className="dashboard-donut" aria-label={title}>
+    {measured === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <div className="dashboard-donut-plot" aria-hidden="true">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Tooltip content={({ active, payload }) => {
+            const slice = payload?.[0]?.payload as DonutSlice | undefined;
+            if (!active || !slice) return null;
+            return <div className="dashboard-tooltip">
+              <strong>{slice.bucket.label}</strong>{slice.note && <div className="dashboard-tooltip-muted">{slice.note}</div>}
+              <div>{slice.bucket.students} SV ({share(slice.bucket.students, measured)})</div>
+            </div>;
+          }} />
+          <Pie data={plotted} dataKey="bucket.students" nameKey="bucket.label" innerRadius="62%" outerRadius="92%" startAngle={90} endAngle={-270}
+            stroke="#fff" strokeWidth={2} isAnimationActive={false} cursor={onSelect ? "pointer" : undefined} onClick={(entry) => onSelect?.((entry.payload as DonutSlice).bucket)}>
+            {plotted.map((slice) => <Cell key={slice.bucket.key} fill={slice.color} />)}
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="dashboard-donut-center"><strong>{measured.toLocaleString("vi-VN")}</strong><span>SV</span></div>
+    </div>}
+    <ul className="dashboard-legend">
+      {slices.map((slice) => {
+        const content = <>
+          <span className="dashboard-legend-swatch" style={{ background: slice.color }} />
+          <span className="dashboard-legend-label">{slice.bucket.label}{slice.note && <small>{slice.note}</small>}</span>
+          <span className="dashboard-legend-value">{slice.bucket.students}</span>
+          <span className="dashboard-legend-share">{share(slice.bucket.students, measured)}</span>
+        </>;
+        return <li key={slice.bucket.key}>
+          {onSelect ? <button type="button" className="dashboard-legend-item" disabled={slice.bucket.students === 0} onClick={() => onSelect(slice.bucket)}
+            aria-label={`${slice.bucket.label}: ${slice.bucket.students} SV, mở danh sách`}>{content}</button>
+            : <div className="dashboard-legend-item">{content}</div>}
+        </li>;
+      })}
+    </ul>
+    {rest.some((bucket) => bucket.students > 0) && <figcaption className="dashboard-tooltip-muted">
+      {rest.filter((bucket) => bucket.students > 0).map((bucket) => `${bucket.label}: ${bucket.students} SV`).join(" · ")} (không tính vào tỷ lệ)
+    </figcaption>}
+  </figure>;
+}

@@ -1,0 +1,262 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ConfigProvider } from "antd";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { getAdminPage } from "../../app/navigation";
+import StudentDetailPage from "./StudentDetailPage";
+
+const student = {
+  student_id: "001",
+  name: "Y-ba",
+  class_code: "CTK47C",
+  course_code: "DHCQ2023",
+  status: "Còn học",
+  status_code: "1",
+  program_code: "CQ23CT-MMT",
+  birthday: "16/02/2005",
+  gender: "Nam",
+  custom_student_phone: "0901234567",
+  custom_temporary_address: "Nhà trọ",
+  custom_parent_phone: "0912345678",
+  imported_at: "2026-10-31T00:00:00Z",
+  custom_updated_at: null,
+  overview: { StudentID: "001", EthnicName: "Kinh" },
+  detail: { MobilePhone: "0999999999", StudentName: "Y-ba", EthnicName: "Ê Đê" },
+};
+const term = (id: number, code: string, values: Record<string, unknown> = {}) => ({
+  academic_term_id: id, year_study: "2025-2026", term_code: code, scores_finalized: true, term_gpa_4: null, cumulative_gpa_4: null,
+  term_passed_credits: null, cumulative_passed_credits: null, classification: "", registered_credits: null,
+  not_passed: null, conduct_score: null, conduct_rank: "", ...values,
+});
+const summary = {
+  student_id: "001", name: "Y-ba", class_code: "CTK47C", cohort_code: "DHCQ2023", active: true, study_status: "Còn học", study_program_code: "CQ23CT-MMT",
+  program_status: "OK", scope: "TRACK", track: "NETWORK", evaluation_semester: 2, counted_credits: 30, graduation_credits: 120,
+  common_counted_credits: 30, common_required_credits: 81, track_counted_credits: 0, track_required_credits: 69,
+  passed_credits: 30, in_progress_credits: 6, remaining_required: 20, remaining_groups: 3,
+  data_issues: 0, status: "IN_PROGRESS",
+};
+const dashboard = {
+  academic_term_id: 21, year_study: "2025-2026", term_code: "HK02", scores_finalized: true, latest_finalized_term: null,
+  terms: [
+    term(20, "HK01", { term_gpa_4: 3, cumulative_gpa_4: 3, registered_credits: 15, term_passed_credits: 15, not_passed: 0 }),
+    term(21, "HK02", { term_gpa_4: 2, cumulative_gpa_4: 2.5, classification: "Khá", registered_credits: 18, term_passed_credits: 15, not_passed: 1, conduct_score: 40, conduct_rank: "WEAK" }),
+  ],
+  attention: {
+    plan_status: "ON_TRACK", curriculum_status: "IN_PROGRESS", warning_level: 4, warning_review_status: "PENDING",
+    reasons: [
+      { key: "WARNING", label: "Mức cảnh báo học tập từ Nguy cơ", detail: "mức vi phạm, chờ xem xét" },
+      { key: "UNFINISHED", label: "Có học phần chưa đạt trong kỳ", detail: "1 học phần, 3 TC" },
+    ],
+  },
+  attention_note: "",
+  curriculum: { ...summary, year_study: "2025-2026", term_code: "HK02", blocks: [{ code: "A", parent: "", name: "Giáo dục đại cương", required_credits: 40, counted_credits: 20, non_accumulating: false, completed: false }] },
+  curriculum_note: "",
+  not_passed: [{ course_code: "CT2", course_name: "Cấu trúc dữ liệu", credits: 3, plan_rule: "", retaking: false, attempts: [{ year_study: "2025-2026", term_code: "HK02", result_status: "FAILED" }] }],
+  repeated_courses: 1,
+  decisions: { total: 0, academic_warnings: 0, recent: [] },
+  notes: { total: 1, latest: { id: 1, student_id: "001", content: "Đã gọi phụ huynh", created_by: 1, created_by_name: "admin", created_at: "2026-11-01T02:00:00Z", updated_at: null, deleted_at: null } },
+  tuition_exemptions: { total: 2 },
+};
+const warningTerm = (id: number, term: string, level: number, score: number, extra: object = {}) => ({
+  id, academic_term_id: id, academic_year_id: 9, year_study: "2024-2025", term_code: term, class_code: "CTK47C", level, score, at_risk_count: level >= 3 ? 1 : 0,
+  evidence: [
+    { criterion_type: "TERM_GPA", status: level === 4 ? "VIOLATED" : "MET", level, score, value: 1.1, threshold: 1, detail: `TB học kỳ ${term}.` },
+    { criterion_type: "OUTSTANDING_FAILED_CREDITS", status: "NOT_APPLICABLE", level: null, value: null, threshold: null, detail: "Không có đăng ký trong kỳ." },
+  ],
+  has_official_warning: false, review_status: "PENDING", review_note: "", reviewed_at: null, updated_at: "2026-11-15T07:00:00Z",
+  run_id: 5, run_created_at: "2026-11-15T07:00:00Z", criteria_set_code: "QC-08-2021", scores_finalized: true, term_gpa_4: 1.1, cumulative_gpa_4: 1.9, cumulative_passed_credits: 40, year_level: 2, ...extra,
+});
+const warningHistory = {
+  terms: [warningTerm(31, "HK01", 1, 0.3), warningTerm(32, "HK02", 3, 0.7, { has_official_warning: true, review_note: "Đã gặp sinh viên" }), warningTerm(33, "HK03", 4, 0.9)],
+  observations: [{ kind: "OFFICIAL_WARNING", tone: "WORSE", text: "Đã có quyết định cảnh báo học vụ cho kỳ HK02 2024-2025; cần theo dõi sát kỳ tiếp theo." }],
+};
+const response = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const catalog = (items: unknown[]) => response({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
+
+function api(overrides: (path: string, init?: RequestInit) => Response | undefined = () => undefined) {
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    const custom = overrides(path, init);
+    if (custom) return custom;
+    if (path.startsWith("/api/v1/catalog/academic-years")) return catalog([{ id: 10, code: "2025-2026" }]);
+    if (path.startsWith("/api/v1/catalog/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }, { id: 21, academic_year_id: 10, code: "HK02" }]);
+    if (path.includes("/contacts")) return response({ ...student, ...JSON.parse(String(init?.body)) });
+    if (path.includes("/dashboard")) return response(dashboard);
+    if (path.endsWith("/history")) return response({ items: [] });
+    if (path.endsWith("/academic-warnings")) return response(warningHistory);
+    if (path === "/api/v1/students/001") return response(student);
+    return response({ error: { code: "not_found", message: "Không tìm thấy.", request_id: "r" } }, 404);
+  });
+}
+function LocationProbe() {
+  const location = useLocation();
+  return <output aria-label="URL">{location.pathname + location.search}</output>;
+}
+function mount(path: string) {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/sinh-vien/:studentId/:tab?" element={<><StudentDetailPage /><LocationProbe /></>} />
+          </Routes>
+        </MemoryRouter>
+      </ConfigProvider>
+    </QueryClientProvider>,
+  );
+}
+const tile = (scope: HTMLElement, title: string) => within(scope).getByText(title).closest<HTMLElement>(".framework-summary-card")!;
+beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+it("opens the overview with source figures and links each reason to its tab", async () => {
+  const mock = api();
+  vi.stubGlobal("fetch", mock);
+  mount("/sinh-vien/001?term=21");
+  expect(await screen.findByText("001 · Y-ba")).toBeInTheDocument();
+  expect(await screen.findByText("Cần quan tâm trong kỳ (2)")).toBeInTheDocument();
+  expect(mock.mock.calls.some(([url]) => String(url) === "/api/v1/students/001/dashboard?academic_term_id=21")).toBe(true);
+  // The whole course comes first and reads the cumulative figures at the latest finalized term.
+  const course = screen.getByRole("region", { name: "Toàn khoá" });
+  expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("2.50Kỳ HK02 25-26 · Xếp loại: Khá");
+  expect(tile(course, "Số học kỳ đã học")).toHaveTextContent("2Kỳ chính có đăng ký");
+  expect(tile(course, "TC đã đăng ký")).toHaveTextContent("33");
+  expect(tile(course, "Học phần chưa đạt")).toHaveTextContent("13 TC chưa đạt");
+  expect(tile(course, "Học phần học nhiều lần")).toHaveTextContent("1");
+  expect(tile(course, "Kỳ cảnh báo từ Nguy cơ")).toHaveTextContent("1Trên 2 kỳ chính đã chốt được đánh giá");
+  const term = screen.getByRole("region", { name: "Chi tiết học kỳ 2025-2026 / HK02" });
+  expect(tile(term, "TB học kỳ (hệ 4)")).toHaveTextContent("2.00TB tích lũy 2.50 · Xếp loại: Khá");
+  expect(within(term).getByText("Đang thực hiện")).toBeInTheDocument();
+  expect(within(term).getByText("Xếp loại: Yếu")).toBeInTheDocument();
+  expect(tile(term, "Mức cảnh báo của kỳ")).toHaveTextContent("Vi phạmTừ mức Nguy cơ, chờ xem xét");
+  // WARNING has no tab of its own; UNFINISHED opens the registrations tab at the same term.
+  const reasons = screen.getByText("Có học phần chưa đạt trong kỳ").closest("li")!;
+  expect(within(reasons).getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", "/sinh-vien/001/dang-ky?term=21");
+  expect(within(screen.getByText("Mức cảnh báo học tập từ Nguy cơ").closest("li")!).queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getByText("20 / 40 TC")).toBeInTheDocument();
+  expect(screen.getByText("Cấu trúc dữ liệu")).toBeInTheDocument();
+  expect(screen.getByText("Đã gọi phụ huynh")).toBeInTheDocument();
+  expect(getAdminPage("/sinh-vien/001/diem")).toMatchObject({ key: "/sinh-vien", title: "Điểm học phần" });
+});
+
+it("keeps the whole course when another term is chosen and never reads an open term's cumulative figures", async () => {
+  const terms = [dashboard.terms[0], term(21, "HK02", { scores_finalized: false, registered_credits: 18 })];
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
+    ? response({ ...dashboard, terms, academic_term_id: Number(new URL(path, "http://x").searchParams.get("academic_term_id")), term_code: path.endsWith("=20") ? "HK01" : "HK02" })
+    : undefined));
+  mount("/sinh-vien/001?term=21");
+  const course = await screen.findByRole("region", { name: "Toàn khoá" });
+  expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26 · Xếp loại: —");
+  fireEvent.click(within(course).getByRole("button", { name: "HK01 25-26" }));
+  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001?term=20");
+  expect(await screen.findByRole("region", { name: "Chi tiết học kỳ 2025-2026 / HK01" })).toBeInTheDocument();
+  expect(tile(screen.getByRole("region", { name: "Toàn khoá" }), "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26");
+});
+
+it("explains why reasons and curriculum are not evaluated", async () => {
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
+    ? response({ ...dashboard, terms: [], attention: null, attention_note: "Sinh viên không còn trong lớp.", curriculum: null, curriculum_note: "Chọn học kỳ đánh giá.", not_passed: [], notes: { total: 0, latest: null } })
+    : undefined));
+  mount("/sinh-vien/001");
+  expect(await screen.findByText("Không đánh giá lý do cần quan tâm: Sinh viên không còn trong lớp.")).toBeInTheDocument();
+  expect(screen.getAllByText("Chọn học kỳ đánh giá.").length).toBeGreaterThan(0);
+  expect(screen.getByText("Không có học phần chưa đạt.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Thêm ghi chú" })).toHaveAttribute("href", "/sinh-vien/001/ghi-chu");
+});
+
+it("keeps the tab in the URL and redirects an unknown tab to the overview", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/khong-co");
+  expect(await screen.findByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001$/);
+  fireEvent.click(await screen.findByRole("tab", { name: "Thông tin hồ sơ" }));
+  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/ho-so");
+  // Main attributes prefer S2, then S1.
+  expect(await screen.findByText("Ê Đê")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Dữ liệu nguồn" }));
+  expect(await screen.findByText("Điện thoại di động nguồn")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Tổng quan (S1)"));
+  expect(await screen.findByText("Mã sinh viên")).toBeInTheDocument();
+});
+
+it("edits the updated contacts from the header without writing source fields", async () => {
+  const mock = api();
+  vi.stubGlobal("fetch", mock);
+  mount("/sinh-vien/001/lich-su");
+  fireEvent.click(await screen.findByRole("button", { name: "Cập nhật liên hệ" }));
+  const editor = (await screen.findByText("Cập nhật liên hệ sinh viên")).closest<HTMLElement>('[role="dialog"]')!;
+  expect(within(editor).getByLabelText("Số điện thoại sinh viên")).toHaveValue("0901234567");
+  fireEvent.change(within(editor).getByLabelText("Số điện thoại sinh viên"), { target: { value: "" } });
+  fireEvent.click(within(editor).getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).endsWith("/contacts"))).toBe(true));
+  const patch = mock.mock.calls.find(([url]) => String(url).endsWith("/contacts"))!;
+  expect(JSON.parse(String(patch[1]?.body))).toEqual({
+    custom_student_phone: "",
+    custom_temporary_address: "Nhà trọ",
+    custom_parent_phone: "0912345678",
+  });
+});
+
+it("reports a student outside the scope as not found", async () => {
+  vi.stubGlobal("fetch", api((path) => path.startsWith("/api/v1/students/002")
+    ? response({ error: { code: "not_found", message: "Không tìm thấy sinh viên.", request_id: "r" } }, 404)
+    : undefined));
+  mount("/sinh-vien/002");
+  expect(await screen.findByText("Không tìm thấy sinh viên.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "← Danh sách sinh viên" })).toHaveAttribute("href", "/sinh-vien");
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+});
+
+it("still offers the term choice when there is no current term", async () => {
+  vi.stubGlobal("fetch", api((path) => path === "/api/v1/students/001/dashboard"
+    ? response({ error: { code: "validation_error", message: "Chưa có học kỳ hiện tại; chọn học kỳ.", request_id: "r" } }, 400)
+    : undefined));
+  mount("/sinh-vien/001");
+  expect(await screen.findByText("Chưa có học kỳ hiện tại; chọn học kỳ.")).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Học kỳ" }));
+  fireEvent.click(await screen.findByText("2025-2026 / HK02", { selector: ".ant-select-item-option-content" }));
+  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001?term=21");
+  expect(await screen.findByText("Cần quan tâm trong kỳ (2)")).toBeInTheDocument();
+});
+
+it("shows the warning level of each term on the overview and its score in its own tab", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001?term=21");
+  const strip = await screen.findByRole("list", { name: "Mức cảnh báo theo học kỳ" });
+  expect(within(strip).getByText("HK02 24-25")).toBeInTheDocument();
+  expect(within(strip).getByText("Nguy cơ")).toBeInTheDocument();
+  // The summer term is left out of the overview.
+  expect(within(strip).queryByText("HK03 24-25")).not.toBeInTheDocument();
+  fireEvent.click(within(strip.closest(".ant-card") as HTMLElement).getByRole("link", { name: "Xem chi tiết" }));
+  expect(await screen.findByText("Đã có quyết định cảnh báo học vụ cho kỳ HK02 2024-2025; cần theo dõi sát kỳ tiếp theo.")).toBeInTheDocument();
+  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/canh-bao");
+  // The score of the main terms rose from 30% to 70%; the criterion charts follow the overall one.
+  expect(screen.getByText("Tăng 40 điểm %")).toBeInTheDocument();
+  expect(screen.getByText("30% (Theo dõi) → 70% (Nguy cơ)")).toBeInTheDocument();
+  expect(screen.getByText("1/2")).toBeInTheDocument();
+  expect(screen.getByRole("figure", { name: "Chỉ số TB học kỳ theo học kỳ" })).toBeInTheDocument();
+  const details = screen.getByText("Chi tiết theo học kỳ").closest(".ant-card") as HTMLElement;
+  expect(within(details).queryByText("HK03 24-25")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("switch", { name: "Hiện kỳ hè" }));
+  expect(within(details).getByText("HK03 24-25")).toBeInTheDocument();
+  expect(within(details).getByText("90%")).toBeInTheDocument();
+  fireEvent.click(within(details).getByText("HK02 24-25"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("001 · Y-ba · HK02 24-25")).toBeInTheDocument();
+  expect(within(dialog).getByText("TB học kỳ HK02.")).toBeInTheDocument();
+  expect(within(dialog).getByDisplayValue("Đã gặp sinh viên")).toBeInTheDocument();
+});
+
+it("exports the profile as a Word report for the term in the URL", async () => {
+  const names: string[] = [];
+  const mock = api((path) => path.includes("/report") ? new Response("docx", { headers: { "Content-Disposition": "attachment; filename*=utf-8''B%C3%A1o%20c%C3%A1o%20sinh%20vi%C3%AAn%20-%20001.docx" } }) : undefined);
+  vi.stubGlobal("fetch", mock);
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+  mount("/sinh-vien/001?term=21");
+  fireEvent.click(await screen.findByRole("button", { name: /Xuất báo cáo \(Word\)/ }));
+  await waitFor(() => expect(names).toEqual(["Báo cáo sinh viên - 001.docx"]));
+  expect(mock.mock.calls.map(([url]) => String(url))).toContain("/api/v1/students/001/report?academic_term_id=21");
+  click.mockRestore();
+});
