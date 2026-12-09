@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Divider, Form, Input, Layout, Typography } from "antd";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiClientError, getAuthProviders, getCurrentAdmin, googleLoginPath, loginAdmin } from "../../shared/api/client";
+import BrandLogos from "../../shared/ui/BrandLogos";
 import { adminSessionQueryKey } from "./RequireAdmin";
 
 type LoginForm = {
@@ -45,6 +46,10 @@ export default function LoginPage() {
     <Layout className="min-h-screen bg-slate-50">
       <Layout.Content className="mx-auto flex w-full max-w-md items-center px-6 py-10">
         <Card className="w-full shadow-sm">
+          <div className="login-brand">
+            <BrandLogos size={64} />
+            <Typography.Text type="secondary">Trường Đại học Đà Lạt · Khoa Công nghệ Thông tin</Typography.Text>
+          </div>
           <Typography.Title level={2}>Đăng nhập quản trị</Typography.Title>
           <Typography.Paragraph type="secondary">
             Dành cho quản trị viên nội bộ Academic 360.

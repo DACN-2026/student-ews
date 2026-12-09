@@ -67,8 +67,45 @@ input {
   display: flex;
   min-height: 64px;
   align-items: center;
-  padding: 0 24px;
+  gap: 10px;
+  padding: 0 16px;
   font-size: 16px;
+}
+
+.admin-shell .ant-layout-sider-collapsed .admin-brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.brand-logos {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand-logos img {
+  display: block;
+  object-fit: contain;
+}
+
+.brand-logos .brand-logo-itdlu {
+  border-radius: 20%;
+}
+
+.admin-brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  text-align: center;
 }
 
 .admin-shell .admin-sidebar .ant-menu {

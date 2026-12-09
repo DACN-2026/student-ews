@@ -9,6 +9,7 @@ import {
   type AdminSession,
 } from "../shared/api/client";
 import AccountMenu from "./AccountMenu";
+import BrandLogos from "../shared/ui/BrandLogos";
 import { SessionContext } from "../features/auth/session";
 import { adminNavigationGroups, getAdminPage, navigationItemsFor } from "./navigation";
 
@@ -140,7 +141,7 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
         <Drawer
           className="admin-drawer"
           closable={false}
-          title={<Typography.Text strong>Academic 360</Typography.Text>}
+          title={<span className="admin-brand-title"><BrandLogos size={28} /><Typography.Text strong>Academic 360</Typography.Text></span>}
           extra={
             <Button
               type="text"
@@ -168,9 +169,12 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
         >
           <div className="admin-brand">
             {collapsed ? (
-              <span role="img" aria-label="Academic 360">A360</span>
+              <BrandLogos size={32} dluOnly />
             ) : (
-              <Typography.Text strong>Academic 360</Typography.Text>
+              <>
+                <BrandLogos size={32} />
+                <Typography.Text strong>Academic 360</Typography.Text>
+              </>
             )}
           </div>
           {navigation}
