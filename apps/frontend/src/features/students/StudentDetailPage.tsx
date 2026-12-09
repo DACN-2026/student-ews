@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Form, Input, Modal, Segmented, Space, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Descriptions, Form, Input, Modal, Space, Table, Tabs, Tag, Typography } from "antd";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import StudentConductScores from "../conduct/StudentConductScores";
 import DecisionsPage from "../decisions/DecisionsPage";
@@ -14,7 +14,7 @@ import { useCan } from "../auth/session";
 import { getStudent, saveContacts, studentHistory, type Contacts } from "./api";
 import StudentDashboard from "./StudentDashboard";
 import StudentNotes from "./StudentNotes";
-import { SourceData, StudentProfileInfo, contactFields } from "./StudentProfileInfo";
+import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
 
 const errorText = (e: unknown) =>
@@ -38,16 +38,6 @@ function StudentHistory({ studentId }: { studentId: string }) {
           { title: "Thao tác", dataIndex: "action" },
           { title: "Admin", dataIndex: "admin_id" },
         ]}
-        expandable={{
-          expandedRowRender: (row) => (
-            <>
-              <Typography.Paragraph>Trước</Typography.Paragraph>
-              <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(row.before_data, null, 2)}</pre>
-              <Typography.Paragraph>Sau</Typography.Paragraph>
-              <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(row.after_data, null, 2)}</pre>
-            </>
-          ),
-        }}
       />
     </>
   );
@@ -64,7 +54,6 @@ export default function StudentDetailPage() {
   const canEditContacts = useCan("students.contacts.write");
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [source, setSource] = useState<"overview" | "detail">("detail");
   const [form] = Form.useForm<Contacts>();
   const termId = params.get("term") ? Number(params.get("term")) : undefined;
   const detail = useQuery({ queryKey: ["student", studentId], queryFn: () => getStudent(studentId) });
@@ -145,13 +134,6 @@ export default function StudentDetailPage() {
           {activeTab === "quyet-dinh" && <DecisionsPage studentId={studentId} />}
           {activeTab === "mien-giam" && <TuitionExemptionsPage studentId={studentId} />}
           {activeTab === "ghi-chu" && <StudentNotes key={studentId} studentId={studentId} />}
-          {activeTab === "nguon" && <Space orientation="vertical" size="middle" className="w-full">
-            <Segmented value={source} onChange={setSource} options={[
-              { value: "detail", label: "Chi tiết (S2)" },
-              { value: "overview", label: "Tổng quan (S1)" },
-            ]} />
-            <SourceData data={source === "detail" ? student.detail : student.overview} />
-          </Space>}
           {activeTab === "lich-su" && <StudentHistory studentId={studentId} />}
         </Card>}
       </Space>

@@ -6,38 +6,6 @@ export const contactFields = [
   { name: "custom_temporary_address", label: "Địa chỉ tạm trú" },
   { name: "custom_parent_phone", label: "Số điện thoại phụ huynh" },
 ] as const;
-const labels: Record<string, string> = {
-  StudentID: "Mã sinh viên",
-  StudentName: "Họ tên nguồn",
-  StudentNameWithoutID: "Họ tên",
-  FirstName: "Tên",
-  LastName: "Họ và tên đệm",
-  MiddleName: "Tên đệm",
-  ClassStudentID: "Mã lớp",
-  BirthDay: "Ngày sinh",
-  Birthday: "Ngày sinh",
-  BirthPlace: "Nơi sinh",
-  Gender: "Giới tính nguồn",
-  Genders: "Giới tính",
-  IsInClass: "Đang trong lớp",
-  StudyProgramID: "Mã CTĐT",
-  StudyProgramName: "Tên CTĐT nguồn",
-  ClassRoleID: "Mã vai trò lớp",
-  ClassRoleName: "Vai trò lớp",
-  PermanentResidence: "Thường trú",
-  MobilePhone: "Điện thoại di động nguồn",
-  ContactPhone: "Điện thoại liên hệ nguồn",
-  ContactPersonPhone: "Điện thoại người liên hệ nguồn",
-  ContactAddress: "Địa chỉ liên hệ nguồn",
-  FatherName: "Họ tên cha",
-  MotherName: "Họ tên mẹ",
-  Email: "Email",
-  Email_2: "Email khác",
-  StudyStatusName: "Tình trạng học tập",
-  CourseName: "Khóa",
-  IDCard: "Số giấy tờ định danh",
-};
-
 const display = (value: unknown) =>
   value === null || value === undefined || value === ""
     ? "—"
@@ -47,25 +15,8 @@ const display = (value: unknown) =>
         : "Không"
       : String(value);
 
-export function SourceData({ data }: { data?: Record<string, unknown> }) {
-  return data && Object.keys(data).length ? (
-    <Descriptions
-      bordered
-      column={1}
-      size="small"
-      items={Object.entries(data).map(([key, value]) => ({
-        key,
-        label: labels[key] ?? key,
-        children: display(value),
-      }))}
-    />
-  ) : (
-    <Typography.Text>Chưa nhập nguồn này.</Typography.Text>
-  );
-}
-
 // Main source attributes by the groups of SPEC 02 §3.2; each row lists the export fields to try,
-// S2 before S1. Attributes without a documented meaning stay in the source data tab.
+// S2 before S1. Attributes without a documented meaning are kept in the database only.
 const profileGroups: { title: string; rows: [string, ...string[]][] }[] = [
   {
     title: "Nhân thân",
@@ -170,7 +121,7 @@ export function StudentProfileInfo({ student }: { student: Student }) {
         </Card>
       ))}
       <Typography.Text type="secondary">
-        Giá trị lấy từ nguồn chi tiết (S2), thiếu thì từ nguồn tổng quan (S1). Các thuộc tính khác xem tại tab Dữ liệu nguồn.
+        Giá trị lấy từ nguồn chi tiết (S2), thiếu thì từ nguồn tổng quan (S1).
       </Typography.Text>
     </div>
   );

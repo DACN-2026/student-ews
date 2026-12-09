@@ -11,7 +11,6 @@ export const studentTabs: Record<string, string> = {
   "quyet-dinh": "Quyết định",
   "mien-giam": "Miễn giảm học phí",
   "ghi-chu": "Ghi chú nội bộ",
-  nguon: "Dữ liệu nguồn",
   "lich-su": "Lịch sử thay đổi",
 };
 export const defaultStudentTab = "tong-quan";

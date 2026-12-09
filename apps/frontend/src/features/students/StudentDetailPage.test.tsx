@@ -174,10 +174,24 @@ it("keeps the tab in the URL and redirects an unknown tab to the overview", asyn
   expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/ho-so");
   // Main attributes prefer S2, then S1.
   expect(await screen.findByText("Ê Đê")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "Dữ liệu nguồn" }));
-  expect(await screen.findByText("Điện thoại di động nguồn")).toBeInTheDocument();
-  fireEvent.click(screen.getByText("Tổng quan (S1)"));
-  expect(await screen.findByText("Mã sinh viên")).toBeInTheDocument();
+});
+
+// The imported record stays in the database; only the profile tab shows it.
+it("has no raw source tab and sends its old address to the overview", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/nguon");
+  expect(await screen.findByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001$/);
+  expect(await screen.findByRole("tab", { name: "Thông tin hồ sơ" })).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Dữ liệu nguồn" })).not.toBeInTheDocument();
+});
+
+it("lists the changes of a student without printing the stored records", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/history")
+    ? response({ items: [{ id: 1, action: "update", admin_id: 7, occurred_at: "2026-11-01T02:00:00Z", before_data: { EthnicName: "Kinh" }, after_data: { EthnicName: "Ê Đê" } }] })
+    : undefined));
+  mount("/sinh-vien/001/lich-su");
+  expect(await screen.findByRole("cell", { name: "update" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Expand row|Mở rộng/ })).not.toBeInTheDocument();
 });
 
 it("edits the updated contacts from the header without writing source fields", async () => {
