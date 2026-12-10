@@ -132,6 +132,7 @@ export default function StudentDetailPage() {
 
         {student && <Card className="catalog-card">
           <Tabs
+            className="student-tabs"
             activeKey={activeTab}
             onChange={(key) => void navigate(studentProfilePath(studentId, key), { state: location.state })}
             items={tabs.map(([key, label]) => ({ key, label }))}
