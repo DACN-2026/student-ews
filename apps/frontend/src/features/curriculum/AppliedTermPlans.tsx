@@ -144,7 +144,7 @@ export default function AppliedTermPlans({
               },
             },
             {
-              title: "Nguồn",
+              title: "Cách tạo",
               render: (_, row) => {
                 const source = row.plan?.document.cloned_from;
                 if (!row.plan) return null;
@@ -271,9 +271,9 @@ export function PlanCloneModal({
           lưu, đối chiếu từng kế hoạch với CTĐT này rồi trình duyệt.
         </Typography.Paragraph>
         <Form layout="vertical" disabled={busy}>
-          <Form.Item label="CTĐT nguồn">
+          <Form.Item label="Chép từ CTĐT">
             <Select
-              aria-label="CTĐT nguồn"
+              aria-label="Chép từ CTĐT"
               style={{ width: 360 }}
               value={sourceID}
               options={sources.map((v) => ({
@@ -306,7 +306,7 @@ export function PlanCloneModal({
               pagination={false}
               scroll={{ x: 700 }}
               dataSource={candidates}
-              locale={{ emptyText: "CTĐT nguồn chưa có kế hoạch học kỳ." }}
+              locale={{ emptyText: "CTĐT đã chọn chưa có kế hoạch học kỳ." }}
               rowSelection={{
                 selectedRowKeys: picked,
                 onChange: (keys) => setPicked(keys.map(Number)),
@@ -327,7 +327,7 @@ export function PlanCloneModal({
                     `${plan.document.term_code} ${plan.document.academic_year}`,
                 },
                 {
-                  title: "Kế hoạch nguồn",
+                  title: "Kế hoạch được chép",
                   render: (_, plan) => `${plan.code} v${plan.version}`,
                 },
                 {

@@ -1,19 +1,15 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Table, Tag, Typography, DatePicker } from "antd";
+import { Alert, Button, Card, Drawer, Input, Modal, Select, Space, Table, Tag, Typography, DatePicker } from "antd";
 import type { RangePickerProps } from "antd/es/date-picker";
 import { FilterBar } from "../../shared/ui/FilterBar";
+import { DetailList, type DetailRow } from "../../shared/ui/DetailList";
 import { decisionHistory, getDecision, listDecisions, type Decision } from "./api";
 import DecisionImport from "./DecisionImport";
 import { useCan } from "../auth/session";
 import { nowrapColumn } from "../../shared/ui/columns";
 
-const labels: Record<string, string> = {
-  YearStudy: "Năm học nguồn", TermID: "Học kỳ nguồn", StudentID: "MSSV nguồn", DecisionNumber: "Số quyết định nguồn",
-  DecisionAlias: "Alias", SignStaff: "Người ký", SignDate: "Ngày ký", DecisionTypeID: "Mã loại", DecisionName: "Tên loại",
-  Reason: "Lý do", FullText: "Nội dung nguồn", UpdateStaff: "Người cập nhật nguồn", UpdateDate: "Ngày cập nhật nguồn",
-};
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const formatDate = (value: string) => value.slice(0, 10).split("-").reverse().join("/");
 
@@ -23,16 +19,25 @@ function DecisionDetail({ id, onClose }: { id: number; onClose: () => void }) {
   return <Drawer open title="Chi tiết quyết định" onClose={onClose} size="large">
     {detail.isPending && <Typography.Text>Đang tải quyết định…</Typography.Text>}
     {detail.isError && <Alert type="error" showIcon title={detail.error.message} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
-    {detail.data && <>
-      <Descriptions column={1} items={[
-        { key: "student", label: "Sinh viên hiện tại", children: `${detail.data.student_id} · ${detail.data.name}` },
-        { key: "classification", label: "Phân loại nội bộ", children: detail.data.is_academic_warning ? <Tag color="orange">Cảnh báo học vụ</Tag> : "Khác" },
-        ...Object.entries(detail.data.source_data).map(([key, value]) => ({ key, label: labels[key] ?? key, children: <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value === null ? "null" : value === "" ? "(rỗng)" : String(value)}</span> })),
-        { key: "created", label: "Nhập lần đầu", children: formatTime(detail.data.created_at) },
-        { key: "updated", label: "Lần nhập thay đổi gần nhất", children: formatTime(detail.data.updated_at) },
-        ...(canReadLog ? [{ key: "admin", label: "Admin nhập gần nhất", children: detail.data.imported_by }] : []),
-      ]} />
-    </>}
+    {detail.data && <DetailList rows={[
+      ["MSSV", detail.data.student_id],
+      ["Họ tên", detail.data.name],
+      ["Số quyết định", detail.data.source_data.DecisionNumber],
+      ["Loại quyết định", detail.data.source_data.DecisionName],
+      ["Phân loại", detail.data.is_academic_warning ? <Tag color="orange">Cảnh báo học vụ</Tag> : "Khác"],
+      ["Nội dung", detail.data.source_data.FullText],
+      ["Lý do", detail.data.source_data.Reason],
+      ["Năm học", detail.data.source_data.YearStudy],
+      ["Học kỳ", detail.data.source_data.TermID],
+      ["Ngày ký", detail.data.source_data.SignDate],
+      ["Người ký", detail.data.source_data.SignStaff],
+      // Import times and accounts are system log: administrators only.
+      ...(canReadLog ? [
+        ["Nhập lần đầu", formatTime(detail.data.created_at)],
+        ["Lần nhập thay đổi gần nhất", formatTime(detail.data.updated_at)],
+        ["Admin nhập gần nhất", detail.data.imported_by],
+      ] satisfies DetailRow[] : []),
+    ]} />}
   </Drawer>;
 }
 
@@ -114,7 +119,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           />
           <Input
             className="catalog-filter"
-            aria-label="Năm học nguồn"
+            aria-label="Năm học"
             prefix="Năm học"
             placeholder="VD: 2025-2026"
             allowClear
@@ -123,7 +128,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           />
           <Input
             className="catalog-filter catalog-filter-narrow"
-            aria-label="Học kỳ nguồn"
+            aria-label="Học kỳ"
             prefix="Học kỳ"
             placeholder="VD: HK01"
             allowClear

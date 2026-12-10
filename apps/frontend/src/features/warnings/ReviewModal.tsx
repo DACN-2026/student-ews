@@ -57,7 +57,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
             { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
             { title: "Mức", dataIndex: "level", render: (value: number | null, e) => value === null ? <Tag color={evidenceStatuses[e.status]?.color}>{evidenceStatuses[e.status]?.label ?? e.status}</Tag> : <LevelTag level={value} /> },
             { title: "Căn cứ", dataIndex: "detail" },
-            { title: "Nguồn", key: "source", render: (_, e) => e.copied_from
+            { title: "Lấy từ", key: "source", render: (_, e) => e.copied_from
               ? `Chép từ kỳ ${termName(e.copied_from)}${e.copied_from.run_id ? ` (đợt #${e.copied_from.run_id})` : ""}`
               : "Kỳ hiện tại" },
           ]}

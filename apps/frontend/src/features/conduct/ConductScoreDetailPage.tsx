@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Select, Space, Statistic, Tag, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Statistic, Tag, Typography } from "antd";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useCan } from "../auth/session";
 import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { conductScoreHistory, studentConductScores, type ConductScore } from "./api";
+import { DetailList } from "../../shared/ui/DetailList";
 import { conductValue, labels, scoreKeys } from "./ConductScoresPage";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -14,24 +15,20 @@ const termLabel = (score: ConductScore) => `${score.year_study} / ${score.term_i
 function TermPanel({ score }: { score: ConductScore }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const canReadLog = useCan("accounts.manage");
-  const source = score.source_data;
   return <Space orientation="vertical" size="middle" className="w-full">
-    <Typography.Text>{termLabel(score)} · Lớp nguồn {score.class_code}</Typography.Text>
+    <Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text>
     <div className="framework-summary">
-      {scoreKeys.map((key) => <div className="framework-summary-card" key={key}><Statistic title={labels[key]} value={conductValue(source[key])} /></div>)}
+      {scoreKeys.map((key) => <div className="framework-summary-card" key={key}><Statistic title={labels[key]} value={conductValue(score.source_data[key])} /></div>)}
     </div>
-    <div className="catalog-toolbar">
-      <Typography.Title level={5} style={{ margin: 0 }}>Dữ liệu nguồn</Typography.Title>
-      {canReadLog && <Button size="small" onClick={() => setHistoryOpen(true)}>Lịch sử</Button>}
-    </div>
-    <Descriptions column={1} size="small" bordered items={[
-      { key: "source-name", label: "Họ tên nguồn", children: [source.LastName, source.FirstName].join(" ").trim().replace(/\s+/g, " ") },
-      ...Object.entries(source).map(([key, value]) => ({ key, label: labels[key] ?? key, children: <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value === null ? "null" : value === "" ? "(rỗng)" : String(value)}</span> })),
-      { key: "created", label: "Nhập lần đầu", children: formatTime(score.created_at) },
-      { key: "updated", label: "Lần nhập thay đổi gần nhất", children: formatTime(score.updated_at) },
-      ...(canReadLog ? [{ key: "admin", label: "Admin nhập gần nhất", children: score.imported_by }] : []),
-    ]} />
-    <Typography.Text type="secondary">Điểm theo nguồn S9, hệ thống không tính lại. Điểm thiếu khác 0; mã trạng thái nguồn chưa được diễn giải.</Typography.Text>
+    {canReadLog && <>
+      <div className="catalog-toolbar"><Button size="small" onClick={() => setHistoryOpen(true)}>Lịch sử</Button></div>
+      <DetailList rows={[
+        ["Nhập lần đầu", formatTime(score.created_at)],
+        ["Lần nhập thay đổi gần nhất", formatTime(score.updated_at)],
+        ["Admin nhập gần nhất", score.imported_by],
+      ]} />
+    </>}
+    <Typography.Text type="secondary">Điểm lấy theo dữ liệu của trường, hệ thống không tính lại. Chưa có điểm khác với 0 điểm.</Typography.Text>
     {historyOpen && <AuditHistoryModal queryKey={["conduct-scores", "history", score.id]} load={(page) => conductScoreHistory(score.id, page)} title={`${termLabel(score)} · ${score.student_id}`} onClose={() => setHistoryOpen(false)} />}
   </Space>;
 }

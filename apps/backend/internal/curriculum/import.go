@@ -76,7 +76,7 @@ func Parse(raw []byte, kind, track string) (Document, error) {
 			return d, err
 		}
 		if len(src.GroupOverrides) > 0 || len(src.Decisions) > 0 {
-			return d, fmt.Errorf("Các ghi đè và quyết định nguồn cần được nhập qua nhóm tự chọn và workflow duyệt.")
+			return d, fmt.Errorf("Các ghi đè và quyết định trong file cần được nhập qua nhóm tự chọn và quy trình duyệt.")
 		}
 		d.Code = src.Target.Code
 		d.Name = src.Target.Name
@@ -84,7 +84,7 @@ func Parse(raw []byte, kind, track string) (Document, error) {
 		d.Replacement = src.Composition.Replacement
 		d.BaseCode = src.Composition.Base
 		if src.Source.Code == "" || src.Source.Code != d.Code || len(src.Rows) == 0 {
-			return d, fmt.Errorf("Thiếu hoặc sai mã nguồn, hoặc không có học phần.")
+			return d, fmt.Errorf("Mã chương trình trong file thiếu hoặc sai, hoặc file không có học phần.")
 		}
 		for n, r := range src.Rows {
 			var row struct {

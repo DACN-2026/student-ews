@@ -352,14 +352,14 @@ export default function StudentsPage() {
       >
         <Space orientation="vertical" className="w-full">
           <Typography.Paragraph>
-            Chọn nguồn tương ứng tài liệu S1 (tổng quan) hoặc S2 (chi tiết).
+            Chọn loại file: S1 (tổng quan) hoặc S2 (chi tiết).
             File là mảng JSON, tối đa 10 MiB và 5.000 hồ sơ. Các trường liên hệ
             cập nhật riêng được giữ nguyên. Chọn các lớp và nhập danh sách đầy
             đủ của các lớp này. Sinh viên vắng trong file sẽ được liệt kê để xác
             nhận chuyển sang “Không còn trong lớp”.
           </Typography.Paragraph>
           <Select
-            aria-label="Loại nguồn sinh viên"
+            aria-label="Loại file sinh viên"
             className="w-full"
             value={kind}
             disabled={importing.isPending}

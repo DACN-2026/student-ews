@@ -111,7 +111,7 @@ export default function StudentDetailPage() {
                 <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }} items={[
                   { key: "class", label: "Lớp", children: student.class_code || "—" },
                   { key: "course", label: "Khóa", children: student.course_code || "—" },
-                  { key: "program", label: "Mã CTĐT nguồn", children: student.program_code || "—" },
+                  { key: "program", label: "Mã CTĐT", children: student.program_code || "—" },
                   { key: "birthday", label: "Ngày sinh", children: student.birthday || "—" },
                   { key: "gender", label: "Giới tính", children: student.gender || "—" },
                   { key: "import", label: "Lần nhập thay đổi gần nhất", children: new Date(student.imported_at).toLocaleString("vi-VN") },
@@ -163,7 +163,7 @@ export default function StudentDetailPage() {
       >
         {save.isError && <Alert type="error" title={errorText(save.error)} />}
         <Typography.Paragraph type="secondary">
-          Các trường này được giữ nguyên khi nhập lại JSON. Để trống nếu chưa có; không tự lấy số điện thoại nguồn làm số phụ huynh.
+          Các trường này được giữ nguyên khi nhập lại JSON. Để trống nếu chưa có; không tự lấy số điện thoại trong dữ liệu của trường làm số phụ huynh.
         </Typography.Paragraph>
         <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
           {contactFields.map((field) => (

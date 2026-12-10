@@ -194,7 +194,7 @@ export default function PlanTermOverview({
       </Card>
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
-          <Card size="small" title="Đối chiếu với văn bản nguồn" className="h-full">
+          <Card size="small" title="Đối chiếu với văn bản kế hoạch" className="h-full">
             {source ? (
               <Space orientation="vertical" className="w-full">
                 <Table
@@ -239,7 +239,7 @@ export default function PlanTermOverview({
               </Space>
             ) : (
               <Typography.Text type="secondary">
-                Kế hoạch không có bảng tổng hợp của văn bản nguồn.
+                Văn bản kế hoạch không có bảng tổng hợp.
               </Typography.Text>
             )}
           </Card>

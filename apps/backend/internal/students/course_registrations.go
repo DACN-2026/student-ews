@@ -493,7 +493,7 @@ func (s *Service) ImportCourseRegistrations(ctx context.Context, contents []byte
 	p := profile(student, false)
 	sourceName := strings.Join(strings.Fields(sources[0].StudentName), " ")
 	if p.Name != "" && sourceName != "" && !strings.EqualFold(p.Name, sourceName) {
-		result.Warnings = append(result.Warnings, "Họ tên nguồn "+sourceName+" khác hồ sơ hiện tại: "+p.Name+".")
+		result.Warnings = append(result.Warnings, "Họ tên trong file "+sourceName+" khác hồ sơ hiện tại: "+p.Name+".")
 	}
 	if p.ProgramCode != "" && p.ProgramCode != result.StudyProgramCode {
 		result.Warnings = append(result.Warnings, "StudyProgramID "+result.StudyProgramCode+" khác mã CTĐT trong hồ sơ: "+p.ProgramCode+"; đối chiếu kế hoạch dùng giá trị trong file.")

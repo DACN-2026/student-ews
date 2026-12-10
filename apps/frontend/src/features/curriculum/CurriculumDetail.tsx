@@ -620,17 +620,17 @@ export default function VersionDetail({
                     { title: "Năm học", dataIndex: "academic_year" },
                     { title: "Nhánh", dataIndex: "specialization" },
                     {
-                      ...wideNumberColumn, title: "TC cung cấp (nguồn)",
+                      ...wideNumberColumn, title: "TC cung cấp (theo văn bản)",
                       dataIndex: "offered_credits_total",
                     },
                     ...(d.kind === "PLAN"
                       ? [
                           {
-                            ...wideNumberColumn, title: "TC bắt buộc (nguồn)",
+                            ...wideNumberColumn, title: "TC bắt buộc (theo văn bản)",
                             dataIndex: "required_credits_total",
                           },
                           {
-                            ...wideNumberColumn, title: "TC tự chọn cung cấp (nguồn)",
+                            ...wideNumberColumn, title: "TC tự chọn cung cấp (theo văn bản)",
                             dataIndex: "elective_credits_offered_total",
                           },
                         ]
@@ -643,7 +643,7 @@ export default function VersionDetail({
                       ? []
                       : [
                           {
-                            ...wideNumberColumn, title: "TC đăng ký (nguồn)",
+                            ...wideNumberColumn, title: "TC đăng ký (theo văn bản)",
                             dataIndex:
                               "total_credits_to_register_excluding_non_accumulating",
                           },

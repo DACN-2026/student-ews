@@ -250,7 +250,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
     try {
       const values = await form.validateFields();
       if (!source) {
-        setImportError("Chọn tệp dữ liệu nguồn.");
+        setImportError("Chọn tệp dữ liệu để nhập.");
         return;
       }
       const body: ImportRequest = {
@@ -470,7 +470,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                     },
                   },
                   {
-                    title: "Nguồn",
+                    title: "Cách tạo",
                     render: (_: unknown, v: Version) =>
                       v.document.cloned_from ? (
                         <Tooltip

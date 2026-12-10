@@ -38,7 +38,7 @@ export default function CourseScoreImport({ onClose }: { onClose: () => void }) 
     mask={{ closable: !busy }}
   >
     <Space orientation="vertical" className="w-full" size="middle">
-      <Typography.Paragraph>Chọn file bảng điểm chi tiết của một sinh viên. File phải được nhập ở trang Đăng ký học phần trước: điểm chỉ gắn vào các lượt học đã có và cùng kết quả. Hệ thống lưu điểm từng học phần và số liệu tổng hợp học kỳ đúng theo nguồn.</Typography.Paragraph>
+      <Typography.Paragraph>Chọn file bảng điểm chi tiết của một sinh viên. File phải được nhập ở trang Đăng ký học phần trước: điểm chỉ gắn vào các lượt học đã có và cùng kết quả. Hệ thống lưu điểm từng học phần và số liệu tổng hợp học kỳ đúng như trong file.</Typography.Paragraph>
       <Space orientation="vertical" size="small" className="w-full">
         <Button
           icon={<UploadOutlined aria-hidden="true" />}

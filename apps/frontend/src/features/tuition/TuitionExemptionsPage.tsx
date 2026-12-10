@@ -1,17 +1,14 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Drawer, Input, Modal, Select, Space, Table, Typography } from "antd";
 import { FilterBar } from "../../shared/ui/FilterBar";
+import { DetailList, type DetailRow } from "../../shared/ui/DetailList";
 import { tuitionExemptionHistory, getTuitionExemption, listTuitionExemptions, type TuitionExemption, exemptionCategories } from "./api";
 import TuitionExemptionImport from "./TuitionExemptionImport";
 import { useCan } from "../auth/session";
 import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
-const labels: Record<string,string> = {
- StudentID:"MSSV nguồn",FeeObjectID:"ID bản ghi nguồn",YearStudy:"Năm học nguồn",TermID:"Học kỳ nguồn",
- FeeObjectDicID:"Mã diện",FeeObjectDicName:"Tên diện",Coefficient:"Mức miễn giảm",DecisionNumber:"Số quyết định nguồn",
-};
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 function TuitionExemptionDetail({ id, onClose }: { id: number; onClose: () => void }) {
@@ -20,15 +17,22 @@ function TuitionExemptionDetail({ id, onClose }: { id: number; onClose: () => vo
   return <Drawer open title="Chi tiết miễn giảm học phí" onClose={onClose} size="large">
     {detail.isPending && <Typography.Text>Đang tải miễn giảm học phí…</Typography.Text>}
     {detail.isError && <Alert type="error" showIcon title={detail.error.message} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
-    {detail.data && <>
-      <Descriptions column={1} items={[
-        { key: "student", label: "Sinh viên hiện tại", children: `${detail.data.student_id} · ${detail.data.name}` },
-        ...Object.entries(detail.data.source_data).map(([key, value]) => ({ key, label: labels[key] ?? key, children: <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value === null ? "null" : value === "" ? "(rỗng)" : String(value)}</span> })),
-        { key: "created", label: "Nhập lần đầu", children: formatTime(detail.data.created_at) },
-        { key: "updated", label: "Lần nhập thay đổi gần nhất", children: formatTime(detail.data.updated_at) },
-        ...(canReadLog ? [{ key: "admin", label: "Admin nhập gần nhất", children: detail.data.imported_by }] : []),
-      ]} />
-    </>}
+    {detail.data && <DetailList rows={[
+      ["MSSV", detail.data.student_id],
+      ["Họ tên", detail.data.name],
+      ["Số quyết định", detail.data.source_data.DecisionNumber],
+      ["Mã diện", detail.data.source_data.FeeObjectDicID],
+      ["Tên diện", detail.data.source_data.FeeObjectDicName],
+      ["Mức miễn giảm", detail.data.source_data.Coefficient],
+      ["Năm học", detail.data.source_data.YearStudy],
+      ["Học kỳ", detail.data.source_data.TermID],
+      // Import times and accounts are system log: administrators only.
+      ...(canReadLog ? [
+        ["Nhập lần đầu", formatTime(detail.data.created_at)],
+        ["Lần nhập thay đổi gần nhất", formatTime(detail.data.updated_at)],
+        ["Admin nhập gần nhất", detail.data.imported_by],
+      ] satisfies DetailRow[] : []),
+    ]} />}
   </Drawer>;
 }
 
@@ -106,7 +110,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           />
           <Input
             className="catalog-filter"
-            aria-label="Năm học nguồn"
+            aria-label="Năm học"
             prefix="Năm học"
             placeholder="VD: 2025-2026"
             allowClear
@@ -115,7 +119,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           />
           <Input
             className="catalog-filter catalog-filter-narrow"
-            aria-label="Học kỳ nguồn"
+            aria-label="Học kỳ"
             prefix="Học kỳ"
             placeholder="VD: HK01"
             allowClear
@@ -166,7 +170,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           pagination={{ current: page, pageSize: 20, total: exemptions.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: setPage }}
         />
       </div>
-      <Typography.Text type="secondary">Mỗi dòng là một kết quả miễn giảm theo nguồn. Các mức hưởng được giữ riêng, không cộng tỷ lệ hoặc chọn mức chung.</Typography.Text>
+      <Typography.Text type="secondary">Mỗi dòng là một kết quả miễn giảm theo dữ liệu của trường. Các mức hưởng được giữ riêng, không cộng tỷ lệ hoặc chọn mức chung.</Typography.Text>
     </Space>
   );
   return (

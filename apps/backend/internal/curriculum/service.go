@@ -220,7 +220,7 @@ func detail(ctx context.Context, q *db.Queries, versionID int64) (Detail, error)
 }
 func preview(ctx context.Context, q *db.Queries, r Request) (Preview, error) {
 	if len(r.Raw) == 0 || len(r.Raw) > 10<<20 {
-		return Preview{}, invalid("Nguồn phải có nội dung và không quá 10 MiB.")
+		return Preview{}, invalid("File phải có nội dung và không quá 10 MiB.")
 	}
 	d, err := Parse(r.Raw, r.Kind, r.Track)
 	if err != nil {
@@ -250,7 +250,7 @@ func preview(ctx context.Context, q *db.Queries, r Request) (Preview, error) {
 			return Preview{}, invalid("CTĐT cơ sở không cùng ngành/khóa.")
 		}
 		if v.Kind != "APPLIED" || base.Strategy != "SINGLE_SOURCE" || d.BaseCode != "" && base.Code != d.BaseCode {
-			return Preview{}, invalid("Chương trình cơ sở không khớp nguồn hoặc tạo kế thừa vòng.")
+			return Preview{}, invalid("Chương trình cơ sở không khớp với file hoặc tạo kế thừa vòng.")
 		}
 		replacement := d.Items
 		var internal struct {
@@ -396,7 +396,7 @@ func validateReferences(ctx context.Context, tx pgx.Tx, r *Request) error {
 		if d.CohortCode != "" {
 			var code string
 			if e = tx.QueryRow(ctx, "SELECT code FROM cohorts WHERE id=$1", r.CohortID).Scan(&code); e != nil || code != d.CohortCode {
-				return invalid("Khóa đã chọn không khớp khóa trong nguồn kế hoạch.")
+				return invalid("Khóa đã chọn không khớp khóa trong file kế hoạch.")
 			}
 		}
 	}
@@ -484,7 +484,7 @@ func commitPrepared(ctx context.Context, tx pgx.Tx, r Request, token, payloadHas
 		return Detail{}, err
 	}
 	if !p.CanCommit {
-		return Detail{}, invalid("Nguồn có lỗi chặn; xem kết quả preview.")
+		return Detail{}, invalid("File có lỗi chặn; xem kết quả kiểm tra.")
 	}
 	if token == "" || token != p.Token {
 		return Detail{}, conflict()

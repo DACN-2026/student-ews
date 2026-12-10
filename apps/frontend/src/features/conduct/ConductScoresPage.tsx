@@ -12,10 +12,7 @@ import { FilterBar } from "../../shared/ui/FilterBar";
 import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const labels: Record<string,string> = {
- YearStudy:"Năm học nguồn",TermId:"Học kỳ nguồn",Id:"Lớp metadata",Orders:"Số thứ tự nguồn",
- StudentID:"MSSV nguồn",LastName:"Họ và đệm nguồn",FirstName:"Tên nguồn",BirthDay:"Ngày sinh nguồn",ClassStudentID:"Lớp nguồn",
- StudentScore:"Tự đánh giá",ClassScore:"Lớp đánh giá",DepartmentScore:"GVCN đánh giá",LastScore:"Chính thức theo nguồn",
- StatusID:"Mã trạng thái nguồn (chưa diễn giải)",UpdateDay:"Thời điểm cập nhật nguồn (chưa xác định múi giờ)",UpdateStaff:"Tài khoản cập nhật nguồn",
+ StudentScore:"Tự đánh giá",ClassScore:"Lớp đánh giá",DepartmentScore:"GVCN đánh giá",LastScore:"Điểm chính thức",
 };
 export const scoreKeys = ["StudentScore","ClassScore","DepartmentScore","LastScore"] as const;
 export const conductValue = (value: number | null) => value === null ? "Chưa có điểm" : value;
@@ -76,7 +73,7 @@ export default function ConductScoresPage() {
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp nguồn" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
             </FilterBar>
@@ -93,7 +90,7 @@ export default function ConductScoresPage() {
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={conductDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
-                  { title: "Lớp nguồn", dataIndex: "class_code" },
+                  { title: "Lớp", dataIndex: "class_code" },
                   { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_id}` },
                   ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
                 ]}

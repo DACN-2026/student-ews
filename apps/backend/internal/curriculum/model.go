@@ -258,7 +258,7 @@ func Validate(d Document) []Issue {
 			}
 		}
 		if math.Abs(required+s.Select-s.Total) > 0.001 {
-			issues = append(issues, issue(fmt.Sprintf("summary:%d", n), "WARNING", fmt.Sprintf("HK%d: tổng nguồn %.2f TC; tính lại %.2f TC (không tích lũy đã loại).", s.Semester, s.Total, required+s.Select), -1))
+			issues = append(issues, issue(fmt.Sprintf("summary:%d", n), "WARNING", fmt.Sprintf("HK%d: tổng trong văn bản %.2f TC; tính lại %.2f TC (không tích lũy đã loại).", s.Semester, s.Total, required+s.Select), -1))
 		}
 	}
 	return issues

@@ -50,12 +50,12 @@ it("opens the current term, distinguishes null from zero and keeps filters in th
  const lists=()=>mock.mock.calls.map(([url])=>String(url)).filter((url)=>url.startsWith("/api/v1/conduct-scores?"));
  expect(lists().every((url)=>url.includes("academic_year_id=10")&&url.includes("academic_term_id=20"))).toBe(true);
  fireEvent.click(screen.getByTitle("2"));await waitFor(()=>expect(lists().some((url)=>url.includes("page=2"))).toBe(true));
- await choose("Lớp nguồn","OLD");
+ await choose("Lớp","OLD");
  await waitFor(()=>expect(lists().some((url)=>url.includes("page=1&")&&url.includes("class_code=OLD")&&url.includes("academic_term_id=20"))).toBe(true));
  expect(screen.queryByRole("button",{name:"Chi tiết"})).not.toBeInTheDocument();
  expect(getAdminPage("/ren-luyen/001/20")?.section).toBe("Điểm rèn luyện");
 });
-it("opens a student's term detail from the row with source fields and history",async()=>{
+it("opens a student's term detail from the row without the school's internal columns",async()=>{
  const other={...score(),id:2,academic_term_id:21,term_id:"HK01",year_study:"2025-2026",source_data:{...score().source_data,LastScore:80}};
  vi.stubGlobal("fetch",catalogFetch(vi.fn(async(input:RequestInfo|URL)=>{
   const url=String(input);
@@ -64,12 +64,13 @@ it("opens a student's term detail from the row with source fields and history",a
   return response(page([score()]));
  })));mount("/ren-luyen?year=all");
  fireEvent.click(await screen.findByText("Nguyễn An"));
- expect(await screen.findByText("2025-08-18T08:31:00")).toBeInTheDocument();
+ expect(await screen.findByText(/^2024-2025 \/ HK02 · Lớp /)).toBeInTheDocument();
  expect(screen.getByRole("link",{name:/2024-2025 \/ HK02/})).toHaveAttribute("aria-current","page");
  expect(screen.getByText("Chính thức 80")).toBeInTheDocument();
  expect(screen.getAllByText("Chưa có điểm").length).toBeGreaterThan(0);
- expect(screen.getByText("Mã trạng thái nguồn (chưa diễn giải)")).toBeInTheDocument();
- expect(screen.getByText("Nguyễn An",{selector:"span"})).toBeInTheDocument();
+ expect(screen.queryByText("2025-08-18T08:31:00")).not.toBeInTheDocument();
+ // Only the administrator's import log is listed under the scores.
+ expect(Array.from(document.querySelectorAll(".ant-descriptions-item-label"),(label)=>label.textContent)).toEqual(["Nhập lần đầu","Lần nhập thay đổi gần nhất","Admin nhập gần nhất"]);
  expect(screen.queryByText("Đã duyệt")).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"Lịch sử"}));
  expect(await screen.findByText("import_create")).toBeInTheDocument();
@@ -79,7 +80,7 @@ it("opens a student's term detail from the row with source fields and history",a
 });
 it("offers the change history to the administrator only",async()=>{
  vi.stubGlobal("fetch",catalogFetch(vi.fn(async()=>response(page([{...score(),imported_by:undefined}])))));mount("/ren-luyen/001",nonAdminSession);
- expect(await screen.findByText("2025-08-18T08:31:00")).toBeInTheDocument();
+ expect(await screen.findByText(/^2024-2025 \/ HK02 · Lớp /)).toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"Lịch sử"})).not.toBeInTheDocument();
  expect(screen.queryByText("Admin nhập gần nhất")).not.toBeInTheDocument();
 });

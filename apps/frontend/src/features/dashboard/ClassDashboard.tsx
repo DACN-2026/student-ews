@@ -183,7 +183,7 @@ export default function ClassDashboard() {
           </div>
         </Space>
         <Typography.Text type="secondary" className="report-card-footer block">
-          Cảnh báo và quyết định theo đợt đánh giá của {termName(snap)}; GPA, TC, rèn luyện, học phần chưa đạt theo {resultTerm ? termName(resultTerm) : "kỳ đã chốt gần nhất"}; đăng ký và tiến độ CTĐT theo {termName(snap)}. Sinh viên chưa có dữ liệu của một nguồn không có lý do từ nguồn đó.
+          Cảnh báo và quyết định theo đợt đánh giá của {termName(snap)}; GPA, TC, rèn luyện, học phần chưa đạt theo {resultTerm ? termName(resultTerm) : "kỳ đã chốt gần nhất"}; đăng ký và tiến độ CTĐT theo {termName(snap)}. Sinh viên thiếu loại dữ liệu nào thì không bị nêu lý do từ loại dữ liệu đó.
         </Typography.Text>
       </Card>
 
@@ -192,7 +192,7 @@ export default function ClassDashboard() {
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
         </div>}
-        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của nguồn.</Typography.Text>
+        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường.</Typography.Text>
       </Card>
 
       <Card className="catalog-card" title={`Tiến độ đăng ký học phần · ${termName(snap)}`}

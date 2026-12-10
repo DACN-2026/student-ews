@@ -22,7 +22,7 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
   ] : [];
   return <Space orientation="vertical" size="middle" className="w-full">
     <Typography.Text>{term.year_study} / {term.term_code}</Typography.Text>
-    {!term.scores_finalized && <Alert type="warning" showIcon title="Kỳ chưa chốt điểm: số liệu dưới đây là giá trị nguồn hiện có, có thể là giá trị tạm (ví dụ TB 0) và chưa được dùng cho thống kê hay cảnh báo." />}
+    {!term.scores_finalized && <Alert type="warning" showIcon title="Kỳ chưa chốt điểm: số liệu dưới đây là số trường đang có, có thể là số tạm (ví dụ TB 0) và chưa được dùng cho thống kê hay cảnh báo." />}
     {summary
       ? <div className="framework-summary">
           {metrics.map(([title, value]) => <div className="framework-summary-card" key={title}><Statistic title={title} value={value} /></div>)}
@@ -56,7 +56,7 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
         </> },
       ]}
     /></div>
-    <Typography.Text type="secondary">Điểm và số liệu tổng hợp theo nguồn, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB lũy kế chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB lũy kế. Vắng thi (VT) không phải điểm 0.</Typography.Text>
+    <Typography.Text type="secondary">Điểm và số liệu tổng hợp theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB lũy kế chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB lũy kế. Vắng thi (VT) không phải điểm 0.</Typography.Text>
   </Space>;
 }
 
@@ -81,7 +81,7 @@ function Recognitions({ rows }: { rows: CourseRecognition[] }) {
         { title: "Chữ", dataIndex: "letter_grade" },
       ]}
     /></div>
-    <Typography.Text type="secondary">Học phần được công nhận đạt theo nguồn, không qua lớp học phần; miễn (M) không có điểm. Lượt học cùng học phần ở kỳ sau vẫn được giữ và hiển thị là lượt tiếp theo.</Typography.Text>
+    <Typography.Text type="secondary">Học phần được trường công nhận đạt, không qua lớp học phần; miễn (M) không có điểm. Lượt học cùng học phần ở kỳ sau vẫn được giữ và hiển thị là lượt tiếp theo.</Typography.Text>
   </Space>;
 }
 

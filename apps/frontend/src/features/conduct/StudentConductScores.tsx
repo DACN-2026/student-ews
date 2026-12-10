@@ -20,10 +20,10 @@ export default function StudentConductScores({ studentId }: { studentId: string 
       locale={{ emptyText: "Chưa có điểm rèn luyện." }}
       columns={[
         { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
-        { title: "Lớp nguồn", dataIndex: "class_code" },
+        { title: "Lớp", dataIndex: "class_code" },
         ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
       ]}
     /></div>
-    <Typography.Text type="secondary">Điểm thiếu khác 0; lớp nguồn là lớp ghi trên kết quả, có thể khác lớp hiện tại.</Typography.Text>
+    <Typography.Text type="secondary">Chưa có điểm khác với 0 điểm. Lớp là lớp ghi trên kết quả, có thể khác lớp hiện tại.</Typography.Text>
   </Space>;
 }

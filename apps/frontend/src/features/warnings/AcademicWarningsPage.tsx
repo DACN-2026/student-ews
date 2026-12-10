@@ -150,8 +150,8 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                 <Checkbox checked={copyOn} onChange={(event) => setCopyOn(event.target.checked)}>Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt</Checkbox>
                 {copyOn && <>
                   <Form layout="vertical" component="div">
-                    <Form.Item label="Kỳ nguồn" required className="mb-2">
-                      <Select aria-label="Kỳ nguồn" className="w-full" value={source?.academic_term_id} onChange={setSourceId}
+                    <Form.Item label="Chép từ kỳ" required className="mb-2">
+                      <Select aria-label="Chép từ kỳ" className="w-full" value={source?.academic_term_id} onChange={setSourceId}
                         options={sources.map((item) => ({ value: item.academic_term_id, label: `${termName(item)} — ${item.student_count} kết quả` }))} />
                     </Form.Item>
                     <Form.Item label="Tiêu chí chép" required className="mb-2">
@@ -159,9 +159,9 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                         options={copyCriteria.map((type) => ({ value: type, label: criterionNames[type], disabled: !copyable.includes(type) }))} />
                     </Form.Item>
                   </Form>
-                  {sourcePreview.data && <Typography.Text>{sourcePreview.data.copy_source_students}/{sourcePreview.data.student_count} sinh viên trong phạm vi có kết quả ở kỳ {source && termName(source)}; sinh viên còn lại ghi “Không có kết quả ở kỳ nguồn” cho các tiêu chí chép.</Typography.Text>}
+                  {sourcePreview.data && <Typography.Text>{sourcePreview.data.copy_source_students}/{sourcePreview.data.student_count} sinh viên trong phạm vi có kết quả ở kỳ {source && termName(source)}; sinh viên còn lại được ghi là không có kết quả ở kỳ đó cho các tiêu chí chép.</Typography.Text>}
                   {sourcePreview.isError && <Alert type="error" showIcon title={sourcePreview.error.message} />}
-                  <Typography.Text type="secondary">Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ nguồn (theo bộ tiêu chí lúc chạy kỳ đó), ghi rõ nguồn và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này.</Typography.Text>
+                  <Typography.Text type="secondary">Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này.</Typography.Text>
                 </>}
               </Space>
             )}

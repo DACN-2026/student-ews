@@ -78,26 +78,26 @@ func loadSourceResults(ctx context.Context, q *db.Queries, target db.AcademicWar
 		return db.AcademicWarningTermRow{}, nil, invalid("Học kỳ đã chốt điểm: các tiêu chí được đánh giá trên dữ liệu của kỳ, không chép từ kỳ khác.")
 	}
 	if sourceID < 1 {
-		return db.AcademicWarningTermRow{}, nil, invalid("Kỳ nguồn không hợp lệ.")
+		return db.AcademicWarningTermRow{}, nil, invalid("Kỳ được chép không hợp lệ.")
 	}
 	source, err := q.AcademicWarningTerm(ctx, sourceID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return source, nil, invalid("Không tìm thấy kỳ nguồn.")
+		return source, nil, invalid("Không tìm thấy kỳ được chép.")
 	} else if err != nil {
 		return source, nil, err
 	}
 	switch {
 	case source.YearCode > target.YearCode || source.YearCode == target.YearCode && source.TermCode >= target.TermCode:
-		return source, nil, invalid("Kỳ nguồn phải trước học kỳ đánh giá.")
+		return source, nil, invalid("Kỳ được chép phải trước học kỳ đánh giá.")
 	case !source.ScoresFinalized:
-		return source, nil, invalid("Kỳ nguồn chưa chốt điểm.")
+		return source, nil, invalid("Kỳ được chép chưa chốt điểm.")
 	}
 	rows, err := q.AcademicWarningSourceAssessments(ctx, sourceID)
 	if err != nil {
 		return source, nil, err
 	}
 	if len(rows) == 0 {
-		return source, nil, invalid("Kỳ nguồn " + source.TermCode + " " + source.YearCode + " chưa có kết quả đánh giá sau chốt điểm; chạy đánh giá kỳ nguồn trước.")
+		return source, nil, invalid("Kỳ " + source.TermCode + " " + source.YearCode + " chưa có kết quả đánh giá sau chốt điểm; hãy chạy đánh giá kỳ đó trước.")
 	}
 	results := map[int64]sourceResult{}
 	for _, r := range rows {
@@ -117,9 +117,9 @@ func loadCopySource(ctx context.Context, q *db.Queries, target db.AcademicWarnin
 	case req.SourceTermID == 0 && len(req.Criteria) == 0:
 		return nil, nil
 	case req.SourceTermID == 0:
-		return nil, invalid("Cần chọn kỳ nguồn để chép tiêu chí.")
+		return nil, invalid("Cần chọn kỳ để chép tiêu chí.")
 	case len(req.Criteria) == 0:
-		return nil, invalid("Cần chọn ít nhất một tiêu chí để chép từ kỳ nguồn.")
+		return nil, invalid("Cần chọn ít nhất một tiêu chí để chép.")
 	}
 	for _, t := range req.Criteria {
 		if !slices.Contains(CopyCriteria, t) {

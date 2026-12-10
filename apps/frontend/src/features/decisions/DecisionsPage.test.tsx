@@ -27,6 +27,8 @@ function mount(studentId?: string, session: typeof nonAdminSession | null = null
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
+const detailLabels = () => Array.from(document.querySelectorAll(".ant-descriptions-item-label"), (label) => label.textContent);
+
 it("reads details and audited snapshots without inferring the effective date or warning category", async () => {
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -36,10 +38,9 @@ it("reads details and audited snapshots without inferring the effective date or 
   });
   vi.stubGlobal("fetch", mock);mount();
   fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
-  expect(await screen.findByText("Alias độc lập")).toBeInTheDocument();
-  expect(screen.getByText("Ngày cập nhật nguồn")).toBeInTheDocument();
-  expect(screen.getByText("null")).toBeInTheDocument();
-  expect(screen.queryByText("Ngày hiệu lực")).not.toBeInTheDocument();
+  await screen.findByText("Loại quyết định", { selector: ".ant-descriptions-item-label" });
+  // Plain labels only: no internal codes, source-system columns or empty fields.
+  expect(detailLabels()).toEqual(["MSSV", "Họ tên", "Số quyết định", "Loại quyết định", "Phân loại", "Nội dung", "Năm học", "Học kỳ", "Ngày ký", "Nhập lần đầu", "Lần nhập thay đổi gần nhất", "Admin nhập gần nhất"]);
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   fireEvent.click(screen.getByRole("button", { name: "Lịch sử" }));
   expect(await screen.findByText("import_create")).toBeInTheDocument();
@@ -53,8 +54,8 @@ it("offers the change history to the administrator only", async () => {
   expect(screen.getByRole("columnheader", { name: "Họ tên hiện tại" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Lịch sử" })).not.toBeInTheDocument();
   fireEvent.click(detail);
-  expect(await screen.findByText("Alias độc lập")).toBeInTheDocument();
-  expect(screen.queryByText("Admin nhập gần nhất")).not.toBeInTheDocument();
+  await screen.findByText("Loại quyết định", { selector: ".ant-descriptions-item-label" });
+  expect(detailLabels()).toEqual(["MSSV", "Họ tên", "Số quyết định", "Loại quyết định", "Phân loại", "Nội dung", "Năm học", "Học kỳ", "Ngày ký"]);
 });
 
 it("leaves the student's own number and name out of their record", async () => {
@@ -77,14 +78,14 @@ it("sends filters and pagination and resets them when moving to another student"
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(true));
   fireEvent.change(screen.getByLabelText("Tìm quyết định"), { target: { value: "SYS_" } });
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("page=1&page_size=20&search=SYS_"))).toBe(true));
-  fireEvent.change(screen.getByLabelText("Năm học nguồn"), { target: { value: "2025-2026" } });
-  fireEvent.change(screen.getByLabelText("Học kỳ nguồn"), { target: { value: "HK02" } });
+  fireEvent.change(screen.getByLabelText("Năm học"), { target: { value: "2025-2026" } });
+  fireEvent.change(screen.getByLabelText("Học kỳ"), { target: { value: "HK02" } });
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("year_study=2025-2026&term_id=HK02"))).toBe(true));
-  fireEvent.change(screen.getByLabelText("Năm học nguồn"), { target: { value: "" } });
-  expect(screen.getByLabelText("Học kỳ nguồn")).toHaveValue("");
-  expect(screen.getByLabelText("Học kỳ nguồn")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Năm học"), { target: { value: "" } });
+  expect(screen.getByLabelText("Học kỳ")).toHaveValue("");
+  expect(screen.getByLabelText("Học kỳ")).toBeDisabled();
   rerender(view("002"));expect(await screen.findByText("QD-002")).toBeInTheDocument();expect(screen.queryByText("QD-001")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Năm học nguồn")).toHaveValue("");
+  expect(screen.getByLabelText("Năm học")).toHaveValue("");
 });
 
 it("filters by a signing date range instead of the type code", async () => {

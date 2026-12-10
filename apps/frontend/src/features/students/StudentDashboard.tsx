@@ -224,7 +224,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
     </section>
 
     <Typography.Text type="secondary">
-      Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ nguồn, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế.
+      Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ dữ liệu của trường, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế.
       Lý do cần quan tâm trùng với dashboard GVCN của lớp trong cùng kỳ. Mốc ghi chú là thời điểm lưu, không phải lần liên lạc gần nhất. Bấm một kỳ trên biểu đồ hoặc bảng để xem chi tiết kỳ đó.
     </Typography.Text>
   </Space>;

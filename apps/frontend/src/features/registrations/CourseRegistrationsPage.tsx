@@ -76,10 +76,10 @@ export default function CourseRegistrationsPage() {
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp nguồn" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
-              <Select className="catalog-filter" aria-label="CTĐT nguồn" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch value={program || undefined}
+              <Select className="catalog-filter" aria-label="CTĐT" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch value={program || undefined}
                 options={(summaries.data?.study_programs ?? []).map((code) => ({ value: code, label: code }))}
                 onChange={(value) => update({ program: value })} />
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Có học phần" prefix="Học phần" placeholder="Mã hoặc tên" allowClear value={course} onValueChange={(next) => update({ course: next })} />
@@ -98,8 +98,8 @@ export default function CourseRegistrationsPage() {
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={registrationDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
-                  { title: "Lớp nguồn", dataIndex: "class_code" },
-                  { ...nowrapColumn, title: "CTĐT nguồn", dataIndex: "study_program_code" },
+                  { title: "Lớp", dataIndex: "class_code" },
+                  { ...nowrapColumn, title: "CTĐT", dataIndex: "study_program_code" },
                   { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_code}` },
                   { ...numberColumn, title: "Số môn", dataIndex: "course_count" },
                   { ...wideNumberColumn, title: "TC\u00a0đăng\u00a0ký tích\u00a0lũy", dataIndex: "accumulating_credits" },

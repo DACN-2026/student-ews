@@ -57,7 +57,7 @@ export const itemColumns: ColumnsType<Item> = [
   { title: "Khối", dataIndex: "block_code" },
   { title: "Chuyên ngành", dataIndex: "track" },
   {
-    title: "Nguồn",
+    title: "Cách thêm",
     dataIndex: "origin",
     render: (v: string) => (
       <Tag color={originColors[v]}>{originLabels[v] ?? v}</Tag>

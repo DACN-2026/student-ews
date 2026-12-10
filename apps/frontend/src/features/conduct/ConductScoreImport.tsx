@@ -127,7 +127,7 @@ export default function ConductScoreImport({ onClose }: { onClose: () => void })
           {result.errors.slice(0, 20).map((issue) => <li key={`${issue.row}-${issue.message}`}>Dòng {issue.row}: {issue.message}</li>)}
           {result.errors.length > 20 && <li>… và {result.errors.length - 20} lỗi khác</li>}
         </ul>} />}
-        {result.changes.some((change)=>change.warnings.length>0) && <Alert showIcon type="warning" title={`${result.changes.filter((change)=>change.warnings.length>0).length} hồ sơ có cảnh báo khác biệt thông tin nhân thân. Hãy kiểm tra nguồn trước khi xác nhận.`} />}
+        {result.changes.some((change)=>change.warnings.length>0) && <Alert showIcon type="warning" title={`${result.changes.filter((change)=>change.warnings.length>0).length} hồ sơ có cảnh báo khác biệt thông tin nhân thân. Hãy kiểm tra lại file trước khi xác nhận.`} />}
         {result.needs_confirmation && <Alert showIcon type="warning" title="Dữ liệu đã thay đổi. Hãy xem trước lại trước khi xác nhận." />}
         {result.confirmed && <Alert showIcon type="success" title="Đã nhập điểm rèn luyện thành công." />}
       </>}

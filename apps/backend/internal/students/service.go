@@ -386,7 +386,7 @@ func (s *Service) Import(ctx context.Context, kind string, rows []json.RawMessag
 	}
 	sort.Strings(result.ClassCodes)
 	if kind != "overview" && kind != "detail" {
-		return result, invalid("Nguồn phải là overview hoặc detail.")
+		return result, invalid("Loại file phải là overview hoặc detail.")
 	}
 	if (len(rows) == 0 && len(result.ClassCodes) == 0) || len(rows) > 5000 {
 		return result, invalid("Mỗi lần nhập cần 1–5000 hồ sơ.")

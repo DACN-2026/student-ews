@@ -366,10 +366,10 @@ func (s *Service) ImportConductScores(ctx context.Context, input ConductScoreImp
 		p := profile(student, false)
 		sourceName := strings.Join(strings.Fields(source.LastName+" "+source.FirstName), " ")
 		if p.Name != "" && p.Name != sourceName {
-			warnings = append(warnings, "Họ tên nguồn khác hồ sơ hiện tại: "+p.Name)
+			warnings = append(warnings, "Họ tên trong file khác hồ sơ hiện tại: "+p.Name)
 		}
 		if source.BirthDay != nil && p.Birthday != "" && p.Birthday != *source.BirthDay {
-			warnings = append(warnings, "Ngày sinh nguồn khác hồ sơ hiện tại: "+p.Birthday)
+			warnings = append(warnings, "Ngày sinh trong file khác hồ sơ hiện tại: "+p.Birthday)
 		}
 		if item.changed || len(warnings) > 0 {
 			var beforeData json.RawMessage

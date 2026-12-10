@@ -89,7 +89,7 @@ func SplitPlanSource(raw []byte) ([]Document, int, error) {
 			return nil, 0, fmt.Errorf("HK%d: học phần %s không có bảng tổng hợp của phần %s.", row.Semester, row.Code, row.Track)
 		}
 		if plan.CohortCode != row.Cohort {
-			return nil, 0, fmt.Errorf("Nguồn kế hoạch chứa nhiều khóa khác nhau.")
+			return nil, 0, fmt.Errorf("File kế hoạch chứa nhiều khóa khác nhau.")
 		}
 		item := row.Item
 		item.Index = len(plan.Items)
@@ -399,14 +399,14 @@ func planClone(ctx context.Context, tx pgx.Tx, r PlanCloneRequest) (PlanImportRe
 		return PlanImportResult{}, nil, err
 	}
 	if len(r.SourceIDs) == 0 || len(r.SourceIDs) > 50 {
-		return PlanImportResult{}, nil, invalid("Chọn từ 1 đến 50 kế hoạch nguồn.")
+		return PlanImportResult{}, nil, invalid("Chọn từ 1 đến 50 kế hoạch để chép.")
 	}
 	batch := planBatch{result: PlanImportResult{Plans: []PlanImportPlan{}}}
 	sources := map[int64]bool{}
 	terms := map[int64]bool{}
 	for _, sourceID := range r.SourceIDs {
 		if sources[sourceID] {
-			return batch.result, nil, invalid("Kế hoạch nguồn bị trùng.")
+			return batch.result, nil, invalid("Kế hoạch được chép bị trùng.")
 		}
 		sources[sourceID] = true
 		source, d, err := load(ctx, q, sourceID)
@@ -422,7 +422,7 @@ func planClone(ctx context.Context, tx pgx.Tx, r PlanCloneRequest) (PlanImportRe
 		case source.SpecializationID == target.SpecializationID:
 			return batch.result, nil, invalid(label + ": kế hoạch đã thuộc phạm vi CTĐT đích.")
 		case terms[source.AcademicTermID.Int64]:
-			return batch.result, nil, invalid("Hai kế hoạch nguồn cùng học kỳ thực tế.")
+			return batch.result, nil, invalid("Hai kế hoạch được chép cùng học kỳ thực tế.")
 		}
 		terms[source.AcademicTermID.Int64] = true
 		d = clonePlanDocument(d, source, track)

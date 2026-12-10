@@ -154,7 +154,7 @@ export default function StatisticsReportPage() {
           <div className="report-grid">
             <Card className="catalog-card" title="Kết quả học kỳ" extra={data.academic.average_cumulative_gpa_4 !== null && <Typography.Text type="secondary">GPA tích lũy TB {data.academic.average_cumulative_gpa_4}</Typography.Text>}>
               <DistributionChart title="Phân bố xếp loại (theo TB tích lũy)" buckets={data.academic.classifications} onSelect={open} plotMissing={false} />
-              <Typography.Text type="secondary">Xếp loại do nguồn tính theo TB tích lũy, không phải học lực riêng của học kỳ; ứng dụng không tự tính lại.</Typography.Text>
+              <Typography.Text type="secondary">Xếp loại do trường tính theo TB tích lũy, không phải học lực riêng của học kỳ; ứng dụng không tự tính lại.</Typography.Text>
             </Card>
             <Card className="catalog-card" title="Rèn luyện">
               <DistributionChart title="Phân bố xếp loại rèn luyện" buckets={data.conduct.ranks} onSelect={open} plotMissing={false} />

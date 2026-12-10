@@ -279,7 +279,7 @@ func requireAuth(service *auth.Service, next http.Handler) http.Handler {
 func originMiddleware(expectedOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && r.Header.Get("Origin") != expectedOrigin {
-			writeError(w, r, http.StatusForbidden, "origin_forbidden", "Nguồn yêu cầu không được phép.", nil)
+			writeError(w, r, http.StatusForbidden, "origin_forbidden", "Yêu cầu từ địa chỉ này không được phép.", nil)
 			return
 		}
 		next.ServeHTTP(w, r)

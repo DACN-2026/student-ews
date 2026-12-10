@@ -84,7 +84,7 @@ export function planTodo(plan: PlanStatus) {
     todo.push({ label: `${dataBlockers} lỗi dữ liệu`, tab: "issues" });
   if (plan.open_warnings > 0)
     todo.push({ label: `${plan.open_warnings} cảnh báo chưa xác nhận`, tab: "issues" });
-  if (plan.source_mismatch) todo.push({ label: "Lệch văn bản nguồn", tab: "summary" });
+  if (plan.source_mismatch) todo.push({ label: "Lệch với văn bản kế hoạch", tab: "summary" });
   if (!plan.base_current) todo.push({ label: "Liên kết CTĐT không còn hiệu lực", tab: "summary" });
   return todo;
 }

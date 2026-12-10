@@ -271,7 +271,7 @@ function AssignmentsTab() {
         <Typography.Paragraph type="secondary">Bỏ qua phân công đã có và tài khoản không còn vai trò GVCN.</Typography.Paragraph>
         {copy.isError && <Alert className="mb-4" type="error" showIcon title={copy.error.message} />}
         <Form form={copyForm} layout="vertical" requiredMark={false} onFinish={(values) => copy.mutate(values)}>
-          <Form.Item name="from_academic_year_id" label="Năm học nguồn" rules={[{ required: true, message: "Chọn năm học nguồn." }]}>
+          <Form.Item name="from_academic_year_id" label="Chép từ năm học" rules={[{ required: true, message: "Chọn năm học để chép." }]}>
             <Select options={yearOptions.filter((item) => item.value !== yearId)} />
           </Form.Item>
         </Form>

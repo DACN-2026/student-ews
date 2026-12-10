@@ -61,7 +61,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
     </div>
 
     {early.length > 0 && <Alert type="warning" showIcon title={`${early.map(termLabel).join(", ")}: đánh giá đầu kỳ, kỳ chưa chốt điểm khi chạy.`}
-      description="Không đăng ký học phần được đánh giá trên kỳ đó; TC nợ đọng đánh giá trên kỳ đó hoặc chép từ kỳ đã chốt; các tiêu chí theo điểm chưa đánh giá hoặc được chép từ kỳ đã chốt trước đó (xem cột Nguồn trong căn cứ). Kỳ này có trong bảng chi tiết nhưng không vào biểu đồ và ô tóm tắt. Chạy lại đánh giá sau khi chốt điểm kỳ." />}
+      description="Không đăng ký học phần được đánh giá trên kỳ đó; TC nợ đọng đánh giá trên kỳ đó hoặc chép từ kỳ đã chốt; các tiêu chí theo điểm chưa đánh giá hoặc được chép từ kỳ đã chốt trước đó (xem cột Lấy từ trong căn cứ). Kỳ này có trong bảng chi tiết nhưng không vào biểu đồ và ô tóm tắt. Chạy lại đánh giá sau khi chốt điểm kỳ." />}
 
     <Card className="catalog-card" size="small" title="Nhận xét">
       {history.data.observations.length === 0

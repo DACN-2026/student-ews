@@ -70,7 +70,7 @@ export default function CourseScoresPage() {
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp nguồn" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
             </FilterBar>
@@ -88,7 +88,7 @@ export default function CourseScoresPage() {
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={scoreDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
-                  { title: "Lớp nguồn", dataIndex: "class_code" },
+                  { title: "Lớp", dataIndex: "class_code" },
                   { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_code}` },
                   { ...wideNumberColumn, title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
                   { ...wideNumberColumn, title: "TB học kỳ (10)", dataIndex: "term_gpa_10", render: gpa },
@@ -101,7 +101,7 @@ export default function CourseScoresPage() {
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Số liệu theo nguồn, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB lũy kế chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB lũy kế. “—” là nguồn để trống, không phải 0.</Typography.Text>
+            <Typography.Text type="secondary">Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB lũy kế chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB lũy kế. “—” là chưa có dữ liệu, không phải 0.</Typography.Text>
           </Space>
         </Card>
       </Space>

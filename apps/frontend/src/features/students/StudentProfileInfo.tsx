@@ -1,4 +1,4 @@
-import { Card, Descriptions, Typography } from "antd";
+import { Card, Descriptions } from "antd";
 import type { Student } from "./api";
 
 export const contactFields = [
@@ -33,20 +33,20 @@ const profileGroups: { title: string; rows: [string, ...string[]][] }[] = [
     ],
   },
   {
-    title: "Cư trú và liên hệ nguồn",
+    title: "Cư trú và liên hệ",
     rows: [
       ["Thường trú", "PermanentResidence"],
-      ["Tạm trú nguồn", "DchiTTru"],
+      ["Tạm trú", "DchiTTru"],
       ["Tỉnh/thành", "ProvinceName"],
       ["Quận/huyện", "DistrictName"],
-      ["Điện thoại di động nguồn", "MobilePhone"],
+      ["Điện thoại di động", "MobilePhone"],
       ["Điện thoại nhà", "HomePhone"],
       ["Email", "Email"],
       ["Email khác", "Email_2"],
-      ["Địa chỉ liên hệ nguồn", "ContactAddress"],
-      ["Điện thoại liên hệ nguồn", "ContactPhone"],
+      ["Địa chỉ liên hệ", "ContactAddress"],
+      ["Điện thoại liên hệ", "ContactPhone"],
       ["Người liên hệ", "ContactPersonName"],
-      ["Điện thoại người liên hệ nguồn", "ContactPersonPhone"],
+      ["Điện thoại người liên hệ", "ContactPersonPhone"],
     ],
   },
   {
@@ -81,8 +81,8 @@ const profileGroups: { title: string; rows: [string, ...string[]][] }[] = [
       ["Vai trò lớp", "ClassRoleName"],
       ["Cơ sở", "CampusName"],
       ["Thời gian học", "CourseTime"],
-      ["CTĐT nguồn", "StudyProgramName", "StudyProgramID"],
-      ["Tình trạng học tập nguồn", "StudyStatusName"],
+      ["CTĐT", "StudyProgramName", "StudyProgramID"],
+      ["Tình trạng học tập", "StudyStatusName"],
     ],
   },
   {
@@ -120,9 +120,6 @@ export function StudentProfileInfo({ student }: { student: Student }) {
           />
         </Card>
       ))}
-      <Typography.Text type="secondary">
-        Giá trị lấy từ nguồn chi tiết (S2), thiếu thì từ nguồn tổng quan (S1).
-      </Typography.Text>
     </div>
   );
 }

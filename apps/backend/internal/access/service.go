@@ -380,7 +380,7 @@ type CopyResult struct {
 // CopyAssignments copies the advisor assignments of one academic year to another, skipping existing ones.
 func (s *Service) CopyAssignments(ctx context.Context, in CopyInput, request string, actor int16) (CopyResult, error) {
 	if in.FromAcademicYearID == in.ToAcademicYearID {
-		return CopyResult{}, invalid("Năm học nguồn và đích phải khác nhau.")
+		return CopyResult{}, invalid("Năm học chép từ và chép sang phải khác nhau.")
 	}
 	var result CopyResult
 	err := s.tx(ctx, func(q *db.Queries) error {
