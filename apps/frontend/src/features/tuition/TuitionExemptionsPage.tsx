@@ -128,10 +128,10 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
             onChange={(event) => { setTerm(event.target.value); reset(); }}
           />
           <Select
-            className="catalog-filter" aria-label="Diện miễn giảm" prefix="Diện" value={category}
+            className="catalog-filter" aria-label="Diện miễn giảm" prefix="Diện" placeholder="Tất cả" allowClear value={category || undefined}
             loading={categories.isPending}
-            onChange={(value) => { setCategory(value); reset(); }}
-            options={[{value:"",label:"Tất cả"}, ...Array.from(new Set((categories.data ?? []).map((row) => row.code))).map((code) => ({value:code,label:code + " · " + (categories.data ?? []).filter((row) => row.code===code).map((row) => row.name).join(" / ")}))]}
+            onChange={(value) => { setCategory(value ?? ""); reset(); }}
+            options={Array.from(new Set((categories.data ?? []).map((row) => row.code))).map((code) => ({value:code,label:code + " · " + (categories.data ?? []).filter((row) => row.code===code).map((row) => row.name).join(" / ")}))}
           />
         </FilterBar>
       </div>

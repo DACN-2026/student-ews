@@ -284,11 +284,16 @@ body {
   --filter-width: 280px;
 }
 
+/* Takes the rest of its toolbar so the result count reaches the right edge. */
 .admin-shell .filter-bar {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 8px;
+  flex: 1 1 0;
+  /* Stays beside the toolbar's button and wraps inside, instead of dropping below it. */
+  min-width: min(600px, 100%);
+}
+
+.admin-shell .filter-bar-total {
+  align-self: center;
+  margin-left: auto;
 }
 
 /* Every table, modals and drawers included: digits of one width, so figures line up down a column.

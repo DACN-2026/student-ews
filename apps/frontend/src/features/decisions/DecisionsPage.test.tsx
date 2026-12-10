@@ -58,6 +58,12 @@ it("offers the change history to the administrator only", async () => {
   expect(detailLabels()).toEqual(["MSSV", "Họ tên", "Số quyết định", "Loại quyết định", "Phân loại", "Nội dung", "Năm học", "Học kỳ", "Ngày ký"]);
 });
 
+it("shows an unused choice filter as a hint, not as a picked value", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => response(page([decision()]))));
+  mount();
+  expect(await screen.findByText("Tất cả")).toHaveClass("ant-select-placeholder");
+});
+
 it("leaves the student's own number and name out of their record", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => response(page([decision()]))));
   mount("001");

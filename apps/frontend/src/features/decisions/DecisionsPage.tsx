@@ -140,10 +140,11 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
             className="catalog-filter"
             aria-label="Phân loại quyết định"
             prefix="Phân loại"
-            value={warning}
-            onChange={(value) => { setWarning(value); reset(); }}
+            placeholder="Tất cả"
+            allowClear
+            value={warning || undefined}
+            onChange={(value) => { setWarning(value ?? ""); reset(); }}
             options={[
-              { value: "", label: "Tất cả" },
               { value: "true", label: "Cảnh báo học vụ" },
               { value: "false", label: "Khác" },
             ]}

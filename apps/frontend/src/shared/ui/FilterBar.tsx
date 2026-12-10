@@ -11,12 +11,10 @@ type FilterBarProps = {
 
 export function FilterBar({ children, onClear, total }: FilterBarProps) {
   return (
-    <div className="filter-bar">
-      <div className="catalog-filters">
-        {children}
-        {onClear && <Button type="link" onClick={onClear}>Xóa lọc</Button>}
-      </div>
-      {total !== undefined && <Typography.Text type="secondary" aria-live="polite">{total} kết quả</Typography.Text>}
+    <div className="catalog-filters filter-bar">
+      {children}
+      {onClear && <Button type="link" onClick={onClear}>Xóa lọc</Button>}
+      {total !== undefined && <Typography.Text type="secondary" className="filter-bar-total" aria-live="polite">{total} kết quả</Typography.Text>}
     </div>
   );
 }
