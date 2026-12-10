@@ -10,6 +10,7 @@ import { termScoreStatus } from "../scores/api";
 import CohortComparison from "./CohortComparison";
 import { createProgressRun, curriculumProgress, type CurriculumProgressRun, type CurriculumProgressSummary, type RunScope } from "./api";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
 
@@ -117,9 +118,12 @@ function TermResults() {
   const yearParam = params.get("year");
   const current = useQuery({ queryKey: ["course-registrations", "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
   const currentYear = current.data?.academic_year_id;
+  // Set when the current term cannot be checked yet; only a page opened without a term reads it.
+  const [latestAssessed, setLatestAssessed] = useState<{ academic_year_id: number; academic_term_id: number } | null>(null);
+  const fallback = yearParam === null ? latestAssessed : null;
   const usesCurrent = yearParam === null && typeof currentYear === "number";
-  const yearId = usesCurrent ? currentYear as number : yearParam ? Number(yearParam) : undefined;
-  const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
+  const yearId = fallback ? fallback.academic_year_id : usesCurrent ? currentYear as number : yearParam ? Number(yearParam) : undefined;
+  const termId = fallback ? fallback.academic_term_id : usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
   const cohortId = params.get("cohort") ? Number(params.get("cohort")) : undefined;
   const classId = params.get("class") ? Number(params.get("class")) : undefined;
   const status = params.get("status") ?? "";
@@ -148,6 +152,8 @@ function TermResults() {
   const data = report.data;
   const run = data?.latest_run;
   const assessed = data?.latest_assessed_term;
+  // A finalized term that is not checked yet stays: that is where the check is run.
+  if (yearParam === null && !fallback && data && !data.scores_finalized && !run && assessed) setLatestAssessed(assessed);
   const rows = (data?.items ?? []).filter((row) =>
     (status === "" || row.status === status) && (search === "" || row.student_id.toLowerCase().includes(search) || row.name.toLowerCase().includes(search)));
   return (
@@ -170,6 +176,7 @@ function TermResults() {
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
           options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
           onChange={(value) => update({ class: value })} />
+        {fallback && <FallbackTermTag onCurrent={() => update({ year: currentYear as number, term: current.data?.id })} />}
       </FilterBar>
       {(years.isError || terms.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ, khóa hoặc lớp." />}
       {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem kết quả kiểm tra hoàn thành khung." />}

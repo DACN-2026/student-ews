@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Alert, Button, Card, Descriptions, Drawer, Select, Space, Statistic, Table, Tabs, Tag, Typography } from "antd";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { Link, useSearchParams } from "react-router";
@@ -12,6 +13,7 @@ import ExportButton from "./ExportButton";
 import FrameworkStatistics from "./FrameworkStatistics";
 import ScoresPendingAlert from "../scores/ScoresPendingAlert";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import LevelTag from "../warnings/LevelTag";
 import { gpa } from "../scores/api";
 
@@ -52,9 +54,12 @@ export default function StatisticsReportPage() {
   const yearParam = params.get("year");
   const current = useQuery({ queryKey: ["course-registrations", "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
   const currentYear = current.data?.academic_year_id;
+  // Set when the current term has no scores yet; only a page opened without a term reads it.
+  const [latestFinalized, setLatestFinalized] = useState<{ academic_year_id: number; academic_term_id: number } | null>(null);
+  const fallback = yearParam === null ? latestFinalized : null;
   const usesCurrent = yearParam === null && typeof currentYear === "number";
-  const yearId = usesCurrent ? currentYear as number : yearParam ? Number(yearParam) : undefined;
-  const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
+  const yearId = fallback ? fallback.academic_year_id : usesCurrent ? currentYear as number : yearParam ? Number(yearParam) : undefined;
+  const termId = fallback ? fallback.academic_term_id : usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
   const cohortId = params.get("cohort") ? Number(params.get("cohort")) : undefined;
   const classId = params.get("class") ? Number(params.get("class")) : undefined;
   const specializationId = params.get("specialization") ? Number(params.get("specialization")) : undefined;
@@ -93,6 +98,7 @@ export default function StatisticsReportPage() {
   const students = useQuery({ queryKey: ["reports", "statistics", "students", listQuery.toString()], queryFn: () => statisticsStudents(listQuery), enabled: termId !== undefined && metric !== "" && tab === "overview" });
   const open = (bucket: { metric: string }, scopeClass?: number) => update({ metric: bucket.metric, metric_class: scopeClass });
   const data = report.data;
+  if (yearParam === null && !fallback && data && !data.scores_finalized && data.latest_finalized_term) setLatestFinalized(data.latest_finalized_term);
   const drawerClass = data?.by_class.find((row) => row.student_class_id === metricClass)?.class_code;
   const assignedOnly = useSession()?.full_scope === false;
   const scope = data ? [data.cohort_code && `Khóa ${data.cohort_code}`, data.class_code && `Lớp ${data.class_code}`, data.specialization_code && `Chuyên ngành ${data.specialization_code}`, data.program_code && `CTĐT ${data.program_code}`, assignedOnly && !data.class_code && "Lớp được phân công"].filter(Boolean).join(" · ") || "Toàn Khoa" : "";
@@ -125,6 +131,7 @@ export default function StatisticsReportPage() {
               <Select className="catalog-filter" aria-label="Chương trình đào tạo" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programCode}
                 options={(programs.data?.items ?? []).map((item) => ({ value: item.code, label: `${item.code} (${item.students} SV)` }))}
                 onChange={(value?: string) => update({ program: value, metric: undefined, metric_class: undefined, framework: undefined })} />
+              {fallback && <FallbackTermTag onCurrent={() => update({ year: currentYear as number, term: current.data?.id, metric: undefined, metric_class: undefined, framework: undefined })} />}
             </FilterBar>
             {(years.isError || terms.isError || cohorts.isError || classes.isError || specializations.isError || programs.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ, khóa, lớp, chuyên ngành hoặc CTĐT." />}
             {current.isSuccess && termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ báo cáo." />}

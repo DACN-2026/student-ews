@@ -170,3 +170,16 @@ it("blocks preview when catalog loading fails and allows retry",async()=>{
  fail=false;fireEvent.click(screen.getByRole("button",{name:"Thử tải lại"}));await waitFor(()=>expect(screen.getByRole("combobox",{name:"Năm học nhập"})).toBeEnabled());
  await choose("Năm học nhập","2024-2025");
 });
+
+// A page opened without a term would be empty while the current term has no scores yet.
+it("opens on the latest term with scores when the current one has none, with a way to the current term",async()=>{
+ const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async(input)=>response(String(input).includes("academic_term_id=21")
+  ? {...page([]),latest_term:{academic_year_id:10,academic_term_id:20,year_study:"2024-2025",term_code:"HK02"}}
+  : {...page([score()]),latest_term:null}));
+ vi.stubGlobal("fetch",catalogFetch(mock,{id:21,academic_year_id:11,code:"HK01"}));mount();
+ expect(await screen.findByText("2024-2025 / HK02")).toBeInTheDocument();
+ expect(screen.queryByText("Học kỳ này chưa có điểm rèn luyện.")).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:/Kỳ gần nhất có dữ liệu/}));
+ expect(await screen.findByText("Học kỳ này chưa có điểm rèn luyện.")).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:/Kỳ gần nhất có dữ liệu/})).not.toBeInTheDocument();
+});

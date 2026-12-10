@@ -243,3 +243,20 @@ it("lines up the columns of the course tables inside the blocks", async () => {
   for (const own of widths) expect(own).toEqual(widths[0]);
   for (const table of tables) expect(table.style.tableLayout).toBe("fixed");
 });
+
+// The current term cannot be checked before its scores are finalized, so it would open empty.
+it("opens on the latest checked term when the current one cannot be checked yet", async () => {
+  api();
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/academic-terms/current")) return response({ item: { id: 12, academic_year_id: 4, code: "HK03" } });
+    if (!url.endsWith("/api/v1/curriculum-progress?academic_term_id=12")) return answer(input, init);
+    return response({ ...report, academic_term_id: 12, term_code: "HK03", scores_finalized: false, latest_run: null, counts: {}, items: [],
+      latest_assessed_term: { academic_year_id: 4, academic_term_id: 11, year_study: "2025-2026", term_code: "HK02" } });
+  });
+  mount("/doi-chieu-tien-do");
+  expect(await screen.findByText("Phần Chung")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Kỳ gần nhất có dữ liệu/ }));
+  expect(await screen.findByText("Học kỳ này chưa chốt điểm nên chưa chạy được kiểm tra.")).toBeInTheDocument();
+});
