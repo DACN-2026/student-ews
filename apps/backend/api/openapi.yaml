@@ -144,12 +144,12 @@ paths:
       - students
       security:
       - AdminSessionCookie: []
-      summary: Check registration progress of every student currently in a class for one term (SPEC 10); computed on read
+      summary: Check registration progress of every student currently in one class, or in every class, for one term (SPEC 10); computed on read
       parameters:
       - name: student_class_id
         in: query
-        required: true
-        description: Student class catalog ID.
+        required: false
+        description: Student class catalog ID. Omit to check every class the caller may see.
         schema:
           type: integer
           format: int64
@@ -4855,7 +4855,25 @@ components:
       required:
       - items
       - pagination
+      - latest_term
       properties:
+        latest_term:
+          description: Set only when the chosen term holds no score under the class filter and scope.
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [academic_year_id, academic_term_id, year_study, term_code]
+            properties:
+              academic_year_id:
+                type: integer
+                format: int64
+              academic_term_id:
+                type: integer
+                format: int64
+              year_study:
+                type: string
+              term_code:
+                type: string
         items:
           type: array
           items:
@@ -5754,7 +5772,7 @@ components:
           format: date-time
     CurriculumProgressReport:
       type: object
-      required: [academic_term_id, year_study, term_code, scores_finalized, student_class_id, class_code, cohort_id, cohort_code, latest_run, counts, items]
+      required: [academic_term_id, year_study, term_code, scores_finalized, student_class_id, class_code, cohort_id, cohort_code, latest_run, latest_assessed_term, counts, items]
       properties:
         academic_term_id:
           type: integer
@@ -5781,6 +5799,23 @@ components:
           oneOf:
           - type: 'null'
           - $ref: '#/components/schemas/CurriculumProgressRun'
+        latest_assessed_term:
+          description: Set only when the term has no run; the latest term with results under the same filters and scope.
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [academic_year_id, academic_term_id, year_study, term_code]
+            properties:
+              academic_year_id:
+                type: integer
+                format: int64
+              academic_term_id:
+                type: integer
+                format: int64
+              year_study:
+                type: string
+              term_code:
+                type: string
         counts:
           type: object
           description: Number of students per status.
@@ -7046,6 +7081,7 @@ components:
       type: object
       required:
       - student_id
+      - class_code
       - name
       - study_status
       - active
@@ -7064,6 +7100,8 @@ components:
       - status
       properties:
         student_id:
+          type: string
+        class_code:
           type: string
         name:
           type: string

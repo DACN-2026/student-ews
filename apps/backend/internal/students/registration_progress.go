@@ -43,6 +43,7 @@ type ShortSelectionGroup struct {
 
 type StudentRegistrationProgress struct {
 	StudentID        string                `json:"student_id"`
+	ClassCode        string                `json:"class_code"`
 	Name             string                `json:"name"`
 	StudyStatus      string                `json:"study_status"`
 	Active           bool                  `json:"active"`
@@ -174,8 +175,8 @@ func termBefore(year, term, targetYear, targetTerm string) bool {
 // RegistrationProgress checks every student currently in a class against one term; computed on read.
 func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationProgressParams) (RegistrationProgressReport, error) {
 	result := RegistrationProgressReport{StudentClassID: params.StudentClassID, AcademicTermID: params.AcademicTermID, Counts: map[string]int{}, Items: []StudentRegistrationProgress{}}
-	if params.StudentClassID < 1 || params.AcademicTermID < 1 {
-		return result, invalid("Chọn lớp và học kỳ cần kiểm tra.")
+	if params.AcademicTermID < 1 {
+		return result, invalid("Chọn học kỳ cần kiểm tra.")
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -190,16 +191,21 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 	if err != nil {
 		return result, err
 	}
-	if result.ClassCode, err = q.StudentClassCode(ctx, params.StudentClassID); errors.Is(err, pgx.ErrNoRows) {
-		return result, invalid("Không tìm thấy lớp.")
-	} else if err != nil {
-		return result, err
+	// No class means every class the caller may see.
+	classIDs := []int64{}
+	if params.StudentClassID != 0 {
+		if result.ClassCode, err = q.StudentClassCode(ctx, params.StudentClassID); errors.Is(err, pgx.ErrNoRows) {
+			return result, invalid("Không tìm thấy lớp.")
+		} else if err != nil {
+			return result, err
+		}
+		classIDs = append(classIDs, params.StudentClassID)
 	}
 	result.YearStudy, result.TermCode = term.YearCode, term.TermCode
 	if result.TermHasData, err = q.TermHasRegistrations(ctx, params.AcademicTermID); err != nil {
 		return result, err
 	}
-	classID := pgtype.Int8{Int64: params.StudentClassID, Valid: true}
+	classID := pgtype.Int8{Int64: params.StudentClassID, Valid: params.StudentClassID != 0}
 	students, err := q.ClassStudentsForProgress(ctx, db.ClassStudentsForProgressParams{StudentClassID: classID, AcademicYearID: term.AcademicYearID, ScopeAccountID: auth.ScopeAccountID(ctx)})
 	if err != nil {
 		return result, err
@@ -208,7 +214,7 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 	if err != nil {
 		return result, err
 	}
-	recognitions, err := q.CourseRecognitionsForCurriculumProgress(ctx, db.CourseRecognitionsForCurriculumProgressParams{ScopeAccountID: auth.ScopeAccountID(ctx), CohortIds: []int64{}, StudentClassIds: []int64{params.StudentClassID}})
+	recognitions, err := q.CourseRecognitionsForCurriculumProgress(ctx, db.CourseRecognitionsForCurriculumProgressParams{ScopeAccountID: auth.ScopeAccountID(ctx), CohortIds: []int64{}, StudentClassIds: classIDs})
 	if err != nil {
 		return result, err
 	}
@@ -228,9 +234,17 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 		return plan, err
 	}
 	rules := progressRules{TermCode: term.TermCode, TermHasData: result.TermHasData}
+	classCodes := map[int64]string{}
 	for _, student := range students {
 		p := profile(student, false)
-		item := StudentRegistrationProgress{StudentID: p.StudentID, Name: p.Name, StudyStatus: p.Status, Active: p.IsInClass && p.StatusCode == "1"}
+		code, cached := classCodes[student.StudentClassID.Int64]
+		if !cached {
+			if code, err = q.StudentClassCode(ctx, student.StudentClassID.Int64); err != nil {
+				return result, err
+			}
+			classCodes[student.StudentClassID.Int64] = code
+		}
+		item := StudentRegistrationProgress{StudentID: p.StudentID, ClassCode: code, Name: p.Name, StudyStatus: p.Status, Active: p.IsInClass && p.StatusCode == "1"}
 		var current, earlier, later []CourseRegistration
 		earlierTerms := map[int64]string{}
 		for _, row := range byStudent[student.ID] {
@@ -276,7 +290,11 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 		result.Items = append(result.Items, item)
 	}
 	sort.SliceStable(result.Items, func(a, b int) bool {
-		return progressOrder[result.Items[a].Status] < progressOrder[result.Items[b].Status]
+		x, y := result.Items[a], result.Items[b]
+		if x.Status != y.Status {
+			return progressOrder[x.Status] < progressOrder[y.Status]
+		}
+		return x.ClassCode < y.ClassCode
 	})
 	return result, tx.Commit(ctx)
 }

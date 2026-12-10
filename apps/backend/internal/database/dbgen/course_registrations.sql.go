@@ -18,7 +18,7 @@ JOIN students s ON s.id = r.student_id
 JOIN academic_years y ON y.id = r.academic_year_id
 JOIN academic_terms t ON t.id = r.academic_term_id
 JOIN student_classes c ON c.id = r.student_class_id
-WHERE s.student_class_id = $1
+WHERE ($1::bigint IS NULL OR s.student_class_id = $1)
 ORDER BY r.student_id, y.code, t.code, r.course_code, r.id
 `
 
@@ -73,7 +73,8 @@ func (q *Queries) ClassCourseRegistrations(ctx context.Context, studentClassID p
 }
 
 const classStudentsForProgress = `-- name: ClassStudentsForProgress :many
-SELECT id, student_id, is_in_class, student_class_id, cohort_id, overview_data, detail_data, custom_student_phone, custom_temporary_address, custom_parent_phone, imported_at, custom_updated_at FROM students WHERE student_class_id = $1
+SELECT id, student_id, is_in_class, student_class_id, cohort_id, overview_data, detail_data, custom_student_phone, custom_temporary_address, custom_parent_phone, imported_at, custom_updated_at FROM students WHERE student_class_id IS NOT NULL
+AND ($1::bigint IS NULL OR student_class_id = $1)
 AND access_record_visible($2::smallint, student_class_id, $3)
 ORDER BY student_id
 `
@@ -253,6 +254,66 @@ func (q *Queries) CourseRegistrationStudyPrograms(ctx context.Context) ([]string
 	return items, nil
 }
 
+const courseRegistrationsOfStudents = `-- name: CourseRegistrationsOfStudents :many
+SELECT r.id, r.student_id, r.academic_year_id, r.academic_term_id, r.student_class_id, r.study_unit_id, r.schedule_study_unit_id, r.course_code, r.course_name, r.credits, r.curriculum_group_code, r.study_program_code, r.is_non_accumulating, r.is_civic_activity, r.result_status, r.created_at, r.updated_at, r.imported_by, y.code AS year_study, t.code AS term_code, c.code AS class_code
+FROM student_course_registrations r
+JOIN academic_years y ON y.id = r.academic_year_id
+JOIN academic_terms t ON t.id = r.academic_term_id
+JOIN student_classes c ON c.id = r.student_class_id
+WHERE r.student_id = ANY ($1::bigint[])
+ORDER BY r.student_id, y.code, t.code, r.course_code, r.id
+`
+
+type CourseRegistrationsOfStudentsRow struct {
+	StudentCourseRegistration StudentCourseRegistration `json:"student_course_registration"`
+	YearStudy                 string                    `json:"year_study"`
+	TermCode                  string                    `json:"term_code"`
+	ClassCode                 string                    `json:"class_code"`
+}
+
+// StudentCourseRegistrations for many students at once, for a list that compares every row.
+func (q *Queries) CourseRegistrationsOfStudents(ctx context.Context, studentIds []int64) ([]CourseRegistrationsOfStudentsRow, error) {
+	rows, err := q.db.Query(ctx, courseRegistrationsOfStudents, studentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CourseRegistrationsOfStudentsRow
+	for rows.Next() {
+		var i CourseRegistrationsOfStudentsRow
+		if err := rows.Scan(
+			&i.StudentCourseRegistration.ID,
+			&i.StudentCourseRegistration.StudentID,
+			&i.StudentCourseRegistration.AcademicYearID,
+			&i.StudentCourseRegistration.AcademicTermID,
+			&i.StudentCourseRegistration.StudentClassID,
+			&i.StudentCourseRegistration.StudyUnitID,
+			&i.StudentCourseRegistration.ScheduleStudyUnitID,
+			&i.StudentCourseRegistration.CourseCode,
+			&i.StudentCourseRegistration.CourseName,
+			&i.StudentCourseRegistration.Credits,
+			&i.StudentCourseRegistration.CurriculumGroupCode,
+			&i.StudentCourseRegistration.StudyProgramCode,
+			&i.StudentCourseRegistration.IsNonAccumulating,
+			&i.StudentCourseRegistration.IsCivicActivity,
+			&i.StudentCourseRegistration.ResultStatus,
+			&i.StudentCourseRegistration.CreatedAt,
+			&i.StudentCourseRegistration.UpdatedAt,
+			&i.StudentCourseRegistration.ImportedBy,
+			&i.YearStudy,
+			&i.TermCode,
+			&i.ClassCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCourseRegistrationTermSummaries = `-- name: ListCourseRegistrationTermSummaries :many
 SELECT s.id, s.student_id, s.is_in_class, s.student_class_id, s.cohort_id, s.overview_data, s.detail_data, s.custom_student_phone, s.custom_temporary_address, s.custom_parent_phone, s.imported_at, s.custom_updated_at, r.academic_year_id, r.academic_term_id, y.code AS year_study, t.code AS term_code,
  min(c.code)::text AS class_code, min(r.study_program_code)::text AS study_program_code,
@@ -279,7 +340,11 @@ AND ($6::text = '' OR EXISTS (
  AND (m.course_code ILIKE '%' || $6 || '%' OR m.course_name ILIKE '%' || $6 || '%')))
 AND access_record_visible($7::smallint, r.student_class_id, r.academic_year_id)
 GROUP BY s.id, r.academic_year_id, r.academic_term_id, y.code, t.code
-ORDER BY y.code DESC, t.code DESC, s.student_id LIMIT $9 OFFSET $8
+ORDER BY y.code DESC, t.code DESC, min(c.code), min(r.study_program_code),
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id
+LIMIT $9 OFFSET $8
 `
 
 type ListCourseRegistrationTermSummariesParams struct {
@@ -310,6 +375,8 @@ type ListCourseRegistrationTermSummariesRow struct {
 	NotPassed              int64   `json:"not_passed"`
 }
 
+// Newest term first; inside it class, specialization (the program code ends in it), then
+// Vietnamese name order: given name (the last word) first, then the whole name.
 func (q *Queries) ListCourseRegistrationTermSummaries(ctx context.Context, arg ListCourseRegistrationTermSummariesParams) ([]ListCourseRegistrationTermSummariesRow, error) {
 	rows, err := q.db.Query(ctx, listCourseRegistrationTermSummaries,
 		arg.Search,

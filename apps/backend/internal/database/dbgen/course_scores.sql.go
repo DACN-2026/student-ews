@@ -58,7 +58,11 @@ AND ($2::bigint = 0 OR tr.academic_year_id = $2)
 AND ($3::bigint = 0 OR tr.academic_term_id = $3)
 AND ($4::text = '' OR c.code = $4)
 AND access_record_visible($5::smallint, tr.student_class_id, tr.academic_year_id)
-ORDER BY y.code DESC, t.code DESC, s.student_id LIMIT $7 OFFSET $6
+ORDER BY y.code DESC, t.code DESC, c.code, coalesce(nullif(btrim(s.detail_data->>'StudyProgramID'), ''), btrim(s.overview_data->>'StudyProgramID'), ''),
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id
+LIMIT $7 OFFSET $6
 `
 
 type ListTermResultsParams struct {
@@ -79,6 +83,8 @@ type ListTermResultsRow struct {
 	ClassCode         string            `json:"class_code"`
 }
 
+// Newest term first; inside it class, specialization (the program code ends in it), then
+// Vietnamese name order: given name (the last word) first, then the whole name.
 func (q *Queries) ListTermResults(ctx context.Context, arg ListTermResultsParams) ([]ListTermResultsRow, error) {
 	rows, err := q.db.Query(ctx, listTermResults,
 		arg.Search,

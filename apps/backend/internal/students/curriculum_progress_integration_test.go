@@ -99,4 +99,21 @@ func TestCurriculumProgressRuns(t *testing.T) {
 	if dashboard.Curriculum == nil || dashboard.Curriculum.TermCode != "HK01" {
 		t.Fatalf("dashboard reads the latest stored result: %+v %q", dashboard.Curriculum, dashboard.CurriculumNote)
 	}
+
+	// A term without a run points to the latest term that has results the caller can see.
+	unchecked, err := s.CurriculumProgress(ctx, CurriculumProgressParams{AcademicTermID: term2, StudentClassID: class47})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := unchecked.LatestAssessedTerm; got == nil || got.AcademicTermID != term1 || got.AcademicYearID != year || got.TermCode != "HK01" || got.YearStudy != "2061-2062" {
+		t.Fatalf("latest assessed term = %+v", got)
+	}
+	exec(`INSERT INTO admin_accounts (id, username, password_hash) VALUES (2, 'gv', 'x')`)
+	advisor := auth.WithActor(context.Background(), auth.Actor{AdminID: 2, Roles: []auth.Role{auth.RoleAdvisor}})
+	if got, err := s.CurriculumProgress(advisor, CurriculumProgressParams{AcademicTermID: term2}); err != nil || got.LatestAssessedTerm != nil {
+		t.Fatalf("an advisor without classes has nothing to jump to: %+v, %v", got.LatestAssessedTerm, err)
+	}
+	if got, err := s.CurriculumProgress(ctx, CurriculumProgressParams{AcademicTermID: term1}); err != nil || got.LatestAssessedTerm != nil {
+		t.Fatalf("a checked term needs no jump: %+v, %v", got.LatestAssessedTerm, err)
+	}
 }

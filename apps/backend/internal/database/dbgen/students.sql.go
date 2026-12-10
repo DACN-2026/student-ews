@@ -204,7 +204,12 @@ AND ($2::text = '' OR coalesce(c.code, nullif(btrim(detail_data->>'ClassStudentI
 AND ($3::text = '' OR coalesce(h.code, nullif(btrim(detail_data->>'CourseID'), ''), btrim(overview_data->>'CourseID')) = $3)
 AND ($4::text = '' OR (CASE WHEN NOT students.is_in_class THEN 'not_in_class' ELSE coalesce(nullif(btrim(detail_data->>'StudyStatusID'), ''), nullif(btrim(overview_data->>'StudyStatusID'), ''), '1') END) = $4)
 AND access_student_visible($5::smallint, students.student_class_id)
-ORDER BY students.student_id LIMIT $7 OFFSET $6
+ORDER BY coalesce(c.code, nullif(btrim(detail_data->>'ClassStudentID'), ''), btrim(overview_data->>'ClassStudentID'), ''),
+    coalesce(nullif(btrim(detail_data->>'StudyProgramID'), ''), btrim(overview_data->>'StudyProgramID'), ''),
+    regexp_replace(btrim(coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    students.student_id
+LIMIT $7 OFFSET $6
 `
 
 type ListStudentsParams struct {
@@ -224,6 +229,8 @@ type ListStudentsRow struct {
 	NoteCount        int64   `json:"note_count"`
 }
 
+// Class, then specialization (the program code ends in it), then Vietnamese name order:
+// given name (the last word) first, then the whole name.
 func (q *Queries) ListStudents(ctx context.Context, arg ListStudentsParams) ([]ListStudentsRow, error) {
 	rows, err := q.db.Query(ctx, listStudents,
 		arg.Search,

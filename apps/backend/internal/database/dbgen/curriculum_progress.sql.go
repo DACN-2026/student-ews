@@ -277,6 +277,45 @@ func (q *Queries) DeleteStaleCurriculumProgressAssessments(ctx context.Context, 
 	return err
 }
 
+const latestCurriculumProgressTerm = `-- name: LatestCurriculumProgressTerm :one
+SELECT y.id AS academic_year_id, t.id AS academic_term_id, y.code AS year_code, t.code AS term_code
+FROM curriculum_progress_assessments a
+JOIN students s ON s.id = a.student_id
+JOIN academic_years y ON y.id = a.academic_year_id
+JOIN academic_terms t ON t.id = a.academic_term_id
+WHERE ($1::bigint IS NULL OR a.cohort_id = $1)
+AND ($2::bigint IS NULL OR a.student_class_id = $2)
+AND access_student_visible($3::smallint, s.student_class_id)
+ORDER BY y.code DESC, t.code DESC
+LIMIT 1
+`
+
+type LatestCurriculumProgressTermParams struct {
+	CohortID       pgtype.Int8 `json:"cohort_id"`
+	StudentClassID pgtype.Int8 `json:"student_class_id"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+}
+
+type LatestCurriculumProgressTermRow struct {
+	AcademicYearID int64  `json:"academic_year_id"`
+	AcademicTermID int64  `json:"academic_term_id"`
+	YearCode       string `json:"year_code"`
+	TermCode       string `json:"term_code"`
+}
+
+// The latest term, by academic time, holding a stored result that the same filters and scope would show.
+func (q *Queries) LatestCurriculumProgressTerm(ctx context.Context, arg LatestCurriculumProgressTermParams) (LatestCurriculumProgressTermRow, error) {
+	row := q.db.QueryRow(ctx, latestCurriculumProgressTerm, arg.CohortID, arg.StudentClassID, arg.ScopeAccountID)
+	var i LatestCurriculumProgressTermRow
+	err := row.Scan(
+		&i.AcademicYearID,
+		&i.AcademicTermID,
+		&i.YearCode,
+		&i.TermCode,
+	)
+	return i, err
+}
+
 const listCurriculumProgressAssessments = `-- name: ListCurriculumProgressAssessments :many
 SELECT a.student_id, a.is_active, a.study_program_code, a.program_status, coalesce(a.scope, '')::text AS scope, a.track, a.status,
     a.evaluation_semester, a.counted_credits, a.graduation_credits, a.common_counted_credits, a.common_required_credits,

@@ -46,7 +46,13 @@ AND (sqlc.arg(academic_year_id)::bigint = 0 OR tr.academic_year_id = sqlc.arg(ac
 AND (sqlc.arg(academic_term_id)::bigint = 0 OR tr.academic_term_id = sqlc.arg(academic_term_id))
 AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, tr.student_class_id, tr.academic_year_id)
-ORDER BY y.code DESC, t.code DESC, s.student_id LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+-- Newest term first; inside it class, specialization (the program code ends in it), then
+-- Vietnamese name order: given name (the last word) first, then the whole name.
+ORDER BY y.code DESC, t.code DESC, c.code, coalesce(nullif(btrim(s.detail_data->>'StudyProgramID'), ''), btrim(s.overview_data->>'StudyProgramID'), ''),
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: CountTermResults :one
 SELECT count(*) AS total_count

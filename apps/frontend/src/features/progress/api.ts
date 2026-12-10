@@ -25,6 +25,8 @@ const reportSchema = z.object({
   academic_term_id: z.number(), year_study: z.string(), term_code: z.string(), scores_finalized: z.boolean(),
   student_class_id: z.number(), class_code: z.string(), cohort_id: z.number(), cohort_code: z.string(),
   latest_run: runSchema.nullable(),
+  // Set only when this term has no run: where to find the latest results.
+  latest_assessed_term: z.object({ academic_year_id: z.number(), academic_term_id: z.number(), year_study: z.string(), term_code: z.string() }).nullable(),
   counts: z.record(z.string(), z.number()),
   items: z.array(summarySchema),
 });

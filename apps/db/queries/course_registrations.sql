@@ -24,7 +24,13 @@ AND (sqlc.arg(course)::text = '' OR EXISTS (
  AND (m.course_code ILIKE '%' || sqlc.arg(course) || '%' OR m.course_name ILIKE '%' || sqlc.arg(course) || '%')))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, r.student_class_id, r.academic_year_id)
 GROUP BY s.id, r.academic_year_id, r.academic_term_id, y.code, t.code
-ORDER BY y.code DESC, t.code DESC, s.student_id LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+-- Newest term first; inside it class, specialization (the program code ends in it), then
+-- Vietnamese name order: given name (the last word) first, then the whole name.
+ORDER BY y.code DESC, t.code DESC, min(c.code), min(r.study_program_code),
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: CountCourseRegistrationTermSummaries :one
 SELECT count(DISTINCT (r.student_id, r.academic_term_id)) AS total_count
@@ -45,6 +51,16 @@ AND access_record_visible(sqlc.narg(scope_account_id)::smallint, r.student_class
 
 -- name: CourseRegistrationStudyPrograms :many
 SELECT DISTINCT study_program_code FROM student_course_registrations ORDER BY study_program_code;
+
+-- StudentCourseRegistrations for many students at once, for a list that compares every row.
+-- name: CourseRegistrationsOfStudents :many
+SELECT sqlc.embed(r), y.code AS year_study, t.code AS term_code, c.code AS class_code
+FROM student_course_registrations r
+JOIN academic_years y ON y.id = r.academic_year_id
+JOIN academic_terms t ON t.id = r.academic_term_id
+JOIN student_classes c ON c.id = r.student_class_id
+WHERE r.student_id = ANY (sqlc.arg(student_ids)::bigint[])
+ORDER BY r.student_id, y.code, t.code, r.course_code, r.id;
 
 -- name: StudentCourseRegistrations :many
 SELECT sqlc.embed(r), y.code AS year_study, t.code AS term_code, c.code AS class_code
@@ -102,7 +118,8 @@ ORDER BY version DESC, id DESC LIMIT 1;
 SELECT code FROM student_classes WHERE id = $1;
 
 -- name: ClassStudentsForProgress :many
-SELECT * FROM students WHERE student_class_id = sqlc.narg(student_class_id)
+SELECT * FROM students WHERE student_class_id IS NOT NULL
+AND (sqlc.narg(student_class_id)::bigint IS NULL OR student_class_id = sqlc.narg(student_class_id))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, student_class_id, sqlc.arg(academic_year_id))
 ORDER BY student_id;
 
@@ -114,7 +131,7 @@ JOIN students s ON s.id = r.student_id
 JOIN academic_years y ON y.id = r.academic_year_id
 JOIN academic_terms t ON t.id = r.academic_term_id
 JOIN student_classes c ON c.id = r.student_class_id
-WHERE s.student_class_id = $1
+WHERE (sqlc.narg(student_class_id)::bigint IS NULL OR s.student_class_id = sqlc.narg(student_class_id))
 ORDER BY r.student_id, y.code, t.code, r.course_code, r.id;
 
 -- name: TermHasRegistrations :one

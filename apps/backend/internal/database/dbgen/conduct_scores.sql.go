@@ -201,6 +201,42 @@ func (q *Queries) GetConductScore(ctx context.Context, arg GetConductScoreParams
 	return i, err
 }
 
+const latestConductScoreTerm = `-- name: LatestConductScoreTerm :one
+SELECT y.id AS academic_year_id, t.id AS academic_term_id, y.code AS year_code, t.code AS term_code
+FROM student_conduct_scores d
+JOIN academic_years y ON y.id = d.academic_year_id
+JOIN academic_terms t ON t.id = d.academic_term_id
+WHERE ($1::text = '' OR d.class_code = $1)
+AND access_record_visible($2::smallint, d.student_class_id, d.academic_year_id)
+ORDER BY y.code DESC, t.code DESC
+LIMIT 1
+`
+
+type LatestConductScoreTermParams struct {
+	ClassCode      string      `json:"class_code"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+}
+
+type LatestConductScoreTermRow struct {
+	AcademicYearID int64  `json:"academic_year_id"`
+	AcademicTermID int64  `json:"academic_term_id"`
+	YearCode       string `json:"year_code"`
+	TermCode       string `json:"term_code"`
+}
+
+// The latest term, by academic time, with a score the class filter and scope would show.
+func (q *Queries) LatestConductScoreTerm(ctx context.Context, arg LatestConductScoreTermParams) (LatestConductScoreTermRow, error) {
+	row := q.db.QueryRow(ctx, latestConductScoreTerm, arg.ClassCode, arg.ScopeAccountID)
+	var i LatestConductScoreTermRow
+	err := row.Scan(
+		&i.AcademicYearID,
+		&i.AcademicTermID,
+		&i.YearCode,
+		&i.TermCode,
+	)
+	return i, err
+}
+
 const listConductScores = `-- name: ListConductScores :many
 SELECT d.id, d.student_id, d.academic_year_id, d.academic_term_id, d.student_class_id, d.year_study, d.term_id, d.class_code, d.source_data, d.created_at, d.updated_at, d.imported_by, s.id, s.student_id, s.is_in_class, s.student_class_id, s.cohort_id, s.overview_data, s.detail_data, s.custom_student_phone, s.custom_temporary_address, s.custom_parent_phone, s.imported_at, s.custom_updated_at
 FROM student_conduct_scores d JOIN students s ON s.id = d.student_id
@@ -211,7 +247,11 @@ AND ($3::bigint = 0 OR d.academic_year_id = $3)
 AND ($4::bigint = 0 OR d.academic_term_id = $4)
 AND ($5::text = '' OR d.class_code = $5)
 AND access_record_visible($6::smallint, d.student_class_id, d.academic_year_id)
-ORDER BY d.year_study DESC, d.term_id DESC, d.id DESC LIMIT $8 OFFSET $7
+ORDER BY d.year_study DESC, d.term_id DESC, d.class_code, coalesce(nullif(btrim(s.detail_data->>'StudyProgramID'), ''), btrim(s.overview_data->>'StudyProgramID'), ''),
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id
+LIMIT $8 OFFSET $7
 `
 
 type ListConductScoresParams struct {
@@ -230,6 +270,8 @@ type ListConductScoresRow struct {
 	Student             Student             `json:"student"`
 }
 
+// Newest term first; inside it class, specialization (the program code ends in it), then
+// Vietnamese name order: given name (the last word) first, then the whole name.
 func (q *Queries) ListConductScores(ctx context.Context, arg ListConductScoresParams) ([]ListConductScoresRow, error) {
 	rows, err := q.db.Query(ctx, listConductScores,
 		arg.StudentCode,

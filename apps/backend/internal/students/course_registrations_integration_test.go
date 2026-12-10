@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -333,5 +334,26 @@ func TestRegistrationProgressForClass(t *testing.T) {
 	}
 	if _, err = s.RegistrationProgress(ctx, RegistrationProgressParams{StudentClassID: classID + 1000, AcademicTermID: termID}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unknown class: %v", err)
+	}
+	// Without a class every class is checked: still most severe first, then by class. 900005 is in none.
+	if _, err = pool.Exec(ctx, `INSERT INTO students(student_id,student_class_id,overview_data) SELECT '900000',id,'{}' FROM student_classes WHERE code='CTK46B';
+ INSERT INTO students(student_id,overview_data) VALUES ('900005','{}');
+ INSERT INTO admin_accounts(id,username,password_hash) VALUES (2,'gv','x')`); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.RegistrationProgress(ctx, RegistrationProgressParams{AcademicTermID: emptyTermID})
+	if err != nil || all.ClassCode != "" || all.StudentClassID != 0 {
+		t.Fatalf("%+v %v", all, err)
+	}
+	var listed []string
+	for _, item := range all.Items {
+		listed = append(listed, item.ClassCode+"/"+item.StudentID)
+	}
+	if got := strings.Join(listed, " "); got != "CTK46A/900001 CTK46B/900004 CTK46A/900002 CTK46B/900000 CTK46A/900003" {
+		t.Fatalf("every class = %s", got)
+	}
+	advisor := auth.WithActor(ctx, auth.Actor{AdminID: 2, Roles: []auth.Role{auth.RoleAdvisor}})
+	if mine, err := s.RegistrationProgress(advisor, RegistrationProgressParams{AcademicTermID: emptyTermID}); err != nil || len(mine.Items) != 0 {
+		t.Fatalf("an advisor without classes: %+v %v", mine, err)
 	}
 }

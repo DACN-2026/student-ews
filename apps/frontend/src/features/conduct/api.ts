@@ -15,6 +15,8 @@ export type ConductScore = z.infer<typeof scoreSchema>;
 const pagination = z.object({ page: z.number(), page_size: z.number(), total_count: z.number() });
 const pageSchema = z.object({
   items: z.array(scoreSchema), pagination,
+  // Set only when the chosen term holds no score: where the latest ones are.
+  latest_term: z.object({ academic_year_id: z.number(), academic_term_id: z.number(), year_study: z.string(), term_code: z.string() }).nullish(),
 });
 const importSchema = z.object({
   total: z.number(), create: z.number(), update: z.number(), unchanged: z.number(),

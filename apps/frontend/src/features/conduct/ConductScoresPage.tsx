@@ -56,6 +56,7 @@ export default function ConductScoresPage() {
     queryFn: () => listConductScores(query),
     enabled: yearParam !== null || !current.isPending,
   });
+  const latest = scores.data?.latest_term;
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Điểm rèn luyện</h1>
@@ -79,6 +80,8 @@ export default function ConductScoresPage() {
             </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
+            {latest && <Alert type="info" showIcon title="Học kỳ này chưa có điểm rèn luyện."
+              action={<Button onClick={() => update({ year: latest.academic_year_id, term: latest.academic_term_id })}>Xem {latest.term_code} ({latest.year_study}), kỳ gần nhất có điểm rèn luyện</Button>} />}
             <div className="catalog-table-scroll">
               <Table<ConductScore>
                 rowKey="id"
@@ -97,7 +100,7 @@ export default function ConductScoresPage() {
                 pagination={{ current: page, pageSize: 20, total: scores.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Mỗi dòng là kết quả một sinh viên/kỳ theo S9. Điểm thiếu khác 0; chưa diễn giải trạng thái hoặc tính xếp loại.</Typography.Text>
+            <Typography.Text type="secondary">Mỗi dòng là kết quả một sinh viên/kỳ. Điểm thiếu khác 0; chưa diễn giải trạng thái hoặc tính xếp loại.</Typography.Text>
           </Space>
         </Card>
       </Space>

@@ -1,6 +1,7 @@
 package students
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -449,7 +450,9 @@ func (s *Service) ListCourseRegistrationTermSummaries(ctx context.Context, param
 	if err != nil {
 		return result, err
 	}
-	params.PageOffset = offset
+	// The review count is worked out here, not in SQL, so every matching row is compared before a page is cut.
+	size := params.PageLimit
+	params.PageLimit, params.PageOffset = math.MaxInt32, 0
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return result, err
@@ -469,29 +472,47 @@ func (s *Service) ListCourseRegistrationTermSummaries(ctx context.Context, param
 		return result, err
 	}
 	result.StudyPrograms = append(result.StudyPrograms, programs...)
-	plans := map[string]curriculum.TermPlan{}
-	registrations := map[int64][]db.StudentCourseRegistrationsRow{}
-	recognitions := map[int64][]CourseRegistration{}
+	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
-		studentRows, loaded := registrations[r.Student.ID]
-		if !loaded {
-			if studentRows, err = q.StudentCourseRegistrations(ctx, r.Student.ID); err != nil {
-				return result, err
-			}
-			registrations[r.Student.ID] = studentRows
-			if recognitions[r.Student.ID], err = loadRecognitionAttempts(ctx, q, r.Student.ID); err != nil {
-				return result, err
-			}
-		}
-		comparison, err := compareStudentTerm(ctx, q, r.Student.StudentID, studentRows, recognitions[r.Student.ID], r.AcademicTermID, plans)
+		ids = append(ids, r.Student.ID)
+	}
+	slices.Sort(ids)
+	all, err := q.CourseRegistrationsOfStudents(ctx, slices.Compact(ids))
+	if err != nil {
+		return result, err
+	}
+	registrations := map[int64][]db.StudentCourseRegistrationsRow{}
+	for _, row := range all {
+		studentID := row.StudentCourseRegistration.StudentID
+		registrations[studentID] = append(registrations[studentID], db.StudentCourseRegistrationsRow(row))
+	}
+	recognized, err := q.CourseRecognitionsForCurriculumProgress(ctx, db.CourseRecognitionsForCurriculumProgressParams{ScopeAccountID: params.ScopeAccountID, CohortIds: []int64{}, StudentClassIds: []int64{}})
+	if err != nil {
+		return result, err
+	}
+	recognitions := recognitionAttemptsByStudent(recognized)
+	plans := map[string]curriculum.TermPlan{}
+	for _, r := range rows {
+		comparison, err := compareStudentTerm(ctx, q, r.Student.StudentID, registrations[r.Student.ID], recognitions[r.Student.ID], r.AcademicTermID, plans)
 		if err != nil {
 			return result, err
 		}
 		p := profile(r.Student, false)
 		result.Items = append(result.Items, CourseRegistrationTermSummary{p.StudentID, p.Name, r.AcademicYearID, r.AcademicTermID, r.YearStudy, r.TermCode, r.ClassCode, r.StudyProgramCode, r.CourseCount, r.CivicActivities, r.AccumulatingCredits, r.NonAccumulatingCredits, r.WithoutScore, r.NotPassed, summarizeComparison(comparison)})
 	}
-	result.Pagination = decisionPagination{page, params.PageLimit, count}
+	byReviewCount(result.Items)
+	start := min(int(offset), len(result.Items))
+	result.Items = result.Items[start:min(start+int(size), len(result.Items))]
+	result.Pagination = decisionPagination{page, size, count}
 	return result, tx.Commit(ctx)
+}
+
+// byReviewCount puts the students with the most items to review first inside each term. The rows
+// arrive ordered by term, class, specialization and name, which a stable sort keeps for equal counts.
+func byReviewCount(items []CourseRegistrationTermSummary) {
+	slices.SortStableFunc(items, func(a, b CourseRegistrationTermSummary) int {
+		return cmp.Or(cmp.Compare(b.YearStudy, a.YearStudy), cmp.Compare(b.TermCode, a.TermCode), cmp.Compare(b.Comparison.ReviewCount, a.Comparison.ReviewCount))
+	})
 }
 
 type StudentRegistrationTerms struct {

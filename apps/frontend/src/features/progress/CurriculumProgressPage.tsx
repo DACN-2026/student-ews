@@ -147,6 +147,7 @@ function TermResults() {
   });
   const data = report.data;
   const run = data?.latest_run;
+  const assessed = data?.latest_assessed_term;
   const rows = (data?.items ?? []).filter((row) =>
     (status === "" || row.status === status) && (search === "" || row.student_id.toLowerCase().includes(search) || row.name.toLowerCase().includes(search)));
   return (
@@ -173,7 +174,8 @@ function TermResults() {
       {(years.isError || terms.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ, khóa hoặc lớp." />}
       {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem kết quả kiểm tra hoàn thành khung." />}
       {report.isError && <Alert type="error" showIcon title={report.error.message} action={<Button onClick={() => void report.refetch()}>Thử lại</Button>} />}
-      {data && !run && <Alert type="info" showIcon title={data.scores_finalized ? "Học kỳ này chưa được kiểm tra. Bấm “Chạy kiểm tra” để đối chiếu sinh viên với khung CTĐT." : "Học kỳ này chưa chốt điểm nên chưa chạy được kiểm tra."} />}
+      {data && !run && <Alert type="info" showIcon title={data.scores_finalized ? "Học kỳ này chưa được kiểm tra. Bấm “Chạy kiểm tra” để đối chiếu sinh viên với khung CTĐT." : "Học kỳ này chưa chốt điểm nên chưa chạy được kiểm tra."}
+        action={assessed && <Button onClick={() => update({ year: assessed.academic_year_id, term: assessed.academic_term_id, status: undefined })}>Xem {assessed.term_code} ({assessed.year_study}), kỳ gần nhất đã kiểm tra</Button>} />}
       {data && data.items.length > 0 && <Space wrap size={[4, 8]} aria-label="Lọc theo trạng thái">
         <Tag.CheckableTag checked={status === ""} onChange={() => update({ status: undefined })}>Tất cả ({data.items.length})</Tag.CheckableTag>
         {Object.entries(curriculumStatus).filter(([key]) => data.counts[key]).map(([key, { label }]) =>

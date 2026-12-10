@@ -66,6 +66,8 @@ func conductScoreView(row db.StudentConductScore, studentID, name string) Conduc
 type ConductScorePage struct {
 	Items      []ConductScore     `json:"items"`
 	Pagination decisionPagination `json:"pagination"`
+	// Set only when the chosen term holds no score at all: where the latest ones are.
+	LatestTerm *TermRef `json:"latest_term"`
 }
 
 func (s *Service) ListConductScores(ctx context.Context, params db.ListConductScoresParams, page int32) (ConductScorePage, error) {
@@ -102,8 +104,31 @@ func (s *Service) ListConductScores(ctx context.Context, params db.ListConductSc
 		p := profile(r.Student, false)
 		result.Items = append(result.Items, conductScoreView(r.StudentConductScore, p.StudentID, p.Name))
 	}
+	if count == 0 && params.AcademicTermID != 0 && params.StudentCode == "" {
+		if result.LatestTerm, err = latestConductTerm(ctx, q, params); err != nil {
+			return result, err
+		}
+	}
 	result.Pagination = decisionPagination{page, params.PageLimit, count}
 	return result, tx.Commit(ctx)
+}
+
+// latestConductTerm tells an empty term from a search without a match, then finds where the scores are.
+func latestConductTerm(ctx context.Context, q *db.Queries, params db.ListConductScoresParams) (*TermRef, error) {
+	if params.Search != "" {
+		count, err := q.CountConductScores(ctx, db.CountConductScoresParams{ScopeAccountID: params.ScopeAccountID, AcademicYearID: params.AcademicYearID, AcademicTermID: params.AcademicTermID, ClassCode: params.ClassCode})
+		if err != nil || count > 0 {
+			return nil, err
+		}
+	}
+	term, err := q.LatestConductScoreTerm(ctx, db.LatestConductScoreTermParams{ClassCode: params.ClassCode, ScopeAccountID: params.ScopeAccountID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &TermRef{AcademicYearID: term.AcademicYearID, AcademicTermID: term.AcademicTermID, YearStudy: term.YearCode, TermCode: term.TermCode}, nil
 }
 
 func (s *Service) GetConductScore(ctx context.Context, id int64) (ConductScore, error) {

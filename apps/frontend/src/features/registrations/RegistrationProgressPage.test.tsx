@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import RegistrationProgressPage from "./RegistrationProgressPage";
 
 const student = (overrides = {}) => ({
-  student_id: "900001", name: "Đúng Tiến Độ", study_status: "Còn học", active: true, study_program_code: "CQ22CT-PM",
+  student_id: "900001", name: "Đúng Tiến Độ", class_code: "CTK46A", study_status: "Còn học", active: true, study_program_code: "CQ22CT-PM",
   plan_status: "OK", plan_code: "KH-HK01", registered: true, course_count: 5, credits: 16, plan_credits: 16, out_of_plan: 0,
   missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], status: "ON_TRACK", ...overrides,
 });
@@ -52,11 +52,14 @@ function mount(path: string) {
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-it("asks for a class before checking", async () => {
-  const calls = api(report());
+it("checks every class until one is picked, and names each student's class", async () => {
+  const calls = api(report({ student_class_id: 0, class_code: "" }));
   mount("/tien-do-dang-ky");
-  expect(await screen.findByText("Chọn lớp và học kỳ để kiểm tra tiến độ đăng ký.")).toBeInTheDocument();
-  expect(calls.some((url) => url.includes("/progress"))).toBe(false);
+  expect(await screen.findByText("Chưa Đăng Ký")).toBeInTheDocument();
+  const request = new URL(calls.find((url) => url.includes("/progress"))!, "http://localhost");
+  expect(Object.fromEntries(request.searchParams)).toEqual({ academic_term_id: "20" });
+  expect(screen.getByRole("columnheader", { name: "Lớp" })).toBeInTheDocument();
+  expect(screen.getAllByRole("cell", { name: "CTK46A" })).toHaveLength(3);
 });
 
 it("checks the class in the current term and filters by status", async () => {
@@ -68,6 +71,7 @@ it("checks the class in the current term and filters by status", async () => {
   expect(screen.getByText("1 môn bắt buộc")).toBeInTheDocument();
   expect(screen.getByText("1 nhóm tự chọn")).toBeInTheDocument();
   expect(screen.getByText("1 ngoài kế hoạch")).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "Lớp" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "900002" })).toHaveAttribute("href", "/dang-ky-hoc-phan/900002");
   expect(screen.getByRole("link", { name: "900003" })).toHaveAttribute("href", "/dang-ky-hoc-phan/900003/20");
 

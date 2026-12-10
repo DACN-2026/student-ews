@@ -22,7 +22,7 @@ const run = {
 };
 const report = {
   academic_term_id: 11, year_study: "2025-2026", term_code: "HK02", scores_finalized: true, student_class_id: 0, class_code: "", cohort_id: 0, cohort_code: "",
-  latest_run: run, counts: { IN_PROGRESS: 1, COMPLETED: 1 }, items: [common, summary({ status: "COMPLETED" })],
+  latest_run: run, latest_assessed_term: null, counts: { IN_PROGRESS: 1, COMPLETED: 1 }, items: [common, summary({ status: "COMPLETED" })],
 };
 const requirement = (overrides = {}) => ({
   course_code: "20CT1101", course_name: "Nhập môn", credits: 3, block_code: "A4", track: "", required: true, non_accumulating: false,
@@ -123,6 +123,24 @@ it("refuses a term whose scores are not finalized", async () => {
   const dialog = await screen.findByRole("dialog");
   expect(await within(dialog).findByText("Học kỳ chưa chốt điểm.")).toBeInTheDocument();
   expect(within(dialog).getByRole("button", { name: "Chạy kiểm tra" })).toBeDisabled();
+});
+
+it("jumps from a term that was never checked to the latest one that was", async () => {
+  const calls: string[] = [];
+  api();
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push(url);
+    if (!url.endsWith("/api/v1/curriculum-progress?academic_term_id=12")) return answer(input, init);
+    return response({ ...report, academic_term_id: 12, term_code: "HK03", scores_finalized: false, latest_run: null, counts: {}, items: [],
+      latest_assessed_term: { academic_year_id: 4, academic_term_id: 11, year_study: "2025-2026", term_code: "HK02" } });
+  });
+  mount("/doi-chieu-tien-do?year=4&term=12");
+  fireEvent.click(await screen.findByRole("button", { name: "Xem HK02 (2025-2026), kỳ gần nhất đã kiểm tra" }));
+  expect(await screen.findByText("Phần Chung")).toBeInTheDocument();
+  expect(calls.some((url) => url.endsWith("/api/v1/curriculum-progress?academic_term_id=11"))).toBe(true);
+  expect(screen.queryByRole("button", { name: /kỳ gần nhất đã kiểm tra/ })).not.toBeInTheDocument();
 });
 
 it("compares the cohorts at the same semester", async () => {

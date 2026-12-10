@@ -41,7 +41,7 @@ function ProgressDetails({ row }: { row: StudentRegistrationProgress }) {
 const hasDetails = (row: StudentRegistrationProgress) =>
   Boolean(planStatus[row.plan_status]) || row.missing_mandatory.length + row.short_groups.length + row.outstanding_debts.length + row.completed_earlier.length > 0;
 
-// One class in one term, for a homeroom teacher. Filters live in the URL like the registrations list.
+// One term for one class or, with none picked, every class the account may see. Filters live in the URL like the registrations list.
 export default function RegistrationProgressPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -66,11 +66,12 @@ export default function RegistrationProgressPage() {
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "course-registrations"], queryFn: () => conductCatalogOptions("student-classes") });
-  const query = new URLSearchParams({ student_class_id: String(classId), academic_term_id: String(termId) });
+  const query = new URLSearchParams({ academic_term_id: String(termId) });
+  if (classId !== undefined) query.set("student_class_id", String(classId));
   const report = useQuery({
     queryKey: ["course-registrations", "progress", query.toString()],
     queryFn: () => registrationProgress(query),
-    enabled: classId !== undefined && termId !== undefined,
+    enabled: termId !== undefined,
   });
   const data = report.data;
   const rows = (data?.items ?? []).filter((row) =>
@@ -84,7 +85,7 @@ export default function RegistrationProgressPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <FilterBar onClear={(status !== "" || search !== "") && (() => update({ status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
+            <FilterBar onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -92,12 +93,12 @@ export default function RegistrationProgressPage() {
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Chọn" showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
                 options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
                 onChange={(value) => update({ class: value })} />
             </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
-            {classId === undefined && <Alert type="info" showIcon title="Chọn lớp và học kỳ để kiểm tra tiến độ đăng ký." />}
+            {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để kiểm tra tiến độ đăng ký." />}
             {report.isError && <Alert type="error" showIcon title={report.error.message} action={<Button onClick={() => void report.refetch()}>Thử lại</Button>} />}
             {data && !data.term_has_data && <Alert type="warning" showIcon title={`Học kỳ ${data.year_study} / ${data.term_code} chưa có dữ liệu đăng ký nào được nhập; chưa thể kết luận sinh viên chưa đăng ký.`} />}
             {data && <Space wrap size={[4, 8]} aria-label="Lọc theo trạng thái">
@@ -110,12 +111,13 @@ export default function RegistrationProgressPage() {
                 rowKey="student_id"
                 dataSource={rows}
                 scroll={{ x: 1000 }}
-                pagination={false}
+                pagination={rows.length > 100 ? { pageSize: 100, showSizeChanger: false } : false}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 expandable={{ expandedRowRender: (row) => <ProgressDetails row={row} />, rowExpandable: hasDetails }}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ from: location.search }}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
+                  ...(classId === undefined ? [{ title: "Lớp", dataIndex: "class_code" }] : []),
                   { ...nowrapColumn, title: "CTĐT", dataIndex: "study_program_code" },
                   { ...numberColumn, title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
                   { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => `${row.credits} / ${row.plan_credits ?? "—"}` },

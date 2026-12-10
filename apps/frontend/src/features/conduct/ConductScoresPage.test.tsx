@@ -42,6 +42,18 @@ function mount(path = "/ren-luyen", session: typeof nonAdminSession | null = nul
 beforeEach(()=>vi.stubGlobal("ResizeObserver",class{observe(){} unobserve(){} disconnect(){}}));
 afterEach(()=>vi.unstubAllGlobals());
 
+it("says a term has no conduct scores and jumps to the latest one that has them",async()=>{
+ const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async(input)=>response(String(input).includes("academic_term_id=21")
+  ? {...page([]),latest_term:{academic_year_id:10,academic_term_id:20,year_study:"2024-2025",term_code:"HK02"}}
+  : {...page([score()]),latest_term:null}));
+ vi.stubGlobal("fetch",catalogFetch(mock));mount("/ren-luyen?year=11&term=21");
+ expect(await screen.findByText("Học kỳ này chưa có điểm rèn luyện.")).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Xem HK02 (2024-2025), kỳ gần nhất có điểm rèn luyện"}));
+ expect(await screen.findByText("2024-2025 / HK02")).toBeInTheDocument();
+ expect(mock.mock.calls.some(([url])=>String(url).includes("academic_year_id=10")&&String(url).includes("academic_term_id=20"))).toBe(true);
+ expect(screen.queryByText("Học kỳ này chưa có điểm rèn luyện.")).not.toBeInTheDocument();
+});
+
 it("opens the current term, distinguishes null from zero and keeps filters in the URL",async()=>{
  const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async()=>response(page([score()],21)));
  vi.stubGlobal("fetch",catalogFetch(mock,{id:20,academic_year_id:10,code:"HK02"}));mount();

@@ -106,6 +106,19 @@ AND (sqlc.narg(student_class_id)::bigint IS NULL OR a.student_class_id = sqlc.na
 AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)
 ORDER BY s.student_id;
 
+-- The latest term, by academic time, holding a stored result that the same filters and scope would show.
+-- name: LatestCurriculumProgressTerm :one
+SELECT y.id AS academic_year_id, t.id AS academic_term_id, y.code AS year_code, t.code AS term_code
+FROM curriculum_progress_assessments a
+JOIN students s ON s.id = a.student_id
+JOIN academic_years y ON y.id = a.academic_year_id
+JOIN academic_terms t ON t.id = a.academic_term_id
+WHERE (sqlc.narg(cohort_id)::bigint IS NULL OR a.cohort_id = sqlc.narg(cohort_id))
+AND (sqlc.narg(student_class_id)::bigint IS NULL OR a.student_class_id = sqlc.narg(student_class_id))
+AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)
+ORDER BY y.code DESC, t.code DESC
+LIMIT 1;
+
 -- Stored details of a term by student, for statistics.
 -- name: CurriculumProgressDetailsForTerm :many
 SELECT a.student_id, a.detail

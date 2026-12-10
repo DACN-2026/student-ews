@@ -8,7 +8,24 @@ AND (sqlc.arg(academic_year_id)::bigint = 0 OR d.academic_year_id = sqlc.arg(aca
 AND (sqlc.arg(academic_term_id)::bigint = 0 OR d.academic_term_id = sqlc.arg(academic_term_id))
 AND (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, d.student_class_id, d.academic_year_id)
-ORDER BY d.year_study DESC, d.term_id DESC, d.id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+-- Newest term first; inside it class, specialization (the program code ends in it), then
+-- Vietnamese name order: given name (the last word) first, then the whole name.
+ORDER BY d.year_study DESC, d.term_id DESC, d.class_code, coalesce(nullif(btrim(s.detail_data->>'StudyProgramID'), ''), btrim(s.overview_data->>'StudyProgramID'), ''),
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- The latest term, by academic time, with a score the class filter and scope would show.
+-- name: LatestConductScoreTerm :one
+SELECT y.id AS academic_year_id, t.id AS academic_term_id, y.code AS year_code, t.code AS term_code
+FROM student_conduct_scores d
+JOIN academic_years y ON y.id = d.academic_year_id
+JOIN academic_terms t ON t.id = d.academic_term_id
+WHERE (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))
+AND access_record_visible(sqlc.narg(scope_account_id)::smallint, d.student_class_id, d.academic_year_id)
+ORDER BY y.code DESC, t.code DESC
+LIMIT 1;
 
 -- name: CountConductScores :one
 SELECT count(*) AS total_count

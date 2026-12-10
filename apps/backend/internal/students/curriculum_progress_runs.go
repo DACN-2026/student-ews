@@ -231,17 +231,18 @@ type CurriculumProgressParams struct {
 }
 
 type CurriculumProgressReport struct {
-	AcademicTermID  int64                       `json:"academic_term_id"`
-	YearStudy       string                      `json:"year_study"`
-	TermCode        string                      `json:"term_code"`
-	ScoresFinalized bool                        `json:"scores_finalized"`
-	StudentClassID  int64                       `json:"student_class_id"`
-	ClassCode       string                      `json:"class_code"`
-	CohortID        int64                       `json:"cohort_id"`
-	CohortCode      string                      `json:"cohort_code"`
-	LatestRun       *CurriculumProgressRun      `json:"latest_run"`
-	Counts          map[string]int              `json:"counts"`
-	Items           []CurriculumProgressSummary `json:"items"`
+	AcademicTermID     int64                       `json:"academic_term_id"`
+	YearStudy          string                      `json:"year_study"`
+	TermCode           string                      `json:"term_code"`
+	ScoresFinalized    bool                        `json:"scores_finalized"`
+	StudentClassID     int64                       `json:"student_class_id"`
+	ClassCode          string                      `json:"class_code"`
+	CohortID           int64                       `json:"cohort_id"`
+	CohortCode         string                      `json:"cohort_code"`
+	LatestRun          *CurriculumProgressRun      `json:"latest_run"`
+	LatestAssessedTerm *TermRef                    `json:"latest_assessed_term"`
+	Counts             map[string]int              `json:"counts"`
+	Items              []CurriculumProgressSummary `json:"items"`
 }
 
 func storedSummary(row db.ListCurriculumProgressAssessmentsRow) CurriculumProgressSummary {
@@ -304,6 +305,13 @@ func (s *Service) CurriculumProgress(ctx context.Context, params CurriculumProgr
 		r := runs[0]
 		latest := progressRun(r.CurriculumProgressRun, r.YearCode, r.TermCode, r.CohortCodes, r.ClassCodes, r.CreatedByName).scoped(ctx)
 		result.LatestRun = &latest
+	} else {
+		ref, err := q.LatestCurriculumProgressTerm(ctx, db.LatestCurriculumProgressTermParams{CohortID: cohortID, StudentClassID: classID, ScopeAccountID: auth.ScopeAccountID(ctx)})
+		if err == nil {
+			result.LatestAssessedTerm = &TermRef{AcademicYearID: ref.AcademicYearID, AcademicTermID: ref.AcademicTermID, YearStudy: ref.YearCode, TermCode: ref.TermCode}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return result, err
+		}
 	}
 	rows, err := q.ListCurriculumProgressAssessments(ctx, db.ListCurriculumProgressAssessmentsParams{AcademicTermID: params.AcademicTermID, CohortID: cohortID, StudentClassID: classID, ScopeAccountID: auth.ScopeAccountID(ctx)})
 	if err != nil {
