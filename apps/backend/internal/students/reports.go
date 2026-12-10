@@ -135,10 +135,9 @@ type ClassStatistics struct {
 	AverageConduct *float64 `json:"average_conduct_score"`
 	NotRegistered  int      `json:"not_registered"`
 	Unfinished     int      `json:"unfinished"`
-	// Flagged counts students at the at-risk warning level or above.
-	Flagged int `json:"flagged"`
-	// Attention counts distinct students with an unfinished course, an at-risk warning level or an official warning.
-	Attention int `json:"attention"`
+	// Violation and AtRisk count the two top warning levels, one bar each of the warning chart.
+	Violation int `json:"violation"`
+	AtRisk    int `json:"at_risk"`
 }
 
 // StatisticsScope names the term and filters a report was made for.
@@ -609,7 +608,7 @@ func buildStatistics(result *StatisticsReport, entries []statisticsEntry, course
 		return items
 	}
 	e := &result.Enrollment
-	e.Total, e.Active, e.Inactive = bucket("enrollment:all", "ALL", "Tổng sinh viên"), bucket("enrollment:active", "ACTIVE", "Đang học"), bucket("enrollment:inactive", "INACTIVE", "Không còn học")
+	e.Total, e.Active, e.Inactive = bucket("enrollment:all", "ALL", "Tổng sinh viên"), bucket("enrollment:active", "ACTIVE", "Hiện còn học"), bucket("enrollment:inactive", "INACTIVE", "Không còn học")
 	e.Statuses = extra("status:", nil)
 	e.Specializations = extra("specialization:", map[string]bool{statisticsNone: true})
 	for i, b := range e.Specializations {
@@ -721,11 +720,11 @@ func buildStatistics(result *StatisticsReport, entries []statisticsEntry, course
 		if _, ok := entry.metrics["registration:UNFINISHED"]; ok {
 			class.Unfinished++
 		}
-		if atRisk(r) {
-			class.Flagged++
+		if _, ok := entry.metrics["warning:"+strconv.Itoa(academicwarning.MaxLevel)]; ok {
+			class.Violation++
 		}
-		if _, unfinished := entry.metrics["registration:UNFINISHED"]; unfinished || atRisk(r) || r.HasOfficialWarning {
-			class.Attention++
+		if _, ok := entry.metrics["warning:"+strconv.Itoa(academicwarning.AtRiskLevel)]; ok {
+			class.AtRisk++
 		}
 	}
 	result.Academic.AverageTermGPA4, result.Academic.AverageCumulativeGPA4 = average(termGPAs), average(cumulativeGPAs)

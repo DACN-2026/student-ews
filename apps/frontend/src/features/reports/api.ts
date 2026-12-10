@@ -12,7 +12,7 @@ export type UnfinishedCourse = z.infer<typeof unfinishedSchema>;
 
 const classSchema = z.object({
   student_class_id: z.number(), class_code: z.string(), total: z.number(), active: z.number(), with_result: z.number(),
-  average_term_gpa_4: z.number().nullable(), average_conduct_score: z.number().nullable(), not_registered: z.number(), unfinished: z.number(), flagged: z.number(), attention: z.number(),
+  average_term_gpa_4: z.number().nullable(), average_conduct_score: z.number().nullable(), not_registered: z.number(), unfinished: z.number(), violation: z.number(), at_risk: z.number(),
 });
 export type ClassStatistics = z.infer<typeof classSchema>;
 

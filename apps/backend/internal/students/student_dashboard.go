@@ -226,6 +226,6 @@ func (s *Service) studentAttention(ctx context.Context, student Profile, result 
 			return nil
 		}
 	}
-	result.AttentionNote = "Sinh viên không thuộc nhóm đang học của lớp trong kỳ này."
+	result.AttentionNote = "Sinh viên không thuộc nhóm hiện còn học của lớp."
 	return nil
 }

@@ -39,7 +39,7 @@ export default function WarningLevelChart({ points, onSelect }: { points: Dashbo
             return <div className="dashboard-tooltip">
               <strong>{row.point.term_code} · {row.point.year_study}{row.point.warning_scores_finalized ? "" : " (đầu kỳ)"}</strong>
               {[4, 3, 2, 1, 0].map((level) => <div key={level}>{levelLabels[level]}: {row.point.warning_levels[level]} SV ({Math.round((row.point.warning_levels[level] / row.evaluated) * 1000) / 10}%)</div>)}
-              <div className="dashboard-tooltip-muted">Trên {row.evaluated} SV đang học được đánh giá</div>
+              <div className="dashboard-tooltip-muted">Trên {row.evaluated} SV hiện còn học được đánh giá</div>
             </div>;
           }} />
           <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} formatter={(value) => <span style={{ color: inkSecondary }}>{value}</span>} />

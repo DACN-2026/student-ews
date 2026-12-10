@@ -26,7 +26,7 @@ const report = {
   },
   warning: { run: null, levels: [], reviews: [], official_warnings: bucket("official_warning", "Có quyết định cảnh báo học vụ", 0), criteria: [], decisions: [] },
   data_issues: [bucket("issue:NO_CONDUCT_SCORE", "Có đăng ký, chưa có điểm rèn luyện", 1)],
-  by_class: [{ student_class_id: 30, class_code: "CTK46A", total: 3, active: 2, with_result: 1, average_term_gpa_4: 3.32, average_conduct_score: 72, not_registered: 1, unfinished: 1, flagged: 0, attention: 1 }],
+  by_class: [{ student_class_id: 30, class_code: "CTK46A", total: 3, active: 2, with_result: 1, average_term_gpa_4: 3.32, average_conduct_score: 72, not_registered: 1, unfinished: 1, violation: 5, at_risk: 7 }],
 };
 const student = {
   student_id: "9990007", name: "Rớt Môn", class_code: "CTK46A", specialization_code: "PM", active: true, status: "Còn học", classification: "Giỏi",
@@ -94,6 +94,14 @@ it("reports the current term for the whole faculty with scope, sources and distr
   expect(screen.getByRole("button", { name: /Khá: 1/ })).toBeInTheDocument();
   expect(screen.getByText("Mạng máy tính")).toBeInTheDocument();
   expect(screen.getByText("CTK46A")).toBeInTheDocument();
+  // Each warning column of the class table is one bar of the warning chart.
+  const row = screen.getByText("CTK46A").closest("tr")!;
+  const classes = within(row.closest("table")!);
+  const headers = classes.getAllByRole("columnheader").map((header) => header.textContent);
+  expect(headers).toEqual(expect.arrayContaining(["Cảnh báo học tập", "Vi phạm", "Nguy cơ"]));
+  expect(headers).not.toContain("Cần quan tâm");
+  expect(within(row).getAllByRole("cell").slice(-2).map((cell) => cell.textContent)).toEqual(["5", "7"]);
+  expect(screen.getByRole("button", { name: "Hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/i);
 });
 
 it.each(["/bao-cao?year=4&term=11", "/bao-cao?year=5&term=13&tab=framework"])("names the assigned classes, not the whole faculty, for an advisor at %s", async (path) => {

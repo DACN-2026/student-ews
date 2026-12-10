@@ -85,6 +85,9 @@ func TestReportExportsMatchListsAndAreLogged(t *testing.T) {
 	if len(report.Sheets) != 4 || report.Sheets[2].Rows[1].Cells[0] != "CTK47C" || report.Sheets[3].Rows[1].Cells[0] != "CT1" || report.rows != 2 {
 		t.Errorf("report sheets = %+v", report.Sheets[2:])
 	}
+	if header := report.Sheets[2].Rows[0].Cells; len(header) != 10 || header[8] != "Cảnh báo: Vi phạm" || header[9] != "Cảnh báo: Nguy cơ" {
+		t.Errorf("class header = %v", header)
+	}
 	if _, err := s.StatisticsStudentsExport(ctx, StatisticsParams{AcademicTermID: term}, "nope"); err == nil {
 		t.Error("an unknown metric must fail")
 	}

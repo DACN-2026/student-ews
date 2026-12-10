@@ -33,7 +33,7 @@ function metricLabel(report: StatisticsReport, metric: string) {
 
 const classMetrics: Record<string, { metric: string; title: string }> = {
   total: { metric: "enrollment:all", title: "Sĩ số" },
-  active: { metric: "enrollment:active", title: "Đang học" },
+  active: { metric: "enrollment:active", title: "Hiện còn học" },
   not_registered: { metric: "registration:NOT_REGISTERED", title: "Chưa có đăng ký" },
   unfinished: { metric: "registration:UNFINISHED", title: "Có học phần chưa đạt" },
 };
@@ -144,7 +144,7 @@ export default function StatisticsReportPage() {
         {tab === "overview" && data && <>
           <div className="framework-summary">
             <MetricCard title="Tổng sinh viên" value={data.enrollment.total.students} onClick={() => open(data.enrollment.total)} />
-            <MetricCard title="Đang học" value={data.enrollment.active.students} primary onClick={() => open(data.enrollment.active)} />
+            <MetricCard title="Hiện còn học" value={data.enrollment.active.students} primary onClick={() => open(data.enrollment.active)} />
             <MetricCard title="GPA học kỳ trung bình (hệ 4)" value={data.academic.average_term_gpa_4 ?? "—"} suffix={`${data.academic.with_result} SV có kết quả`} />
             <MetricCard title="Điểm rèn luyện trung bình" value={data.conduct.average_score ?? "—"} suffix={`${data.conduct.with_score} SV có điểm`} />
           </div>
@@ -174,7 +174,7 @@ export default function StatisticsReportPage() {
                 </Button>
               </div>
             </Card>
-            <Card className="catalog-card" title="Sinh viên đang học theo chuyên ngành">
+            <Card className="catalog-card" title="Sinh viên hiện còn học theo chuyên ngành">
               <DistributionChart title="Sinh viên theo chuyên ngành" buckets={data.enrollment.specializations} onSelect={open} />
               <Space wrap size={[4, 4]}>{[data.enrollment.inactive, ...data.enrollment.statuses].map((bucket) =>
                 <Button key={bucket.metric} size="small" type="text" disabled={bucket.students === 0} onClick={() => open(bucket)}>{bucket.label}: {bucket.students}</Button>)}</Space>
@@ -211,14 +211,13 @@ export default function StatisticsReportPage() {
                   { title: "Điểm RL TB", key: "conduct", render: (_, row) => row.average_conduct_score ?? "—" },
                   ...(["not_registered", "unfinished"] as const).map((key) => ({ title: classMetrics[key].title, key, render: (_: unknown, row: StatisticsReport["by_class"][number]) =>
                     <Button size="small" type="link" disabled={row[key] === 0 || row.student_class_id === 0} onClick={() => open(classMetrics[key], row.student_class_id)}>{row[key]}</Button> })),
-                  { title: "Từ mức Nguy cơ", dataIndex: "flagged" },
-                  { title: "Cần quan tâm", dataIndex: "attention" },
+                  { title: "Cảnh báo học tập", children: [{ title: "Vi phạm", dataIndex: "violation" }, { title: "Nguy cơ", dataIndex: "at_risk" }] },
                 ]} />
             </div>
           </Card>
           <Typography.Text type="secondary">
             Mỗi chỉ số đếm sinh viên phân biệt theo lớp, khóa hiện tại trong hồ sơ; khóa nhập học sau năm học của kỳ báo cáo không được tính.
-            Các phân bố tính trên sinh viên đang học, mỗi sinh viên thuộc đúng một nhóm. Chuyên ngành suy từ mã CTĐT của sinh viên.
+            Các phân bố tính trên sinh viên hiện còn học, mỗi sinh viên thuộc đúng một nhóm. Chuyên ngành suy từ mã CTĐT của sinh viên.
           </Typography.Text>
         </>}
       </Space>

@@ -126,9 +126,9 @@ export default function FacultyDashboard() {
 
     {snap && current && <>
       <div className="framework-summary dashboard-tiles dashboard-tiles-3">
-        <Tile title="Tổng số lớp" value={classCount} caption={withoutClass > 0 ? `${withoutClass} SV đang học chưa có lớp` : "Lớp có sinh viên đang học"} />
+        <Tile title="Tổng số lớp" value={classCount} caption={withoutClass > 0 ? `${withoutClass} SV hiện còn học chưa có lớp` : "Lớp có sinh viên hiện còn học"} />
         <Tile title="Tổng số sinh viên" value={snap.enrollment.total.students} caption={`${snap.enrollment.inactive.students} SV không còn học`} onClick={() => openCurrent(snap.enrollment.total)} />
-        <Tile title="Sinh viên đang học" value={snap.enrollment.active.students} primary caption={`${percent(rate(snap.enrollment.active.students, snap.enrollment.total.students))} tổng sinh viên`} onClick={() => openCurrent(snap.enrollment.active)} />
+        <Tile title="Sinh viên hiện còn học" value={snap.enrollment.active.students} primary caption={`${percent(rate(snap.enrollment.active.students, snap.enrollment.total.students))} tổng sinh viên`} onClick={() => openCurrent(snap.enrollment.active)} />
         <Tile title="GPA trung bình (hệ 4)" value={results?.academic.average_term_gpa_4 ?? "Chưa có dữ liệu"}
           caption={results && resultTerm ? <>GPA học kỳ {termName(resultTerm)} · TB tích lũy {results.academic.average_cumulative_gpa_4 ?? "—"}<br />{coverage(results.academic.with_result, results.enrollment.active.students, "có kết quả")}</> : "Chưa có kỳ chốt điểm"} />
         <Tile title="Điểm rèn luyện trung bình" value={results?.conduct.average_score ?? "Chưa có dữ liệu"}
@@ -143,7 +143,7 @@ export default function FacultyDashboard() {
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
         </div>}
-        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV đang học có GPA; khác xếp loại ghi trong kết quả học kỳ của nguồn.</Typography.Text>
+        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của nguồn.</Typography.Text>
       </Card>
 
       <Card className="catalog-card" title={`Tiến độ đăng ký học phần · ${termName(snap)}`}
@@ -176,7 +176,7 @@ export default function FacultyDashboard() {
         <Collapse ghost className="dashboard-table-toggle" items={[{ key: "table", label: "Bảng số liệu theo học kỳ", children:
           <Table size="small" rowKey="academic_term_id" pagination={false} scroll={{ x: true }} dataSource={trends} columns={[
             { title: "Học kỳ", key: "term", render: (_, p) => <Button type="link" size="small" onClick={() => report(p)}>{termLabel(p)}</Button> },
-            { title: "SV đang học", dataIndex: "students" },
+            { title: "SV hiện còn học", dataIndex: "students" },
             { title: "Có KQ học kỳ", dataIndex: "with_term_result" },
             { title: "GPA HK TB", dataIndex: "average_term_gpa_4", render: (v: number | null) => v ?? "—" },
             { title: "GPA TL TB", dataIndex: "average_cumulative_gpa_4", render: (v: number | null) => v ?? "—" },

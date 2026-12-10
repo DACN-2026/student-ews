@@ -22,8 +22,8 @@ const report = (term: number, year: string, code: string, extra: Record<string, 
   warning: { run: null, levels: [], reviews: [], official_warnings: bucket("official_warning", "Có quyết định cảnh báo học vụ", 0), criteria: [], decisions: [] },
   data_issues: [],
   by_class: [
-    { student_class_id: 30, class_code: "CTK46A", total: 104, active: 101, with_result: 0, average_term_gpa_4: null, average_conduct_score: null, not_registered: 0, unfinished: 0, flagged: 0, attention: 0 },
-    { student_class_id: 0, class_code: "", total: 2, active: 2, with_result: 0, average_term_gpa_4: null, average_conduct_score: null, not_registered: 0, unfinished: 0, flagged: 0, attention: 0 },
+    { student_class_id: 30, class_code: "CTK46A", total: 104, active: 101, with_result: 0, average_term_gpa_4: null, average_conduct_score: null, not_registered: 0, unfinished: 0, violation: 0, at_risk: 0 },
+    { student_class_id: 0, class_code: "", total: 2, active: 2, with_result: 0, average_term_gpa_4: null, average_conduct_score: null, not_registered: 0, unfinished: 0, violation: 0, at_risk: 0 },
   ],
   ...extra,
 });
@@ -129,7 +129,8 @@ it("names the result term of a term not finalized and reads the results there", 
   expect(screen.getByText("169 SV mới nhập học chưa có kết quả")).toBeInTheDocument();
   expect(calls.find((url) => url.includes("/api/v1/dashboard?"))).toBe("/api/v1/dashboard?terms=6");
   // Tiles: classes with active students, GPA and conduct of the result term, warnings of the term.
-  expect(screen.getByText("2 SV đang học chưa có lớp")).toBeInTheDocument();
+  expect(screen.getByText("2 SV hiện còn học chưa có lớp")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sinh viên hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/);
   const caption = (text: string) => screen.getByText((_, element) => element?.classList.contains("framework-summary-caption") === true && element.textContent === text);
   expect(caption("GPA học kỳ HK02 2025-2026 · TB tích lũy 2.41580/602 SV có kết quả")).toBeInTheDocument();
   expect(screen.getByText("HK02 2025-2026 · 599/602 SV có điểm")).toBeInTheDocument();
@@ -219,7 +220,7 @@ it("keeps the selected term and window in the request and opens a term from the 
 it("shows the framework completion of the latest checked term and opens its lists", async () => {
   const calls = api();
   mount("/?program=CQ23CT-PM");
-  expect(await screen.findByText(/Kết quả kiểm tra HK02 2025-2026 · 196\/200 SV đang học đã đối chiếu được/)).toBeInTheDocument();
+  expect(await screen.findByText(/Kết quả kiểm tra HK02 2025-2026 · 196\/200 SV hiện còn học đã đối chiếu được/)).toBeInTheDocument();
   expect(calls).toContain("/api/v1/dashboard/curriculum?program_code=CQ23CT-PM&academic_term_id=13");
   expect(screen.getByText("4 SV chưa kiểm tra")).toBeInTheDocument();
   expect(screen.getAllByText("DHCQ2023 · chung + chuyên ngành").length).toBeGreaterThan(0);

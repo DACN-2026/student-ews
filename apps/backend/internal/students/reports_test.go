@@ -57,6 +57,10 @@ func TestStatisticsBucketsPartitionStudents(t *testing.T) {
 	if report.Enrollment.Total.Students != 4 || report.Enrollment.Active.Students != 3 || report.Enrollment.Inactive.Students != 1 {
 		t.Fatalf("enrollment %+v", report.Enrollment)
 	}
+	// Active follows the newest profile, so the label must not read as the status in the term.
+	if label := report.Enrollment.Active.Label; label != "Hiện còn học" {
+		t.Errorf("active label %q", label)
+	}
 	for name, buckets := range map[string][]StatisticsBucket{"classifications": report.Academic.Classifications, "ranks": report.Conduct.Ranks, "registration": report.Registration.Statuses, "levels": report.Warning.Levels, "specializations": report.Enrollment.Specializations} {
 		total := 0
 		for _, b := range buckets {
@@ -83,7 +87,19 @@ func TestStatisticsBucketsPartitionStudents(t *testing.T) {
 	if report.Warning.OfficialWarnings.Students != 1 || report.Academic.WithResult != 2 || *report.Academic.AverageTermGPA4 != 2.5 {
 		t.Errorf("warning/academic %+v %+v", report.Warning, report.Academic)
 	}
-	if len(report.ByClass) != 1 || report.ByClass[0].Total != 4 || report.ByClass[0].Active != 3 || report.ByClass[0].NotRegistered != 1 || report.ByClass[0].Flagged != 1 {
+	if len(report.ByClass) != 1 || report.ByClass[0].Total != 4 || report.ByClass[0].Active != 3 || report.ByClass[0].NotRegistered != 1 || report.ByClass[0].Violation != 1 || report.ByClass[0].AtRisk != 0 {
+		t.Errorf("by class %+v", report.ByClass)
+	}
+}
+
+// The class table counts the two top warning levels apart, as the warning chart does.
+func TestStatisticsClassWarningLevels(t *testing.T) {
+	entries := []statisticsEntry{
+		statisticsStudent(t, "1", true, db.StudentsForStatisticsRow{WarningEvaluated: true, WarningLevel: pgtype.Int2{Int16: 3, Valid: true}}),
+	}
+	report := StatisticsReport{Warning: StatisticsWarning{Run: &StatisticsWarningRun{ID: 1}}, DataIssues: []StatisticsBucket{}, ByClass: []ClassStatistics{}}
+	buildStatistics(&report, entries, map[string]*UnfinishedCourse{}, map[string]string{})
+	if len(report.ByClass) != 1 || report.ByClass[0].AtRisk != 1 || report.ByClass[0].Violation != 0 {
 		t.Errorf("by class %+v", report.ByClass)
 	}
 }

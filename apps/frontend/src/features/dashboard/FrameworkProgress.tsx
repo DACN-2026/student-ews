@@ -49,7 +49,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
   const scopeFilter = (cohort: string, scope: string) => ({ cohort: cohortId(cohort) ?? "", ...(multiScope(cohort) ? { scope } : {}) });
   return <Space orientation="vertical" size="middle" className="w-full">
     <Typography.Text>
-      Kết quả kiểm tra {term.term_code} {term.year_study} · {c.evaluated}/{c.active} SV đang học đã đối chiếu được
+      Kết quả kiểm tra {term.term_code} {term.year_study} · {c.evaluated}/{c.active} SV hiện còn học đã đối chiếu được
       {data.framework_code && ` · khung ${data.framework_code}${data.graduation_credits ? ` (${data.graduation_credits} TC)` : ""}`}
       {c.not_run > 0 && <> · <Typography.Text type="warning">{c.not_run} SV chưa kiểm tra</Typography.Text>{canRun && <> (<Link to="/doi-chieu-tien-do">chạy kiểm tra</Link>)</>}</>}
       {c.no_data + c.undetermined > 0 && ` · ${c.no_data} chưa có dữ liệu, ${c.undetermined} chưa xác định CTĐT`}

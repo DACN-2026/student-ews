@@ -174,13 +174,13 @@ func (s *Service) StatisticsExport(ctx context.Context, params StatisticsParams)
 	summary = append(summary, bucketRows("Cảnh báo học tập", []StatisticsBucket{report.Warning.OfficialWarnings}, active)...)
 	summary = append(summary, bucketRows("Dữ liệu thiếu / mâu thuẫn", report.DataIssues, active)...)
 
-	classes := []xlsx.Row{xlsx.Header("Lớp", "Sĩ số", "Đang học", "Có KQ học kỳ", "GPA HK TB", "Điểm RL TB", "Chưa có đăng ký", "Có HP chưa đạt", "Đề xuất cảnh báo", "Cần quan tâm")}
+	classes := []xlsx.Row{xlsx.Header("Lớp", "Sĩ số", "Hiện còn học", "Có KQ học kỳ", "GPA HK TB", "Điểm RL TB", "Chưa có đăng ký", "Có HP chưa đạt", "Cảnh báo: Vi phạm", "Cảnh báo: Nguy cơ")}
 	for _, c := range report.ByClass {
 		code := c.ClassCode
 		if code == "" {
 			code = "Chưa có lớp"
 		}
-		classes = append(classes, xlsx.Values(code, c.Total, c.Active, c.WithResult, c.AverageTermGPA, c.AverageConduct, c.NotRegistered, c.Unfinished, c.Flagged, c.Attention))
+		classes = append(classes, xlsx.Values(code, c.Total, c.Active, c.WithResult, c.AverageTermGPA, c.AverageConduct, c.NotRegistered, c.Unfinished, c.Violation, c.AtRisk))
 	}
 	courses := []xlsx.Row{xlsx.Header("Mã học phần", "Học phần", "Số SV", "Không đạt", "Vắng thi", "Không có kết quả")}
 	for _, c := range report.Registration.TopUnfinished {
@@ -190,7 +190,7 @@ func (s *Service) StatisticsExport(ctx context.Context, params StatisticsParams)
 		FileName: fileName("Báo cáo thống kê", report.TermCode+" "+report.YearStudy, scopeLabel(ctx, report.StatisticsScope)),
 		Sheets: []xlsx.Sheet{info,
 			{Name: "Tổng hợp", Widths: []float64{28, 46, 10, 10}, Rows: summary},
-			{Name: "Theo lớp", Widths: []float64{16, 9, 10, 13, 11, 11, 15, 15, 16, 13}, Rows: classes},
+			{Name: "Theo lớp", Widths: []float64{16, 9, 13, 13, 11, 11, 15, 15, 18, 18}, Rows: classes},
 			{Name: "Học phần chưa đạt", Widths: []float64{14, 46, 9, 11, 10, 16}, Rows: courses}},
 		kind: ExportStatistics, termID: params.AcademicTermID, params: scopeParams(params), rows: report.Enrollment.Total.Students,
 	}, nil
@@ -279,7 +279,7 @@ func (s *Service) CurriculumExport(ctx context.Context, params CurriculumStatist
 		return ReportExport{}, err
 	}
 	summary := []xlsx.Row{xlsx.Header("Nhóm", "Chỉ số", "Số SV", "Tỷ lệ (%)"),
-		xlsx.Values("Tổng quan", "Sinh viên đang học", report.Active),
+		xlsx.Values("Tổng quan", "Sinh viên hiện còn học", report.Active),
 		xlsx.Values("Tổng quan", "Đối chiếu được với khung", report.Evaluated, percent(report.Evaluated, report.Active)),
 		xlsx.Values("Tổng quan", "TC tính vào khung trung bình", report.AverageCountedCredits),
 		xlsx.Values("Tổng quan", "TC tốt nghiệp", report.GraduationCredits)}

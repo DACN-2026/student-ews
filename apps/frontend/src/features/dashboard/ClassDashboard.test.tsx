@@ -88,7 +88,7 @@ it("opens the first class assigned in the year and names the result and warning 
   expect(screen.getByText("Đầu kỳ")).toBeInTheDocument();
   expect(screen.queryByText("Theo số TC tích lũy · HK02 2025-2026")).not.toBeInTheDocument();
   expect(screen.getByText("Sinh viên cần quan tâm (2)")).toBeInTheDocument();
-  expect(screen.getByText("66,7% SV đang học · 1 cần xử lý ngay · 1 cần nhắc nhở · 0 theo dõi")).toBeInTheDocument();
+  expect(screen.getByText("66,7% SV hiện còn học · 1 cần xử lý ngay · 1 cần nhắc nhở · 0 theo dõi")).toBeInTheDocument();
   // Short details read in the tag; a long course list waits in the tooltip.
   expect(screen.getByText("Mức cảnh báo học tập từ Nguy cơ: mức vi phạm, chờ xem xét")).toBeInTheDocument();
   expect(screen.getByText("Nợ học phần bắt buộc chưa đăng ký lại")).toBeInTheDocument();
@@ -104,7 +104,8 @@ it("filters a priority group and every student, keeping the choice in the URL", 
   expect(screen.queryByText("Cần Nhắc")).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("Tất cả SV (3)"));
   expect(await screen.findByText("Ổn Định")).toBeInTheDocument();
-  expect(screen.getByText("Sinh viên đang học (3)")).toBeInTheDocument();
+  expect(screen.getByText("Sinh viên hiện còn học (3)")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sinh viên hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/);
 });
 
 it("opens a GPA band of the class at the result term", async () => {

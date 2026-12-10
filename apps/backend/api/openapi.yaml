@@ -6453,7 +6453,7 @@ components:
           type: array
           items:
             type: object
-            required: [student_class_id, class_code, total, active, with_result, average_term_gpa_4, average_conduct_score, not_registered, unfinished, flagged, attention]
+            required: [student_class_id, class_code, total, active, with_result, average_term_gpa_4, average_conduct_score, not_registered, unfinished, violation, at_risk]
             properties:
               student_class_id:
                 type: integer
@@ -6474,11 +6474,12 @@ components:
                 type: integer
               unfinished:
                 type: integer
-              flagged:
+              violation:
                 type: integer
-              attention:
+                description: Active students at warning level 4.
+              at_risk:
                 type: integer
-                description: Distinct active students with an unfinished course, a warning level of 3 or 4 or an official warning.
+                description: Active students at warning level 3.
     StatisticsStudentList:
       type: object
       required: [metric, items]

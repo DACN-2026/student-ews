@@ -145,9 +145,9 @@ export default function ClassDashboard() {
 
     {data && snap && viewed && <>
       <div className="framework-summary dashboard-tiles dashboard-tiles-3">
-        <Tile title="Sinh viên đang học" value={snap.enrollment.active.students} primary caption={`Sĩ số ${snap.enrollment.total.students}`} onClick={() => go("/bao-cao", viewed, { class: classId!, metric: "enrollment:active" })} />
+        <Tile title="Sinh viên hiện còn học" value={snap.enrollment.active.students} primary caption={`Sĩ số ${snap.enrollment.total.students}`} onClick={() => go("/bao-cao", viewed, { class: classId!, metric: "enrollment:active" })} />
         <Tile title="Cần quan tâm" value={attention.length}
-          caption={`${percent(attention.length, students.length)} SV đang học · ${count("URGENT")} cần xử lý ngay · ${count("REMIND")} cần nhắc nhở · ${count("WATCH")} theo dõi`} />
+          caption={`${percent(attention.length, students.length)} SV hiện còn học · ${count("URGENT")} cần xử lý ngay · ${count("REMIND")} cần nhắc nhở · ${count("WATCH")} theo dõi`} />
         <Tile title="Đăng ký thiếu theo kế hoạch" value={data.plan.short} caption={data.plan.checked > 0 ? `Trên ${data.plan.checked} SV đã có dữ liệu đăng ký · ${termName(snap)}` : "Chưa có dữ liệu đăng ký của kỳ"}
           onClick={() => go("/tien-do-dang-ky", viewed, { class: classId! })} />
         <Tile title="SV cảnh báo (từ mức Nguy cơ)" value={warningTerm ? flagged : "Chưa có dữ liệu"}
@@ -159,7 +159,7 @@ export default function ClassDashboard() {
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
       </div>
 
-      <Card className="catalog-card" title={`Sinh viên ${group === "all" ? "đang học" : "cần quan tâm"} (${rows.length})`}>
+      <Card className="catalog-card" title={`Sinh viên ${group === "all" ? "hiện còn học" : "cần quan tâm"} (${rows.length})`}>
         <Space orientation="vertical" size="middle" className="w-full">
           <Segmented<Group> value={group} onChange={(value) => update({ group: value === "attention" ? undefined : value })} options={[
             { value: "URGENT", label: `Cần xử lý ngay (${count("URGENT")})` }, { value: "REMIND", label: `Cần nhắc nhở (${count("REMIND")})` },
@@ -167,7 +167,7 @@ export default function ClassDashboard() {
           ]} />
           <div className="catalog-table-scroll">
             <Table<ClassDashboardStudent> size="small" rowKey="student_id" dataSource={rows} scroll={{ x: 1000 }} pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
-              locale={{ emptyText: group === "all" ? "Lớp không có sinh viên đang học." : "Không có sinh viên nào trong nhóm này theo dữ liệu hiện có." }} columns={[
+              locale={{ emptyText: group === "all" ? "Lớp không có sinh viên hiện còn học." : "Không có sinh viên nào trong nhóm này theo dữ liệu hiện có." }} columns={[
                 { title: "MSSV", key: "student", render: (_, row) => <Link to={studentProfilePath(row.student_id, "tong-quan", termId)}>{row.student_id}</Link> },
                 { title: "Họ tên", dataIndex: "name", width: 170 },
                 { title: "Nhóm", key: "tier", render: (_, row) => tiers[row.tier] ? <Tag color={tiers[row.tier].color}>{tiers[row.tier].label}</Tag> : "—" },
@@ -190,7 +190,7 @@ export default function ClassDashboard() {
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
         </div>}
-        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV đang học có GPA; khác xếp loại ghi trong kết quả học kỳ của nguồn.</Typography.Text>
+        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của nguồn.</Typography.Text>
       </Card>
 
       <Card className="catalog-card" title={`Tiến độ đăng ký học phần · ${termName(snap)}`}

@@ -96,12 +96,12 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
         },
         { key: "graduation", label: "TC tốt nghiệp", children: data.graduation_credits ?? "—" },
       ]} />
-      {notRun !== undefined && notRun.students > 0 && <Alert type="info" showIcon title={`${notRun.students} sinh viên đang học chưa có kết quả kiểm tra hoàn thành khung ở học kỳ này.`} description={<>Chạy kiểm tra trên học kỳ đã chốt điểm ở trang <Link to="/doi-chieu-tien-do">Kiểm tra hoàn thành khung CTĐT</Link>.</>} />}
+      {notRun !== undefined && notRun.students > 0 && <Alert type="info" showIcon title={`${notRun.students} sinh viên hiện còn học chưa có kết quả kiểm tra hoàn thành khung ở học kỳ này.`} description={<>Chạy kiểm tra trên học kỳ đã chốt điểm ở trang <Link to="/doi-chieu-tien-do">Kiểm tra hoàn thành khung CTĐT</Link>.</>} />}
       {data.evaluated === 0 && <Alert type="info" showIcon title="Chưa có sinh viên nào trong phạm vi đối chiếu được với khung: cần kết quả kiểm tra của học kỳ, lượt đăng ký đến học kỳ và CTĐT áp dụng đã công bố có liên kết khung." />}
       {data.evaluated > 0 && <div className="report-card-footer"><ExportButton path="/reports/curriculum/export" params={exportQuery} /></div>}
     </Card>
     <div className="framework-summary">
-      <div className="framework-summary-card"><Statistic title="Sinh viên đang học" value={data.active} /></div>
+      <div className="framework-summary-card"><Statistic title="Sinh viên hiện còn học" value={data.active} /></div>
       <div className="framework-summary-card framework-summary-primary"><Statistic title="Đối chiếu được với khung" value={data.evaluated} /></div>
       <div className="framework-summary-card"><Statistic title="TC tính vào khung trung bình" value={data.average_counted_credits ?? "—"} suffix={data.graduation_credits ? `/ ${data.graduation_credits}` : undefined} /></div>
       <div className="framework-summary-card"><Statistic title="% hoàn thành khung trung bình" value={data.average_counted_credits !== null && data.graduation_credits ? Math.round((data.average_counted_credits / data.graduation_credits) * 1000) / 10 : "—"} suffix={data.graduation_credits ? "%" : undefined} /></div>
@@ -109,7 +109,7 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
     <div className="report-grid">
       <Card className="catalog-card" title="Hoàn thành so với khung">
         <DistributionChart title="Sinh viên theo trạng thái" buckets={data.statuses} onSelect={(bucket) => open(bucket.metric)} plotMissing={false} />
-        <Typography.Text type="secondary">Trên mọi sinh viên đang học của phạm vi. “Chưa có dữ liệu”: chưa có lượt đăng ký đến học kỳ; “Chưa xác định”: chưa quy được về khung qua CTĐT áp dụng; “Chưa kiểm tra”: học kỳ chưa chạy kiểm tra cho sinh viên.</Typography.Text>
+        <Typography.Text type="secondary">Trên mọi sinh viên hiện còn học của phạm vi. “Chưa có dữ liệu”: chưa có lượt đăng ký đến học kỳ; “Chưa xác định”: chưa quy được về khung qua CTĐT áp dụng; “Chưa kiểm tra”: học kỳ chưa chạy kiểm tra cho sinh viên.</Typography.Text>
       </Card>
       <Card className="catalog-card" title="Theo phạm vi đối chiếu">
         <DistributionChart title="Sinh viên theo phạm vi đối chiếu" buckets={data.scopes} onSelect={(bucket) => open(bucket.metric)} />
