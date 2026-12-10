@@ -9,6 +9,8 @@ import {
 import { getAdminPage } from "../../app/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
 import CurriculumPage from "./CurriculumPage";
 import { allVersions, getVersion, getTargets } from "./api";
 import { getCatalogRecords } from "../../shared/api/client";
@@ -91,8 +93,10 @@ function mount(
     : kind === "APPLIED"
       ? "/chuong-trinh-thuc-te"
       : "/khung-chuong-trinh",
+  session: typeof nonAdminSession | null = null,
 ) {
   return render(
+    <SessionContext.Provider value={session}>
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -127,10 +131,32 @@ function mount(
           />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
+    </SessionContext.Provider>,
   );
 }
 describe("Curriculum management", () => {
+  it("offers the change history to the administrator only", async () => {
+    const document = {
+      schema_version: "curriculum.v1", kind: "FRAMEWORK", plan_track: undefined, code: "CDIO", name: "Khung CDIO",
+      semester_count: 8, duration_years: 4, graduation_credits: 150, strategy: "SINGLE_SOURCE", replacement_semesters: [],
+      framework_evidence: "Quyết định", items: [], blocks: [], selection_groups: [], semester_summaries: [],
+    };
+    const version = {
+      id: 1, kind: "FRAMEWORK", code: "CDIO", name: "Khung CDIO", version: 1, revision: 4, status: "PUBLISHED",
+      major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document,
+    };
+    vi.mocked(allVersions).mockResolvedValue([version]);
+    vi.mocked(getVersion).mockResolvedValue({
+      version, document, issues: [], mappings: [],
+      totals: { offered: 0, required: 0, elective_offered: 0, non_accumulating: 0, required_to_select: null, to_register: 0, to_register_non_accumulating: 0, mandatory_elective: 0 },
+    });
+    vi.mocked(getTargets).mockResolvedValue([]);
+    mount("FRAMEWORK", "/khung-chuong-trinh/1/history", nonAdminSession);
+    expect(await screen.findByRole("tab", { name: "Học phần (0)", selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Lịch sử" })).not.toBeInTheDocument();
+  });
+
   it("opens the simplified applied form and requires course data before saving", async () => {
     mount("APPLIED");
     fireEvent.click(screen.getByRole("button", { name: "Nhập dữ liệu" }));

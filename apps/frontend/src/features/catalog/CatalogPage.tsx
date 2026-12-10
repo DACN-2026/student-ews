@@ -49,6 +49,7 @@ function displayValue(value: unknown): string {
 
 export default function CatalogPage({ activeResource }: { activeResource: CatalogResource }) {
   const canWrite = useCan("catalog.write");
+  const canReadLog = useCan("accounts.manage");
   const navigate = useNavigate();
   const group = catalogNavigation.find((item) => item.tabs.some((tab) => tab.resource === activeResource))!;
   const { currentTermError } = useOutletContext<AdminLayoutOutletContext>();
@@ -163,12 +164,12 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
             <Button size="small" onClick={() => openCurrent(record)}>Đặt hiện tại</Button>
           )}
           {canWrite && <Button size="small" onClick={() => openEdit(record)}>Sửa</Button>}
-          <Button size="small" onClick={() => setHistorySelection({ resource: activeResource, record })}>Lịch sử</Button>
+          {canReadLog && <Button size="small" onClick={() => setHistorySelection({ resource: activeResource, record })}>Lịch sử</Button>}
         </Space>
       ),
     });
     return configured;
-  }, [activeResource, canWrite, parentRecords, resource.fields]);
+  }, [activeResource, canWrite, canReadLog, parentRecords, resource.fields]);
 
   function openCreate() {
     setSelected(null);

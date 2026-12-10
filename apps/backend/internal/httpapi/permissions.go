@@ -53,6 +53,16 @@ var routePermissions = map[string]auth.Permission{
 	"PATCH /access/{path...}":  auth.PermAccountsManage,
 	"DELETE /access/{path...}": auth.PermAccountsManage,
 	"GET /access/{path...}":    auth.PermAccountsManage,
+
+	// The change history of a record is part of the system log: stored values before and after,
+	// for the administrator only, like /access/audit-events.
+	"GET /students/{id}/history":                          auth.PermAccountsManage,
+	"GET /catalog/{resource}/{id}/history":                auth.PermAccountsManage,
+	"GET /conduct-scores/{score_id}/history":              auth.PermAccountsManage,
+	"GET /course-registrations/{registration_id}/history": auth.PermAccountsManage,
+	"GET /student-decisions/{decision_id}/history":        auth.PermAccountsManage,
+	"GET /tuition-exemptions/{exemption_id}/history":      auth.PermAccountsManage,
+	"GET /curriculum/versions/{id}/history":               auth.PermAccountsManage,
 }
 
 // Routes a user who must change the password can still use (SPEC 13 §5.1).

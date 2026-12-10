@@ -15,6 +15,7 @@ const formatDate = (value: string) => value.slice(0, 10).split("-").reverse().jo
 
 function DecisionDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const detail = useQuery({ queryKey: ["student-decisions", "detail", id], queryFn: () => getDecision(id) });
+  const canReadLog = useCan("accounts.manage");
   return <Drawer open title="Chi tiết quyết định" onClose={onClose} size="large">
     {detail.isPending && <Typography.Text>Đang tải quyết định…</Typography.Text>}
     {detail.isError && <Alert type="error" showIcon title={detail.error.message} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
@@ -25,7 +26,7 @@ function DecisionDetail({ id, onClose }: { id: number; onClose: () => void }) {
         ...Object.entries(detail.data.source_data).map(([key, value]) => ({ key, label: labels[key] ?? key, children: <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value === null ? "null" : value === "" ? "(rỗng)" : String(value)}</span> })),
         { key: "created", label: "Nhập lần đầu", children: formatTime(detail.data.created_at) },
         { key: "updated", label: "Lần nhập thay đổi gần nhất", children: formatTime(detail.data.updated_at) },
-        { key: "admin", label: "Admin nhập gần nhất", children: detail.data.imported_by },
+        ...(canReadLog ? [{ key: "admin", label: "Admin nhập gần nhất", children: detail.data.imported_by }] : []),
       ]} />
     </>}
   </Drawer>;
@@ -75,6 +76,7 @@ function DecisionHistory({ decision, onClose }: { decision: Decision; onClose: (
 
 export default function DecisionsPage({ studentId }: { studentId?: string }) {
   const canImport = useCan("decisions.import");
+  const canReadLog = useCan("accounts.manage");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("");
@@ -166,7 +168,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
               render: (_, row) => (
                 <Space wrap>
                   <Button size="small" onClick={() => setSelected(row.id)}>Chi tiết</Button>
-                  <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button>
+                  {canReadLog && <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button>}
                 </Space>
               ),
             },

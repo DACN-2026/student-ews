@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConfigProvider } from "antd";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { getAdminPage } from "../../app/navigation";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
 import StudentDetailPage from "./StudentDetailPage";
 
 const student = {
@@ -94,9 +96,9 @@ function LocationProbe() {
   const location = useLocation();
   return <output aria-label="URL">{location.pathname + location.search}</output>;
 }
-function mount(path: string) {
+function mount(path: string, session: typeof nonAdminSession | null = null) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <SessionContext.Provider value={session}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
@@ -104,7 +106,7 @@ function mount(path: string) {
           </Routes>
         </MemoryRouter>
       </ConfigProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider></SessionContext.Provider>,
   );
 }
 const tile = (scope: HTMLElement, title: string) => within(scope).getByText(title).closest<HTMLElement>(".framework-summary-card")!;
@@ -185,13 +187,12 @@ it("has no raw source tab and sends its old address to the overview", async () =
   expect(screen.queryByRole("tab", { name: "Dữ liệu nguồn" })).not.toBeInTheDocument();
 });
 
-it("lists the changes of a student without printing the stored records", async () => {
-  vi.stubGlobal("fetch", api((path) => path.endsWith("/history")
-    ? response({ items: [{ id: 1, action: "update", admin_id: 7, occurred_at: "2026-11-01T02:00:00Z", before_data: { EthnicName: "Kinh" }, after_data: { EthnicName: "Ê Đê" } }] })
-    : undefined));
-  mount("/sinh-vien/001/lich-su");
-  expect(await screen.findByRole("cell", { name: "update" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Expand row|Mở rộng/ })).not.toBeInTheDocument();
+it("keeps the change history for the administrator only", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/lich-su", nonAdminSession);
+  expect(await screen.findByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001$/);
+  expect(await screen.findByRole("tab", { name: "Thông tin hồ sơ" })).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Lịch sử thay đổi" })).not.toBeInTheDocument();
 });
 
 it("edits the updated contacts from the header without writing source fields", async () => {

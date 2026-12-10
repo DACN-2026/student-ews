@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminPage } from "../../app/navigation";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
 import ConductScoreDetailPage from "./ConductScoreDetailPage";
 import ConductScoresPage from "./ConductScoresPage";
 import StudentConductScores from "./StudentConductScores";
@@ -30,12 +32,12 @@ async function choose(label:string,value:string) {
  fireEvent.mouseDown(screen.getByRole("combobox",{name:label}));
  fireEvent.click(await screen.findByText(value,{selector:".ant-select-item-option-content"}));
 }
-function mount(path = "/ren-luyen") {
+function mount(path = "/ren-luyen", session: typeof nonAdminSession | null = null) {
  const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
- return render(<QueryClientProvider client={client}><ConfigProvider theme={{token:{motion:false}}}><MemoryRouter initialEntries={[path]}><Routes>
+ return render(<SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{token:{motion:false}}}><MemoryRouter initialEntries={[path]}><Routes>
   <Route path="/ren-luyen" element={<ConductScoresPage/>}/>
   <Route path="/ren-luyen/:studentId/:termId?" element={<ConductScoreDetailPage/>}/>
- </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+ </Routes></MemoryRouter></ConfigProvider></QueryClientProvider></SessionContext.Provider>);
 }
 beforeEach(()=>vi.stubGlobal("ResizeObserver",class{observe(){} unobserve(){} disconnect(){}}));
 afterEach(()=>vi.unstubAllGlobals());
@@ -74,6 +76,12 @@ it("opens a student's term detail from the row with source fields and history",a
  fireEvent.click(screen.getByRole("button",{name:"Đóng"}));
  fireEvent.click(screen.getByRole("link",{name:/← Danh sách/}));
  expect(await screen.findByRole("button",{name:"Nhập JSON"})).toBeInTheDocument();
+});
+it("offers the change history to the administrator only",async()=>{
+ vi.stubGlobal("fetch",catalogFetch(vi.fn(async()=>response(page([score()])))));mount("/ren-luyen/001",nonAdminSession);
+ expect(await screen.findByText("2025-08-18T08:31:00")).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Lịch sử"})).not.toBeInTheDocument();
+ expect(screen.queryByText("Admin nhập gần nhất")).not.toBeInTheDocument();
 });
 it("lists a student's terms in the profile tab without mixing students",async()=>{
  const mock=vi.fn(async(input:RequestInfo|URL)=>response(page([score(String(input).includes("/002/")?"002":"001")])));vi.stubGlobal("fetch",catalogFetch(mock));

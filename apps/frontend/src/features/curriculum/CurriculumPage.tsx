@@ -76,6 +76,7 @@ async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
 }
 export default function CurriculumPage({ kind }: { kind: string }) {
   const canWrite = useCan("curriculum.write");
+  const canReadLog = useCan("accounts.manage");
   const client = useQueryClient();
   const navigate = useNavigate();
   const { versionId, tab } = useParams();
@@ -107,7 +108,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
       : undefined;
   const defaultTab =
     kind === "APPLIED" ? "dashboard" : kind === "PLAN" ? "summary" : "items";
-  const activeTab = tab && Object.hasOwn(pageTabs, tab) ? tab : defaultTab;
+  const activeTab = tab && Object.hasOwn(pageTabs, tab) && (canReadLog || tab !== "history") ? tab : defaultTab;
   const [selected, setSelected] = useState<number>();
   const [search, setSearch] = useState("");
   // Applied curricula open on the effective (published) ones; archived versions are a filter away.

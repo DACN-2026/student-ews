@@ -68,6 +68,7 @@ export default function VersionDetail({
   onTabChange?: (key: string) => void;
 }) {
   const canWrite = useCan("curriculum.write");
+  const canReadLog = useCan("accounts.manage");
   const client = useQueryClient();
   const v = detail.version;
   const d = detail.document;
@@ -128,6 +129,7 @@ export default function VersionDetail({
   const history = useQuery({
     queryKey: ["curriculum", "history", v.id, v.revision],
     queryFn: () => getHistory(v.id),
+    enabled: canReadLog,
   });
   const diff = useQuery({
     queryKey: ["curriculum", "diff", v.id, other],
@@ -719,6 +721,7 @@ export default function VersionDetail({
             },
           ].filter(
             (tab) =>
+              (canReadLog || tab.key !== "history") &&
               (d.kind === "APPLIED" ||
                 (tab.key !== "dashboard" && tab.key !== "term-plans")) &&
               // Term plans: their own overview replaces the source summary tab (SPEC 20).

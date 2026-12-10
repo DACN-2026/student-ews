@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { useCan } from "../auth/session";
 import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { courseRegistrationHistory, registrationComparison, studentRegistrationTerms, type ComparedRegistration, type NotPassedCourse } from "./api";
@@ -59,6 +60,7 @@ function NotPassedCourses({ courses }: { courses: NotPassedCourse[] }) {
 function TermPanel({ studentId, termId }: { studentId: string; termId: number }) {
   const [civic, setCivic] = useState(false);
   const [historySelection, setHistorySelection] = useState<ComparedRegistration | null>(null);
+  const canReadLog = useCan("accounts.manage");
   const comparison = useQuery({
     queryKey: ["course-registrations", "comparison", studentId, termId],
     queryFn: () => registrationComparison(studentId, termId),
@@ -127,7 +129,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
         { title: "Đối chiếu", key: "plan", render: (_, row) => row.plan_status === "REPEAT"
           ? <Tag color="blue">{attemptKind[row.attempt_kind]}</Tag>
           : planStatus[row.plan_status] ? <Tag color={planStatus[row.plan_status].color}>{planStatus[row.plan_status].label}</Tag> : "Chưa xác định" },
-        { title: "Thao tác", key: "actions", render: (_, row) => <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button> },
+        ...(canReadLog ? [{ title: "Thao tác", key: "actions", render: (_: unknown, row: ComparedRegistration) => <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button> }] : []),
       ]}
     /></div>
     <Typography.Text type="secondary">Kết quả chỉ để tra cứu trong kỳ đang xem, không phải đánh giá tiến độ hay điều kiện tốt nghiệp. Danh sách lấy từ bảng điểm nên có thể không gồm môn đã hủy đăng ký.</Typography.Text>

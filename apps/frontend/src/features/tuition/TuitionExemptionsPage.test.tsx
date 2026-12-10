@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
 import TuitionExemptionsPage from "./TuitionExemptionsPage";
 import type { TuitionExemption } from "./api";
 
@@ -14,9 +16,9 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const page = (items: TuitionExemption[], total = items.length) => ({
   items, pagination: { page: 1, page_size: 20, total_count: total },
 });
-function mount(studentId?: string) {
+function mount(studentId?: string, session: typeof nonAdminSession | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = (id?: string) => <QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><TuitionExemptionsPage key={id ?? "all"} studentId={id} /></ConfigProvider></QueryClientProvider>;
+  const view = (id?: string) => <SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><TuitionExemptionsPage key={id ?? "all"} studentId={id} /></ConfigProvider></QueryClientProvider></SessionContext.Provider>;
   return { ...render(view(studentId)), view };
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
@@ -39,6 +41,16 @@ it("reads S8 source details and audited snapshots without inferring effectivenes
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   fireEvent.click(screen.getByRole("button", { name: "Lịch sử" }));
   expect(await screen.findByText("import_create")).toBeInTheDocument();
+});
+
+it("offers the change history to the administrator only", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input).endsWith("/categories") ? [] : String(input) === "/api/v1/tuition-exemptions/1" ? decision() : page([decision()]))));
+  mount(undefined, nonAdminSession);
+  const detail = await screen.findByRole("button", { name: "Chi tiết" });
+  expect(screen.queryByRole("button", { name: "Lịch sử" })).not.toBeInTheDocument();
+  fireEvent.click(detail);
+  expect(await screen.findByText("ID bản ghi nguồn")).toBeInTheDocument();
+  expect(screen.queryByText("Admin nhập gần nhất")).not.toBeInTheDocument();
 });
 
 it("sends filters and pagination and resets them when moving to another student", async () => {

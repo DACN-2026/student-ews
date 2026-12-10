@@ -4,6 +4,8 @@ import { ConfigProvider } from "antd";
 import viVN from "antd/locale/vi_VN";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
 import CatalogPage from "./CatalogPage";
 import { catalogPages } from "./catalogConfig";
 
@@ -18,11 +20,11 @@ function page(items: unknown[]) {
   return { items, pagination: { page: 1, page_size: 100, total_count: items.length } };
 }
 
-function renderCatalogPage(path = "/danh-muc/to-chuc/khoa") {
+function renderCatalogPage(path = "/danh-muc/to-chuc/khoa", session: typeof nonAdminSession | null = null) {
   window.history.replaceState({}, "", path);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ConfigProvider locale={viVN}>
+    <SessionContext.Provider value={session}><ConfigProvider locale={viVN}>
       <QueryClientProvider client={client}>
         <BrowserRouter>
           <Routes>
@@ -34,7 +36,7 @@ function renderCatalogPage(path = "/danh-muc/to-chuc/khoa") {
           </Routes>
         </BrowserRouter>
       </QueryClientProvider>
-    </ConfigProvider>,
+    </ConfigProvider></SessionContext.Provider>,
   );
 }
 
@@ -67,6 +69,13 @@ describe("CatalogPage", () => {
     expect(window.location.pathname).toBe("/danh-muc/to-chuc/nganh");
     window.history.forward();
     await waitFor(() => expect(screen.getByRole("tab", { name: "Chuyên ngành" })).toHaveAttribute("aria-selected", "true"));
+  });
+
+  it("offers the change history to the administrator only", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(page([{ id: 1, code: "CT", name: "Khoa CNTT" }]))));
+    renderCatalogPage("/danh-muc/to-chuc/khoa", nonAdminSession);
+    expect(await screen.findByText("Khoa CNTT")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lịch sử" })).not.toBeInTheDocument();
   });
 
   it("previews a template file before confirming import", async () => {

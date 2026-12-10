@@ -38,6 +38,16 @@ function StudentHistory({ studentId }: { studentId: string }) {
           { title: "Thao tác", dataIndex: "action" },
           { title: "Admin", dataIndex: "admin_id" },
         ]}
+        expandable={{
+          expandedRowRender: (row) => (
+            <>
+              <Typography.Paragraph>Trước</Typography.Paragraph>
+              <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(row.before_data, null, 2)}</pre>
+              <Typography.Paragraph>Sau</Typography.Paragraph>
+              <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(row.after_data, null, 2)}</pre>
+            </>
+          ),
+        }}
       />
     </>
   );
@@ -52,6 +62,9 @@ export default function StudentDetailPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "";
   const canEditContacts = useCan("students.contacts.write");
+  // The change history is part of the system log, which only the administrator reads.
+  const canReadLog = useCan("accounts.manage");
+  const tabs = Object.entries(studentTabs).filter(([key]) => canReadLog || key !== "lich-su");
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [form] = Form.useForm<Contacts>();
@@ -68,7 +81,7 @@ export default function StudentDetailPage() {
       ]);
     },
   });
-  if (tab !== undefined && (tab === defaultStudentTab || !Object.hasOwn(studentTabs, tab))) {
+  if (tab !== undefined && (tab === defaultStudentTab || !tabs.some(([key]) => key === tab))) {
     return <Navigate replace to={studentProfilePath(studentId)} state={location.state} />;
   }
   const activeTab = tab ?? defaultStudentTab;
@@ -117,7 +130,7 @@ export default function StudentDetailPage() {
           <Tabs
             activeKey={activeTab}
             onChange={(key) => void navigate(tabPath(key), { state: location.state })}
-            items={Object.entries(studentTabs).map(([key, label]) => ({ key, label }))}
+            items={tabs.map(([key, label]) => ({ key, label }))}
           />
           {activeTab === "tong-quan" && <StudentDashboard studentId={studentId} termId={termId} onTermChange={goTerm("tong-quan")} tabPath={(key) => tabPath(key)} />}
           {activeTab === "ho-so" && <StudentProfileInfo student={student} />}

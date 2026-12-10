@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminPage } from "../../app/navigation";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
 import CourseRegistrationDetailPage from "./CourseRegistrationDetailPage";
 import CourseRegistrationsPage from "./CourseRegistrationsPage";
 import StudentRegistrationTerms from "./StudentRegistrationTerms";
@@ -50,13 +52,13 @@ function api(handler: (url: string, init?: RequestInit) => unknown, currentTerm:
   });
   return calls;
 }
-function mount(path: string) {
+function mount(path: string, session: typeof nonAdminSession | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+  return render(<SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/dang-ky-hoc-phan" element={<CourseRegistrationsPage />} />
     <Route path="/dang-ky-hoc-phan/:studentId/:termId?" element={<CourseRegistrationDetailPage />} />
     <Route path="/tab" element={<StudentRegistrationTerms studentId="900001" />} />
-  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider></SessionContext.Provider>);
 }
 const listCalls = (calls: string[]) => calls.filter((url) => url.includes("/term-summaries"));
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
@@ -111,6 +113,13 @@ it("shows the term panel with review items and hides civic activities until aske
   expect(await screen.findByText("Sinh hoạt công dân 2")).toBeInTheDocument();
   expect(screen.getByText("Không áp dụng")).toBeInTheDocument();
   expect(calls.some((url) => url.includes("/comparison?academic_term_id=20"))).toBe(true);
+});
+
+it("offers the change history to the administrator only", async () => {
+  api((url) => url.includes("/terms") ? studentTerms() : comparison());
+  mount("/dang-ky-hoc-phan/900001/20", nonAdminSession);
+  expect(await screen.findByText("Thực tập nghề nghiệp")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Lịch sử" })).not.toBeInTheDocument();
 });
 
 it("shows results, attempts and the courses not yet passed", async () => {
