@@ -49,18 +49,29 @@ it("offers the change history to the administrator only", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input) === "/api/v1/student-decisions/1" ? decision() : page([decision()]))));
   mount(undefined, nonAdminSession);
   const detail = await screen.findByRole("button", { name: "Chi tiết" });
+  expect(screen.getByRole("columnheader", { name: "MSSV" })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Họ tên hiện tại" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Lịch sử" })).not.toBeInTheDocument();
   fireEvent.click(detail);
   expect(await screen.findByText("Alias độc lập")).toBeInTheDocument();
   expect(screen.queryByText("Admin nhập gần nhất")).not.toBeInTheDocument();
 });
 
+it("leaves the student's own number and name out of their record", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => response(page([decision()]))));
+  mount("001");
+  expect(await screen.findByRole("cell", { name: "340/QÐ-ÐHÐL_03042026" })).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "MSSV" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "Họ tên hiện tại" })).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Số quyết định")).toBeInTheDocument();
+});
+
 it("sends filters and pagination and resets them when moving to another student", async () => {
   const mock = vi.fn(async (input: RequestInfo | URL) => {
-    const url = String(input);return response(page([decision(url.includes("/002/") ? "002" : "001")], 21));
+    const id = String(input).includes("/002/") ? "002" : "001";return response(page([{ ...decision(id), decision_number: "QD-" + id }], 21));
   });
   vi.stubGlobal("fetch", mock);const { rerender, view } = mount("001");
-  expect(await screen.findByText("001")).toBeInTheDocument();
+  expect(await screen.findByText("QD-001")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nhập JSON" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByTitle("2"));
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(true));
@@ -72,7 +83,7 @@ it("sends filters and pagination and resets them when moving to another student"
   fireEvent.change(screen.getByLabelText("Năm học nguồn"), { target: { value: "" } });
   expect(screen.getByLabelText("Học kỳ nguồn")).toHaveValue("");
   expect(screen.getByLabelText("Học kỳ nguồn")).toBeDisabled();
-  rerender(view("002"));expect(await screen.findByText("002")).toBeInTheDocument();expect(screen.queryByText("001")).not.toBeInTheDocument();
+  rerender(view("002"));expect(await screen.findByText("QD-002")).toBeInTheDocument();expect(screen.queryByText("QD-001")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Năm học nguồn")).toHaveValue("");
 });
 

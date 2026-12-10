@@ -99,7 +99,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           <Input
             className="catalog-filter"
             aria-label="Tìm quyết định"
-            placeholder="MSSV, họ tên, số quyết định"
+            placeholder={studentId ? "Số quyết định" : "MSSV, họ tên, số quyết định"}
             allowClear
             value={search}
             onChange={(event) => { setSearch(event.target.value); reset(); }}
@@ -150,11 +150,14 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           rowKey="id"
           loading={decisions.isPending}
           dataSource={decisions.data?.items ?? []}
-          scroll={{ x: 1450 }}
+          scroll={{ x: studentId ? 1000 : 1450 }}
           locale={{ emptyText: "Chưa có quyết định phù hợp." }}
           columns={[
-            { title: "MSSV", dataIndex: "student_id" },
-            { title: "Họ tên hiện tại", dataIndex: "name" },
+            // Inside a student's record the page header already says who this is.
+            ...(studentId ? [] : [
+              { title: "MSSV", dataIndex: "student_id" },
+              { title: "Họ tên hiện tại", dataIndex: "name" },
+            ]),
             { title: "Số quyết định", dataIndex: "decision_number" },
             { title: "Loại quyết định", render: (_, row) => row.source_data.DecisionName },
             { title: "Phân loại", render: (_, row) => row.is_academic_warning ? <Tag color="orange">Cảnh báo học vụ</Tag> : "—" },

@@ -94,7 +94,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           <Input
             className="catalog-filter"
             aria-label="Tìm miễn giảm học phí"
-            placeholder="MSSV, họ tên, số quyết định"
+            placeholder={studentId ? "Số quyết định" : "MSSV, họ tên, số quyết định"}
             allowClear
             value={search}
             onChange={(event) => { setSearch(event.target.value); reset(); }}
@@ -131,11 +131,14 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           rowKey="id"
           loading={exemptions.isPending}
           dataSource={exemptions.data?.items ?? []}
-          scroll={{ x: 1450 }}
+          scroll={{ x: studentId ? 1000 : 1450 }}
           locale={{ emptyText: "Chưa có miễn giảm học phí phù hợp." }}
           columns={[
-            { title: "MSSV", dataIndex: "student_id" },
-            { title: "Họ tên hiện tại", dataIndex: "name" },
+            // Inside a student's record the page header already says who this is.
+            ...(studentId ? [] : [
+              { title: "MSSV", dataIndex: "student_id" },
+              { title: "Họ tên hiện tại", dataIndex: "name" },
+            ]),
             { title: "Số quyết định", dataIndex: "decision_number" },
             { title: "Mã diện", dataIndex: "fee_object_dic_id" },
             { title: "Tên diện", render: (_, row) => row.source_data.FeeObjectDicName },
