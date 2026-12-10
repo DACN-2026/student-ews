@@ -2,10 +2,9 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import type { DashboardTrendPoint } from "./api";
 import { termLabel } from "./TrendChart";
 
-// Four ordinal steps of one orange hue for levels 1–4 (Theo dõi → Vi phạm), darker with the level, as on
-// the warning pages; validated with the dataviz palette script (--ordinal, light surface). Level 0
-// (An toàn) is the unfilled rest of each bar and is named in the tooltip.
-export const levelColors = ["#f09c6c", "#e2733f", "#c4521f", "#963712"];
+// Levels 1–4 in ascending severity: Theo dõi, Chú ý, Nguy cơ, Vi phạm. Level 0 (An toàn)
+// is the unfilled rest of each bar and is named in the tooltip.
+export const levelColors = ["#8B5CF6", "#EAB308", "#F97316", "#B91C1C"];
 export const levelLabels = ["An toàn", "Theo dõi", "Chú ý", "Nguy cơ", "Vi phạm"];
 const inkSecondary = "#475569";
 
