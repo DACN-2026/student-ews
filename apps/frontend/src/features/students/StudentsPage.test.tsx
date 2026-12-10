@@ -351,6 +351,8 @@ it("opens notes from a zero-count badge and refreshes the count after adding a n
   vi.stubGlobal("fetch", mock);
   mount();
   expect(await screen.findByLabelText("0 ghi chú nội bộ")).toBeInTheDocument();
+  // No count bubble beside a student without notes: only the note icon.
+  expect(screen.getByLabelText("0 ghi chú nội bộ")).not.toHaveTextContent("0");
   fireEvent.click(
     screen.getByRole("button", { name: "Mở ghi chú của Y-ba (001)" }),
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { UploadOutlined, SearchOutlined } from "@ant-design/icons";
+import { MessageOutlined, UploadOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -277,11 +277,13 @@ export default function StudentsPage() {
                     >
                       <Badge
                         count={row.note_count ?? 0}
-                        showZero
-                        color={row.note_count ? "blue" : "gray"}
+                        color="blue"
+                        size="small"
                         title={`${row.note_count ?? 0} ghi chú nội bộ`}
                         aria-label={`${row.note_count ?? 0} ghi chú nội bộ`}
-                      />
+                      >
+                        <MessageOutlined aria-hidden="true" className={row.note_count ? "student-note-icon" : "student-note-icon is-empty"} />
+                      </Badge>
                     </Button>
                   </Space>
                 ),

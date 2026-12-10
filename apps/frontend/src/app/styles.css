@@ -1328,3 +1328,12 @@ body {
 .admin-shell .student-tabs > .ant-tabs-nav .ant-tabs-nav-operations {
   display: none;
 }
+
+.admin-shell .student-note-icon {
+  font-size: 16px;
+  color: var(--ant-color-primary);
+}
+
+.admin-shell .student-note-icon.is-empty {
+  color: var(--ant-color-text-quaternary);
+}
