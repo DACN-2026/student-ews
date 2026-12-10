@@ -28,7 +28,7 @@ export type DrillTotal = [number, string];
 export type Drill =
   | { kind: "students"; term: DrillTerm; title: string; parts: DrillPart[]; total?: DrillTotal; page?: { label: string; path: string } }
   | { kind: "average"; term: DrillTerm; field: "gpa" | "conduct" }
-  | { kind: "framework"; term: DrillTerm; title: string; parts: DrillPart[]; cohort?: number; scope?: string; total?: DrillTotal; note?: string }
+  | { kind: "framework"; term: DrillTerm; title: string; parts: DrillPart[]; cohort?: number; total?: DrillTotal; note?: string }
   | { kind: "registration"; term: DrillTerm; title: string; statuses?: string[]; reason?: RegistrationReason; total: DrillTotal }
   | { kind: "cohort"; semester: number; cohort: string };
 
@@ -234,7 +234,6 @@ function Framework({ drill, scope, subtitle }: { drill: Extract<Drill, { kind: "
   const base = termQuery(drill.term, scope);
   const filter: Record<string, string | number> = {};
   if (drill.cohort !== undefined) filter.cohort_id = drill.cohort;
-  if (drill.scope) filter.scope = drill.scope;
   const query = withEntries(base, filter);
   const list = useParts<CurriculumStatisticsStudent>(drill.parts, ["reports", "curriculum", "students", query.toString()],
     (metric) => curriculumStatisticsStudents(withEntries(query, { metric })));
@@ -243,7 +242,6 @@ function Framework({ drill, scope, subtitle }: { drill: Extract<Drill, { kind: "
   const link: Record<string, string | number> = { tab: "framework" };
   if (only) link.metric = only.metric;
   if (drill.cohort !== undefined) link.cohort = drill.cohort;
-  if (drill.scope) link.scope = drill.scope;
   const [kind] = drill.parts[0]!.metric.split(":");
   const credits: ColumnsType<Checked>[number] = { ...centerColumn, title: "TC tính vào khung", key: "credits", sorter: sortBy((row: Checked) => row.counted_credits), render: (_, row) => <CreditProgress counted={row.counted_credits} graduation={row.graduation_credits} /> };
   const detail: ColumnsType<Checked>[number] = { title: kind === "block" ? "TC của khối" : "Đã học ở kỳ", key: "detail", render: (_, row) => row.detail || "—" };
@@ -261,7 +259,7 @@ function Framework({ drill, scope, subtitle }: { drill: Extract<Drill, { kind: "
     <List<Checked> state={list} rows={rows} columns={[
       ...identity<Checked>((id) => progressDetailPath(id, drill.term.id)),
       ...(new Set(rows.map((row) => row.part)).size > 1 ? [group] : []),
-      kind === "credits" ? credits : detail,
+      kind === "credits" || kind === "scope" ? credits : detail,
     ]} />
   </Shell>;
 }

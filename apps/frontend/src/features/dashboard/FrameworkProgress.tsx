@@ -15,8 +15,13 @@ const bandColors = ["#e87ba4", "#eda100", "#1baf7a", "#2a78d6", "#008300"];
 // darkest steps.
 const heatSteps = ["#cde2fb", "#9ec5f4", "#6da7ec", "#256abf", "#184f95"];
 const heatStep = (ratio: number) => Math.min(heatSteps.length - 1, Math.floor(ratio * heatSteps.length));
-const scopeNames: Record<string, string> = { TRACK: "chung + chuyên ngành", COMMON: "phần chung" };
 const number = (value: number, digits = 1) => (Math.round(value * 10 ** digits) / 10 ** digits).toLocaleString("vi-VN");
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+// Mean over the students of the rows that have the figure.
+function mean<T extends { students: number }>(rows: T[], value: (row: T) => number | null) {
+  const known = rows.filter((row) => value(row) !== null);
+  return known.length ? sum(known.map((row) => value(row)! * row.students)) / sum(known.map((row) => row.students)) : null;
+}
 
 type Term = { academic_year_id: number; academic_term_id: number };
 type Props = {
@@ -28,7 +33,8 @@ type Props = {
 };
 
 // FrameworkProgress is the framework completion block of the faculty dashboard (SPEC 14 §10): the
-// stored SPEC 11 results of the framework term, split by cohort and never judged against a plan.
+// stored SPEC 11 results of the framework term, one bar and one row a cohort, never judged against a
+// plan. A cohort whose students are partly compared with the common part only is still one group.
 export default function FrameworkProgress({ data, programCode, open, drill }: Props) {
   const canRun = useCan("curriculum_progress.run");
   const [metric, setMetric] = useState("counted");
@@ -39,17 +45,28 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
       description={canRun ? <Link to="/doi-chieu-tien-do">Chạy kiểm tra trên một học kỳ đã chốt điểm</Link> : undefined} />;
   }
   const c = data.coverage;
-  const multiScope = (cohort: string) => data.cohorts.filter((row) => row.cohort_code === cohort).length > 1;
-  const rowName = (cohort: string, scope: string) => multiScope(cohort) ? `${cohort} · ${scopeNames[scope] ?? scope}` : cohort;
   const at: DrillTerm = { year: term.academic_year_id, id: term.academic_term_id, name: `${term.term_code} ${term.year_study}` };
   // Distinct common-part requirements of the compared cohorts, usually a single value.
   const commonCredits = [...new Set(data.comparison.rows.map((row) => row.common_required_credits).filter((value) => value > 0))]
     .sort((a, b) => a - b).map((value) => number(value)).join(" hoặc ");
-  const highlight = programCode ? [...new Set(data.cohorts.map((row) => row.cohort_code))] : [];
-  const rows = data.cohorts.map((row) => ({ key: row.cohort_code + row.scope, code: row.cohort_code, scope: row.scope }));
-  const cell = (cohort: string, scope: string, block: string) => data.heatmap.find((item) => item.cohort_code === cohort && item.scope === scope && item.block_code === block);
-  const cohortId = (cohort: string) => data.cohorts.find((row) => row.cohort_code === cohort)?.cohort_id;
-  const scopeFilter = (cohort: string, scope: string) => ({ cohort: cohortId(cohort), ...(multiScope(cohort) ? { scope } : {}) });
+  const cohorts = [...new Set(data.cohorts.map((row) => row.cohort_code))].map((code) => {
+    const parts = data.cohorts.filter((row) => row.cohort_code === code);
+    return {
+      code, id: parts[0]!.cohort_id, students: sum(parts.map((row) => row.students)), ratio: mean(parts, (row) => row.average_ratio),
+      // Worth naming only where the rest of the cohort has a specialization.
+      unspecialized: parts.length > 1 ? parts.find((row) => row.scope === "COMMON")?.students ?? 0 : 0,
+      bands: Object.fromEntries(data.bands.map((band) => [band.key, sum(parts.map((row) => row.bands[band.key] ?? 0))])),
+    };
+  });
+  const highlight = programCode ? cohorts.map((row) => row.code) : [];
+  // A block of the specializations counts only the students it is part of the comparison for.
+  const cell = (cohort: string, block: string) => {
+    const parts = data.heatmap.filter((item) => item.cohort_code === cohort && item.block_code === block);
+    return parts.length === 0 ? undefined : {
+      students: sum(parts.map((item) => item.students)), completed: sum(parts.map((item) => item.completed)),
+      average_counted_credits: mean(parts, (item) => item.average_counted_credits)!, average_progress: mean(parts, (item) => item.average_progress),
+    };
+  };
   return <Space orientation="vertical" size="middle" className="w-full">
     <Typography.Text>
       Kết quả kiểm tra {term.term_code} {term.year_study} · {c.evaluated}/{c.active} SV hiện còn học đã đối chiếu được
@@ -62,20 +79,23 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
     {data.academic_term_id !== term.academic_term_id && <Typography.Text type="secondary">Theo kết quả kiểm tra {term.term_code} {term.year_study} — kỳ gần nhất đã chốt điểm và đã chạy kiểm tra.</Typography.Text>}
     <div className="report-grid">
       <Card size="small" title="Mức hoàn thành khung theo khóa">
-        {data.cohorts.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <>
+        {cohorts.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <>
           <ul className="framework-stacks" aria-label="Sinh viên theo TC tính vào khung, mỗi khóa một thanh">
-            {data.cohorts.map((row) => <li key={row.cohort_code + row.scope}>
+            {cohorts.map((row) => <li key={row.code}>
               <div className="framework-stack-head">
-                <span>{rowName(row.cohort_code, row.scope)}</span>
-                <span className="framework-stack-value">{row.average_ratio !== null ? `${number(row.average_ratio * 100)}% khung` : "—"} · {row.students} SV</span>
+                <span>{row.code}</span>
+                <span className="framework-stack-value">{row.ratio !== null ? `${number(row.ratio * 100)}% khung` : "—"} · {row.students} SV
+                  {row.unspecialized > 0 && <> · <Typography.Link aria-label={`${row.code}: ${row.unspecialized} SV chưa có chuyên ngành, mở danh sách`}
+                    onClick={() => drill({ kind: "framework", term: at, title: `${row.code} · chưa có chuyên ngành`, parts: [{ metric: "scope:COMMON", label: "Chưa có chuyên ngành" }], cohort: row.id, total: [row.students, "của nhóm"] })}>{row.unspecialized} chưa có chuyên ngành</Typography.Link></>}
+                </span>
               </div>
               <div className="framework-stack">
                 {data.bands.map((band, i) => {
                   const count = row.bands[band.key] ?? 0;
                   return count > 0 && <Tooltip key={band.key} title={`${band.label}: ${count} SV (${number((count / row.students) * 100)}%)`}>
                     <button type="button" className="framework-stack-part" style={{ flexGrow: count, background: bandColors[i] }}
-                      aria-label={`${rowName(row.cohort_code, row.scope)}, ${band.label}: ${count} SV, mở danh sách`}
-                      onClick={() => drill({ kind: "framework", term: at, title: `${rowName(row.cohort_code, row.scope)} · ${band.label}`, parts: [{ metric: band.metric, label: band.label }], total: [row.students, "của nhóm"], ...scopeFilter(row.cohort_code, row.scope) })} />
+                      aria-label={`${row.code}, ${band.label}: ${count} SV, mở danh sách`}
+                      onClick={() => drill({ kind: "framework", term: at, title: `${row.code} · ${band.label}`, parts: [{ metric: band.metric, label: band.label }], total: [row.students, "của nhóm"], cohort: row.id })} />
                   </Tooltip>;
                 })}
               </div>
@@ -84,7 +104,7 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
           <ul className="framework-legend">
             {data.bands.map((band, i) => <li key={band.key}><span className="framework-swatch" style={{ background: bandColors[i] }} />{band.label}</li>)}
           </ul>
-          <Typography.Text type="secondary" className="block">TC tính vào khung trên {data.graduation_credits ?? 150} TC tốt nghiệp. Khóa có cả SV chuyên ngành và SV chỉ học phần chung được tách hai thanh, vì SV phần chung đạt tối đa phần chung của khung.</Typography.Text>
+          <Typography.Text type="secondary" className="block">TC tính vào khung trên {data.graduation_credits ?? 150} TC tốt nghiệp.</Typography.Text>
         </>}
       </Card>
       <Card size="small" title="So sánh khóa tại cùng kỳ thứ N" extra={<Link to="/doi-chieu-tien-do?view=so-sanh">Xem chi tiết</Link>}>
@@ -97,28 +117,28 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
       </Card>
     </div>
     <Card size="small" title="Mức hoàn thành từng khối kiến thức">
-      {rows.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <Space orientation="vertical" size="small" className="w-full">
+      {cohorts.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <Space orientation="vertical" size="small" className="w-full">
         <Segmented size="small" className="framework-segmented" aria-label="Chỉ số khối kiến thức" value={blockMetric} onChange={(value) => setBlockMetric(value as string)}
           options={[{ value: "progress", label: "Tiến độ TB" }, { value: "completed", label: "% SV hoàn thành" }]} />
         <div className="catalog-table-scroll">
           <table className="framework-heatmap">
             <thead><tr><th scope="col">Khóa</th>{data.blocks.map((block) => <th key={block.code} scope="col" title={block.name}>{block.code}</th>)}</tr></thead>
-            <tbody>{rows.map((row) => <tr key={row.key}>
-              <th scope="row">{rowName(row.code, row.scope)}</th>
+            <tbody>{cohorts.map((row) => <tr key={row.code}>
+              <th scope="row">{row.code}</th>
               {data.blocks.map((block) => {
-                const item = cell(row.code, row.scope, block.code);
+                const item = cell(row.code, block.code);
                 if (!item) return <td key={block.code} className="framework-heat-none" title={`${block.code} không thuộc phần đối chiếu`}>—</td>;
                 const completedRatio = item.students ? item.completed / item.students : 0;
                 const ratio = blockMetric === "progress" ? item.average_progress : completedRatio;
                 const step = ratio === null ? null : heatStep(ratio);
                 const progress = item.average_progress !== null ? ` · tiến độ TB ${number(item.average_progress * 100, 0)}%` : "";
-                const label = `Khối ${block.code} — ${block.name} · ${rowName(row.code, row.scope)} · ${item.completed}/${item.students} SV hoàn thành${progress} · TC TB ${number(item.average_counted_credits)}/${block.required_credits ?? "—"}`;
+                const label = `Khối ${block.code} — ${block.name} · ${row.code} · ${item.completed}/${item.students} SV hoàn thành${progress} · TC TB ${number(item.average_counted_credits)}/${block.required_credits ?? "—"}`;
                 return <td key={block.code} className={step === null ? "framework-heat-none" : undefined} style={step === null ? undefined : { background: heatSteps[step], color: step >= 3 ? "#fff" : "#172033" }}>
                   <button type="button" className="framework-heat-button" title={label} aria-label={`${label}; mở danh sách`}
-                    onClick={() => drill({ kind: "framework", term: at, title: `Khối ${block.code} — ${block.name} · ${rowName(row.code, row.scope)}`,
+                    onClick={() => drill({ kind: "framework", term: at, title: `Khối ${block.code} — ${block.name} · ${row.code}`,
                       parts: [{ metric: `block:${block.code}:INCOMPLETE`, label: "Chưa hoàn thành" }, { metric: `block:${block.code}:COMPLETED`, label: "Hoàn thành" }],
                       note: `${item.completed}/${item.students} SV hoàn thành${progress} · TC trung bình ${number(item.average_counted_credits)}/${block.required_credits ?? "—"}`,
-                      ...scopeFilter(row.code, row.scope) })}>
+                      cohort: row.id })}>
                     {ratio === null ? "—" : `${Math.round(ratio * 100)}%`}
                   </button>
                 </td>;
