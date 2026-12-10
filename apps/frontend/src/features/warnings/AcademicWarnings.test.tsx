@@ -221,8 +221,11 @@ it("creates a set with every criterion at its defaults and opens it", async () =
 it("copies the score criteria of an early run from the latest finalized main term and notes the source", async () => {
   const calls = api({ early: true });
   mount("/canh-bao-hoc-tap");
+  // A tag marks the early run; what it means is told when asked.
+  fireEvent.click(await screen.findByRole("button", { name: "Đầu kỳ" }));
   expect(await screen.findByText("Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí TB tích lũy theo trình độ năm lấy từ kết quả đã chốt của kỳ HK02 2025-2026; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.")).toBeInTheDocument();
-  expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm (kỳ HK02 2025-2026)")).toBeInTheDocument();
+  expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Lấy từ kỳ HK02 2025-2026" })).toBeInTheDocument();
   // An early run of a term never closed has nothing official to lose.
   expect(screen.queryByText(/Kỳ đã được mở lại/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("Sinh Viên Mẫu"));
@@ -269,4 +272,16 @@ it("opens the student on the warning tab with the way back to this filtered list
   mount("/canh-bao-hoc-tap?year=10&term=20&level=4");
   fireEvent.click(await screen.findByRole("link", { name: "900001" }));
   expect(JSON.parse(screen.getByTestId("arrival").textContent!)).toEqual(["/sinh-vien/900001/canh-bao", { back: { to: "/canh-bao-hoc-tap?year=10&term=20&level=4", label: "Danh sách cảnh báo" } }]);
+});
+
+it("explains the index and the levels only when asked", async () => {
+  api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/không phải quyết định cảnh báo học vụ/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Chỉ số là gì" }));
+  expect(await screen.findByText(/không phải xác suất/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cách xếp mức" }));
+  expect(await screen.findByText(/không phải quyết định cảnh báo học vụ/)).toBeInTheDocument();
 });

@@ -8,7 +8,7 @@ import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
 import { termScoreStatus } from "../scores/api";
 import {
-  atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, termName,
+  atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, scoreHelp, termName,
   type CopySource, type Run, type RunScope, type WarningResult,
 } from "./api";
 import LevelTag, { CriterionTags } from "./LevelTag";
@@ -17,6 +17,7 @@ import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
@@ -238,7 +239,11 @@ export default function AcademicWarningsPage() {
             <div className="catalog-toolbar">
               {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy đánh giá</Button>}
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
-              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}{run.scores_finalized ? "" : " · đánh giá đầu kỳ, chưa chốt điểm"}{run.copy_source ? `, chép tiêu chí từ ${termName(run.copy_source)}` : ""}</Typography.Text>}
+              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
+              {(run?.scores_finalized === false || results.data?.items.some((item) => !item.scores_finalized)) && <InfoHint text={run?.copy_source
+                ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
+                : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."}>Đầu kỳ</InfoHint>}
+              <InfoHint label="Cách xếp mức" text={`Kết quả dùng để theo dõi, không phải quyết định cảnh báo học vụ. Mỗi tiêu chí xếp sinh viên từ ${levels[0].label} đến ${levels[4].label} (${levels[4].label} là đúng điều kiện cảnh báo của quy chế); mức của sinh viên là mức cao nhất. Sinh viên từ mức ${levels[atRiskLevel].label} cần được chú ý.`} />
             </div>
             <FilterBar onClear={["level", "criterion", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
@@ -260,9 +265,6 @@ export default function AcademicWarningsPage() {
             {termId !== undefined && runs.data?.length === 0 && <Alert type="info" showIcon title="Học kỳ này chưa được đánh giá. Bấm “Chạy đánh giá” để xếp mức cho sinh viên." />}
             {(runs.isError || results.isError) && <Alert type="error" showIcon title={(runs.error ?? results.error)?.message} action={<Button onClick={() => void (runs.isError ? runs.refetch() : results.refetch())}>Thử lại</Button>} />}
             {reopened && <Alert type="warning" showIcon title="Kỳ đã được mở lại: kết quả dưới đây được tính khi kỳ còn chốt điểm." description={canRun ? "Chạy đánh giá bây giờ sẽ ghi đè bằng sàng lọc đầu kỳ. Chốt điểm lại rồi chạy đánh giá nếu điểm của kỳ có thay đổi." : undefined} />}
-            {results.data?.items.some((item) => !item.scores_finalized) && <Alert type="warning" showIcon title={run?.copy_source
-              ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
-              : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."} />}
             {results.data && (
               <Radio.Group optionType="button" aria-label="Mức cảnh báo" value={level} onChange={(event) => update({ level: event.target.value as string })}
                 options={[
@@ -284,7 +286,7 @@ export default function AcademicWarningsPage() {
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
                   { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-                  { ...numberColumn, title: "Chỉ số", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
                   { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
                   { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
                   { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
@@ -292,7 +294,6 @@ export default function AcademicWarningsPage() {
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Kết quả dùng để theo dõi, không phải quyết định cảnh báo học vụ. Mỗi tiêu chí xếp sinh viên từ {levels[0].label} đến {levels[4].label} ({levels[4].label} là đúng điều kiện cảnh báo của quy chế); mức của sinh viên là mức cao nhất. Sinh viên từ mức {levels[atRiskLevel].label} cần được chú ý.</Typography.Text>
           </Space>
         </Card>
       </Space>

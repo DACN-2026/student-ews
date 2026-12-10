@@ -305,3 +305,17 @@ it("reads the change history as actions and account names", async () => {
   expect(await screen.findByRole("cell", { name: "Quản trị Khoa" })).toBeInTheDocument();
   expect(screen.queryByText("import_detail")).not.toBeInTheDocument();
 });
+
+it("marks the early terms of the warning tab with a tag and keeps explanations behind icons", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [...warningHistory.terms, warningTerm(34, "HK01", 2, 0.5, { year_study: "2026-2027", scores_finalized: false })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const tag = await screen.findByRole("button", { name: /^Đầu kỳ:/ });
+  expect(screen.queryByText(/không vào biểu đồ/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
+  fireEvent.click(tag);
+  expect(await screen.findByText(/không vào biểu đồ/)).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
+  expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
+});

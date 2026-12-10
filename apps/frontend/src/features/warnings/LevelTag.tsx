@@ -1,3 +1,4 @@
+import { HistoryOutlined } from "@ant-design/icons";
 import { Space, Tooltip, Typography } from "antd";
 import { criterionNames, levels, termName, type Evidence } from "./api";
 
@@ -16,7 +17,7 @@ export function CriterionTags({ evidence }: { evidence: Evidence[] }) {
     <Space wrap size={4}>
       {raised.map((e) => (
         <Tooltip key={e.criterion_type} title={e.copied_from ? `Lấy từ kỳ ${termName(e.copied_from)}. ${e.detail}` : e.detail}>
-          <span className={`warning-level-chip warning-level-${e.level}`} tabIndex={0}>{criterionNames[e.criterion_type] ?? e.criterion_type}: {levels[e.level as number]?.label}{e.copied_from && ` (kỳ ${termName(e.copied_from)})`}</span>
+          <span className={`warning-level-chip warning-level-${e.level}`} tabIndex={0}>{criterionNames[e.criterion_type] ?? e.criterion_type}: {levels[e.level as number]?.label}{e.copied_from && <> <HistoryOutlined aria-label={`Lấy từ kỳ ${termName(e.copied_from)}`} /></>}</span>
         </Tooltip>
       ))}
     </Space>
