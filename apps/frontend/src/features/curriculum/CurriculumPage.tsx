@@ -404,7 +404,8 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                   },
                 ]
               : []),
-            ...(kind === "PLAN" ? [] : [{ title: "Mã", dataIndex: "code" }, { title: "Tên", dataIndex: "name" }]),
+            ...(kind === "PLAN" ? [] : [{ title: "Mã", dataIndex: "code" }]),
+            ...(kind === "PLAN" || list.every((v) => v.name === v.code) ? [] : [{ title: "Tên", dataIndex: "name" }]),
             ...(kind === "APPLIED"
               ? [
                   {

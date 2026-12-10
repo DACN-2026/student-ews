@@ -57,7 +57,7 @@ it("says a term has no conduct scores and jumps to the latest one that has them"
 it("opens the current term, distinguishes null from zero and keeps filters in the URL",async()=>{
  const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async()=>response(page([score()],21)));
  vi.stubGlobal("fetch",catalogFetch(mock,{id:20,academic_year_id:10,code:"HK02"}));mount();
- expect(await screen.findByText("Chưa có điểm")).toBeInTheDocument();expect(screen.getByText("0")).toBeInTheDocument();
+ expect(await screen.findByText("Chưa có điểm")).toBeInTheDocument();expect(screen.getByText("0")).toBeInTheDocument();expect(screen.queryByText(/Mỗi dòng là kết quả/)).not.toBeInTheDocument();
  expect(screen.getByText("2024-2025 / HK02")).toBeInTheDocument();
  const lists=()=>mock.mock.calls.map(([url])=>String(url)).filter((url)=>url.startsWith("/api/v1/conduct-scores?"));
  expect(lists().every((url)=>url.includes("academic_year_id=10")&&url.includes("academic_term_id=20"))).toBe(true);

@@ -97,3 +97,10 @@ it("sends a student's page the way back to this filtered list", async () => {
   fireEvent.click(await screen.findByRole("link", { name: "900003" }));
   expect(JSON.parse(screen.getByTestId("arrival").textContent!)).toEqual({ back: { to: "/tien-do-dang-ky?class=30", label: "Tiến độ đăng ký" } });
 });
+
+it("says there is no plan instead of an unexplained dash", async () => {
+  api(report({ counts: { UNDETERMINED: 1 }, items: [student({ plan_credits: null, plan_status: "NO_PLAN", status: "UNDETERMINED" })] }));
+  mount("/tien-do-dang-ky?class=30");
+  expect(await screen.findByText("Chưa có kế hoạch")).toBeInTheDocument();
+  expect(screen.queryByText(/ \/ —/)).not.toBeInTheDocument();
+});

@@ -146,6 +146,13 @@ describe("Curriculum management", () => {
     expect(await screen.findByText("Kế hoạch K46 kỳ 1 (HK01 2022-2023) — phiên bản 1")).toBeInTheDocument();
   });
 
+  it("shows a programme name only where it says more than the code", async () => {
+    vi.mocked(allVersions).mockResolvedValue([{ id: 1, kind: "APPLIED", code: "CQ22CT", name: "CQ22CT", version: 1, revision: 1, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document: {} } as never]);
+    mount("APPLIED");
+    expect(await screen.findByRole("cell", { name: "CQ22CT" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Tên" })).not.toBeInTheDocument();
+  });
+
   // The plan code repeats the cohort, term and part in a form only the system reads.
   it("lists term plans by cohort instead of their codes", async () => {
     const document = { schema_version: "curriculum.v1", kind: "PLAN", plan_track: "COMMON", semester: 1, term_code: "HK01", academic_year: "2022-2023", code: "DHCQ2022-2022-2023-HK01-COMMON", name: "Kế hoạch", items: [] };
@@ -416,9 +423,9 @@ describe("Curriculum management", () => {
         .map((row) => row.textContent);
     // Published only, K46 before K47, the common part before its specializations.
     expect(rows()).toEqual([
-      expect.stringMatching(/^Khóa 46 · DHCQ2022CQ22CTCQ22CTChung/),
+      expect.stringMatching(/^Khóa 46 · DHCQ2022CQ22CTChung/),
       expect.stringMatching(/^Khóa 46 · DHCQ2022CQ22CT-MMT.*Mạng máy tính2/),
-      expect.stringMatching(/^Khóa 47 · DHCQ2023CQ23CTCQ23CTChung/),
+      expect.stringMatching(/^Khóa 47 · DHCQ2023CQ23CTChung/),
       expect.stringMatching(/^Khóa 47 · DHCQ2023CQ23CT-PM.*Kỹ thuật phần mềm/),
     ]);
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Trạng thái" }));

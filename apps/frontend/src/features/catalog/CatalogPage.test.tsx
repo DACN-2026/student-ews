@@ -71,6 +71,22 @@ describe("CatalogPage", () => {
     await waitFor(() => expect(screen.getByRole("tab", { name: "Chuyên ngành" })).toHaveAttribute("aria-selected", "true"));
   });
 
+  it("offers no name filter where a record has no name", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(page([{ id: 1, code: "2026-2027" }]))));
+    renderCatalogPage("/danh-muc/nam-hoc-hoc-ky/nam-hoc");
+    expect(await screen.findByRole("cell", { name: "2026-2027" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Lọc theo mã")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Lọc theo tên")).not.toBeInTheDocument();
+  });
+
+  it("drops a name column that only repeats the code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(page([{ id: 1, code: "DHCQ2022", name: "DHCQ2022", enroll_year: 2022 }]))));
+    renderCatalogPage("/danh-muc/khoa-lop/khoa-dao-tao");
+    expect(await screen.findByRole("cell", { name: "DHCQ2022" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Tên khóa" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Lọc theo tên")).not.toBeInTheDocument();
+  });
+
   it("offers the change history to the administrator only", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(page([{ id: 1, code: "CT", name: "Khoa CNTT" }]))));
     renderCatalogPage("/danh-muc/to-chuc/khoa", nonAdminSession);

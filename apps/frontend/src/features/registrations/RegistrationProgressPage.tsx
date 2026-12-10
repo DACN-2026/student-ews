@@ -1,6 +1,6 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
@@ -120,7 +120,9 @@ export default function RegistrationProgressPage() {
                   ...(classId === undefined ? [{ ...centerColumn, title: "Lớp", dataIndex: "class_code" }] : []),
                   { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },
                   { ...numberColumn, title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
-                  { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => `${row.credits} / ${row.plan_credits ?? "—"}` },
+                  { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => row.plan_credits == null
+                    ? <Space size={4}>{row.credits}<Tooltip title={planStatus[row.plan_status]}><Tag>Chưa có kế hoạch</Tag></Tooltip></Space>
+                    : `${row.credits} / ${row.plan_credits}` },
                   {
                     ...wideNumberColumn, title: "Thiếu theo kế hoạch", key: "missing", render: (_, row) => <Space size={4} wrap>
                       {row.missing_mandatory.length > 0 && <Tag color="orange">{row.missing_mandatory.length} môn bắt buộc</Tag>}

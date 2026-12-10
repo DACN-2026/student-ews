@@ -1,7 +1,7 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions, listConductScores, type ConductScore } from "./api";
@@ -106,7 +106,6 @@ export default function ConductScoresPage() {
                 pagination={{ current: page, pageSize: 20, total: scores.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Mỗi dòng là kết quả một sinh viên/kỳ. Điểm thiếu khác 0; chưa diễn giải trạng thái hoặc tính xếp loại.</Typography.Text>
           </Space>
         </Card>
       </Space>

@@ -134,9 +134,14 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
   }, [form, mode, resource.fields, selected]);
 
   const parentRecords = parentQuery.data?.items ?? [];
+  // A name that only repeats the code on every row adds a column and a filter that say nothing new.
+  const hasName = resource.fields.some((field) => field.name === "name");
+  const rows = listQuery.data?.items ?? [];
+  const showName = hasName && (nameFilter !== "" || rows.length === 0 || rows.some((row) => row.name !== row.code));
+  const codeLabel = hasName ? "Mã" : resource.fields.find((field) => field.name === "code")!.label.replace(/ \(.*\)$/, "");
 
   const columns = useMemo<ColumnsType<CatalogRecord>>(() => {
-    const displayedFields = resource.fields.filter((field) => field.name !== "course_time");
+    const displayedFields = resource.fields.filter((field) => field.name !== "course_time" && (field.name !== "name" || showName));
     const configured: ColumnsType<CatalogRecord> = displayedFields.map((field) => ({
       title: field.label,
       dataIndex: field.name,
@@ -172,7 +177,7 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
       ),
     });
     return configured;
-  }, [activeResource, canWrite, canReadLog, parentRecords, resource.fields]);
+  }, [activeResource, canWrite, canReadLog, parentRecords, resource.fields, showName]);
 
   function openCreate() {
     setSelected(null);
@@ -221,12 +226,12 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
                 className="catalog-filter"
                 allowClear
                 aria-label="Lọc theo mã"
-                prefix="Mã"
+                prefix={codeLabel}
                 placeholder="Tất cả"
                 value={codeFilter}
                 onChange={(event) => setCodeFilter(event.target.value)}
               />
-              <Input
+              {showName && <Input
                 className="catalog-filter"
                 allowClear
                 aria-label="Lọc theo tên"
@@ -234,7 +239,7 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
                 placeholder="Tất cả"
                 value={nameFilter}
                 onChange={(event) => setNameFilter(event.target.value)}
-              />
+              />}
             </FilterBar>
             {listQuery.isError && <Alert type="error" showIcon title="Không tải được danh mục." />}
             <div className="catalog-table-scroll">
