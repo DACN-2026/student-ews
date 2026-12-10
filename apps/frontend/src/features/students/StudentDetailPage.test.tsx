@@ -293,3 +293,15 @@ it("goes back to the list the profile was opened from, on every tab", async () =
   fireEvent.click(await screen.findByRole("tab", { name: "Thông tin hồ sơ" }));
   expect(screen.getByRole("link", { name: "Danh sách cảnh báo" })).toHaveAttribute("href", "/canh-bao-hoc-tap?level=4");
 });
+
+it("reads the change history as actions and account names", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/history")
+    ? response({ items: [{ id: 1, action: "import_detail", admin_id: 1, occurred_at: "2026-11-10T09:39:45Z", before_data: null, after_data: {} }] })
+    : path.startsWith("/api/v1/access/accounts")
+      ? response([{ id: 1, username: "admin", full_name: "Quản trị Khoa", email: "", is_active: true, must_change_password: false, last_login_at: null, created_at: "2026-11-01T00:00:00Z", roles: ["ADMIN"] }])
+      : undefined));
+  mount("/sinh-vien/001/lich-su");
+  expect(await screen.findByText("Nhập hồ sơ chi tiết")).toBeInTheDocument();
+  expect(await screen.findByRole("cell", { name: "Quản trị Khoa" })).toBeInTheDocument();
+  expect(screen.queryByText("import_detail")).not.toBeInTheDocument();
+});

@@ -3,7 +3,7 @@ import { Alert, Button, Input, Select, Space, Switch, Table, Tabs, Tag, Typograp
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { catalogs } from "../catalog/catalogConfig";
+import { actionLabels, entityLabels, label } from "./auditLabels";
 import { AdminOnly } from "./AccessPage";
 import { auditEventKinds, getAuditEvent, listAccounts, listAuditEvents, listAuthEvents, type AuditEvent, type AuthEvent, type LogFilters } from "./api";
 import { centerColumn } from "../../shared/ui/columns";
@@ -23,35 +23,6 @@ const eventLabels: Record<string, string> = {
   google_login_success: "Đăng nhập Google",
   google_login_failure: "Đăng nhập Google thất bại",
 };
-const entityLabels: Record<string, string> = {
-  account: "Tài khoản",
-  advisor_assignment: "Phân công GVCN",
-  student: "Hồ sơ sinh viên",
-  student_note: "Ghi chú sinh viên",
-  student_decision: "Quyết định sinh viên",
-  student_tuition_exemption: "Miễn giảm học phí",
-  student_conduct_score: "Điểm rèn luyện",
-  student_course_registration: "Đăng ký học phần",
-  student_course_score: "Điểm học phần",
-  student_term_result: "Kết quả học kỳ",
-  course: "Học phần",
-  curriculum: "CTĐT",
-  academic_warning_criteria_set: "Bộ tiêu chí cảnh báo",
-  academic_warning_run: "Đợt đánh giá cảnh báo",
-  academic_warning_result: "Kết quả cảnh báo",
-  academic_warning_assessment: "Kết quả cảnh báo theo học kỳ",
-  report_export: "Xuất báo cáo (học kỳ)",
-  ...Object.fromEntries(catalogs.map((item) => ["catalog." + item.resource, "Danh mục " + item.label.toLowerCase()])),
-};
-const actionLabels: Record<string, string> = {
-  create: "Tạo", update: "Sửa", delete: "Xóa", copy: "Sao chép", reset_password: "Đặt lại mật khẩu", set_current: "Đặt kỳ hiện tại",
-  import: "Nhập", import_create: "Nhập mới", import_update: "Nhập cập nhật", import_overview: "Nhập hồ sơ",
-  submit: "Gửi duyệt", approve: "Duyệt", return: "Trả lại", publish: "Ban hành", archive_superseded: "Lưu trữ bản cũ", resolve: "Xử lý vấn đề",
-  mapping: "Ánh xạ", mapping_quick: "Ánh xạ nhanh", plan_mapping: "Ánh xạ kế hoạch", standard_course_link: "Liên kết học phần chuẩn",
-  study_plan_backfill: "Bổ sung kế hoạch học kỳ", review: "Xem xét",
-  statistics: "Báo cáo thống kê", statistics_students: "Danh sách SV theo chỉ số", curriculum: "Thống kê theo khung CTĐT", curriculum_students: "Danh sách SV theo khung CTĐT", student_report: "Báo cáo sinh viên",
-};
-const label = (labels: Record<string, string>, code: string) => labels[code] ?? code;
 const actor = (fullName: string, username: string) => fullName ? `${fullName} (${username})` : username;
 
 type Row = { field: string; before: unknown; after: unknown; changed: boolean };
@@ -186,7 +157,7 @@ function ChangesTab() {
           columns={[
             { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Người thực hiện", key: "actor", render: (_, row) => actor(row.actor_full_name, row.actor_username) },
-            { title: "Đối tượng", key: "entity", render: (_, row) => `${label(entityLabels, row.entity_type)} #${row.entity_id}` },
+            { title: "Đối tượng", key: "entity", render: (_, row) => label(entityLabels, row.entity_type) },
             { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },
             {
               title: "Mã yêu cầu", dataIndex: "request_id", render: (value: string | null) => value

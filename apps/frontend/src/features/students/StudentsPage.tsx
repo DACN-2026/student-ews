@@ -354,8 +354,7 @@ export default function StudentsPage() {
       >
         <Space orientation="vertical" className="w-full">
           <Typography.Paragraph>
-            Chọn loại file: S1 (tổng quan) hoặc S2 (chi tiết).
-            File là mảng JSON, tối đa 10 MiB và 5.000 hồ sơ. Các trường liên hệ
+                        File là mảng JSON, tối đa 10 MiB và 5.000 hồ sơ. Các trường liên hệ
             cập nhật riêng được giữ nguyên. Chọn các lớp và nhập danh sách đầy
             đủ của các lớp này. Sinh viên vắng trong file sẽ được liệt kê để xác
             nhận chuyển sang “Không còn trong lớp”.
@@ -371,11 +370,11 @@ export default function StudentsPage() {
               importing.reset();
             }}
             options={[
-              { value: "overview", label: "S1 · Thông tin tổng quan" },
-              { value: "detail", label: "S2 · Thông tin chi tiết" },
+              { value: "overview", label: "Thông tin tổng quan" },
+              { value: "detail", label: "Thông tin chi tiết" },
             ]}
           />
-          <Typography.Text strong>Lớp đối chiếu khi import</Typography.Text>
+          <Typography.Text strong>Lớp đối chiếu khi nhập</Typography.Text>
           <Input
             aria-label="Tìm lớp đối chiếu"
             placeholder="Tìm theo mã lớp"
@@ -386,7 +385,7 @@ export default function StudentsPage() {
           />
           <div
             role="group"
-            aria-label="Lớp đối chiếu khi import"
+            aria-label="Lớp đối chiếu khi nhập"
             style={{ maxHeight: 240, overflowY: "auto" }}
           >
             {classes.isFetching && (

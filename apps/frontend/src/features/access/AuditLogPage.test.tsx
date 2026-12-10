@@ -53,7 +53,7 @@ describe("AuditLogPage", () => {
   it("shows changed fields of a change and filters by its request", async () => {
     const calls = api();
     renderPage("/he-thong/nhat-ky?tab=changes");
-    const row = (await screen.findByText("Tài khoản #2")).closest("tr")!;
+    const row = (await screen.findByRole("cell", { name: "Tài khoản" })).closest("tr")!;
     expect(within(row).getByText("Sửa")).toBeInTheDocument();
     fireEvent.click(within(row).getByRole("button", { name: /mở rộng|expand/i }));
     expect(await screen.findByText("Nguyễn Văn A")).toBeInTheDocument();
@@ -62,5 +62,19 @@ describe("AuditLogPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem các thay đổi cùng yêu cầu req-7" }));
     expect(await screen.findByText("Đang xem các thay đổi của yêu cầu req-7")).toBeInTheDocument();
     expect(calls.some((url) => url.includes("/audit-events?") && url.includes("request_id=req-7"))).toBe(true);
+  });
+
+  // Codes of the database and record ids mean nothing to the reader.
+  it("names every kind of change in Vietnamese without record ids", async () => {
+    const kinds = [["academic_term_scores", "finalize"], ["academic_term_scores", "reopen"], ["student", "import_detail"], ["student", "mark_absent_from_class"], ["student", "update_contacts"],
+      ["student_course_recognition", "import_create"], ["curriculum_progress_run", "create"], ["curriculum", "purge"]];
+    const items = kinds.map(([entity_type, action], index) => ({ ...change, id: 100 + index, entity_id: 13, entity_type, action }));
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => String(input).split("?")[0].endsWith("/audit-events") ? response(page(items)) : response([]));
+    renderPage("/he-thong/nhat-ky?tab=changes");
+    const table = (await screen.findByText("Chốt điểm")).closest("table")!;
+    for (const [entity_type, action] of kinds) {
+      expect(table).not.toHaveTextContent(entity_type === "student" || entity_type === "curriculum" ? action : entity_type);
+    }
+    expect(table).not.toHaveTextContent(/finalize|reopen|purge|#13/);
   });
 });

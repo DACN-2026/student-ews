@@ -11,6 +11,8 @@ import { StudentCourseScoreTerms } from "../scores/CourseScoreDetailPage";
 import TuitionExemptionsPage from "../tuition/TuitionExemptionsPage";
 import StudentWarningHistory from "../warnings/StudentWarningHistory";
 import { useCan } from "../auth/session";
+import { listAccounts } from "../access/api";
+import { actionLabels, label } from "../access/auditLabels";
 import { getStudent, saveContacts, studentHistory, type Contacts } from "./api";
 import StudentDashboard from "./StudentDashboard";
 import StudentNotes from "./StudentNotes";
@@ -27,6 +29,12 @@ function StudentHistory({ studentId }: { studentId: string }) {
     queryKey: ["student-history", studentId],
     queryFn: () => studentHistory(studentId),
   });
+  // The history is for the administrator only, who may read the accounts.
+  const accounts = useQuery({ queryKey: ["access", "accounts", {}], queryFn: () => listAccounts() });
+  const actor = (id: number) => {
+    const account = accounts.data?.find((item) => item.id === id);
+    return account ? account.full_name || account.username : "—";
+  };
   return (
     <>
       {history.isError && <Alert type="error" title={errorText(history.error)} />}
@@ -37,8 +45,8 @@ function StudentHistory({ studentId }: { studentId: string }) {
         dataSource={history.data?.items ?? []}
         columns={[
           { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
-          { ...centerColumn, title: "Thao tác", dataIndex: "action" },
-          { title: "Admin", dataIndex: "admin_id" },
+          { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },
+          { title: "Người thực hiện", dataIndex: "admin_id", render: actor },
         ]}
         expandable={{
           expandedRowRender: (row) => (

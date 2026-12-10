@@ -136,6 +136,19 @@ function mount(
   );
 }
 describe("Curriculum management", () => {
+  // The plan code repeats the cohort, term and part in a form only the system reads.
+  it("lists term plans by cohort instead of their codes", async () => {
+    const document = { schema_version: "curriculum.v1", kind: "PLAN", plan_track: "COMMON", semester: 1, term_code: "HK01", academic_year: "2022-2023", code: "DHCQ2022-2022-2023-HK01-COMMON", name: "Kế hoạch", items: [] };
+    vi.mocked(getCatalogRecords).mockImplementation(async (resource) => ({
+      items: resource === "cohorts" ? [{ id: 3, code: "DHCQ2022", name: "K46" }] : [],
+      pagination: { page: 1, page_size: 100, total_count: resource === "cohorts" ? 1 : 0 },
+    }) as never);
+    vi.mocked(allVersions).mockResolvedValue([{ id: 1, kind: "PLAN", code: document.code, name: "Kế hoạch", version: 1, revision: 1, status: "PUBLISHED", major_id: null, cohort_id: 3, specialization_id: null, framework_id: null, base_id: null, document } as never]);
+    mount("PLAN");
+    expect(await screen.findByRole("cell", { name: "K46 · DHCQ2022" })).toBeInTheDocument();
+    expect(screen.queryByText(document.code)).not.toBeInTheDocument();
+  });
+
   it("offers the change history to the administrator only", async () => {
     const document = {
       schema_version: "curriculum.v1", kind: "FRAMEWORK", plan_track: undefined, code: "CDIO", name: "Khung CDIO",

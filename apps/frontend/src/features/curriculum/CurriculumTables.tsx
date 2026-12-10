@@ -2,6 +2,7 @@ import { Space, Statistic, Table, Tag, Button } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Detail, Document, Item, Issue } from "./api";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import { trackLabel } from "../progress/CurriculumProgressPage";
 export const labels: Record<string, string> = {
   FRAMEWORK: "Khung chương trình",
   APPLIED: "CTĐT áp dụng",
@@ -55,7 +56,7 @@ export const itemColumns: ColumnsType<Item> = [
     render: (v: string) => (v === "REQUIRED" ? "Bắt buộc" : "Tự chọn"),
   },
   { ...centerColumn, title: "Khối", dataIndex: "block_code" },
-  { ...centerColumn, title: "Chuyên ngành", dataIndex: "track" },
+  { ...centerColumn, title: "Chuyên ngành", dataIndex: "track", render: (value: string | null) => value ? trackLabel[value] ?? value : "" },
   {
     ...centerColumn, title: "Cách thêm",
     dataIndex: "origin",

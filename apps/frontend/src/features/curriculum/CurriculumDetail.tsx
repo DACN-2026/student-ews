@@ -53,6 +53,7 @@ import {
 } from "./CurriculumTables";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { trackLabel } from "../progress/CurriculumProgressPage";
 export default function VersionDetail({
   detail,
   versions,
@@ -519,7 +520,7 @@ export default function VersionDetail({
                     dataSource={rulesDocument?.selection_groups ?? []}
                     columns={[
                       { ...centerColumn, title: "Nhóm", dataIndex: "code" },
-                      { ...centerColumn, title: "Chuyên ngành", dataIndex: "track" },
+                      { ...centerColumn, title: "Chuyên ngành", dataIndex: "track", render: (value: string | null) => value ? trackLabel[value] ?? value : "" },
                       {
                         ...numberColumn, title: "TC tối thiểu",
                         dataIndex: "minimum_credits",
@@ -817,7 +818,7 @@ export default function VersionDetail({
                 optionFilterProp="label"
                 options={(targets.data ?? []).map((t) => ({
                   value: t.id,
-                  label: `${t.course_code} — ${t.course_name} ${t.track ?? ""}`,
+                  label: `${t.course_code} — ${t.course_name} ${t.track ? trackLabel[t.track] ?? t.track : ""}`,
                 }))}
               />
             </Form.Item>

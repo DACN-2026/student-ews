@@ -392,7 +392,8 @@ export default function CurriculumPage({ kind }: { kind: string }) {
           dataSource={list}
           pagination={{ pageSize: 10 }}
           columns={[
-            ...(kind === "APPLIED"
+            // A term plan's code and name repeat its cohort, term and part, so only the cohort is shown.
+            ...(kind === "APPLIED" || kind === "PLAN"
               ? [
                   {
                     title: "Khóa",
@@ -403,9 +404,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                   },
                 ]
               : []),
-            { title: "Mã", dataIndex: "code", ...(kind === "PLAN" ? { width: 270 } : {}) },
-            // A term plan's name repeats its code, term and part.
-            ...(kind === "PLAN" ? [] : [{ title: "Tên", dataIndex: "name" }]),
+            ...(kind === "PLAN" ? [] : [{ title: "Mã", dataIndex: "code" }, { title: "Tên", dataIndex: "name" }]),
             ...(kind === "APPLIED"
               ? [
                   {
