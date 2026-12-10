@@ -207,7 +207,7 @@ it("shows the registration statuses with their reasons and leaves out the year l
   expect(await screen.findByText("Lý do cần xem · trên 713 SV đã đăng ký")).toBeInTheDocument();
   expect(screen.getByText("61,7%")).toBeInTheDocument();
   expect(screen.getByText("200 SV · 28,1%")).toBeInTheDocument();
-  fireEvent.click(within(screen.getByText(/^Lý do cần xem/).closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
+  fireEvent.focus(within(screen.getByText(/^Lý do cần xem/).closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
   expect(await screen.findByText("Một SV có thể có nhiều lý do. SV chưa đăng ký học phần nào thì dữ liệu không ghi nhận lý do.")).toBeInTheDocument();
   expect(screen.queryByText("Năm nhất (dưới 35 TC)")).not.toBeInTheDocument();
 });
@@ -253,7 +253,7 @@ it("reads the warnings of the term being viewed, an early screening included, an
   api();
   mount();
   expect(await screen.findByText("Cảnh báo học tập · HK01 2026-2027")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Đánh giá đầu kỳ" }));
+  fireEvent.focus(screen.getByRole("button", { name: "Đánh giá đầu kỳ" }));
   expect(await screen.findByText(/Kỳ HK01 2026-2027 chưa chốt điểm khi chạy/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Vi phạm: 76 SV, mở danh sách" }));
   const panel = await drawer();
@@ -321,7 +321,7 @@ it("lists a criterion level with that criterion as the reason", async () => {
   expect(columns(panel)).toEqual([...who, "Lý do", "GPA học kỳ"]);
   expect(within(panel).getByRole("cell", { name: "TB học kỳ: Nguy cơ" })).toBeInTheDocument();
   expect(within(panel).queryByRole("cell", { name: /Vi phạm/ })).not.toBeInTheDocument();
-  fireEvent.click(within(screen.getByText("Tiêu chí đưa sinh viên lên từng mức").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
+  fireEvent.focus(within(screen.getByText("Tiêu chí đưa sinh viên lên từng mức").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
   expect(await screen.findByText("Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí.")).toBeInTheDocument();
 });
 
@@ -420,7 +420,7 @@ it("compares cohorts by the average common-part completion and names the credits
   api();
   mount("/?program=CQ23CT-PM");
   fireEvent.click(await screen.findByText("% hoàn thành phần chung TB"));
-  fireEvent.click(within(screen.getByText("So sánh khóa tại cùng kỳ thứ N").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
+  fireEvent.focus(within(screen.getByText("So sánh khóa tại cùng kỳ thứ N").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
   expect(await screen.findByText(/Phần chung của khung gồm 81 TC; % là TC phần chung đã tích lũy trung bình trên 81 TC\./)).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: /68 %/ })).toBeInTheDocument();
 });

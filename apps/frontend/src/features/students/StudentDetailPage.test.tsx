@@ -314,8 +314,8 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
   const tag = await screen.findByRole("button", { name: /^Đầu kỳ:/ });
   expect(screen.queryByText(/không vào biểu đồ/)).not.toBeInTheDocument();
   expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
-  fireEvent.click(tag);
+  fireEvent.focus(tag);
   expect(await screen.findByText(/không vào biểu đồ/)).toBeInTheDocument();
-  fireEvent.click(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
+  fireEvent.focus(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
   expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
 });

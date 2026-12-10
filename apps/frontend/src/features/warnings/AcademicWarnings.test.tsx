@@ -176,6 +176,10 @@ it("opens a set and edits the level margins of a criterion in a drawer", async (
   expect(screen.getAllByText("dưới ngưỡng + 0.2")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Cấu hình TB học kỳ" }));
   const drawer = await screen.findByRole("dialog");
+  // How a margin is read waits behind the icon of its heading.
+  expect(within(drawer).queryByText(/^Biên cộng thêm vào ngưỡng/)).not.toBeInTheDocument();
+  fireEvent.focus(within(drawer).getByRole("button", { name: "Giải thích" }));
+  expect(await screen.findByText(/^Biên cộng thêm vào ngưỡng/)).toBeInTheDocument();
   fireEvent.change(within(drawer).getByLabelText("TB học kỳ mức 3"), { target: { value: "0.3" } });
   // The preview follows the draft before it is saved.
   expect(within(drawer).getByText("dưới ngưỡng + 0.3")).toBeInTheDocument();
@@ -222,7 +226,7 @@ it("copies the score criteria of an early run from the latest finalized main ter
   const calls = api({ early: true });
   mount("/canh-bao-hoc-tap");
   // A tag marks the early run; what it means is told when asked.
-  fireEvent.click(await screen.findByRole("button", { name: "Đầu kỳ" }));
+  fireEvent.focus(await screen.findByRole("button", { name: "Đầu kỳ" }));
   expect(await screen.findByText("Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí TB tích lũy theo trình độ năm lấy từ kết quả đã chốt của kỳ HK02 2025-2026; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.")).toBeInTheDocument();
   expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm")).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Lấy từ kỳ HK02 2025-2026" })).toBeInTheDocument();
@@ -280,8 +284,8 @@ it("explains the index and the levels only when asked", async () => {
   await screen.findByText("Sinh Viên Mẫu");
   expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
   expect(screen.queryByText(/không phải quyết định cảnh báo học vụ/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Chỉ số là gì" }));
+  fireEvent.focus(screen.getByRole("button", { name: "Chỉ số là gì" }));
   expect(await screen.findByText(/không phải xác suất/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Cách xếp mức" }));
+  fireEvent.focus(screen.getByRole("button", { name: "Cách xếp mức" }));
   expect(await screen.findByText(/không phải quyết định cảnh báo học vụ/)).toBeInTheDocument();
 });

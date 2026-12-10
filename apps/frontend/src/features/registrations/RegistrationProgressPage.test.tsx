@@ -110,6 +110,6 @@ it("keeps how the list is checked behind an icon instead of under the table", as
   mount("/tien-do-dang-ky?class=30");
   await screen.findByText("Chưa Đăng Ký");
   expect(screen.queryByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Giải thích" }));
+  fireEvent.focus(screen.getByRole("button", { name: "Giải thích" }));
   expect(await screen.findByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).toBeInTheDocument();
 });
