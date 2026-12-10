@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SPEC 13 §4: an advisor sees the students of every class ever assigned, and term records only
-// for the academic years the record's class is assigned.
+// An advisor is assigned to a class as a whole: they see its students and the class's term records
+// of every academic year, whichever year the assignment names.
 func TestAdvisorScope(t *testing.T) {
 	ctx := context.Background()
 	pool := studentTestPool(t)
@@ -77,32 +77,34 @@ func TestAdvisorScope(t *testing.T) {
 	}
 
 	conductPage, err := s.ListConductScores(advisor, db.ListConductScoresParams{PageLimit: 50}, 1)
-	if err != nil || conductPage.Pagination.TotalCount != 1 || conductPage.Items[0].AcademicYearID != year1 {
+	if err != nil || conductPage.Pagination.TotalCount != 2 {
 		t.Fatalf("advisor conduct scores = %+v %v", conductPage, err)
 	}
 	all, err := s.ListConductScores(ctx, db.ListConductScoresParams{PageLimit: 50}, 1)
 	if err != nil || all.Pagination.TotalCount != 3 {
 		t.Fatalf("unscoped conduct scores = %+v %v", all, err)
 	}
-	var otherYear int64
-	if err := pool.QueryRow(ctx, `SELECT c.id FROM student_conduct_scores c JOIN students s ON s.id = c.student_id WHERE s.student_id = '9001' AND c.academic_year_id = $1`, year2).Scan(&otherYear); err != nil {
-		t.Fatal(err)
+	scoreID := func(student string, year int64) (id int64) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT c.id FROM student_conduct_scores c JOIN students s ON s.id = c.student_id WHERE s.student_id = $1 AND c.academic_year_id = $2`, student, year).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
 	}
-	if _, err := s.GetConductScore(advisor, otherYear); !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("conduct score of an unassigned year: %v", err)
+	if _, err := s.GetConductScore(advisor, scoreID("9001", year2)); err != nil {
+		t.Fatalf("conduct score of another year of the class: %v", err)
 	}
-	if _, err := s.ConductScoreHistory(advisor, otherYear, 1, 20); !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("history of an unassigned year: %v", err)
+	if _, err := s.GetConductScore(advisor, scoreID("9002", year1)); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("conduct score of another class: %v", err)
 	}
 	decisions, err := s.ListDecisions(advisor, db.ListStudentDecisionsParams{PageLimit: 50}, 1)
-	if err != nil || decisions.Pagination.TotalCount != 0 {
+	if err != nil || decisions.Pagination.TotalCount != 1 {
 		t.Fatalf("advisor decisions = %+v %v", decisions, err)
 	}
 
 	// A new assignment applies on the next request.
-	exec(`INSERT INTO advisor_assignments (account_id, student_class_id, academic_year_id, created_by) VALUES (2, $1, $2, 1)`, classA, year2)
-	decisions, err = s.ListDecisions(advisor, db.ListStudentDecisionsParams{PageLimit: 50}, 1)
-	if err != nil || decisions.Pagination.TotalCount != 1 {
-		t.Fatalf("advisor decisions after assignment = %+v %v", decisions, err)
+	exec(`INSERT INTO advisor_assignments (account_id, student_class_id, academic_year_id, created_by) VALUES (4, $1, $2, 1)`, classB, year2)
+	if got := studentTotal(actor(4, auth.RoleAdvisor)); got != int64(1) {
+		t.Fatalf("advisor students after assignment = %v, want 1", got)
 	}
 }

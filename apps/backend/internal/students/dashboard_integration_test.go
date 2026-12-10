@@ -237,7 +237,7 @@ func TestDashboardTrendsAndScope(t *testing.T) {
 	if err != nil || scopedProgress.Plan.Checked != 1 {
 		t.Errorf("advisor progress = %+v, %v", scopedProgress, err)
 	}
-	// An advisor sees their class; a class not assigned to them in the term's year is empty.
+	// An advisor sees their class; a class not assigned to them is empty.
 	own, err := s.ClassDashboard(advisor, ClassDashboardParams{StudentClassID: classB, AcademicTermID: term2})
 	if err != nil || len(own.Students) != 1 || own.Students[0].StudentID != "9102" || own.Plan.Checked != 1 {
 		t.Errorf("advisor own class = %+v, %v", own, err)
@@ -259,5 +259,10 @@ func TestDashboardTrendsAndScope(t *testing.T) {
 	if history.ResultTerm == nil || history.ResultTerm.AcademicTermID != term2 || history.Results == nil || history.Results.Academic.WithResult != 1 ||
 		len(history.Students) != 1 || *history.Students[0].CumulativeGPA4 != 3.6 || history.Trends[0].Students != 1 || *history.Trends[0].AverageTermGPA4 != 3.5 {
 		t.Errorf("advisor history = %+v, students %+v, trends %+v", history.ResultTerm, history.Students, history.Trends)
+	}
+	// An assignment naming the earlier year reads the class in a later year too.
+	later, err := s.ClassDashboard(advisor, ClassDashboardParams{StudentClassID: classB, AcademicTermID: openTerm, Terms: 2})
+	if err != nil || len(later.Students) != 1 {
+		t.Errorf("advisor later year = %+v, %v", later, err)
 	}
 }

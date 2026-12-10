@@ -68,7 +68,7 @@ describe("HomePage", () => {
     renderHomePage(session(false));
 
     expect(await screen.findByText("Lớp phụ trách")).toBeInTheDocument();
-    expect(await screen.findByText(/Chưa được phân công lớp trong năm học này/)).toBeInTheDocument();
+    expect(await screen.findByText(/Chưa được phân công lớp/)).toBeInTheDocument();
     expect(screen.queryByText("Dashboard điều hành Khoa")).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/v1/dashboard"))).toBe(false);
   });

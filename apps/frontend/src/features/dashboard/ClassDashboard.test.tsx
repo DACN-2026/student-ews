@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ClassDashboard from "./ClassDashboard";
@@ -50,7 +50,7 @@ const assignment = (classId: number, code: string, yearId: number) => ({
 });
 const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
-function api() {
+function api(assigned = [assignment(32, "CTK47B", 5), assignment(31, "CTK47A", 5), assignment(20, "CTK46A", 4)]) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -60,7 +60,7 @@ function api() {
     if (path.endsWith("/academic-terms/current")) return response({ item: { id: 13, academic_year_id: 5, code: "HK01" } });
     if (path.endsWith("/academic-years")) return catalog([{ id: 5, code: "2026-2027" }]);
     if (path.endsWith("/academic-terms")) return catalog([{ id: 13, academic_year_id: 5, code: "HK01" }]);
-    if (path.endsWith("/assignments")) return response([assignment(32, "CTK47B", 5), assignment(31, "CTK47A", 5), assignment(20, "CTK46A", 4)]);
+    if (path.endsWith("/assignments")) return response(assigned);
     return response(dashboard);
   });
   return calls;
@@ -135,8 +135,15 @@ it("lays out the class like the faculty dashboard: both GPA bands and the warnin
   expect(screen.getByTestId("location")).toHaveTextContent("/canh-bao-hoc-tap?year=5&term=13&class=CTK47A");
 });
 
-it("tells an advisor without a class in the year", async () => {
-  api();
+it("offers the assigned classes in every academic year", async () => {
+  const calls = api();
   mount("/?year=3&term=99");
-  expect(await screen.findByText(/Chưa được phân công lớp trong năm học này/)).toBeInTheDocument();
+  await waitFor(() => expect(calls).toContain("/api/v1/dashboard/class?student_class_id=20&academic_term_id=99"));
+  expect(screen.queryByText(/Chưa được phân công lớp/)).not.toBeInTheDocument();
+});
+
+it("tells an advisor without any class", async () => {
+  api([]);
+  mount();
+  expect(await screen.findByText("Chưa được phân công lớp. Liên hệ Quản trị hệ thống để được phân công.")).toBeInTheDocument();
 });

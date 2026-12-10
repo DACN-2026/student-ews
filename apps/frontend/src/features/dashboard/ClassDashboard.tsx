@@ -59,7 +59,10 @@ export default function ClassDashboard() {
   const yearId = usesCurrent ? current.data?.academic_year_id as number : yearParam ? Number(yearParam) : undefined;
   const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
   const assignments = useQuery({ queryKey: ["auth", "me", "assignments"], queryFn: myAssignments });
-  const classes = (assignments.data ?? []).filter((item) => item.academic_year_id === yearId).sort((a, b) => a.class_code.localeCompare(b.class_code));
+  // An assignment covers the class in every year; the classes assigned in the viewed year come first.
+  const classes = [...(assignments.data ?? [])]
+    .sort((a, b) => Number(b.academic_year_id === yearId) - Number(a.academic_year_id === yearId) || a.class_code.localeCompare(b.class_code))
+    .filter((item, index, all) => all.findIndex((other) => other.student_class_id === item.student_class_id) === index);
   const classParam = params.get("class") ? Number(params.get("class")) : undefined;
   const classId = classes.some((item) => item.student_class_id === classParam) ? classParam : classes[0]?.student_class_id;
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
@@ -119,7 +122,7 @@ export default function ClassDashboard() {
             options={classes.map((item) => ({ value: item.student_class_id, label: item.class_code }))} onChange={(value) => update({ class: value })} />
         </div>
         {assignments.isError && <Alert type="error" showIcon title={assignments.error.message} />}
-        {assignments.isSuccess && yearId !== undefined && classes.length === 0 && <Alert type="info" showIcon title="Chưa được phân công lớp trong năm học này. Chọn năm học khác hoặc liên hệ Quản trị hệ thống để được phân công." />}
+        {assignments.isSuccess && classes.length === 0 && <Alert type="info" showIcon title="Chưa được phân công lớp. Liên hệ Quản trị hệ thống để được phân công." />}
         {current.isSuccess && termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ." />}
         {dashboard.isError && <Alert type="error" showIcon title={dashboard.error.message} action={<Button onClick={() => void dashboard.refetch()}>Thử lại</Button>} />}
         {dashboard.isFetching && !data && <Typography.Text>Đang tổng hợp số liệu của lớp…</Typography.Text>}

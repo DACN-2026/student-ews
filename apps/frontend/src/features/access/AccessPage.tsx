@@ -239,7 +239,7 @@ function AssignmentsTab() {
         />
       </div>
       <Typography.Text type="secondary">
-        GVCN thấy sinh viên hiện thuộc mọi lớp từng được phân công; điểm, rèn luyện, đăng ký, quyết định và cảnh báo chỉ thấy các kỳ thuộc năm học được phân công lớp đó.
+        GVCN được phân công lớp nào thì xem được sinh viên và dữ liệu mọi năm học của lớp đó. Muốn thu hồi quyền, xóa phân công lớp đó ở tất cả các năm học.
       </Typography.Text>
       <Modal open={adding} title={`Thêm phân công — năm học ${yearLabel}`} okText="Lưu" cancelText="Hủy" confirmLoading={add.isPending}
         onOk={() => form.submit()} onCancel={() => setAdding(false)} destroyOnHidden>

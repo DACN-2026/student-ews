@@ -19,10 +19,10 @@ func (s *Service) StudentVisible(ctx context.Context, studentCode string) error 
 	return err
 }
 
-// recordScope holds the (class, academic year) pairs an advisor may see records of; nil means
-// every record (SPEC 13 §4.3). Analyses over a student's history still use every record and
-// only filter what they list.
-type recordScope map[[2]int64]bool
+// recordScope holds the classes an advisor may see records of, for every academic year; nil
+// means every record. Analyses over a student's history still use every record and only filter
+// what they list.
+type recordScope map[int64]bool
 
 func loadRecordScope(ctx context.Context, q *db.Queries) (recordScope, error) {
 	scope := auth.ScopeAccountID(ctx)
@@ -35,13 +35,13 @@ func loadRecordScope(ctx context.Context, q *db.Queries) (recordScope, error) {
 	}
 	result := recordScope{}
 	for _, row := range rows {
-		result[[2]int64{row.StudentClassID, row.AcademicYearID}] = true
+		result[row.StudentClassID] = true
 	}
 	return result, nil
 }
 
 func (r recordScope) visible(row db.StudentCourseRegistration) bool {
-	return r == nil || r[[2]int64{row.StudentClassID, row.AcademicYearID}]
+	return r == nil || r[row.StudentClassID]
 }
 
 // visibleTerms keeps the registered terms with at least one visible registration.

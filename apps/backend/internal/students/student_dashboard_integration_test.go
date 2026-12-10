@@ -117,7 +117,8 @@ func TestStudentDashboard(t *testing.T) {
 		t.Error("unknown student must fail")
 	}
 
-	// An advisor of another academic year sees the student but none of the term records.
+	// An advisor is assigned to the class as a whole: an assignment naming another academic year
+	// still reads every term record.
 	exec(`INSERT INTO academic_years (code) VALUES ('2050-2051') ON CONFLICT (code) DO NOTHING`)
 	exec(`INSERT INTO admin_accounts (id, username, password_hash) VALUES (2, 'gv', 'x')`)
 	exec(`INSERT INTO account_roles (account_id, role) VALUES (2, 'ADVISOR')`)
@@ -127,12 +128,10 @@ func TestStudentDashboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, term := range scoped.Terms {
-		if term.TermGPA4 != nil || term.ConductScore != nil {
-			t.Errorf("advisor term = %+v", term)
-		}
+	if !reflect.DeepEqual(scoped.Terms, got.Terms) {
+		t.Errorf("advisor terms = %+v, want %+v", scoped.Terms, got.Terms)
 	}
-	if scoped.Decisions.Total != 0 {
+	if scoped.Decisions.Total != 2 {
 		t.Errorf("advisor decisions = %+v", scoped.Decisions)
 	}
 
