@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Progress, Select, Space, Statistic, Table, Tag, Typography } from "antd";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { conductCatalogOptions } from "../conduct/api";
 import { reasonColor } from "../dashboard/ClassDashboard";
 import TrendChart, { termLabel } from "../dashboard/TrendChart";
@@ -40,6 +40,8 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   onTermChange: (id: number) => void;
   tabPath: (tab: string) => string;
 }) {
+  // Tab links keep where the profile was opened from, for the way back.
+  const { state } = useLocation();
   // The whole-course part stays on screen while another term loads.
   const dashboard = useQuery({ queryKey: ["student-dashboard", studentId, termId], queryFn: () => studentDashboard(studentId, termId), placeholderData: keepPreviousData });
   const warnings = useQuery({ queryKey: ["academic-warnings", "student-history", studentId], queryFn: () => studentWarningHistory(studentId) });
@@ -102,7 +104,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
             <TrendChart<Term> title="Điểm rèn luyện theo kỳ" kind="bar" points={data.terms} onSelect={(term) => onTermChange(term.academic_term_id)}
               series={[{ key: "conduct", label: "Điểm rèn luyện", value: (term) => term.conduct_score }]} />
           </Card>
-          <Card className="catalog-card" size="small" title="Mức cảnh báo qua các kỳ" extra={<Link to={tabPath("canh-bao")}>Xem chi tiết</Link>}>
+          <Card className="catalog-card" size="small" title="Mức cảnh báo qua các kỳ" extra={<Link state={state} to={tabPath("canh-bao")}>Xem chi tiết</Link>}>
             {warnings.isError
               ? <Typography.Text type="danger">Không tải được kết quả cảnh báo: {warnings.error.message}</Typography.Text>
               : warnings.data?.terms.some((term) => term.term_code !== "HK03")
@@ -132,7 +134,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
         </Card>
 
         <div className="report-grid">
-          <Card className="catalog-card" size="small" title={`Học phần chưa đạt (${data.not_passed.length})`} extra={<Link to={tabPath("dang-ky")}>Đăng ký học phần</Link>}>
+          <Card className="catalog-card" size="small" title={`Học phần chưa đạt (${data.not_passed.length})`} extra={<Link state={state} to={tabPath("dang-ky")}>Đăng ký học phần</Link>}>
             <div className="catalog-table-scroll"><Table size="small" rowKey="course_code" dataSource={data.not_passed} pagination={false} scroll={{ x: 480 }}
               locale={{ emptyText: "Không có học phần chưa đạt." }} columns={[
                 { title: "Mã", dataIndex: "course_code" },
@@ -152,7 +154,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                     {decision.sign_date.slice(0, 10).split("-").reverse().join("/")} · {decision.decision_number} · {decision.source_data.DecisionName || "—"}
                     {decision.is_academic_warning && <Tag color="red" style={{ marginLeft: 8 }}>Cảnh báo học vụ</Tag>}
                   </li>)}</ul>}
-                {data.decisions.total > 0 && <Link to={tabPath("quyet-dinh")}>Xem tất cả quyết định</Link>}
+                {data.decisions.total > 0 && <Link state={state} to={tabPath("quyet-dinh")}>Xem tất cả quyết định</Link>}
               </div>
               <div>
                 <Typography.Title level={5} style={{ margin: 0 }}>Ghi chú nội bộ ({data.notes.total})</Typography.Title>
@@ -162,9 +164,9 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                     <Typography.Text type="secondary">Lưu lúc {dateTime(data.notes.latest.created_at)} bởi {data.notes.latest.created_by_name}</Typography.Text>
                   </>
                   : <Typography.Text type="secondary">Chưa có ghi chú.</Typography.Text>}
-                <div><Link to={tabPath("ghi-chu")}>{data.notes.latest ? "Xem tất cả ghi chú" : "Thêm ghi chú"}</Link></div>
+                <div><Link state={state} to={tabPath("ghi-chu")}>{data.notes.latest ? "Xem tất cả ghi chú" : "Thêm ghi chú"}</Link></div>
               </div>
-              <Typography.Text>Miễn giảm học phí: {data.tuition_exemptions.total} bản ghi · <Link to={tabPath("mien-giam")}>Xem</Link></Typography.Text>
+              <Typography.Text>Miễn giảm học phí: {data.tuition_exemptions.total} bản ghi · <Link state={state} to={tabPath("mien-giam")}>Xem</Link></Typography.Text>
             </Space>
           </Card>
         </div>
@@ -205,7 +207,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                   {data.attention.reasons.map((reason) => <li key={reason.key}>
                     <Tag color={reasonColor[reason.key]}>{reason.label}</Tag>
                     {reason.detail && <Typography.Text>{reason.detail}</Typography.Text>}
-                    {reasonTab[reason.key] && <Link to={tabPath(reasonTab[reason.key])}>Xem chi tiết</Link>}
+                    {reasonTab[reason.key] && <Link state={state} to={tabPath(reasonTab[reason.key])}>Xem chi tiết</Link>}
                   </li>)}
                 </ul>}
           </Card>

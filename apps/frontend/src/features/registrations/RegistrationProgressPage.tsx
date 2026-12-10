@@ -115,7 +115,7 @@ export default function RegistrationProgressPage() {
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 expandable={{ expandedRowRender: (row) => <ProgressDetails row={row} />, rowExpandable: hasDetails }}
                 columns={[
-                  { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ from: location.search }}>{row.student_id}</Link> },
+                  { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ back: { to: `/tien-do-dang-ky${location.search}`, label: "Tiến độ đăng ký" } }}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
                   ...(classId === undefined ? [{ ...centerColumn, title: "Lớp", dataIndex: "class_code" }] : []),
                   { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },

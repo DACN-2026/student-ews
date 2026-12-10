@@ -96,7 +96,7 @@ function LocationProbe() {
   const location = useLocation();
   return <output aria-label="URL">{location.pathname + location.search}</output>;
 }
-function mount(path: string, session: typeof nonAdminSession | null = null) {
+function mount(path: string | { pathname: string; state: unknown }, session: typeof nonAdminSession | null = null) {
   return render(
     <SessionContext.Provider value={session}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ConfigProvider theme={{ token: { motion: false } }}>
@@ -285,4 +285,11 @@ it("exports the profile as a Word report for the term in the URL", async () => {
   await waitFor(() => expect(names).toEqual(["Báo cáo sinh viên - 001.docx"]));
   expect(mock.mock.calls.map(([url]) => String(url))).toContain("/api/v1/students/001/report?academic_term_id=21");
   click.mockRestore();
+});
+
+it("goes back to the list the profile was opened from, on every tab", async () => {
+  vi.stubGlobal("fetch", api());
+  mount({ pathname: "/sinh-vien/001/canh-bao", state: { back: { to: "/canh-bao-hoc-tap?level=4", label: "Danh sách cảnh báo" } } });
+  fireEvent.click(await screen.findByRole("tab", { name: "Thông tin hồ sơ" }));
+  expect(screen.getByRole("link", { name: "Danh sách cảnh báo" })).toHaveAttribute("href", "/canh-bao-hoc-tap?level=4");
 });

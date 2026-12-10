@@ -7,7 +7,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { courseRegistrationHistory, registrationComparison, studentRegistrationTerms, type ComparedRegistration, type NotPassedCourse } from "./api";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
-import DetailNav from "../../shared/ui/DetailNav";
+import DetailNav, { useBack } from "../../shared/ui/DetailNav";
 
 const planStatus: Record<string, { label: string; color?: string }> = {
   IN_PLAN: { label: "Trong kế hoạch", color: "green" },
@@ -144,6 +144,7 @@ export default function CourseRegistrationDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "";
+  const back = useBack({ to: `/dang-ky-hoc-phan${from}`, label: "Danh sách đăng ký" });
   const student = useQuery({
     queryKey: ["course-registrations", "terms", studentId],
     queryFn: () => studentRegistrationTerms(studentId),
@@ -157,7 +158,7 @@ export default function CourseRegistrationDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <DetailNav back={{ to: `/dang-ky-hoc-phan${from}`, label: "Danh sách đăng ký" }} profile={studentProfilePath(studentId, "dang-ky")} />
+            <DetailNav back={back} profile={studentProfilePath(studentId, "dang-ky")} />
             {student.isPending && <Typography.Text>Đang tải sinh viên…</Typography.Text>}
             {student.isError && <Alert type="error" showIcon title={student.error.message} action={<Button onClick={() => void student.refetch()}>Thử lại</Button>} />}
             {student.data && <>
@@ -174,7 +175,7 @@ export default function CourseRegistrationDetailPage() {
                         className={`registration-term${term.academic_term_id === selected ? " registration-term-active" : ""}`}
                         aria-current={term.academic_term_id === selected ? "page" : undefined}
                         to={termPath(term.academic_term_id)}
-                        state={{ from }}
+                        state={location.state}
                         replace
                       >
                         <span>{term.year_study} / {term.term_code}</span>
@@ -189,7 +190,7 @@ export default function CourseRegistrationDetailPage() {
                       aria-label="Chọn học kỳ"
                       value={selected}
                       options={terms.map((term) => ({ value: term.academic_term_id, label: `${term.year_study} / ${term.term_code}` }))}
-                      onChange={(value) => void navigate(termPath(value), { replace: true, state: { from } })}
+                      onChange={(value) => void navigate(termPath(value), { replace: true, state: location.state })}
                     />
                     <div className="registration-term-panel">
                       {selected !== undefined && <TermPanel key={selected} studentId={studentId} termId={selected} />}

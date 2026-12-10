@@ -2,7 +2,7 @@ import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Descriptions, Form, Modal, Popconfirm, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
@@ -192,6 +192,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
 export default function AcademicWarningsPage() {
   const canRun = useCan("warnings.run");
   const client = useQueryClient();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [runOpen, setRunOpen] = useState(false);
   const [reviewing, setReviewing] = useState<WarningResult>();
@@ -279,7 +280,7 @@ export default function AcademicWarningsPage() {
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
-                  { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id)} onClick={(e) => e.stopPropagation()}>{id}</Link> },
+                  { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `/canh-bao-hoc-tap${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
                   { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },

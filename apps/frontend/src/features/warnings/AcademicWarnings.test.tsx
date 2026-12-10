@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminPage } from "../../app/navigation";
 import AcademicWarningsPage from "./AcademicWarningsPage";
@@ -73,10 +73,15 @@ function api({ early = false, hidden = false, reopened = false } = {}) {
   });
   return calls;
 }
+function Arrival() {
+  const location = useLocation();
+  return <output data-testid="arrival">{JSON.stringify([location.pathname, location.state])}</output>;
+}
 function mount(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/canh-bao-hoc-tap" element={<AcademicWarningsPage />} />
+    <Route path="/sinh-vien/:studentId/:tab?" element={<Arrival />} />
     <Route path="/bo-tieu-chi-canh-bao" element={<CriteriaSetsPage />} />
     <Route path="/bo-tieu-chi-canh-bao/:setId" element={<CriteriaSetDetailPage />} />
   </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
@@ -257,4 +262,11 @@ it("says the results are from before the term was reopened and asks before overw
   expect(calls.some((call) => call.method === "POST")).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Ghi đè" }));
   await waitFor(() => expect(calls.find((call) => call.method === "POST")).toBeDefined());
+});
+
+it("opens the student on the warning tab with the way back to this filtered list", async () => {
+  api();
+  mount("/canh-bao-hoc-tap?year=10&term=20&level=4");
+  fireEvent.click(await screen.findByRole("link", { name: "900001" }));
+  expect(JSON.parse(screen.getByTestId("arrival").textContent!)).toEqual(["/sinh-vien/900001/canh-bao", { back: { to: "/canh-bao-hoc-tap?year=10&term=20&level=4", label: "Danh sách cảnh báo" } }]);
 });

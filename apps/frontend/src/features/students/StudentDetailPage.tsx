@@ -17,7 +17,7 @@ import StudentNotes from "./StudentNotes";
 import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
 import { centerColumn } from "../../shared/ui/columns";
-import DetailNav from "../../shared/ui/DetailNav";
+import DetailNav, { useBack } from "../../shared/ui/DetailNav";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -63,6 +63,7 @@ export default function StudentDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "";
+  const back = useBack({ to: `${studentsPath}${from}`, label: "Danh sách sinh viên" });
   const canEditContacts = useCan("students.contacts.write");
   // The change history is part of the system log, which only the administrator reads.
   const canReadLog = useCan("accounts.manage");
@@ -99,7 +100,7 @@ export default function StudentDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <DetailNav back={{ to: `${studentsPath}${from}`, label: "Danh sách sinh viên" }} />
+            <DetailNav back={back} />
             {detail.isPending && <Typography.Text>Đang tải hồ sơ…</Typography.Text>}
             {detail.isError && <Alert type="error" showIcon title={errorText(detail.error)} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
             {student && <div className="student-profile-header">
