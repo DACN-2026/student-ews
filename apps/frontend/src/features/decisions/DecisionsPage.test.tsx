@@ -87,6 +87,39 @@ it("sends filters and pagination and resets them when moving to another student"
   expect(screen.getByLabelText("Năm học nguồn")).toHaveValue("");
 });
 
+it("filters by a signing date range instead of the type code", async () => {
+  const mock = vi.fn(async (input: RequestInfo | URL) => response(page(String(input) ? [decision()] : [])));
+  vi.stubGlobal("fetch", mock); mount();
+  expect(await screen.findByRole("cell", { name: "340/QÐ-ÐHÐL_03042026" })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Mã loại quyết định")).not.toBeInTheDocument();
+  for (const [placeholder, value] of [["Từ ngày", "01/09/2026"], ["Đến ngày", "28/09/2026"]] as const) {
+    const input = screen.getByPlaceholderText(placeholder);
+    fireEvent.mouseDown(input);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: "Enter" });
+  }
+  await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("sign_from=2026-09-01&sign_to=2026-09-28"))).toBe(true));
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(screen.getByPlaceholderText("Từ ngày")).toHaveValue(""));
+});
+
+// Both ends count, so 01/09 to 30/09 is the widest range that can be picked.
+it.each([["30/09/2026", "2026-09-30", true], ["01/10/2026", "2026-10-01", false]])("limits the signing date range to 30 days (to %s)", async (typed, sent, allowed) => {
+  const mock = vi.fn(async (input: RequestInfo | URL) => response(page(String(input) ? [decision()] : [])));
+  vi.stubGlobal("fetch", mock); mount();
+  expect(await screen.findByRole("cell", { name: "340/QÐ-ÐHÐL_03042026" })).toBeInTheDocument();
+  for (const [placeholder, value] of [["Từ ngày", "01/09/2026"], ["Đến ngày", typed]] as const) {
+    const input = screen.getByPlaceholderText(placeholder);
+    fireEvent.mouseDown(input);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: "Enter" });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(mock.mock.calls.some(([url]) => String(url).includes(`sign_from=2026-09-01&sign_to=${sent}`))).toBe(allowed);
+});
+
 it("previews, handles stale confirmation, confirms with a fresh token and invalidates the preview on file change", async () => {
   const result = { total: 1, create: 1, update: 0, unchanged: 0, errors: [], confirmed: false, preview_token: "first", needs_confirmation: false };
   let stale = true;

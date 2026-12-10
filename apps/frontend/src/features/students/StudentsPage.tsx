@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -28,6 +28,7 @@ import {
 import { studentProfilePath } from "./studentNavigation";
 import { useCan } from "../auth/session";
 import { nowrapColumn } from "../../shared/ui/columns";
+import { FilterBar } from "../../shared/ui/FilterBar";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -55,6 +56,11 @@ export default function StudentsPage() {
     setSearchParams(next, { replace: true });
   };
   const [searchText, setSearchText] = useState(filters.search);
+  const clearFilters = () => {
+    // The box holds its own text, which would otherwise be written back to the URL.
+    setSearchText("");
+    updateFilters({ search: undefined, course_code: undefined, class_code: undefined, status_code: undefined });
+  };
   useEffect(() => {
     if (searchText === filters.search) return;
     const timer = setTimeout(() => updateFilters({ search: searchText }), 300);
@@ -178,11 +184,12 @@ export default function StudentsPage() {
           >
             Nhập JSON
           </Button>}
-          <div className="catalog-filters">
+          <FilterBar onClear={Object.values(filters).some(Boolean) && clearFilters} total={list.data?.pagination.total_count}>
             <Input
-              className="catalog-filter"
+              className="catalog-filter catalog-filter-wide"
               aria-label="Tìm mã sinh viên hoặc họ tên"
-              placeholder="Tìm mã sinh viên hoặc họ tên"
+              prefix={<SearchOutlined aria-hidden="true" />}
+              placeholder="MSSV, họ tên"
               allowClear
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
@@ -190,7 +197,8 @@ export default function StudentsPage() {
             <Select
               className="catalog-filter"
               aria-label="Khóa"
-              placeholder="Khóa"
+              prefix="Khóa"
+              placeholder="Tất cả"
               allowClear
               showSearch
               optionFilterProp="label"
@@ -202,9 +210,10 @@ export default function StudentsPage() {
               onChange={(value?: string) => updateFilters({ course_code: value, class_code: undefined })}
             />
             <Select
-              className="catalog-filter"
+              className="catalog-filter catalog-filter-narrow"
               aria-label="Lớp"
-              placeholder="Lớp"
+              prefix="Lớp"
+              placeholder="Tất cả"
               allowClear
               showSearch
               optionFilterProp="label"
@@ -218,14 +227,15 @@ export default function StudentsPage() {
             <Select
               className="catalog-filter"
               aria-label="Tình trạng"
-              placeholder="Tình trạng"
+              prefix="Tình trạng"
+              placeholder="Tất cả"
               allowClear
               loading={statuses.isPending}
               value={filters.status_code || undefined}
               options={(statuses.data?.items ?? []).map((item) => ({ value: item.code, label: `${item.name} (${item.count})` }))}
               onChange={(value?: string) => updateFilters({ status_code: value })}
             />
-          </div>
+          </FilterBar>
           {(cohorts.isError || filterClasses.isError || statuses.isError) && <Alert type="error" title="Không tải được danh mục khóa, lớp hoặc tình trạng." />}
           {list.isError && <Alert type="error" title={errorText(list.error)} />}
           <Table<Student>

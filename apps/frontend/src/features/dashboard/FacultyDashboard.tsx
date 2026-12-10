@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Collapse, Descriptions, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { useNavigate, useSearchParams } from "react-router";
 import { conductCatalogOptions } from "../conduct/api";
 import { statisticsPrograms, type StatisticsBucket } from "../reports/api";
@@ -91,24 +92,24 @@ export default function FacultyDashboard() {
   return <Space orientation="vertical" size="large" className="catalog-page-content">
     <Card className="catalog-card" title="Dashboard điều hành Khoa">
       <Space orientation="vertical" size="middle" className="w-full">
-        <div className="catalog-filters">
-          <Select className="catalog-filter" aria-label="Năm học" placeholder="Năm học" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
+        <FilterBar onClear={Boolean(programParam || classParam || span !== 6) && (() => update({ program: undefined, class: undefined, terms: undefined }))}>
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
             options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
             onChange={(value) => void conductCatalogOptions("academic-terms", value).then((items) => {
               const first = items.filter((item) => item.academic_year_id === value).map((item) => ({ id: item.id, code: String(item.code) })).sort((a, b) => a.code.localeCompare(b.code))[0];
               if (first) update({ term: first.id });
             })} />
-          <Select className="catalog-filter" aria-label="Học kỳ" placeholder="Học kỳ" loading={yearId !== undefined && terms.isPending} value={snap?.academic_term_id}
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" loading={yearId !== undefined && terms.isPending} value={snap?.academic_term_id}
             options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId && item.code !== "HK03").map((item) => ({ value: item.id, label: String(item.code) }))}
             onChange={(value) => update({ term: value })} />
-          <Select className="catalog-filter" aria-label="Chương trình đào tạo" placeholder="Tất cả CTĐT" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programParam}
+          <Select className="catalog-filter" aria-label="Chương trình đào tạo" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programParam}
             options={(programs.data?.items ?? []).map((item) => ({ value: item.code, label: `${item.code} (${item.students} SV)` }))}
             onChange={(value?: string) => update({ program: value })} />
-          <Select className="catalog-filter" aria-label="Lớp" placeholder="Tất cả lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classParam}
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classParam}
             options={(classes.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => a.label.localeCompare(b.label))}
             onChange={(value?: number) => update({ class: value })} />
-          <Select className="catalog-filter" aria-label="Khoảng xu hướng" value={span} options={windowOptions} onChange={(value) => update({ terms: value === 6 ? undefined : value })} />
-        </div>
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Khoảng xu hướng" prefix="Xu hướng" value={span} options={windowOptions} onChange={(value) => update({ terms: value === 6 ? undefined : value })} />
+        </FilterBar>
         {(programs.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh sách CTĐT hoặc lớp." />}
         {dashboard.isError && <Alert type="error" showIcon title={dashboard.error.message} action={<Button onClick={() => void dashboard.refetch()}>Thử lại</Button>} />}
         {dashboard.isPending && <Typography.Text>Đang tổng hợp số liệu…</Typography.Text>}

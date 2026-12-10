@@ -1,6 +1,9 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Drawer, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Table, Tag, Typography, DatePicker } from "antd";
+import type { RangePickerProps } from "antd/es/date-picker";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { decisionHistory, getDecision, listDecisions, type Decision } from "./api";
 import DecisionImport from "./DecisionImport";
 import { useCan } from "../auth/session";
@@ -82,24 +85,28 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("");
   const [term, setTerm] = useState("");
-  const [type, setType] = useState<number | null>(null);
+  const [signed, setSigned] = useState<RangePickerProps["value"]>(null);
   const [warning, setWarning] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [historySelection, setHistorySelection] = useState<Decision | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const params = new URLSearchParams({ page: String(page), page_size: "20", search, year_study: year, term_id: term });
   if (warning) params.set("is_academic_warning", warning);
-  if (type !== null) params.set("decision_type_id", String(type));
+  const [from, to] = signed ?? [];
+  if (from) params.set("sign_from", from.format("YYYY-MM-DD"));
+  if (to) params.set("sign_to", to.format("YYYY-MM-DD"));
   const decisions = useQuery({ queryKey: ["student-decisions", "list", studentId ?? "", params.toString()], queryFn: () => listDecisions(params, studentId) });
   const reset = () => setPage(1);
+  const clearFilters = () => { setSearch(""); setYear(""); setTerm(""); setSigned(null); setWarning(""); reset(); };
   const content = (
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
         {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
-        <div className="catalog-filters">
+        <FilterBar onClear={Boolean(search || year || term || signed || warning) && clearFilters}>
           <Input
-            className="catalog-filter"
+            className="catalog-filter catalog-filter-wide"
             aria-label="Tìm quyết định"
+            prefix={<SearchOutlined aria-hidden="true" />}
             placeholder={studentId ? "Số quyết định" : "MSSV, họ tên, số quyết định"}
             allowClear
             value={search}
@@ -108,15 +115,17 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           <Input
             className="catalog-filter"
             aria-label="Năm học nguồn"
-            placeholder="Năm học: 2025-2026"
+            prefix="Năm học"
+            placeholder="VD: 2025-2026"
             allowClear
             value={year}
             onChange={(event) => { setYear(event.target.value); setTerm(""); reset(); }}
           />
           <Input
-            className="catalog-filter"
+            className="catalog-filter catalog-filter-narrow"
             aria-label="Học kỳ nguồn"
-            placeholder="Học kỳ: HK01"
+            prefix="Học kỳ"
+            placeholder="VD: HK01"
             allowClear
             value={term}
             disabled={!year}
@@ -125,25 +134,27 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           <Select
             className="catalog-filter"
             aria-label="Phân loại quyết định"
+            prefix="Phân loại"
             value={warning}
             onChange={(value) => { setWarning(value); reset(); }}
             options={[
-              { value: "", label: "Tất cả phân loại" },
+              { value: "", label: "Tất cả" },
               { value: "true", label: "Cảnh báo học vụ" },
               { value: "false", label: "Khác" },
             ]}
           />
-          <InputNumber
-            className="catalog-filter"
-            aria-label="Mã loại quyết định"
-            placeholder="Mã loại quyết định"
-            value={type}
-            precision={0}
-            min={-2147483648}
-            max={2147483647}
-            onChange={(value) => { setType(value); reset(); }}
+          <DatePicker.RangePicker
+            className="catalog-filter catalog-filter-wide"
+            aria-label="Ngày ký"
+            prefix="Ngày ký"
+            placeholder={["Từ ngày", "Đến ngày"]}
+            format="DD/MM/YYYY"
+            // At most 30 days, both ends included.
+            disabledDate={(day, { from }) => from !== undefined && Math.abs(day.startOf("day").diff(from.startOf("day"), "day")) >= 30}
+            value={signed}
+            onChange={(value) => { setSigned(value); reset(); }}
           />
-        </div>
+        </FilterBar>
       </div>
       {decisions.isError && <Alert type="error" showIcon title={decisions.error.message} action={<Button onClick={() => void decisions.refetch()}>Thử lại</Button>} />}
       <div className="catalog-table-scroll">

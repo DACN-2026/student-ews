@@ -64,7 +64,8 @@ export default function PlanOverview({
       <div className="catalog-toolbar">
         <Select
           aria-label="Phạm vi kế hoạch"
-          placeholder="Chọn phạm vi"
+          prefix="Phạm vi"
+          placeholder="Chọn"
           className="catalog-filter"
           value={specializationID}
           onChange={setSpecializationID}

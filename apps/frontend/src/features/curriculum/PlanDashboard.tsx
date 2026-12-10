@@ -397,7 +397,8 @@ export default function PlanDashboard({
       <div className="catalog-toolbar">
         <Select
           allowClear
-          placeholder="Tất cả khóa"
+          prefix="Khóa"
+          placeholder="Tất cả"
           aria-label="Khóa của tổng quan"
           className="catalog-filter"
           value={cohortID}

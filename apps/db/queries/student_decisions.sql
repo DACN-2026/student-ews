@@ -8,6 +8,8 @@ AND (sqlc.arg(year_study)::text = '' OR d.year_study = sqlc.arg(year_study))
 AND (sqlc.arg(term_id)::text = '' OR d.term_id = sqlc.arg(term_id))
 AND (sqlc.narg(is_academic_warning)::boolean IS NULL OR d.is_academic_warning = sqlc.narg(is_academic_warning))
 AND (sqlc.narg(decision_type_id)::integer IS NULL OR d.decision_type_id = sqlc.narg(decision_type_id))
+AND (sqlc.narg(sign_from)::date IS NULL OR d.sign_date >= sqlc.narg(sign_from))
+AND (sqlc.narg(sign_to)::date IS NULL OR d.sign_date <= sqlc.narg(sign_to))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id, d.academic_year_id)
 ORDER BY d.sign_date DESC, d.id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
@@ -23,6 +25,8 @@ AND (sqlc.arg(year_study)::text = '' OR d.year_study = sqlc.arg(year_study))
 AND (sqlc.arg(term_id)::text = '' OR d.term_id = sqlc.arg(term_id))
 AND (sqlc.narg(is_academic_warning)::boolean IS NULL OR d.is_academic_warning = sqlc.narg(is_academic_warning))
 AND (sqlc.narg(decision_type_id)::integer IS NULL OR d.decision_type_id = sqlc.narg(decision_type_id))
+AND (sqlc.narg(sign_from)::date IS NULL OR d.sign_date >= sqlc.narg(sign_from))
+AND (sqlc.narg(sign_to)::date IS NULL OR d.sign_date <= sqlc.narg(sign_to))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id, d.academic_year_id);
 
 -- name: GetStudentDecision :one

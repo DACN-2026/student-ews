@@ -72,6 +72,20 @@ it("opens on the current term, shows one row per student term and coverage", asy
   expect(listCalls(calls).every((url) => url.includes("academic_year_id=10") && url.includes("academic_term_id=20"))).toBe(true);
 });
 
+it("names each filter, searches first and clears what narrows the list but not the term", async () => {
+  const calls = api(() => summaryPage());
+  mount("/dang-ky-hoc-phan?year=10&term=20&class=CTK46A&search=900001");
+  await screen.findByText("Sinh Viên Mẫu");
+  const search = screen.getByLabelText("Tìm sinh viên");
+  expect(search.compareDocumentPosition(screen.getByLabelText("Năm học")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const name of ["Năm học", "Học kỳ", "Lớp", "CTĐT"]) expect(screen.getByText(name, { selector: ".ant-select-prefix" })).toBeInTheDocument();
+  expect(screen.getByText("1 kết quả")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(listCalls(calls).at(-1)).toMatch(/search=&.*class_code=&.*academic_year_id=10&academic_term_id=20/));
+  expect(search).toHaveValue("");
+  expect(screen.queryByRole("button", { name: "Xóa lọc" })).not.toBeInTheDocument();
+});
+
 it("lists every term when no current term is set or the year is cleared", async () => {
   const calls = api(() => summaryPage(), null);
   mount("/dang-ky-hoc-phan");

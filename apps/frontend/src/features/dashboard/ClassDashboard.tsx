@@ -114,13 +114,13 @@ export default function ClassDashboard() {
     <Card className="catalog-card" title="Lớp phụ trách">
       <Space orientation="vertical" size="middle" className="w-full">
         <div className="catalog-filters">
-          <Select className="catalog-filter" aria-label="Năm học" placeholder="Năm học" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
             options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
             onChange={(value) => update({ year: value, term: undefined, class: undefined })} />
-          <Select className="catalog-filter" aria-label="Học kỳ" placeholder="Học kỳ" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
             options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
             onChange={(value) => update({ term: value })} />
-          <Select className="catalog-filter" aria-label="Lớp" placeholder="Lớp" value={classId} disabled={classes.length === 0}
+          <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Chọn" value={classId} disabled={classes.length === 0}
             options={classes.map((item) => ({ value: item.student_class_id, label: item.class_code }))} onChange={(value) => update({ class: value })} />
         </div>
         {assignments.isError && <Alert type="error" showIcon title={assignments.error.message} />}

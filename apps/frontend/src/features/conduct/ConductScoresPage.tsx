@@ -1,3 +1,4 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
@@ -7,6 +8,7 @@ import { conductCatalogOptions, listConductScores, type ConductScore } from "./a
 import ConductScoreImport from "./ConductScoreImport";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const labels: Record<string,string> = {
@@ -66,18 +68,18 @@ export default function ConductScoresPage() {
             <div className="catalog-toolbar">
               {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
             </div>
-            <div className="catalog-filters">
-              <Select className="catalog-filter" aria-label="Năm học" placeholder="Tất cả năm học" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
+            <FilterBar onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={scores.data?.pagination.total_count}>
+              <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ year: value ?? "all", term: undefined })} />
-              <Select className="catalog-filter" aria-label="Học kỳ" placeholder="Tất cả học kỳ" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
-              <Select className="catalog-filter" aria-label="Lớp nguồn" placeholder="Tất cả lớp nguồn" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp nguồn" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
-              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
-            </div>
+            </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
             <div className="catalog-table-scroll">

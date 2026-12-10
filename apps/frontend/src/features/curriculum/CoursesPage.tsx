@@ -1,3 +1,4 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,6 +14,7 @@ import {
   Table,
   Tabs,
 } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import CourseImport from "./CourseImport";
 import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
@@ -92,11 +94,6 @@ export default function CoursesPage() {
                   Nhập học phần chuẩn
                 </Button>
               )}
-              <Input.Search
-                className="catalog-filter"
-                placeholder="Tìm mã / tên"
-                onChange={(e) => setSearch(e.target.value)}
-              />
               {canWrite && (
                 <Button
                   onClick={() => {
@@ -108,6 +105,16 @@ export default function CoursesPage() {
                 </Button>
               )}
             </div>
+            <FilterBar>
+              <Input
+                allowClear
+                className="catalog-filter catalog-filter-wide"
+                aria-label="Tìm học phần"
+                prefix={<SearchOutlined aria-hidden="true" />}
+                placeholder="Tìm mã / tên"
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </FilterBar>
             {(courses.error || items.error) && (
               <Alert
                 type="error"

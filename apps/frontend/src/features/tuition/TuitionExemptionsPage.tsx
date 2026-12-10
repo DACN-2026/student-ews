@@ -1,6 +1,8 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Table, Typography } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { tuitionExemptionHistory, getTuitionExemption, listTuitionExemptions, type TuitionExemption, exemptionCategories } from "./api";
 import TuitionExemptionImport from "./TuitionExemptionImport";
 import { useCan } from "../auth/session";
@@ -87,14 +89,16 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
   const params = new URLSearchParams({ page: String(page), page_size: "20", search, year_study: year, term_id: term, fee_object_dic_id: category });
   const exemptions = useQuery({ queryKey: ["tuition-exemptions", "list", studentId ?? "", params.toString()], queryFn: () => listTuitionExemptions(params, studentId) });
   const reset = () => setPage(1);
+  const clearFilters = () => { setSearch(""); setYear(""); setTerm(""); setCategory(""); reset(); };
   const content = (
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
         {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
-        <div className="catalog-filters">
+        <FilterBar onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
           <Input
-            className="catalog-filter"
+            className="catalog-filter catalog-filter-wide"
             aria-label="Tìm miễn giảm học phí"
+            prefix={<SearchOutlined aria-hidden="true" />}
             placeholder={studentId ? "Số quyết định" : "MSSV, họ tên, số quyết định"}
             allowClear
             value={search}
@@ -103,27 +107,29 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           <Input
             className="catalog-filter"
             aria-label="Năm học nguồn"
-            placeholder="Năm học: 2025-2026"
+            prefix="Năm học"
+            placeholder="VD: 2025-2026"
             allowClear
             value={year}
             onChange={(event) => { setYear(event.target.value); setTerm(""); reset(); }}
           />
           <Input
-            className="catalog-filter"
+            className="catalog-filter catalog-filter-narrow"
             aria-label="Học kỳ nguồn"
-            placeholder="Học kỳ: HK01"
+            prefix="Học kỳ"
+            placeholder="VD: HK01"
             allowClear
             value={term}
             disabled={!year}
             onChange={(event) => { setTerm(event.target.value); reset(); }}
           />
           <Select
-            className="catalog-filter" aria-label="Diện miễn giảm" value={category}
+            className="catalog-filter" aria-label="Diện miễn giảm" prefix="Diện" value={category}
             loading={categories.isPending}
             onChange={(value) => { setCategory(value); reset(); }}
-            options={[{value:"",label:"Tất cả diện"}, ...Array.from(new Set((categories.data ?? []).map((row) => row.code))).map((code) => ({value:code,label:code + " · " + (categories.data ?? []).filter((row) => row.code===code).map((row) => row.name).join(" / ")}))]}
+            options={[{value:"",label:"Tất cả"}, ...Array.from(new Set((categories.data ?? []).map((row) => row.code))).map((code) => ({value:code,label:code + " · " + (categories.data ?? []).filter((row) => row.code===code).map((row) => row.name).join(" / ")}))]}
           />
-        </div>
+        </FilterBar>
       </div>
       {categories.isError && <Alert type="error" showIcon title={categories.error.message} action={<Button onClick={() => void categories.refetch()}>Tải lại diện</Button>} />}
       {exemptions.isError && <Alert type="error" showIcon title={exemptions.error.message} action={<Button onClick={() => void exemptions.refetch()}>Thử lại</Button>} />}

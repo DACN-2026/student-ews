@@ -1,3 +1,4 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Descriptions, Form, Modal, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
@@ -13,6 +14,7 @@ import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewModal from "./ReviewModal";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
@@ -221,19 +223,19 @@ export default function AcademicWarningsPage() {
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
               {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}{run.scores_finalized ? "" : " · đánh giá đầu kỳ, chưa chốt điểm"}{run.copy_source ? `, chép tiêu chí từ ${termName(run.copy_source)}` : ""}</Typography.Text>}
             </div>
-            <div className="catalog-filters">
-              <Select className="catalog-filter" aria-label="Năm học" placeholder="Chọn năm học" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
+            <FilterBar onClear={["level", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
+              <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ year: value ?? "all", term: undefined })} />
-              <Select className="catalog-filter" aria-label="Học kỳ" placeholder="Chọn học kỳ" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
                 onChange={(value) => update({ term: value })} />
-              <Select className="catalog-filter" aria-label="Xem xét" placeholder="Mọi trạng thái" allowClear value={params.get("review") ?? undefined}
+              <Select className="catalog-filter" aria-label="Xem xét" prefix="Xem xét" placeholder="Tất cả" allowClear value={params.get("review") ?? undefined}
                 options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} onChange={(value) => update({ review: value })} />
-              <Select className="catalog-filter" aria-label="Lớp" placeholder="Tất cả lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
                 options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
-              <DebouncedInput className="catalog-filter" aria-label="Tìm sinh viên" placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
-            </div>
+            </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem hoặc chạy đánh giá." />}
             {termId !== undefined && runs.data?.length === 0 && <Alert type="info" showIcon title="Học kỳ này chưa được đánh giá. Bấm “Chạy đánh giá” để xếp mức cho sinh viên." />}

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Input, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { catalogs } from "../catalog/catalogConfig";
@@ -115,25 +116,25 @@ function CommonFilters() {
   const accounts = useQuery({ queryKey: ["access", "accounts", {}], queryFn: () => listAccounts() });
   const accountOptions = (accounts.data ?? []).map((item) => ({ value: item.id, label: actor(item.full_name, item.username) }));
   return <>
-    <Select className="catalog-filter" aria-label="Tài khoản" placeholder="Mọi tài khoản" allowClear showSearch optionFilterProp="label"
+    <Select className="catalog-filter catalog-filter-wide" aria-label="Tài khoản" prefix="Tài khoản" placeholder="Tất cả" allowClear showSearch optionFilterProp="label"
       loading={accounts.isPending} value={params.get("account") ? Number(params.get("account")) : undefined} options={accountOptions}
       onChange={(value) => update({ account: value })} />
-    <Input className="catalog-filter" type="date" aria-label="Từ ngày" prefix="Từ" value={from} max={to || undefined} onChange={(event) => update({ from: event.target.value })} />
-    <Input className="catalog-filter" type="date" aria-label="Đến ngày" prefix="Đến" value={to} min={from || undefined} onChange={(event) => update({ to: event.target.value })} />
+    <Input className="catalog-filter catalog-filter-narrow" type="date" aria-label="Từ ngày" prefix="Từ" value={from} max={to || undefined} onChange={(event) => update({ from: event.target.value })} />
+    <Input className="catalog-filter catalog-filter-narrow" type="date" aria-label="Đến ngày" prefix="Đến" value={to} min={from || undefined} onChange={(event) => update({ to: event.target.value })} />
   </>;
 }
 
 function AccessTab() {
-  const { filters, update } = useLogParams();
+  const { params, filters, update } = useLogParams();
   const query = { page: filters.page, account_id: filters.account_id, event_type: filters.event_type, from: filters.from, to: filters.to };
   const events = useQuery({ queryKey: ["access", "auth-events", query], queryFn: () => listAuthEvents(query) });
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <div className="catalog-filters">
+      <FilterBar onClear={["account", "from", "to", "event"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, event: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
-        <Select className="catalog-filter" aria-label="Sự kiện" placeholder="Mọi sự kiện" allowClear value={filters.event_type || undefined}
+        <Select className="catalog-filter" aria-label="Sự kiện" prefix="Sự kiện" placeholder="Tất cả" allowClear value={filters.event_type || undefined}
           options={Object.entries(eventLabels).map(([value, text]) => ({ value, label: text }))} onChange={(value) => update({ event: value })} />
-      </div>
+      </FilterBar>
       {events.isError && <Alert type="error" showIcon title={events.error.message} action={<Button onClick={() => void events.refetch()}>Thử lại</Button>} />}
       <div className="catalog-table-scroll">
         <Table<AuthEvent>
@@ -154,7 +155,7 @@ function AccessTab() {
 }
 
 function ChangesTab() {
-  const { filters, update } = useLogParams();
+  const { params, filters, update } = useLogParams();
   const query = { ...filters, event_type: undefined };
   const events = useQuery({ queryKey: ["access", "audit-events", query], queryFn: () => listAuditEvents(query) });
   const kinds = useQuery({ queryKey: ["access", "audit-event-kinds"], queryFn: auditEventKinds });
@@ -164,13 +165,13 @@ function ChangesTab() {
     .map((value) => ({ value, label: label(actionLabels, value) })).sort((a, b) => a.label.localeCompare(b.label, "vi"));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <div className="catalog-filters">
+      <FilterBar onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
-        <Select className="catalog-filter" aria-label="Đối tượng" placeholder="Mọi đối tượng" allowClear showSearch optionFilterProp="label"
+        <Select className="catalog-filter" aria-label="Đối tượng" prefix="Đối tượng" placeholder="Tất cả" allowClear showSearch optionFilterProp="label"
           loading={kinds.isPending} value={filters.entity_type || undefined} options={entityOptions} onChange={(value) => update({ entity: value, action: undefined })} />
-        <Select className="catalog-filter" aria-label="Thao tác" placeholder="Mọi thao tác" allowClear showSearch optionFilterProp="label"
+        <Select className="catalog-filter" aria-label="Thao tác" prefix="Thao tác" placeholder="Tất cả" allowClear showSearch optionFilterProp="label"
           loading={kinds.isPending} value={filters.action || undefined} options={actionOptions} onChange={(value) => update({ action: value })} />
-      </div>
+      </FilterBar>
       {filters.request_id && (
         <Alert type="info" showIcon title={`Đang xem các thay đổi của yêu cầu ${filters.request_id}`}
           action={<Button size="small" onClick={() => update({ request: undefined })}>Bỏ lọc</Button>} />

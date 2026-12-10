@@ -16,6 +16,7 @@ import {
   Tag,
   Typography,
 } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import type { ColumnsType } from "antd/es/table";
 import {
   createCatalogRecord,
@@ -214,12 +215,14 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
             <div className="catalog-toolbar">
               {canWrite && <Button type="primary" onClick={openCreate}>Thêm {resource.label.toLocaleLowerCase("vi-VN")}</Button>}
               {canWrite && <Button onClick={() => { setImportContents(""); setImportPreview(null); setImportError(null); setImportOpen(true); }}>Nhập JSON</Button>}
-              <div className="catalog-filters">
+            </div>
+            <FilterBar onClear={Boolean(codeFilter || nameFilter) && (() => { setCodeFilter(""); setNameFilter(""); })}>
               <Input
                 className="catalog-filter"
                 allowClear
                 aria-label="Lọc theo mã"
-                placeholder="Lọc theo mã"
+                prefix="Mã"
+                placeholder="Tất cả"
                 value={codeFilter}
                 onChange={(event) => setCodeFilter(event.target.value)}
               />
@@ -227,12 +230,12 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
                 className="catalog-filter"
                 allowClear
                 aria-label="Lọc theo tên"
-                placeholder="Lọc theo tên"
+                prefix="Tên"
+                placeholder="Tất cả"
                 value={nameFilter}
                 onChange={(event) => setNameFilter(event.target.value)}
               />
-              </div>
-            </div>
+            </FilterBar>
             {listQuery.isError && <Alert type="error" showIcon title="Không tải được danh mục." />}
             <div className="catalog-table-scroll">
               <Table<CatalogRecord>

@@ -118,7 +118,7 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
       {progress.isError && <Alert type="error" showIcon title={progress.error.message} action={<Button onClick={() => void progress.refetch()}>Thử lại</Button>} />}
       {result && <div className="catalog-toolbar">
         {heading && data ? <Typography.Title level={4} style={{ margin: 0 }}>{data.student_id} · {data.name || "Chưa có họ tên"}</Typography.Title> : <span />}
-        {termOptions.length > 0 && <Select className="catalog-filter" aria-label="Học kỳ kiểm tra" value={data?.academic_term_id ?? termId} options={termOptions} onChange={onTermChange} />}
+        {termOptions.length > 0 && <Select className="catalog-filter" aria-label="Học kỳ kiểm tra" prefix="Học kỳ" value={data?.academic_term_id ?? termId} options={termOptions} onChange={onTermChange} />}
       </div>}
       {result && result.terms.length === 0 && <Alert type="info" showIcon title="Sinh viên chưa có kết quả kiểm tra hoàn thành khung." description="Kết quả có sau khi chạy kiểm tra trên một học kỳ đã chốt điểm (trang Kiểm tra hoàn thành khung CTĐT)." />}
       {result && result.terms.length > 0 && !result.assessed && <Alert type="info" showIcon title="Học kỳ này chưa có kết quả kiểm tra của sinh viên. Chọn một học kỳ đã kiểm tra." />}

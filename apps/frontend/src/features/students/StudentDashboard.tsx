@@ -49,7 +49,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const termOptions = (terms.data ?? []).map((term) => ({ value: term.id, label: `${yearCodes.get(term.academic_year_id ?? 0) ?? ""} / ${term.code}` })).sort((a, b) => b.label.localeCompare(a.label));
 
   // The term choice stays available when the default (current) term is missing or fails.
-  const termSelect = <Select className="catalog-filter" aria-label="Học kỳ" placeholder="Chọn học kỳ" showSearch optionFilterProp="label" loading={terms.isPending}
+  const termSelect = <Select className="catalog-filter" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" showSearch optionFilterProp="label" loading={terms.isPending}
     value={dashboard.data?.academic_term_id ?? termId} options={termOptions} onChange={onTermChange} />;
   if (dashboard.isPending) return <Typography.Text>Đang tổng hợp hồ sơ…</Typography.Text>;
   if (dashboard.isError) return <Space orientation="vertical" size="middle" className="w-full">

@@ -97,7 +97,7 @@ func (s *Service) ListDecisions(ctx context.Context, params db.ListStudentDecisi
 	if err != nil {
 		return result, err
 	}
-	count, err := q.CountStudentDecisions(ctx, db.CountStudentDecisionsParams{ScopeAccountID: params.ScopeAccountID, StudentCode: params.StudentCode, Search: params.Search, YearStudy: params.YearStudy, TermID: params.TermID, DecisionTypeID: params.DecisionTypeID, IsAcademicWarning: params.IsAcademicWarning})
+	count, err := q.CountStudentDecisions(ctx, db.CountStudentDecisionsParams{ScopeAccountID: params.ScopeAccountID, StudentCode: params.StudentCode, Search: params.Search, YearStudy: params.YearStudy, TermID: params.TermID, DecisionTypeID: params.DecisionTypeID, SignFrom: params.SignFrom, SignTo: params.SignTo, IsAcademicWarning: params.IsAcademicWarning})
 	if err != nil {
 		return result, err
 	}

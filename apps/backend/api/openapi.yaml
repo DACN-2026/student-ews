@@ -2629,6 +2629,20 @@ paths:
           description: "decision_type_id"
           schema:
             type: "integer"
+        - name: "sign_from"
+          in: "query"
+          required: false
+          description: "Signed on or after this day."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "sign_to"
+          in: "query"
+          required: false
+          description: "Signed on or before this day."
+          schema:
+            type: "string"
+            format: "date"
         - $ref: "#/components/parameters/AcademicWarningFilter"
       responses:
         "200":
@@ -2754,6 +2768,20 @@ paths:
           description: "decision_type_id"
           schema:
             type: "integer"
+        - name: "sign_from"
+          in: "query"
+          required: false
+          description: "Signed on or after this day."
+          schema:
+            type: "string"
+            format: "date"
+        - name: "sign_to"
+          in: "query"
+          required: false
+          description: "Signed on or before this day."
+          schema:
+            type: "string"
+            format: "date"
         - $ref: "#/components/parameters/AcademicWarningFilter"
       responses:
         "200":

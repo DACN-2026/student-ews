@@ -1,3 +1,4 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import {
   Link,
@@ -32,6 +33,7 @@ import {
   Tooltip,
   Typography,
 } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import {
   getCatalogRecords,
   type CatalogResource,
@@ -113,12 +115,18 @@ export default function CurriculumPage({ kind }: { kind: string }) {
   const [selected, setSelected] = useState<number>();
   const [search, setSearch] = useState("");
   // Applied curricula open on the effective (published) ones; archived versions are a filter away.
-  const [status, setStatus] = useState<string | undefined>(
-    kind === "APPLIED" ? "PUBLISHED" : undefined,
-  );
+  const defaultStatus = kind === "APPLIED" ? "PUBLISHED" : undefined;
+  const [status, setStatus] = useState<string | undefined>(defaultStatus);
   const [cohortFilter, setCohortFilter] = useState<number>();
   const [semesterFilter, setSemesterFilter] = useState<number>();
   const [trackFilter, setTrackFilter] = useState<string>();
+  const clearFilters = () => {
+    setSearch("");
+    setStatus(defaultStatus);
+    setCohortFilter(undefined);
+    setSemesterFilter(undefined);
+    setTrackFilter(undefined);
+  };
   const [open, setOpen] = useState(false);
   const [planImportOpen, setPlanImportOpen] = useState(false);
   const [source, setSource] = useState<unknown>();
@@ -268,68 +276,6 @@ export default function CurriculumPage({ kind }: { kind: string }) {
   const listView = (
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
-        <Input.Search
-          className="catalog-filter"
-          placeholder="Tìm mã hoặc tên chương trình"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {(kind === "APPLIED" || kind === "PLAN") && (
-          <Select
-            allowClear
-            placeholder="Tất cả khóa"
-            aria-label="Khóa"
-            value={cohortFilter}
-            onChange={setCohortFilter}
-            className="catalog-filter"
-            options={(metadata.data?.cohorts ?? []).map((c) => ({
-              value: c.id,
-              label: `${String(c.name ?? "")} · ${String(c.code ?? "")}`,
-            }))}
-          />
-        )}
-        {kind === "PLAN" && (
-          <>
-            <Select
-              allowClear
-              placeholder="Tất cả phần"
-              aria-label="Phần kế hoạch"
-              value={trackFilter}
-              onChange={setTrackFilter}
-              className="catalog-filter"
-              options={Object.entries(planTrackLabels).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-            <Select
-              allowClear
-              placeholder="Tất cả học kỳ"
-              aria-label="Học kỳ"
-              value={semesterFilter}
-              onChange={setSemesterFilter}
-              className="catalog-filter"
-              options={Array.from({ length: 9 }, (_, i) => ({
-                value: i + 1,
-                label: `HK${i + 1}`,
-              }))}
-            />
-          </>
-        )}
-        <Select
-          allowClear
-          placeholder="Tất cả trạng thái"
-          aria-label="Trạng thái"
-          value={status}
-          onChange={setStatus}
-          className="catalog-filter"
-          options={Object.entries(statusLabels).map(
-            ([value, label]) => ({
-              value,
-              label,
-            }),
-          )}
-        />
         {canWrite && <Button
           type="primary"
           onClick={() =>
@@ -367,6 +313,76 @@ export default function CurriculumPage({ kind }: { kind: string }) {
           Tạo mới
         </Button>}
       </div>
+      <FilterBar onClear={Boolean(search || cohortFilter || trackFilter || semesterFilter || status !== defaultStatus) && clearFilters} total={versions.data ? list.length : undefined}>
+        <Input
+          allowClear
+          prefix={<SearchOutlined aria-hidden="true" />}
+          className="catalog-filter catalog-filter-wide"
+          placeholder="Tìm mã hoặc tên chương trình"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {(kind === "APPLIED" || kind === "PLAN") && (
+          <Select
+            allowClear
+            prefix="Khóa"
+            placeholder="Tất cả"
+            aria-label="Khóa"
+            value={cohortFilter}
+            onChange={setCohortFilter}
+            className="catalog-filter"
+            options={(metadata.data?.cohorts ?? []).map((c) => ({
+              value: c.id,
+              label: `${String(c.name ?? "")} · ${String(c.code ?? "")}`,
+            }))}
+          />
+        )}
+        {kind === "PLAN" && (
+          <>
+            <Select
+              allowClear
+              prefix="Phần"
+              placeholder="Tất cả"
+              aria-label="Phần kế hoạch"
+              value={trackFilter}
+              onChange={setTrackFilter}
+              className="catalog-filter catalog-filter-narrow"
+              options={Object.entries(planTrackLabels).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+            />
+            <Select
+              allowClear
+              prefix="Học kỳ"
+              placeholder="Tất cả"
+              aria-label="Học kỳ"
+              value={semesterFilter}
+              onChange={setSemesterFilter}
+              className="catalog-filter catalog-filter-narrow"
+              options={Array.from({ length: 9 }, (_, i) => ({
+                value: i + 1,
+                label: `HK${i + 1}`,
+              }))}
+            />
+          </>
+        )}
+        <Select
+          allowClear
+          prefix="Trạng thái"
+          placeholder="Tất cả"
+          aria-label="Trạng thái"
+          value={status}
+          onChange={setStatus}
+          className="catalog-filter catalog-filter-narrow"
+          options={Object.entries(statusLabels).map(
+            ([value, label]) => ({
+              value,
+              label,
+            }),
+          )}
+        />
+      </FilterBar>
       <div className="catalog-table-scroll">
         <Table<Version>
           scroll={{ x: true }}

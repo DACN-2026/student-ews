@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
@@ -35,6 +36,20 @@ func registerStudentDecisionRoutes(routes *http.ServeMux, service *students.Serv
 				return
 			}
 			params.DecisionTypeID = pgtype.Int4{Int32: int32(n), Valid: true}
+		}
+		for _, bound := range []struct {
+			name string
+			into *pgtype.Date
+		}{{"sign_from", &params.SignFrom}, {"sign_to", &params.SignTo}} {
+			if !query.Has(bound.name) {
+				continue
+			}
+			day, e := time.Parse(time.DateOnly, query.Get(bound.name))
+			if e != nil {
+				writeDecisionError(w, r, students.ErrInvalid)
+				return
+			}
+			*bound.into = pgtype.Date{Time: day, Valid: true}
 		}
 		if values, ok := query["is_academic_warning"]; ok {
 			if len(values) != 1 || (values[0] != "true" && values[0] != "false") {

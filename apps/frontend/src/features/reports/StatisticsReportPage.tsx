@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Drawer, Select, Space, Statistic, Table, Tabs, Tag, Typography } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { Link, useSearchParams } from "react-router";
 import { useSession } from "../auth/session";
 import { getCatalogRecords, getCurrentAcademicTerm } from "../../shared/api/client";
@@ -105,26 +106,26 @@ export default function StatisticsReportPage() {
               { key: "overview", label: "Tổng quan học kỳ" },
               { key: "framework", label: "Theo khung CTĐT" },
             ]} />
-            <div className="catalog-filters">
-              <Select className="catalog-filter" aria-label="Năm học" placeholder="Năm học" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
+            <FilterBar onClear={[cohortId, classId, specializationId, programCode].some(Boolean) && (() => update({ cohort: undefined, class: undefined, specialization: undefined, program: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined }))}>
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ year: value, term: undefined, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter" aria-label="Học kỳ báo cáo" placeholder="Học kỳ báo cáo" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ báo cáo" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter" aria-label="Khóa" placeholder={assignedOnly ? "Khóa" : "Toàn Khoa"} allowClear showSearch optionFilterProp="label" loading={cohorts.isPending} value={cohortId}
+              <Select className="catalog-filter" aria-label="Khóa" prefix="Khóa" placeholder={assignedOnly ? "Tất cả" : "Toàn Khoa"} allowClear showSearch optionFilterProp="label" loading={cohorts.isPending} value={cohortId}
                 options={(cohorts.data ?? []).map((item) => ({ value: item.id, label: item.name ? `${item.code} — ${item.name}` : item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ cohort: value, class: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter" aria-label="Lớp" placeholder="Lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
                 options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
                 onChange={(value) => update({ class: value, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter" aria-label="Chuyên ngành" placeholder="Chuyên ngành" allowClear loading={specializations.isPending} value={specializationId}
+              <Select className="catalog-filter catalog-filter-wide" aria-label="Chuyên ngành" prefix="Chuyên ngành" placeholder="Tất cả" allowClear loading={specializations.isPending} value={specializationId}
                 options={(specializations.data?.items ?? []).filter((item) => item.code).map((item) => ({ value: item.id, label: item.name ? `${item.code} — ${item.name}` : item.code }))}
                 onChange={(value) => update({ specialization: value, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter" aria-label="Chương trình đào tạo" placeholder="CTĐT" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programCode}
+              <Select className="catalog-filter" aria-label="Chương trình đào tạo" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programCode}
                 options={(programs.data?.items ?? []).map((item) => ({ value: item.code, label: `${item.code} (${item.students} SV)` }))}
                 onChange={(value?: string) => update({ program: value, metric: undefined, metric_class: undefined, framework: undefined })} />
-            </div>
+            </FilterBar>
             {(years.isError || terms.isError || cohorts.isError || classes.isError || specializations.isError || programs.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ, khóa, lớp, chuyên ngành hoặc CTĐT." />}
             {current.isSuccess && termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ báo cáo." />}
             {tab === "overview" && report.isError && <Alert type="error" showIcon title={report.error.message} action={<Button onClick={() => void report.refetch()}>Thử lại</Button>} />}

@@ -15,11 +15,6 @@ body {
   margin: 0;
 }
 
-button,
-input {
-  font: inherit;
-}
-
 .admin-shell {
   position: relative;
   width: 100%;
@@ -278,7 +273,22 @@ input {
 }
 
 .admin-shell .catalog-filter {
-  width: 220px;
+  width: var(--filter-width, 220px);
+}
+
+.admin-shell .catalog-filter-narrow {
+  --filter-width: 180px;
+}
+
+.admin-shell .catalog-filter-wide {
+  --filter-width: 280px;
+}
+
+.admin-shell .filter-bar {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* Every table, modals and drawers included: digits of one width, so figures line up down a column.

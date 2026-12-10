@@ -34,7 +34,9 @@ AND ($3::text = '' OR d.year_study = $3)
 AND ($4::text = '' OR d.term_id = $4)
 AND ($5::boolean IS NULL OR d.is_academic_warning = $5)
 AND ($6::integer IS NULL OR d.decision_type_id = $6)
-AND access_record_visible($7::smallint, s.student_class_id, d.academic_year_id)
+AND ($7::date IS NULL OR d.sign_date >= $7)
+AND ($8::date IS NULL OR d.sign_date <= $8)
+AND access_record_visible($9::smallint, s.student_class_id, d.academic_year_id)
 `
 
 type CountStudentDecisionsParams struct {
@@ -44,6 +46,8 @@ type CountStudentDecisionsParams struct {
 	TermID            string      `json:"term_id"`
 	IsAcademicWarning pgtype.Bool `json:"is_academic_warning"`
 	DecisionTypeID    pgtype.Int4 `json:"decision_type_id"`
+	SignFrom          pgtype.Date `json:"sign_from"`
+	SignTo            pgtype.Date `json:"sign_to"`
 	ScopeAccountID    pgtype.Int2 `json:"scope_account_id"`
 }
 
@@ -61,6 +65,8 @@ func (q *Queries) CountStudentDecisions(ctx context.Context, arg CountStudentDec
 		arg.TermID,
 		arg.IsAcademicWarning,
 		arg.DecisionTypeID,
+		arg.SignFrom,
+		arg.SignTo,
 		arg.ScopeAccountID,
 	)
 	var i CountStudentDecisionsRow
@@ -155,8 +161,10 @@ AND ($3::text = '' OR d.year_study = $3)
 AND ($4::text = '' OR d.term_id = $4)
 AND ($5::boolean IS NULL OR d.is_academic_warning = $5)
 AND ($6::integer IS NULL OR d.decision_type_id = $6)
-AND access_record_visible($7::smallint, s.student_class_id, d.academic_year_id)
-ORDER BY d.sign_date DESC, d.id DESC LIMIT $9 OFFSET $8
+AND ($7::date IS NULL OR d.sign_date >= $7)
+AND ($8::date IS NULL OR d.sign_date <= $8)
+AND access_record_visible($9::smallint, s.student_class_id, d.academic_year_id)
+ORDER BY d.sign_date DESC, d.id DESC LIMIT $11 OFFSET $10
 `
 
 type ListStudentDecisionsParams struct {
@@ -166,6 +174,8 @@ type ListStudentDecisionsParams struct {
 	TermID            string      `json:"term_id"`
 	IsAcademicWarning pgtype.Bool `json:"is_academic_warning"`
 	DecisionTypeID    pgtype.Int4 `json:"decision_type_id"`
+	SignFrom          pgtype.Date `json:"sign_from"`
+	SignTo            pgtype.Date `json:"sign_to"`
 	ScopeAccountID    pgtype.Int2 `json:"scope_account_id"`
 	PageOffset        int32       `json:"page_offset"`
 	PageLimit         int32       `json:"page_limit"`
@@ -184,6 +194,8 @@ func (q *Queries) ListStudentDecisions(ctx context.Context, arg ListStudentDecis
 		arg.TermID,
 		arg.IsAcademicWarning,
 		arg.DecisionTypeID,
+		arg.SignFrom,
+		arg.SignTo,
 		arg.ScopeAccountID,
 		arg.PageOffset,
 		arg.PageLimit,

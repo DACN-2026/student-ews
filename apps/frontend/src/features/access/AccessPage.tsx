@@ -1,7 +1,9 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert, Button, Card, Checkbox, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tabs, Tag, Typography,
 } from "antd";
+import { FilterBar } from "../../shared/ui/FilterBar";
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { getCurrentAcademicTerm, roleCodes, roleLabels, type RoleCode } from "../../shared/api/client";
@@ -94,6 +96,11 @@ function AccountsTab() {
     setParams(next, { replace: true });
   };
   const accounts = useQuery({ queryKey: ["access", "accounts", filters], queryFn: () => listAccounts(filters) });
+  const clearFilters = () => {
+    const next = new URLSearchParams(params);
+    for (const key of Object.keys(filters)) next.delete(key);
+    setParams(next, { replace: true });
+  };
   const [editing, setEditing] = useState<Account | null | undefined>(undefined);
   const [resetting, setResetting] = useState<Account | null>(null);
   const [history, setHistory] = useState<Account | null>(null);
@@ -101,15 +108,17 @@ function AccountsTab() {
   return (
     <Space orientation="vertical" size="middle" className="w-full">
       {notice && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice("")} />}
-      <div className="catalog-filters">
-        <DebouncedInput className="catalog-filter" aria-label="Tìm tài khoản" placeholder="Tên đăng nhập, họ tên, email" allowClear
-          value={filters.q} onValueChange={(q) => update("q", q)} />
-        <Select className="catalog-filter" aria-label="Vai trò" placeholder="Mọi vai trò" allowClear value={filters.role || undefined}
-          options={roleOptions} onChange={(value) => update("role", value)} />
-        <Select className="catalog-filter" aria-label="Trạng thái" placeholder="Mọi trạng thái" allowClear value={filters.active || undefined}
-          options={[{ value: "true", label: "Đang hoạt động" }, { value: "false", label: "Đã khóa" }]} onChange={(value) => update("active", value)} />
+      <div className="catalog-toolbar">
         <Button type="primary" onClick={() => setEditing(null)}>Tạo tài khoản</Button>
       </div>
+      <FilterBar onClear={Object.values(filters).some(Boolean) && clearFilters} total={accounts.data?.length}>
+        <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm tài khoản" prefix={<SearchOutlined aria-hidden="true" />} placeholder="Tên đăng nhập, họ tên, email" allowClear
+          value={filters.q} onValueChange={(q) => update("q", q)} />
+        <Select className="catalog-filter" aria-label="Vai trò" prefix="Vai trò" placeholder="Tất cả" allowClear value={filters.role || undefined}
+          options={roleOptions} onChange={(value) => update("role", value)} />
+        <Select className="catalog-filter" aria-label="Trạng thái" prefix="Trạng thái" placeholder="Tất cả" allowClear value={filters.active || undefined}
+          options={[{ value: "true", label: "Đang hoạt động" }, { value: "false", label: "Đã khóa" }]} onChange={(value) => update("active", value)} />
+      </FilterBar>
       {accounts.isError && <Alert type="error" showIcon title={accounts.error.message} action={<Button onClick={() => void accounts.refetch()}>Thử lại</Button>} />}
       <div className="catalog-table-scroll">
         <Table<Account>
@@ -198,16 +207,18 @@ function AssignmentsTab() {
   const yearLabel = yearOptions.find((item) => item.value === yearId)?.label ?? "";
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <div className="catalog-filters">
-        <Select className="catalog-filter" aria-label="Năm học" placeholder="Năm học" showSearch optionFilterProp="label" loading={years.isPending}
-          value={yearId} options={yearOptions} onChange={(value) => update({ year: value })} />
-        <Select className="catalog-filter" aria-label="Lớp" placeholder="Mọi lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending}
-          value={classId} options={classOptions} onChange={(value) => update({ class: value })} />
-        <Select className="catalog-filter" aria-label="GVCN" placeholder="Mọi GVCN" allowClear showSearch optionFilterProp="label" loading={advisors.isPending}
-          value={accountId} options={advisorOptions} onChange={(value) => update({ account: value })} />
+      <div className="catalog-toolbar">
         <Button type="primary" disabled={yearId === undefined} onClick={() => setAdding(true)}>Thêm phân công</Button>
         <Button disabled={yearId === undefined} onClick={() => setCopying(true)}>Sao chép từ năm học khác</Button>
       </div>
+      <FilterBar onClear={(classId !== undefined || accountId !== undefined) && (() => update({ class: undefined, account: undefined }))} total={assignments.data?.length}>
+        <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending}
+          value={yearId} options={yearOptions} onChange={(value) => update({ year: value })} />
+        <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending}
+          value={classId} options={classOptions} onChange={(value) => update({ class: value })} />
+        <Select className="catalog-filter catalog-filter-wide" aria-label="GVCN" prefix="GVCN" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={advisors.isPending}
+          value={accountId} options={advisorOptions} onChange={(value) => update({ account: value })} />
+      </FilterBar>
       {notice && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice("")} />}
       {(years.isError || classes.isError || advisors.isError) && <Alert type="error" showIcon title="Không tải được năm học, lớp hoặc danh sách GVCN." />}
       {assignments.isError && <Alert type="error" showIcon title={assignments.error.message} />}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5"
@@ -300,6 +301,11 @@ func TestAcademicWarningClassificationAndFilteredSummary(t *testing.T) {
 	}
 	list(db.ListStudentDecisionsParams{DecisionTypeID: pgtype.Int4{Int32: 5, Valid: true}}, 1, 0, 0)
 	list(db.ListStudentDecisionsParams{Search: "N-"}, 4, 0, 0)
+	// Every fixture is signed on 03/04/2026; both ends of the range count.
+	signed := pgtype.Date{Time: time.Date(2026, 4, 3, 0, 0, 0, 0, time.UTC), Valid: true}
+	list(db.ListStudentDecisionsParams{SignFrom: signed, SignTo: signed}, 8, 4, 2)
+	list(db.ListStudentDecisionsParams{SignFrom: pgtype.Date{Time: signed.Time.AddDate(0, 0, 1), Valid: true}}, 0, 0, 0)
+	list(db.ListStudentDecisionsParams{SignTo: pgtype.Date{Time: signed.Time.AddDate(0, 0, -1), Valid: true}}, 0, 0, 0)
 	list(db.ListStudentDecisionsParams{Search: "NOT-FOUND"}, 0, 0, 0)
 	normalized := list(db.ListStudentDecisionsParams{Search: "W-2"}, 1, 1, 1)
 	detail, err := s.GetDecision(ctx, normalized.Items[0].ID)
