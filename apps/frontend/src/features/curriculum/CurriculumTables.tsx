@@ -29,7 +29,7 @@ export const StatusTag = ({ status }: { status: string }) => (
 // A clone of the common part (SPEC 18) marks copied, own and edited copied rows.
 export const originLabels: Record<string, string> = {
   DIRECT: "Trực tiếp",
-  INHERITED: "Kế thừa",
+  INHERITED: "Từ phần chung",
   REPLACED: "Chuyên ngành",
   ADJUSTED: "Đã điều chỉnh",
 };
@@ -121,7 +121,7 @@ export function CurriculumSummary({
           },
           {
             key: "approved",
-            title: "Đã đối soát",
+            title: "Đã đối chiếu",
             value: approvedCount,
             caption: document.items.length
               ? `${Math.round((approvedCount / document.items.length) * 100)}% học phần đã được duyệt`
@@ -130,9 +130,9 @@ export function CurriculumSummary({
           },
           {
             key: "remaining",
-            title: "Chưa đối soát",
+            title: "Chưa đối chiếu",
             value: document.items.length - approvedCount,
-            caption: "Cần quyết định đối soát được duyệt",
+            caption: "Cần quyết định đối chiếu được duyệt",
           },
           {
             key: "credits",

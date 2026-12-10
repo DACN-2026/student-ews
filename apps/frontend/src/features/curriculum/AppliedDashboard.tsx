@@ -48,9 +48,9 @@ const trackLabels: Record<string, string> = {
 const reconciliationSeries = [
   { key: "approved", label: "Đã duyệt", color: "#0ca30c" },
   { key: "proposed", label: "Đề xuất", color: "#fab219" },
-  { key: "stale", label: "Cần đối soát lại", color: "#ec835a" },
+  { key: "stale", label: "Cần đối chiếu lại", color: "#ec835a" },
   { key: "rejected", label: "Từ chối", color: "#d03b3b" },
-  { key: "unreviewed", label: "Chưa đối soát", color: "#c3c2b7" },
+  { key: "unreviewed", label: "Chưa đối chiếu", color: "#c3c2b7" },
 ] as const;
 const inkSecondary = "#475569";
 
@@ -123,8 +123,8 @@ function Scope({ data }: { data: Coverage }) {
             ? `chung + nhánh ${trackLabels[data.track] ?? data.track}`
             : "phần chung (không gồm học phần của nhánh chuyên ngành)"}
         </strong>
-        . Số liệu tính trên các học phần của chính CTĐT này; chỉ đối soát đã
-        duyệt được tính là bao phủ.
+        . Số liệu tính trên các học phần của chính CTĐT này; chỉ dòng đối chiếu đã
+        duyệt mới được tính.
       </Typography.Text>
       {base && (
         <Space wrap size={4}>
@@ -135,7 +135,7 @@ function Scope({ data }: { data: Coverage }) {
           <StatusTag status={base.status} />
           {base.replacement_semesters?.length ? (
             <Typography.Text type="secondary">
-              · kỳ chuyên ngành HK{base.replacement_semesters.join(", HK")}
+              · kỳ chuyên ngành {base.replacement_semesters.join(", ")}
             </Typography.Text>
           ) : null}
           {origins.length > 0 && (
@@ -167,14 +167,14 @@ function ReconciliationCard({
 }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const r = data.reconciliation;
-  const rows = r.by_semester.map((s) => ({ ...s, label: `HK${s.semester}` }));
+  const rows = r.by_semester.map((s) => ({ ...s, label: `Kỳ ${s.semester}` }));
   return (
     <Card
       size="small"
-      title="Đối soát học phần của phần đang xem"
+      title="Đối chiếu học phần của phần đang xem"
       extra={
         onOpenItems && (
-          <Button onClick={onOpenItems}>Mở danh sách để đối soát</Button>
+          <Button onClick={onOpenItems}>Mở danh sách để đối chiếu</Button>
         )
       }
     >
@@ -216,7 +216,7 @@ function ReconciliationCard({
         {view === "chart" ? (
           <figure
             className="dashboard-trend"
-            aria-label="Trạng thái đối soát theo học kỳ"
+            aria-label="Trạng thái đối chiếu theo học kỳ"
           >
             <div className="dashboard-trend-plot" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
@@ -386,7 +386,7 @@ export default function AppliedDashboard({
         <Alert
           type="warning"
           showIcon
-          title="Chưa chọn khung tham chiếu nên chưa tính được coverage; chỉ có thống kê đối soát."
+          title="Chưa chọn khung tham chiếu nên chưa tính được tỷ lệ đáp ứng; chỉ có thống kê đối chiếu."
         />
         <ReconciliationCard data={data} onOpenItems={onOpenItems} />
       </Space>
@@ -402,7 +402,7 @@ export default function AppliedDashboard({
         <Col xs={24} sm={12} xl={6}>
           <Card size="small">
             <Statistic
-              title="Tỷ lệ bao phủ tín chỉ"
+              title="Tỷ lệ tín chỉ đã có"
               value={credits(percent(s.covered_credits, s.target_credits))}
               suffix="%"
             />
@@ -417,7 +417,7 @@ export default function AppliedDashboard({
         <Col xs={24} sm={12} xl={6}>
           <Card size="small">
             <Statistic
-              title="Học phần bắt buộc đã bao phủ"
+              title="Học phần bắt buộc đã có"
               value={s.required_covered}
               suffix={`/ ${s.required_courses}`}
             />
@@ -443,7 +443,7 @@ export default function AppliedDashboard({
         <Col xs={24} sm={12} xl={6}>
           <Card size="small">
             <Statistic
-              title="Dòng đã đối soát được duyệt"
+              title="Dòng đã đối chiếu được duyệt"
               value={r.approved}
               suffix={`/ ${r.total}`}
             />
@@ -610,7 +610,7 @@ export default function AppliedDashboard({
 
       <Card
         size="small"
-        title={`Học phần khung chưa bao phủ (${data.missing.length})`}
+        title={`Học phần khung còn thiếu (${data.missing.length})`}
         extra={
           <Segmented
             value={requirement}
@@ -629,7 +629,7 @@ export default function AppliedDashboard({
           dataSource={missing}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
           scroll={{ x: 760 }}
-          locale={{ emptyText: <Empty description="Đã bao phủ đủ học phần khung" /> }}
+          locale={{ emptyText: <Empty description="Đã đủ học phần khung" /> }}
           columns={[
             { title: "Mã", dataIndex: "course_code" },
             { title: "Tên học phần", dataIndex: "course_name" },
@@ -674,7 +674,7 @@ export default function AppliedDashboard({
                 o.selection_code ? (
                   <Tag color="blue">Bổ sung vào {o.selection_code}</Tag>
                 ) : (
-                  <Tag>Chưa có đối soát được duyệt</Tag>
+                  <Tag>Chưa có đối chiếu được duyệt</Tag>
                 ),
             },
           ]}

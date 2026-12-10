@@ -599,7 +599,7 @@ it("shows one cell per curriculum and term with credits, missing terms and pendi
   mount(<PlanMatrix summary={summary} />);
   expect(screen.getByText("CQ22CT v1")).toBeInTheDocument();
   expect(screen.getByText("CQ22CT-MMT v1")).toBeInTheDocument();
-  expect(screen.getByRole("columnheader", { name: "HK3" })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Kỳ 3" })).toBeInTheDocument();
   // The published plan wins over a newer draft of the same term.
   expect(
     screen.getByRole("link", { name: "PLAN-2: Đã công bố" }),
@@ -609,9 +609,9 @@ it("shows one cell per curriculum and term with credits, missing terms and pendi
   expect(screen.getByText("CTĐT cũ")).toBeInTheDocument();
   // HK2 of the common part lies between planned terms; HK3 of MMT is not planned yet.
   expect(screen.getAllByText("Chưa có")).toHaveLength(1);
-  expect(screen.getByText("Thiếu HK2")).toBeInTheDocument();
+  expect(screen.getByText("Thiếu kỳ 2")).toBeInTheDocument();
   expect(screen.getByText("Chưa lập")).toBeInTheDocument();
-  expect(screen.getByText("Đã lập đến HK2/3")).toBeInTheDocument();
+  expect(screen.getByText("Đã lập đến kỳ 2/3")).toBeInTheDocument();
 });
 
 it("summarizes plan progress and lists the work left, worst first", () => {
@@ -918,4 +918,10 @@ it("gives every workflow status its own badge color", () => {
     return container.querySelector(".ant-tag")?.className;
   });
   expect(new Set(classes).size).toBe(classes.length);
+});
+
+// A published plan has been submitted already: nothing about it is waiting to be.
+it("shows what blocks submission only while the plan is not published", () => {
+  mount(<PlanTermOverview detail={{ ...detail, document: term, version: { ...detail.version, status: "PUBLISHED" } }} versions={[base as Version]} onOpenTab={vi.fn()} />);
+  expect(screen.queryByText("Sẵn sàng trình duyệt")).not.toBeInTheDocument();
 });

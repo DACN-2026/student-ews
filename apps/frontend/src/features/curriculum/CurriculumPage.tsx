@@ -363,7 +363,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               className="catalog-filter catalog-filter-narrow"
               options={Array.from({ length: 9 }, (_, i) => ({
                 value: i + 1,
-                label: `HK${i + 1}`,
+                label: `Kỳ ${i + 1}`,
               }))}
             />
           </>
@@ -431,7 +431,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                     render: (_: unknown, v: Version) =>
                       v.document.semester ? (
                         <Space orientation="vertical" size={0}>
-                          <span>HK{v.document.semester}</span>
+                          <span>Kỳ {v.document.semester}</span>
                           <Typography.Text type="secondary">
                             {v.document.term_code} {v.document.academic_year}
                           </Typography.Text>
@@ -456,16 +456,16 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                       planStatus.get(v.id)?.totals.to_register ?? "—",
                   },
                   {
-                    ...centerColumn, title: "Cần đối chiếu",
+                    ...centerColumn, title: "Đối chiếu CTĐT",
                     render: (_: unknown, v: Version) => {
                       const plan = planStatus.get(v.id);
                       if (!plan) return "—";
                       return plan.unreconciled > 0 ? (
                         <Link to={planDetailPath(v.id, "reconcile")}>
-                          <Tag color="warning">{plan.unreconciled} dòng</Tag>
+                          <Tag color="warning">{plan.unreconciled} dòng chờ</Tag>
                         </Link>
                       ) : (
-                        <Tag color="success">Đã đối chiếu</Tag>
+                        <Tag color="success">Đã xong</Tag>
                       );
                     },
                   },

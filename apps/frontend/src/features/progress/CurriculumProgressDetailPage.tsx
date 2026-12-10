@@ -44,7 +44,7 @@ function RequirementTable({ rows }: { rows: CurriculumRequirement[] }) {
       { ...centerColumn, width: 130, title: "Mã khung", dataIndex: "course_code" },
       { width: 340, title: "Học phần", dataIndex: "course_name" },
       { ...numberColumn, width: 64, title: "TC", dataIndex: "credits" },
-      { ...wideNumberColumn, title: "Kỳ trong CTĐT", key: "semester", render: (_, row) => row.semester > 0 ? `HK${row.semester}` : "—" },
+      { ...wideNumberColumn, title: "Kỳ trong CTĐT", key: "semester", render: (_, row) => row.semester > 0 ? `Kỳ ${row.semester}` : "—" },
       { ...centerColumn, width: 120, title: "Trạng thái", key: "status", render: (_, row) => <StatusTag row={row} /> },
       { title: "Lượt học", key: "attempts", render: (_, row) => attempts(row) },
     ]}

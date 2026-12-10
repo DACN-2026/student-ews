@@ -172,7 +172,7 @@ export default function PlanMatrix({
           columns={[
             { title: "CTĐT áp dụng", dataIndex: "label", fixed: "left" },
             ...semesters.map((semester) => ({
-              title: `HK${semester}`,
+              title: `Kỳ ${semester}`,
               key: semester,
               render: (_: unknown, row: PlanGridRow) => {
                 const plan = row.cells.get(semester);
@@ -199,11 +199,11 @@ export default function PlanMatrix({
                     </span>
                     {row.missing.length > 0 ? (
                       <Typography.Text type="warning">
-                        Thiếu HK{row.missing.join(", HK")}
+                        Thiếu kỳ {row.missing.join(", ")}
                       </Typography.Text>
                     ) : row.lastPlanned < row.semesterCount ? (
                       <Typography.Text type="secondary">
-                        Đã lập đến HK{row.lastPlanned}/{row.semesterCount}
+                        Đã lập đến kỳ {row.lastPlanned}/{row.semesterCount}
                       </Typography.Text>
                     ) : (
                       target != null &&

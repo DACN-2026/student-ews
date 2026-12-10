@@ -101,7 +101,7 @@ export default function AppliedTermPlans({
           scroll={{ x: 900 }}
           dataSource={rows}
           columns={[
-            { ...centerColumn, title: "Kỳ", render: (_, row) => `HK${row.semester}`, width: 60 },
+            { ...centerColumn, title: "Kỳ", render: (_, row) => `Kỳ ${row.semester}`, width: 60 },
             {
               title: "Học kỳ thực tế",
               render: (_, row) =>
@@ -319,7 +319,7 @@ export function PlanCloneModal({
               columns={[
                 {
                   ...centerColumn, title: "Kỳ",
-                  render: (_, plan) => `HK${plan.document.semester}`,
+                  render: (_, plan) => `Kỳ ${plan.document.semester}`,
                   width: 60,
                 },
                 {

@@ -136,6 +136,16 @@ function mount(
   );
 }
 describe("Curriculum management", () => {
+  // "HK1" is the first semester of the programme, easy to read as the school term "HK01".
+  it("titles a plan with its semester number, not like a school term", async () => {
+    const document = { schema_version: "curriculum.v1", kind: "PLAN", plan_track: "COMMON", semester: 1, term_code: "HK01", academic_year: "2022-2023", code: "P1", name: "Kế hoạch K46 HK1 (HK01 2022-2023)", semester_count: 9, duration_years: 4, items: [], blocks: [], selection_groups: [], semester_summaries: [] };
+    const version = { id: 1, kind: "PLAN", code: "P1", name: document.name, version: 1, revision: 1, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document } as never;
+    vi.mocked(allVersions).mockResolvedValue([version]);
+    vi.mocked(getVersion).mockResolvedValue({ version, document, issues: [], mappings: [], totals: { offered: 0, required: 0, elective_offered: 0, non_accumulating: 0, required_to_select: null, to_register: 0, to_register_non_accumulating: 0, mandatory_elective: 0 } } as never);
+    mount("PLAN", "/ke-hoach-dang-ky/1/items");
+    expect(await screen.findByText("Kế hoạch K46 kỳ 1 (HK01 2022-2023) — phiên bản 1")).toBeInTheDocument();
+  });
+
   // The plan code repeats the cohort, term and part in a form only the system reads.
   it("lists term plans by cohort instead of their codes", async () => {
     const document = { schema_version: "curriculum.v1", kind: "PLAN", plan_track: "COMMON", semester: 1, term_code: "HK01", academic_year: "2022-2023", code: "DHCQ2022-2022-2023-HK01-COMMON", name: "Kế hoạch", items: [] };

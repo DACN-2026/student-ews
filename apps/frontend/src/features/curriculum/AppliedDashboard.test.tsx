@@ -171,7 +171,7 @@ describe("Applied curriculum dashboard", () => {
   it("shows framework coverage, block and elective progress for the composed scope", async () => {
     vi.mocked(getCoverage).mockResolvedValue(coverage);
     const open = mount();
-    expect(await screen.findByText("Tỷ lệ bao phủ tín chỉ")).toBeInTheDocument();
+    expect(await screen.findByText("Tỷ lệ tín chỉ đã có")).toBeInTheDocument();
     expect(vi.mocked(getCoverage)).toHaveBeenCalledWith(4);
     expect(screen.getByText(/5 \/ 11 TC tích lũy/)).toHaveTextContent(
       "72,7% nếu duyệt đề xuất",
@@ -179,8 +179,8 @@ describe("Applied curriculum dashboard", () => {
     expect(screen.getByText(/chung \+ nhánh Mạng máy tính/)).toBeInTheDocument();
     // A clone is read alone; its common part is only a reference (SPEC 18).
     expect(screen.getByText("Chép từ phần chung")).toBeInTheDocument();
-    expect(screen.getByText(/kỳ chuyên ngành HK5, HK6, HK7, HK8, HK9/)).toBeInTheDocument();
-    expect(screen.getByText(/Kế thừa 1 · Chuyên ngành 1 dòng/)).toBeInTheDocument();
+    expect(screen.getByText(/kỳ chuyên ngành 5, 6, 7, 8, 9/)).toBeInTheDocument();
+    expect(screen.getByText(/Từ phần chung 1 · Chuyên ngành 1 dòng/)).toBeInTheDocument();
     expect(screen.getByText(/đã thay đổi sau khi chép/)).toBeInTheDocument();
     // The block tree opens expanded, so the child block is visible.
     expect(
@@ -194,7 +194,7 @@ describe("Applied curriculum dashboard", () => {
     expect(screen.getByText(/1 dòng trùng mã có thể duyệt nhanh/)).toBeInTheDocument();
 
     const missing = screen
-      .getByText("Học phần khung chưa bao phủ (2)")
+      .getByText("Học phần khung còn thiếu (2)")
       .closest(".ant-card") as HTMLElement;
     expect(within(missing).getByText("Có đề xuất chờ duyệt")).toBeInTheDocument();
     fireEvent.click(
@@ -206,8 +206,8 @@ describe("Applied curriculum dashboard", () => {
     expect(within(missing).getByText("Bắt buộc còn thiếu")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Bảng"));
-    expect(screen.getByText("HK5")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Mở danh sách để đối soát" }));
+    expect(screen.getByText("Kỳ 5")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mở danh sách để đối chiếu" }));
     expect(open).toHaveBeenCalled();
   });
   it("keeps the reconciliation figures when no framework is linked", async () => {
@@ -220,8 +220,8 @@ describe("Applied curriculum dashboard", () => {
     expect(
       await screen.findByText(/Chưa chọn khung tham chiếu/),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Tỷ lệ bao phủ tín chỉ")).not.toBeInTheDocument();
-    expect(screen.getByText("Đối soát học phần của phần đang xem")).toBeInTheDocument();
+    expect(screen.queryByText("Tỷ lệ tín chỉ đã có")).not.toBeInTheDocument();
+    expect(screen.getByText("Đối chiếu học phần của phần đang xem")).toBeInTheDocument();
   });
   it("reports an API failure", async () => {
     vi.mocked(getCoverage).mockRejectedValue(new Error("Dịch vụ chưa sẵn sàng"));

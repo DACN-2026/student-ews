@@ -230,7 +230,7 @@ function LoadChart({
     ...rows.flatMap((row) => [...row.cells.keys()]),
   );
   const data = Array.from({ length: semesters }, (_, i) => ({
-    label: `HK${i + 1}`,
+    label: `Kỳ ${i + 1}`,
     ...Object.fromEntries(
       rows.map((row) => [row.key, row.cells.get(i + 1)?.totals.to_register ?? null]),
     ),
@@ -475,7 +475,7 @@ export default function PlanDashboard({
                   plan.cohort_id ? cohortName(cohorts, plan.cohort_id) : "—",
               },
               { ...centerColumn, title: "CTĐT", render: (_, { plan }) => curriculumLabel(plan) },
-              { ...centerColumn, title: "Kỳ", width: 60, render: (_, { plan }) => `HK${plan.semester}` },
+              { ...centerColumn, title: "Kỳ", width: 60, render: (_, { plan }) => `Kỳ ${plan.semester}` },
               {
                 title: "Kế hoạch",
                 render: (_, { plan, todo }) => (
