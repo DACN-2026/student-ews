@@ -50,6 +50,7 @@ const studentSchema = z.object({
   student_id: z.string(), name: z.string(), class_code: z.string(), specialization_code: z.string(), active: z.boolean(), status: z.string(),
   classification: z.string(), term_gpa_4: z.number().nullable(), cumulative_gpa_4: z.number().nullable(), conduct_score: z.number().nullable(),
   registered_credits: z.number(), unfinished_credits: z.number(), warning_level: z.number().nullable(), detail: z.string(),
+  warning_criteria: z.array(z.string()),
 });
 export type StatisticsStudent = z.infer<typeof studentSchema>;
 

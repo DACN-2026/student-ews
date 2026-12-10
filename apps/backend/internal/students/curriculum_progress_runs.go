@@ -504,3 +504,57 @@ func (s *Service) CurriculumCohortComparison(ctx context.Context) (CohortCompari
 	})
 	return result, nil
 }
+
+// CohortSemesterStudent is one student behind a number of the cohort comparison.
+type CohortSemesterStudent struct {
+	StudentID             string   `json:"student_id"`
+	Name                  string   `json:"name"`
+	ClassCode             string   `json:"class_code"`
+	CohortCode            string   `json:"cohort_code"`
+	YearStudy             string   `json:"year_study"`
+	TermCode              string   `json:"term_code"`
+	CountedCredits        float64  `json:"counted_credits"`
+	GraduationCredits     *float64 `json:"graduation_credits"`
+	CommonCountedCredits  float64  `json:"common_counted_credits"`
+	CommonRequiredCredits float64  `json:"common_required_credits"`
+	Status                string   `json:"status"`
+}
+
+type CohortSemesterStudents struct {
+	Semester int                     `json:"semester"`
+	Items    []CohortSemesterStudent `json:"items"`
+}
+
+// CurriculumCohortStudents lists who the comparison counts at semester N, of one cohort or of all.
+func (s *Service) CurriculumCohortStudents(ctx context.Context, semester int, cohort *string) (CohortSemesterStudents, error) {
+	result := CohortSemesterStudents{Semester: semester, Items: []CohortSemesterStudent{}}
+	if semester < 1 {
+		return result, invalid("Chọn kỳ thứ cần xem.")
+	}
+	rows, err := s.q.CurriculumProgressBySemester(ctx, auth.ScopeAccountID(ctx))
+	if err != nil {
+		return result, err
+	}
+	for _, row := range rows {
+		if int(row.Semester) != semester || cohort != nil && row.CohortCode != *cohort {
+			continue
+		}
+		item := CohortSemesterStudent{StudentID: row.StudentCode, Name: row.StudentName, ClassCode: row.ClassCode, CohortCode: row.CohortCode, YearStudy: row.YearCode, TermCode: row.TermCode,
+			CountedCredits: row.CountedCredits, CommonCountedCredits: row.CommonCountedCredits, CommonRequiredCredits: row.CommonRequiredCredits, Status: row.Status}
+		if row.GraduationCredits.Valid {
+			item.GraduationCredits = &row.GraduationCredits.Float64
+		}
+		result.Items = append(result.Items, item)
+	}
+	sort.SliceStable(result.Items, func(a, b int) bool {
+		x, y := result.Items[a], result.Items[b]
+		if x.CohortCode != y.CohortCode {
+			return x.CohortCode < y.CohortCode
+		}
+		if x.ClassCode != y.ClassCode {
+			return x.ClassCode < y.ClassCode
+		}
+		return x.StudentID < y.StudentID
+	})
+	return result, nil
+}

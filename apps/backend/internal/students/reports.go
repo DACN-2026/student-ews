@@ -188,6 +188,8 @@ type StatisticsStudent struct {
 	UnfinishedCredits  float64  `json:"unfinished_credits"`
 	WarningLevel       *int16   `json:"warning_level"`
 	Detail             string   `json:"detail"`
+	// WarningCriteria name why the student is at the level, as "<criterion type>:<level>".
+	WarningCriteria []string `json:"warning_criteria"`
 }
 
 type StatisticsStudentList struct {
@@ -277,7 +279,7 @@ type statisticsEntry struct {
 }
 
 func (e statisticsEntry) student(detail string) StatisticsStudent {
-	item := StatisticsStudent{StudentID: e.profile.StudentID, Name: e.profile.Name, ClassCode: e.row.ClassCode, Active: e.active, Status: e.profile.Status, Classification: e.row.Classification, TermGPA4: numberValue(numericText(e.row.TermGpa4)), CumulativeGPA4: numberValue(numericText(e.row.CumulativeGpa4)), ConductScore: numberValue(numericText(e.row.ConductScore)), RegisteredCredits: e.row.RegisteredCredits, UnfinishedCredits: e.row.UnfinishedCredits, Detail: detail}
+	item := StatisticsStudent{StudentID: e.profile.StudentID, Name: e.profile.Name, ClassCode: e.row.ClassCode, Active: e.active, Status: e.profile.Status, Classification: e.row.Classification, TermGPA4: numberValue(numericText(e.row.TermGpa4)), CumulativeGPA4: numberValue(numericText(e.row.CumulativeGpa4)), ConductScore: numberValue(numericText(e.row.ConductScore)), RegisteredCredits: e.row.RegisteredCredits, UnfinishedCredits: e.row.UnfinishedCredits, Detail: detail, WarningCriteria: append([]string{}, e.row.WarningCriteria...)}
 	if e.row.WarningLevel.Valid {
 		item.WarningLevel = &e.row.WarningLevel.Int16
 	}

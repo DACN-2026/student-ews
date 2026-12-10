@@ -22,7 +22,9 @@ export const cohortMetrics: Record<string, { label: string; unit: string; value:
 
 // CohortComparisonChart draws one metric of the cohorts by semester N, with the table of its values.
 // Highlighted cohorts keep their color and the others turn gray, so one cohort reads against the rest.
-export function CohortComparisonChart({ rows, metric, highlight = [] }: { rows: CohortSemesterRow[]; metric: string; highlight?: string[] }) {
+export function CohortComparisonChart({ rows, metric, highlight = [], onSelect }: {
+  rows: CohortSemesterRow[]; metric: string; highlight?: string[]; onSelect?: (cohort: string, semester: number) => void;
+}) {
   const cohorts = [...new Set(rows.map((row) => row.cohort_code))].sort();
   const semesters = [...new Set(rows.map((row) => row.semester))].sort((a, b) => a - b);
   const m = cohortMetrics[metric];
@@ -73,7 +75,10 @@ export function CohortComparisonChart({ rows, metric, highlight = [] }: { rows: 
           ...semesters.map((semester) => ({
             ...wideNumberColumn, title: `Kỳ ${semester}`, key: String(semester), render: (_: unknown, cohort: string) => {
               const row = at(cohort, semester);
-              return row ? <>{m.value(row)} {m.unit}<br /><Typography.Text type="secondary">{row.students} SV</Typography.Text></> : "—";
+              if (!row) return "—";
+              const content = <>{m.value(row)} {m.unit}<br /><Typography.Text type="secondary">{row.students} SV</Typography.Text></>;
+              return onSelect ? <button type="button" className="report-metric-button dashboard-cell-button" onClick={() => onSelect(cohort, semester)}
+                aria-label={`${cohort}, kỳ ${semester}: ${m.value(row)} ${m.unit}, ${row.students} SV, mở danh sách`}>{content}</button> : content;
             },
           })),
         ]}

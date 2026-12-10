@@ -9,7 +9,7 @@ import {
 } from "./api";
 import DistributionChart from "./DistributionChart";
 import ExportButton from "./ExportButton";
-import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const requirementColumns = [
@@ -128,7 +128,7 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
       <div className="catalog-table-scroll">
         <Table size="small" rowKey="code" dataSource={data.blocks} pagination={false} scroll={{ x: 900 }} locale={{ emptyText: "Không có dữ liệu." }} columns={[
           { title: "Khối", key: "code", render: (_, row) => <span style={{ paddingLeft: blockDepth(row.code) * 16, fontWeight: row.parent ? 400 : 600 }}>{row.code} — {row.name}{row.non_accumulating && <Tag style={{ marginLeft: 8 }}>Không tích lũy</Tag>}</span> },
-          { title: "TC trung bình / yêu cầu", key: "credits", render: (_, row) => <CreditProgress counted={row.average_counted_credits ?? 0} graduation={row.required_credits} /> },
+          { ...centerColumn, title: "TC trung bình / yêu cầu", key: "credits", render: (_, row) => <CreditProgress counted={row.average_counted_credits ?? 0} graduation={row.required_credits} /> },
           { ...numberColumn, title: "Hoàn thành", key: "completed", render: (_, row) => <Count value={row.completed} metric={`block:${row.code}:COMPLETED`} open={open} /> },
           { ...wideNumberColumn, title: "Chưa hoàn thành", key: "incomplete", render: (_, row) => <Count value={row.students - row.completed} metric={`block:${row.code}:INCOMPLETE`} open={open} /> },
         ]} />
@@ -138,14 +138,14 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
       <div className="catalog-table-scroll">
         <Table<FrameworkRequirement> size="small" rowKey="course_code" dataSource={data.requirements} scroll={{ x: 1100 }}
           pagination={data.requirements.length > 100 ? { pageSize: 100, showSizeChanger: false } : false} locale={{ emptyText: "Không có dữ liệu." }} columns={[
-            { title: "Khối", dataIndex: "block_code" },
+            { ...centerColumn, title: "Khối", dataIndex: "block_code" },
             { title: "Học phần", key: "course", render: (_, row) => <>{row.course_code} — {row.course_name}{row.non_accumulating && <Tag style={{ marginLeft: 8 }}>Không tích lũy</Tag>}</> },
             { ...numberColumn, title: "TC", dataIndex: "credits" },
             { ...wideNumberColumn, title: "Kỳ trong CTĐT", key: "semester", render: (_, row) => row.semester || "—" },
             ...requirementColumns.map(({ status, title }) => ({
               ...wideNumberColumn, title, key: status, render: (_: unknown, row: FrameworkRequirement) => <Count value={row.statuses[status] ?? 0} metric={`requirement:${row.course_code}:${status}`} open={open} />,
             })),
-            { title: "Đạt", key: "rate", render: (_, row) => <Progress percent={row.students ? Math.round(((row.statuses.COMPLETED ?? 0) / row.students) * 100) : 0} size="small" style={{ minWidth: 90 }} /> },
+            { ...centerColumn, title: "Đạt", key: "rate", render: (_, row) => <Progress percent={row.students ? Math.round(((row.statuses.COMPLETED ?? 0) / row.students) * 100) : 0} size="small" style={{ minWidth: 90 }} /> },
           ]} />
       </div>
     </Card>
@@ -161,8 +161,8 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
           ]} /> }}
           columns={[
             { title: "Nhóm", key: "name", render: (_, row) => `${row.code}${row.name && row.name !== row.code ? ` — ${row.name}` : ""}` },
-            { title: "Khối", dataIndex: "block_code" },
-            { title: "TC đạt trung bình / tối thiểu", key: "credits", render: (_, row) => <CreditProgress counted={row.average_earned_credits ?? 0} graduation={row.minimum_credits} /> },
+            { ...centerColumn, title: "Khối", dataIndex: "block_code" },
+            { ...centerColumn, title: "TC đạt trung bình / tối thiểu", key: "credits", render: (_, row) => <CreditProgress counted={row.average_earned_credits ?? 0} graduation={row.minimum_credits} /> },
             { ...wideNumberColumn, title: "Đủ tối thiểu", key: "met", render: (_, row) => <Count value={row.met} metric={`group:${row.code}:MET`} open={open} /> },
             { ...numberColumn, title: "Chưa đủ", key: "short", render: (_, row) => <Count value={row.short} metric={`group:${row.code}:SHORT`} open={open} /> },
           ]} />
@@ -201,12 +201,12 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
           locale={{ emptyText: "Không có sinh viên." }} columns={[
             { title: "MSSV", key: "student", render: (_, row) => <Link to={progressDetailPath(row.student_id, termId)}>{row.student_id}</Link> },
             { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
-            { title: "Lớp", dataIndex: "class_code" },
-            { ...nowrapColumn, title: "CTĐT", dataIndex: "study_program_code" },
+            { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
+            { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },
             { title: "Chi tiết", key: "detail", render: (_, row) => row.detail },
             { ...numberColumn, title: "Kỳ thứ", key: "semester", render: (_, row) => row.evaluation_semester ?? "—" },
-            { title: "TC tính vào khung", key: "credits", render: (_, row) => <CreditProgress counted={row.counted_credits} graduation={row.graduation_credits} /> },
-            { title: "Trạng thái", key: "status", render: (_, row) => <Tag color={curriculumStatus[row.status]?.color}>{statusLabel(row)}</Tag> },
+            { ...centerColumn, title: "TC tính vào khung", key: "credits", render: (_, row) => <CreditProgress counted={row.counted_credits} graduation={row.graduation_credits} /> },
+            { ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => <Tag color={curriculumStatus[row.status]?.color}>{statusLabel(row)}</Tag> },
           ]} />
       </div>
     </Drawer>

@@ -6,7 +6,7 @@ import { getPlanOverview, type Version } from "./api";
 import { errorMessage, IssueTable, StatusTag } from "./CurriculumTables";
 import { planDetailPath, planTrackLabels } from "./frameworkNavigation";
 import PlanCourses, { PlanSummary } from "./PlanCourses";
-import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function PlanOverview({
   versions,
@@ -104,7 +104,7 @@ export default function PlanOverview({
                 ),
               },
               {
-                title: "Trạng thái",
+                ...centerColumn, title: "Trạng thái",
                 render: (_, term) => <StatusTag status={term.status} />,
               },
               {

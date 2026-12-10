@@ -15,7 +15,7 @@ import {
   permissionLabels, resetPassword, updateAccount, type Account,
 } from "./api";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
-import { nowrapColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn } from "../../shared/ui/columns";
 
 const formatTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—";
 const roleOptions = roleCodes.map((code) => ({ value: code, label: roleLabels[code] }));
@@ -131,16 +131,16 @@ function AccountsTab() {
             { title: "Tên đăng nhập", dataIndex: "username" },
             { ...nowrapColumn, title: "Họ tên", dataIndex: "full_name" },
             { title: "Email", dataIndex: "email" },
-            { title: "Vai trò", key: "roles", render: (_, row) => <Space size={4} wrap>{row.roles.map((role) => <Tag key={role}>{roleLabels[role]}</Tag>)}</Space> },
+            { ...centerColumn, title: "Vai trò", key: "roles", render: (_, row) => <Space size={4} wrap>{row.roles.map((role) => <Tag key={role}>{roleLabels[role]}</Tag>)}</Space> },
             {
-              title: "Trạng thái", key: "status", render: (_, row) => <Space size={4} wrap>
+              ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => <Space size={4} wrap>
                 {row.is_active ? <Tag color="green">Hoạt động</Tag> : <Tag>Đã khóa</Tag>}
                 {row.must_change_password && <Tag color="orange">Mật khẩu tạm</Tag>}
               </Space>,
             },
-            { ...nowrapColumn, title: "Đăng nhập gần nhất", key: "last_login_at", render: (_, row) => formatTime(row.last_login_at) },
+            { ...centerColumn, title: "Đăng nhập gần nhất", key: "last_login_at", render: (_, row) => formatTime(row.last_login_at) },
             {
-              title: "Thao tác", key: "actions", render: (_, row) => <Space size={4} wrap>
+              ...centerColumn, title: "Thao tác", key: "actions", render: (_, row) => <Space size={4} wrap>
                 <Button size="small" onClick={() => setEditing(row)}>Sửa</Button>
                 <Button size="small" onClick={() => setResetting(row)}>Đặt lại mật khẩu</Button>
                 <Button size="small" onClick={() => setHistory(row)}>Lịch sử</Button>
@@ -232,8 +232,8 @@ function AssignmentsTab() {
           pagination={false}
           locale={{ emptyText: "Chưa có phân công." }}
           columns={[
-            { title: "Năm học", dataIndex: "academic_year_code" },
-            { title: "Lớp", dataIndex: "class_code" },
+            { ...centerColumn, title: "Năm học", dataIndex: "academic_year_code" },
+            { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
             { title: "GVCN", key: "advisor", render: (_, row) => `${row.full_name || row.username} (${row.username})` },
             {
               title: "Ghi chú", key: "note", render: (_, row) => <Space size={4} wrap>
@@ -242,7 +242,7 @@ function AssignmentsTab() {
               </Space>,
             },
             {
-              title: "Thao tác", key: "actions", render: (_, row) =>
+              ...centerColumn, title: "Thao tác", key: "actions", render: (_, row) =>
                 <Popconfirm title="Xóa phân công này?" okText="Xóa" cancelText="Hủy" onConfirm={() => remove.mutate(row.id)}>
                   <Button size="small" danger>Xóa</Button>
                 </Popconfirm>,

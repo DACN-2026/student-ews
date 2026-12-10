@@ -32,7 +32,7 @@ import {
 import { catalogNavigation } from "./catalogConfig";
 import type { AdminLayoutOutletContext } from "../../app/AdminLayout";
 import { useCan } from "../auth/session";
-import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 type EditorMode = "create" | "edit" | "current" | null;
 type HistorySelection = { resource: CatalogResource; record: CatalogRecord } | null;
@@ -153,13 +153,13 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
     }));
     if (activeResource === "academic-terms") {
       configured.push({
-        title: "Trạng thái",
+        ...centerColumn, title: "Trạng thái",
         key: "is_current",
         render: (_, record) => record.is_current ? <Tag color="green">Hiện tại</Tag> : "—",
       });
     }
     configured.push({
-      title: "Thao tác",
+      ...centerColumn, title: "Thao tác",
       key: "actions",
       render: (_, record) => (
         <Space wrap>
@@ -345,8 +345,8 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
               pagination={false}
               scroll={{ x: true }}
               columns={[
-              { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", key: "occurred_at", render: (value: string) => new Date(value).toLocaleString("vi-VN") },
-              { title: "Thao tác", dataIndex: "action", key: "action" },
+              { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", key: "occurred_at", render: (value: string) => new Date(value).toLocaleString("vi-VN") },
+              { ...centerColumn, title: "Thao tác", dataIndex: "action", key: "action" },
               { title: "Admin", dataIndex: "admin_id", key: "admin_id" },
               { title: "Request", dataIndex: "request_id", key: "request_id", render: displayValue },
               {

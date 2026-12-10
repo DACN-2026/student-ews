@@ -19,7 +19,7 @@ import {
 } from "./api";
 import { errorMessage } from "./CurriculumTables";
 import { planTrackLabels } from "./frameworkNavigation";
-import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const actionLabels: Record<string, string> = {
   CREATE: "Tạo mới",
@@ -74,7 +74,7 @@ export function PlanBatchTable({
           },
           { title: "Mã kế hoạch", dataIndex: "code" },
           {
-            title: "Phần",
+            ...centerColumn, title: "Phần",
             render: (_, plan) => planTrackLabels[plan.plan_track],
           },
           { ...numberColumn, title: "Dòng", dataIndex: "rows", width: 70 },
@@ -83,7 +83,7 @@ export function PlanBatchTable({
             render: (_, plan) => `${plan.totals.to_register} TC`,
           },
           {
-            title: "Thao tác",
+            ...centerColumn, title: "Thao tác",
             render: (_, plan) => (
               <Tag color={plan.action === "BLOCKED" ? "error" : "default"}>
                 {actionLabels[plan.action] ?? plan.action}

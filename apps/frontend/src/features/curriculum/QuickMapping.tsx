@@ -10,6 +10,7 @@ import {
   Typography,
 } from "antd";
 import type { Detail, getTargets } from "./api";
+import { centerColumn } from "../../shared/ui/columns";
 
 export const mappingTypeLabels: Record<string, string> = {
   SAME: "Cùng học phần",
@@ -114,7 +115,7 @@ export default function QuickMapping({
           pagination={{ pageSize: 10 }}
           columns={[
             { title: "Mã học phần", render: (_, row) => row.item.course_code },
-            { title: "Mã khung", render: (_, row) => row.target.course_code },
+            { ...centerColumn, title: "Mã khung", render: (_, row) => row.target.course_code },
             {
               title: "Học phần áp dụng",
               render: (_, row) =>
@@ -126,7 +127,7 @@ export default function QuickMapping({
                 `${row.target.course_name} — ${row.target.credits} TC`,
             },
             {
-              title: "Đối chiếu",
+              ...centerColumn, title: "Đối chiếu",
               render: (_, row) =>
                 row.item.course_name !== row.target.course_name ||
                 row.item.credits !== Number(row.target.credits) ? (

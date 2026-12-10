@@ -13,7 +13,7 @@ type Row = { point: DashboardTrendPoint; label: string; evaluated: number } & Re
 
 // Share of the evaluated students at levels 1–4 per term. Terms without a run keep their place on the
 // axis without a bar, so a gap never reads as 0%; early screenings are drawn and named under the chart.
-export default function WarningLevelChart({ points, onSelect }: { points: DashboardTrendPoint[]; onSelect: (point: DashboardTrendPoint) => void }) {
+export default function WarningLevelChart({ points, onSelect }: { points: DashboardTrendPoint[]; onSelect: (point: DashboardTrendPoint, level: number) => void }) {
   const missing: string[] = [];
   const screening: string[] = [];
   const rows: Row[] = points.map((point) => {
@@ -44,7 +44,7 @@ export default function WarningLevelChart({ points, onSelect }: { points: Dashbo
           }} />
           <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} formatter={(value) => <span style={{ color: inkSecondary }}>{value}</span>} />
           {[4, 3, 2, 1].map((level) => <Bar key={level} dataKey={`l${level}`} name={levelLabels[level]} stackId="levels" fill={levelColors[level - 1]} stroke="#fff" strokeWidth={2} maxBarSize={32}
-            cursor="pointer" onClick={(entry) => onSelect((entry.payload as Row).point)} isAnimationActive={false} />)}
+            cursor="pointer" onClick={(entry) => onSelect((entry.payload as Row).point, level)} isAnimationActive={false} />)}
         </BarChart>
       </ResponsiveContainer>
     </div>}

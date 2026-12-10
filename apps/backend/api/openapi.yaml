@@ -916,6 +916,12 @@ paths:
         schema:
           type: string
           enum: [PENDING, CONFIRMED, DISMISSED]
+      - name: criterion
+        in: query
+        required: false
+        description: "A criterion type for the students it raises above the safe level, or <type>:<level> (1 to 4) for those it puts at that level, whatever their overall level."
+        schema:
+          type: string
       - name: class_code
         in: query
         required: false
@@ -5004,6 +5010,7 @@ components:
       required:
       - status
       - out_of_plan
+      - out_of_plan_courses
       - missing_mandatory
       - short_groups
       - credits_differ
@@ -7093,6 +7100,7 @@ components:
       - credits
       - plan_credits
       - out_of_plan
+      - out_of_plan_courses
       - missing_mandatory
       - completed_earlier
       - short_groups
@@ -7134,6 +7142,11 @@ components:
         out_of_plan:
           type: integer
           description: Courses registered outside the term plan, retakes excluded; shown only, never a shortfall.
+        out_of_plan_courses:
+          type: array
+          description: The courses counted by out_of_plan.
+          items:
+            $ref: '#/components/schemas/MissingPlanCourse'
         missing_mandatory:
           type: array
           items:

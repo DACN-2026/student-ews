@@ -8,7 +8,7 @@ import { DetailList, type DetailRow } from "../../shared/ui/DetailList";
 import { decisionHistory, getDecision, listDecisions, type Decision } from "./api";
 import DecisionImport from "./DecisionImport";
 import { useCan } from "../auth/session";
-import { nowrapColumn } from "../../shared/ui/columns";
+import { centerColumn, longColumn, nowrapColumn } from "../../shared/ui/columns";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const formatDate = (value: string) => value.slice(0, 10).split("-").reverse().join("/");
@@ -66,8 +66,8 @@ function DecisionHistory({ decision, onClose }: { decision: Decision; onClose: (
           dataSource={history.data?.items ?? []}
           scroll={{ x: true }}
           columns={[
-            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
-            { title: "Thao tác", dataIndex: "action" },
+            { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...centerColumn, title: "Thao tác", dataIndex: "action" },
             { title: "Admin", dataIndex: "admin_id" },
           ]}
           pagination={{ current: page, pageSize: 20, total: history.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: setPage }}
@@ -168,7 +168,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           rowKey="id"
           loading={decisions.isPending}
           dataSource={decisions.data?.items ?? []}
-          scroll={{ x: studentId ? 1000 : 1450 }}
+          scroll={{ x: 900 }}
           locale={{ emptyText: "Chưa có quyết định phù hợp." }}
           columns={[
             // Inside a student's record the page header already says who this is.
@@ -176,15 +176,15 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
               { title: "MSSV", dataIndex: "student_id" },
               { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
             ]),
-            { title: "Số quyết định", dataIndex: "decision_number" },
-            { title: "Loại quyết định", render: (_, row) => row.source_data.DecisionName },
-            { title: "Phân loại", render: (_, row) => row.is_academic_warning ? <Tag color="orange">Cảnh báo học vụ</Tag> : "—" },
-            { title: "Nội dung", render: (_, row) => row.source_data.FullText },
-            { title: "Năm học", dataIndex: "year_study" },
-            { title: "Học kỳ", dataIndex: "term_id" },
-            { ...nowrapColumn, title: "Ngày ký", dataIndex: "sign_date", render: formatDate },
+            { ...nowrapColumn, title: "Số quyết định", dataIndex: "decision_number" },
+            { ...nowrapColumn, title: "Loại quyết định", render: (_, row) => row.source_data.DecisionName },
+            { ...centerColumn, title: "Phân loại", render: (_, row) => row.is_academic_warning ? <Tag color="orange">Cảnh báo học vụ</Tag> : "—" },
+            { ...longColumn, title: "Nội dung", render: (_, row) => row.source_data.FullText },
+            { ...centerColumn, title: "Năm học", dataIndex: "year_study" },
+            { ...centerColumn, title: "Học kỳ", dataIndex: "term_id" },
+            { ...centerColumn, title: "Ngày ký", dataIndex: "sign_date", render: formatDate },
             {
-              title: "Thao tác",
+              ...centerColumn, title: "Thao tác",
               key: "actions",
               render: (_, row) => (
                 <Space wrap>

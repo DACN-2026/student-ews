@@ -30,7 +30,7 @@ const report = {
 };
 const student = {
   student_id: "9990007", name: "Rớt Môn", class_code: "CTK46A", specialization_code: "PM", active: true, status: "Còn học", classification: "Giỏi",
-  term_gpa_4: 3.32, cumulative_gpa_4: 3.02, conduct_score: 72, registered_credits: 18, unfinished_credits: 3, warning_level: null, detail: "Không đạt",
+  term_gpa_4: 3.32, cumulative_gpa_4: 3.02, conduct_score: 72, registered_credits: 18, unfinished_credits: 3, warning_level: null, detail: "Không đạt", warning_criteria: [],
 };
 const curriculum = {
   academic_term_id: 13, year_study: "2026-2027", term_code: "HK01", cohort_id: 1, cohort_code: "DHCQ2022", student_class_id: 0, class_code: "",
@@ -101,10 +101,10 @@ it("reports the current term for the whole faculty with scope, sources and distr
   expect(headers).toEqual(expect.arrayContaining(["Cảnh báo học tập", "Vi phạm", "Nguy cơ"]));
   expect(headers).not.toContain("Cần quan tâm");
   expect(within(row).getAllByRole("cell").slice(-2).map((cell) => cell.textContent)).toEqual(["5", "7"]);
-  // Counts and averages line up on the right; the class code stays on the left.
+  // The class code and its figures are short values, so they sit in the middle.
   const [code, ...figures] = within(row).getAllByRole("cell");
-  expect(code).not.toHaveStyle({ textAlign: "right" });
-  for (const figure of figures) expect(figure).toHaveStyle({ textAlign: "right" });
+  expect(code).toHaveStyle({ textAlign: "center" });
+  for (const figure of figures) expect(figure).toHaveStyle({ textAlign: "center" });
   expect(screen.getByRole("button", { name: "Hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/i);
 });
 

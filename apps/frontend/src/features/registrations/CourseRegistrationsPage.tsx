@@ -11,7 +11,7 @@ import CourseRegistrationImport from "./CourseRegistrationImport";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const registrationDetailPath = (row: Pick<CourseRegistrationTermSummary, "student_id" | "academic_term_id">) =>
   `/dang-ky-hoc-phan/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
@@ -92,21 +92,21 @@ export default function CourseRegistrationsPage() {
                 rowKey={(row) => `${row.student_id}-${row.academic_term_id}`}
                 loading={summaries.isFetching && !summaries.data}
                 dataSource={summaries.data?.items ?? []}
-                scroll={{ x: 1000 }}
+                scroll={{ x: 900 }}
                 locale={{ emptyText: "Chưa có đăng ký học phần phù hợp." }}
                 onRow={(row) => ({ onClick: () => openStudent(row), style: { cursor: "pointer" } })}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={registrationDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
-                  { title: "Lớp", dataIndex: "class_code" },
-                  { ...nowrapColumn, title: "CTĐT", dataIndex: "study_program_code" },
-                  { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_code}` },
+                  { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
+                  { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },
+                  { ...centerColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_code}` },
                   { ...numberColumn, title: "Số môn", dataIndex: "course_count" },
                   { ...wideNumberColumn, title: "TC\u00a0đăng\u00a0ký tích\u00a0lũy", dataIndex: "accumulating_credits" },
                   { ...wideNumberColumn, title: "TC\u00a0đăng\u00a0ký không\u00a0tích\u00a0lũy", dataIndex: "non_accumulating_credits" },
                   { ...wideNumberColumn, title: "Chưa\u00a0có điểm", dataIndex: "without_score" },
                   { ...numberColumn, title: "Không đạt", dataIndex: "not_passed" },
-                  { title: "Đối chiếu", key: "comparison", render: (_, row) => <ComparisonBadge summary={row.comparison} /> },
+                  { ...centerColumn, title: "Đối chiếu", key: "comparison", render: (_, row) => <ComparisonBadge summary={row.comparison} /> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: summaries.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

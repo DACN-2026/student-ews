@@ -3,7 +3,7 @@ import { UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Modal, Space, Table, Typography } from "antd";
 import { gpa, importCourseScores, type CourseScoreImportResult } from "./api";
-import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function CourseScoreImport({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
@@ -89,14 +89,14 @@ export default function CourseScoreImport({ onClose }: { onClose: () => void }) 
           pagination={false}
           scroll={{ x: true }}
           columns={[
-            { title: "Năm học", dataIndex: "year_study" },
-            { title: "Học kỳ", dataIndex: "term_code" },
+            { ...centerColumn, title: "Năm học", dataIndex: "year_study" },
+            { ...centerColumn, title: "Học kỳ", dataIndex: "term_code" },
             { ...numberColumn, title: "Số dòng", dataIndex: "rows" },
             { ...numberColumn, title: "Có điểm", dataIndex: "scored" },
             { ...numberColumn, title: "Vắng thi", dataIndex: "absent" },
             { ...wideNumberColumn, title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
             { ...wideNumberColumn, title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
-            { title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
+            { ...centerColumn, title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
           ]}
         /></div>}
         {result.needs_confirmation && <Alert showIcon type="warning" title="Dữ liệu đã thay đổi. Hãy xem trước lại trước khi xác nhận." />}

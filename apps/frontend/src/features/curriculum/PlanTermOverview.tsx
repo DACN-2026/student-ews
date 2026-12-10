@@ -16,7 +16,7 @@ import {
 } from "antd";
 import type { Detail, Item, Version } from "./api";
 import { planObligations } from "./PlanRegistration";
-import { wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 // Categorical slots 1–3 of the dataviz reference palette (validated all-pairs on the light surface);
 // every segment is also named by its label and the legend, so identity is never color alone.
@@ -210,7 +210,7 @@ export default function PlanTermOverview({
                     },
                     { ...wideNumberColumn, title: "Tính từ các dòng", dataIndex: "value" },
                     {
-                      title: "",
+                      ...centerColumn, title: "",
                       width: 110,
                       render: (_, row) =>
                         row.source === undefined ? null : near(

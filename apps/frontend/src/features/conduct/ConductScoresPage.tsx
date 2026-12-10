@@ -9,7 +9,7 @@ import ConductScoreImport from "./ConductScoreImport";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const labels: Record<string,string> = {
  StudentScore:"Tự đánh giá",ClassScore:"Lớp đánh giá",DepartmentScore:"GVCN đánh giá",LastScore:"Điểm chính thức",
@@ -87,14 +87,14 @@ export default function ConductScoresPage() {
                 rowKey="id"
                 loading={scores.isFetching && !scores.data}
                 dataSource={scores.data?.items ?? []}
-                scroll={{ x: 1000 }}
+                scroll={{ x: 900 }}
                 locale={{ emptyText: "Chưa có điểm rèn luyện phù hợp." }}
                 onRow={(row) => ({ onClick: () => void navigate(conductDetailPath(row), { state: { from: location.search } }), style: { cursor: "pointer" } })}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={conductDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
-                  { title: "Lớp", dataIndex: "class_code" },
-                  { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_id}` },
+                  { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
+                  { ...centerColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_id}` },
                   ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
                 ]}
                 pagination={{ current: page, pageSize: 20, total: scores.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}

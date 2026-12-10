@@ -15,7 +15,7 @@ import {
 import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
 import { allVersions } from "./api";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 const course = z.object({
   canonical_code: z.string(),
@@ -288,7 +288,7 @@ export default function CourseImport({ onClose }: { onClose: () => void }) {
                   { title: "Tên học phần", dataIndex: "canonical_name" },
                   { ...numberColumn, title: "Tín chỉ", dataIndex: "credits" },
                   {
-                    title: "Thao tác",
+                    ...centerColumn, title: "Thao tác",
                     dataIndex: "action",
                     render: (value: string) => (
                       <Tag

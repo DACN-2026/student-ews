@@ -52,7 +52,7 @@ import {
   IssueTable,
 } from "./CurriculumTables";
 import { useCan } from "../auth/session";
-import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 export default function VersionDetail({
   detail,
   versions,
@@ -488,7 +488,7 @@ export default function VersionDetail({
                       rowKey="position"
                       dataSource={d.items}
                       columns={columns}
-                      scroll={{ x: 1200 }}
+                      scroll={{ x: 900 }}
                       pagination={{ pageSize: 15 }}
                     />
                   </>
@@ -507,8 +507,8 @@ export default function VersionDetail({
                       rowKey="code"
                       dataSource={rulesDocument?.blocks ?? []}
                       columns={[
-                        { title: "Khối", dataIndex: "code" },
-                        { title: "Khối cha", dataIndex: "parent" },
+                        { ...centerColumn, title: "Khối", dataIndex: "code" },
+                        { ...centerColumn, title: "Khối cha", dataIndex: "parent" },
                         { title: "Tên", dataIndex: "name" },
                         { ...numberColumn, title: "TC yêu cầu", dataIndex: "required_credits" },
                       ]}
@@ -518,8 +518,8 @@ export default function VersionDetail({
                     rowKey="code"
                     dataSource={rulesDocument?.selection_groups ?? []}
                     columns={[
-                      { title: "Nhóm", dataIndex: "code" },
-                      { title: "Chuyên ngành", dataIndex: "track" },
+                      { ...centerColumn, title: "Nhóm", dataIndex: "code" },
+                      { ...centerColumn, title: "Chuyên ngành", dataIndex: "track" },
                       {
                         ...numberColumn, title: "TC tối thiểu",
                         dataIndex: "minimum_credits",
@@ -617,8 +617,8 @@ export default function VersionDetail({
                   dataSource={d.semester_summaries ?? []}
                   columns={[
                     { ...numberColumn, title: "Kỳ", dataIndex: "semester" },
-                    { title: "Năm học", dataIndex: "academic_year" },
-                    { title: "Nhánh", dataIndex: "specialization" },
+                    { ...centerColumn, title: "Năm học", dataIndex: "academic_year" },
+                    { ...centerColumn, title: "Nhánh", dataIndex: "specialization" },
                     {
                       ...wideNumberColumn, title: "TC cung cấp (theo văn bản)",
                       dataIndex: "offered_credits_total",
@@ -714,9 +714,9 @@ export default function VersionDetail({
                   rowKey="id"
                   dataSource={history.data}
                   columns={[
-                    { title: "Thao tác", dataIndex: "action" },
+                    { ...centerColumn, title: "Thao tác", dataIndex: "action" },
                     { title: "Người thực hiện", dataIndex: "admin_id" },
-                    { title: "Thời điểm", dataIndex: "occurred_at" },
+                    { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at" },
                   ]}
                 />
               ),

@@ -151,12 +151,16 @@ SELECT DISTINCT ON (a.student_id, a.evaluation_semester) a.student_id, coalesce(
     a.evaluation_semester::int AS semester, coalesce(a.scope, '')::text AS scope, a.counted_credits, a.graduation_credits,
     a.common_counted_credits, a.common_required_credits, a.status,
     array(SELECT b->>'code' FROM jsonb_array_elements(a.detail->'blocks') b
-        WHERE coalesce(b->>'parent', '') = '' AND (b->>'completed')::boolean)::text[] AS completed_blocks
+        WHERE coalesce(b->>'parent', '') = '' AND (b->>'completed')::boolean)::text[] AS completed_blocks,
+    -- Who the numbers count, and the term each student is read at.
+    s.student_id AS student_code, coalesce(c.code, '')::text AS class_code, y.code AS year_code, t.code AS term_code,
+coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
 JOIN academic_years y ON y.id = a.academic_year_id
 JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN cohorts co ON co.id = a.cohort_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.is_active AND a.status IN ('IN_PROGRESS', 'COMPLETED') AND a.evaluation_semester > 0
 AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)
 ORDER BY a.student_id, a.evaluation_semester, y.code, t.code;

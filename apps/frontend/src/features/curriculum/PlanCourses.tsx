@@ -25,7 +25,7 @@ import {
 } from "./api";
 import { errorMessage } from "./CurriculumTables";
 import { courseBaseCode, mappingTypeLabels } from "./QuickMapping";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 const planMatchColors: Record<string, string> = {
   CONFIRMED: "green",
@@ -213,7 +213,7 @@ export default function PlanCourses({
           },
           { ...numberColumn, title: "TC", dataIndex: "credits", width: 60 },
           {
-            title: "Đối chiếu",
+            ...centerColumn, title: "Đối chiếu",
             filters: Object.entries(planMatchLabels).map(([value, text]) => ({
               value,
               text,

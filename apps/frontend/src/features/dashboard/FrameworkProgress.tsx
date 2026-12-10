@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useCan } from "../auth/session";
 import { CohortComparisonChart, cohortMetrics } from "../progress/CohortComparison";
 import BarList from "./BarList";
+import type { Drill, DrillTerm } from "./DrillDrawer";
 import type { DashboardFramework } from "./api";
 
 // Credit bands of 30 (0–<30 … ≥ 120 of 150), one distinct hue per band (pink → yellow → aqua → blue →
@@ -22,11 +23,13 @@ type Props = {
   data: DashboardFramework;
   programCode?: string;
   open: (term: Term, extra: Record<string, string | number>) => void;
+  // The students behind a number, listed beside the dashboard.
+  drill: (next: Drill) => void;
 };
 
 // FrameworkProgress is the framework completion block of the faculty dashboard (SPEC 14 §10): the
 // stored SPEC 11 results of the framework term, split by cohort and never judged against a plan.
-export default function FrameworkProgress({ data, programCode, open }: Props) {
+export default function FrameworkProgress({ data, programCode, open, drill }: Props) {
   const canRun = useCan("curriculum_progress.run");
   const [metric, setMetric] = useState("counted");
   const [blockMetric, setBlockMetric] = useState("progress");
@@ -38,7 +41,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
   const c = data.coverage;
   const multiScope = (cohort: string) => data.cohorts.filter((row) => row.cohort_code === cohort).length > 1;
   const rowName = (cohort: string, scope: string) => multiScope(cohort) ? `${cohort} · ${scopeNames[scope] ?? scope}` : cohort;
-  const openList = (metricKey: string, extra: Record<string, string | number> = {}) => open(term, { tab: "framework", metric: metricKey, ...extra });
+  const at: DrillTerm = { year: term.academic_year_id, id: term.academic_term_id, name: `${term.term_code} ${term.year_study}` };
   // Distinct common-part requirements of the compared cohorts, usually a single value.
   const commonCredits = [...new Set(data.comparison.rows.map((row) => row.common_required_credits).filter((value) => value > 0))]
     .sort((a, b) => a - b).map((value) => number(value)).join(" hoặc ");
@@ -46,7 +49,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
   const rows = data.cohorts.map((row) => ({ key: row.cohort_code + row.scope, code: row.cohort_code, scope: row.scope }));
   const cell = (cohort: string, scope: string, block: string) => data.heatmap.find((item) => item.cohort_code === cohort && item.scope === scope && item.block_code === block);
   const cohortId = (cohort: string) => data.cohorts.find((row) => row.cohort_code === cohort)?.cohort_id;
-  const scopeFilter = (cohort: string, scope: string) => ({ cohort: cohortId(cohort) ?? "", ...(multiScope(cohort) ? { scope } : {}) });
+  const scopeFilter = (cohort: string, scope: string) => ({ cohort: cohortId(cohort), ...(multiScope(cohort) ? { scope } : {}) });
   return <Space orientation="vertical" size="middle" className="w-full">
     <Typography.Text>
       Kết quả kiểm tra {term.term_code} {term.year_study} · {c.evaluated}/{c.active} SV hiện còn học đã đối chiếu được
@@ -72,7 +75,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
                   return count > 0 && <Tooltip key={band.key} title={`${band.label}: ${count} SV (${number((count / row.students) * 100)}%)`}>
                     <button type="button" className="framework-stack-part" style={{ flexGrow: count, background: bandColors[i] }}
                       aria-label={`${rowName(row.cohort_code, row.scope)}, ${band.label}: ${count} SV, mở danh sách`}
-                      onClick={() => openList(band.metric, scopeFilter(row.cohort_code, row.scope))} />
+                      onClick={() => drill({ kind: "framework", term: at, title: `${rowName(row.cohort_code, row.scope)} · ${band.label}`, parts: [{ metric: band.metric, label: band.label }], total: [row.students, "của nhóm"], ...scopeFilter(row.cohort_code, row.scope) })} />
                   </Tooltip>;
                 })}
               </div>
@@ -88,7 +91,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
         {data.comparison.rows.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có kết quả xác định được kỳ thứ N</div> : <Space orientation="vertical" size="small" className="w-full">
           <Segmented size="small" className="framework-segmented" aria-label="Chỉ số so sánh khóa" value={metric} onChange={(value) => setMetric(value as string)}
             options={["counted", "common"].map((value) => ({ value, label: cohortMetrics[value].label }))} />
-          <CohortComparisonChart rows={data.comparison.rows} metric={metric} highlight={highlight} />
+          <CohortComparisonChart rows={data.comparison.rows} metric={metric} highlight={highlight} onSelect={(cohort, semester) => drill({ kind: "cohort", cohort, semester })} />
           <Typography.Text type="secondary">{metric === "common" && commonCredits && `Phần chung của khung gồm ${commonCredits} TC; % là TC phần chung đã tích lũy trung bình trên ${commonCredits} TC. `}Mỗi SV còn học đọc ở học kỳ sớm nhất đạt kỳ thứ N; không theo bộ lọc học kỳ và lớp.{highlight.length > 0 && " Khóa của CTĐT đã chọn được tô màu."}</Typography.Text>
         </Space>}
       </Card>
@@ -111,9 +114,11 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
                 const progress = item.average_progress !== null ? ` · tiến độ TB ${number(item.average_progress * 100, 0)}%` : "";
                 const label = `Khối ${block.code} — ${block.name} · ${rowName(row.code, row.scope)} · ${item.completed}/${item.students} SV hoàn thành${progress} · TC TB ${number(item.average_counted_credits)}/${block.required_credits ?? "—"}`;
                 return <td key={block.code} className={step === null ? "framework-heat-none" : undefined} style={step === null ? undefined : { background: heatSteps[step], color: step >= 3 ? "#fff" : "#172033" }}>
-                  <button type="button" className="framework-heat-button" title={label} aria-label={`${label}; mở danh sách chưa hoàn thành`}
-                    disabled={item.completed === item.students}
-                    onClick={() => openList(`block:${block.code}:INCOMPLETE`, scopeFilter(row.code, row.scope))}>
+                  <button type="button" className="framework-heat-button" title={label} aria-label={`${label}; mở danh sách`}
+                    onClick={() => drill({ kind: "framework", term: at, title: `Khối ${block.code} — ${block.name} · ${rowName(row.code, row.scope)}`,
+                      parts: [{ metric: `block:${block.code}:INCOMPLETE`, label: "Chưa hoàn thành" }, { metric: `block:${block.code}:COMPLETED`, label: "Hoàn thành" }],
+                      note: `${item.completed}/${item.students} SV hoàn thành${progress} · TC trung bình ${number(item.average_counted_credits)}/${block.required_credits ?? "—"}`,
+                      ...scopeFilter(row.code, row.scope) })}>
                     {ratio === null ? "—" : `${Math.round(ratio * 100)}%`}
                   </button>
                 </td>;
@@ -128,7 +133,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
         <Typography.Text type="secondary" className="block">{blockMetric === "progress"
           ? "Tiến độ TB: TC tính vào khối trên TC yêu cầu, mỗi SV tối đa 100%, lấy trung bình; chưa xét học phần bắt buộc nên khối có thể gần 100% mà SV chưa hoàn thành. "
           : "% SV hoàn thành: SV đủ TC của khối và không còn học phần bắt buộc, nhóm tự chọn nào chưa đạt. "}
-          Khối chưa tới kỳ học của khóa có giá trị thấp là bình thường; so sánh theo cột giữa các khóa đã học qua khối. Bấm ô để mở danh sách SV chưa hoàn thành khối.</Typography.Text>
+          Khối chưa tới kỳ học của khóa có giá trị thấp là bình thường; so sánh theo cột giữa các khóa đã học qua khối. Bấm ô để xem SV đã và chưa hoàn thành khối.</Typography.Text>
       </Space>}
     </Card>
     <Card size="small" title="Học phần bắt buộc nhiều sinh viên chưa đạt">
@@ -136,7 +141,7 @@ export default function FrameworkProgress({ data, programCode, open }: Props) {
         key: course.course_code,
         label: `${course.course_code} — ${course.course_name}${course.semester ? ` · kỳ ${course.semester}` : ""}${course.not_taken ? ` · ${course.not_taken} chưa học` : ""}`,
         value: course.not_passed,
-        onClick: () => openList(`requirement:${course.course_code}:NOT_PASSED`),
+        onClick: () => drill({ kind: "framework", term: at, title: `Chưa đạt ${course.course_code} — ${course.course_name}`, parts: [{ metric: `requirement:${course.course_code}:NOT_PASSED`, label: "Chưa đạt" }], total: [c.evaluated, "đối chiếu được"] }),
       }))} />
       <Typography.Text type="secondary" className="report-card-footer block">Số SV đã học nhưng chưa đạt (chưa đạt lại), tỷ lệ trên {c.evaluated} SV đối chiếu được. "Chưa học" chỉ để biết, có thể do chưa tới kỳ.</Typography.Text>
     </Card>

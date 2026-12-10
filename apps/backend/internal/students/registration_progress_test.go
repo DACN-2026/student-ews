@@ -38,11 +38,15 @@ func TestRegistrationProgressOnTrack(t *testing.T) {
 		progressRow("CT3003D", 4, "HK01", ResultPending), progressRow("CT3101", 2, "HK01", ResultPending),
 		{CourseCode: "SHCD-1", IsCivicActivity: true, IsNonAccumulating: true, TermCode: "HK01"},
 		// Outside the plan: shown in the count, never a shortfall.
-		{CourseCode: "QP1", Credits: 3, IsNonAccumulating: true, TermCode: "HK01"},
+		{CourseCode: "QP1", CourseName: "Giáo dục quốc phòng", Credits: 3, IsNonAccumulating: true, TermCode: "HK01"},
 	}
 	item := evaluate(progressPlan(), term, nil, mainTerm)
 	if item.Status != ProgressOnTrack || item.Credits != 14 || item.CourseCount != 5 || item.OutOfPlan != 1 || *item.PlanCredits != 14 {
 		t.Fatalf("%+v", item)
+	}
+	// The lists name the courses outside the plan, not only how many there are.
+	if len(item.OutOfPlanCourses) != 1 || item.OutOfPlanCourses[0].CourseCode != "QP1" || item.OutOfPlanCourses[0].CourseName != "Giáo dục quốc phòng" {
+		t.Fatalf("out of plan: %+v", item.OutOfPlanCourses)
 	}
 }
 

@@ -8,7 +8,7 @@ import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewModal from "./ReviewModal";
 import ScoreTrend, { ScoreLegend } from "./ScoreTrend";
 import ThresholdTrend from "./ThresholdTrend";
-import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 const summer = "HK03";
 const tones: Record<string, { label: string; color: string }> = {
@@ -124,17 +124,17 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
         <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 980 }} dataSource={[...terms].reverse()}
           onRow={(term) => ({ onClick: () => setReviewing(term), style: { cursor: "pointer" } })}
           columns={[
-            { title: "Học kỳ", key: "term", render: (_, term) => term.scores_finalized ? termLabel(term) : <Space size={4}>{termLabel(term)}<Tag color="gold">Đầu kỳ</Tag></Space> },
-            { ...nowrapColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
-            { ...nowrapColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
+            { ...centerColumn, title: "Học kỳ", key: "term", render: (_, term) => term.scores_finalized ? termLabel(term) : <Space size={4}>{termLabel(term)}<Tag color="gold">Đầu kỳ</Tag></Space> },
+            { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
+            { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
             { ...numberColumn, title: "Chỉ số", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
             { title: "Tiêu chí theo mức", key: "criteria", render: (_, term) => <CriterionTags evidence={term.evidence} /> },
-            { ...nowrapColumn, title: "QĐ của Trường", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-            { title: "Xem xét", key: "review", render: (_, term) => <Space orientation="vertical" size={0}>
+            { ...centerColumn, title: "QĐ của Trường", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
+            { ...centerColumn, title: "Xem xét", key: "review", render: (_, term) => <Space orientation="vertical" size={0}>
               <Tag color={reviewStatuses[term.review_status]?.color}>{reviewStatuses[term.review_status]?.label ?? term.review_status}</Tag>
               {term.review_note && <Typography.Text type="secondary" ellipsis={{ tooltip: term.review_note }} style={{ maxWidth: 220 }}>{term.review_note}</Typography.Text>}
             </Space> },
-            { title: "Đánh giá lúc", key: "run", render: (_, term) => <Typography.Text type="secondary">{dateTime(term.run_created_at)} · {term.criteria_set_code}</Typography.Text> },
+            { ...centerColumn, title: "Đánh giá lúc", key: "run", render: (_, term) => <Typography.Text type="secondary">{dateTime(term.run_created_at)} · {term.criteria_set_code}</Typography.Text> },
           ]} />
       </div>
     </Card>

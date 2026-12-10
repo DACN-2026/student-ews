@@ -50,6 +50,15 @@ const assignment = (classId: number, code: string, yearId: number) => ({
 });
 const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
+const listed = (id: string) => ({
+  student_id: id, name: "Cần Gặp", class_code: "CTK47A", specialization_code: "PM", active: true, status: "Đang học", classification: "Yếu",
+  term_gpa_4: 1.5, cumulative_gpa_4: 1.9, conduct_score: 70, registered_credits: 15, unfinished_credits: 0, warning_level: 4, detail: "", warning_criteria: ["TERM_GPA:4"],
+});
+const planned = (id: string, status: string) => ({
+  student_id: id, class_code: "CTK47A", name: `SV ${id}`, study_status: "Đang học", active: true, study_program_code: "CQ22CT-PM",
+  plan_status: "FOUND", plan_code: "KH", registered: true, course_count: 0, credits: 0, plan_credits: 15, out_of_plan: 0, out_of_plan_courses: [],
+  missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], status,
+});
 function api(assigned = [assignment(32, "CTK47B", 5), assignment(31, "CTK47A", 5), assignment(20, "CTK46A", 4)]) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
@@ -61,6 +70,12 @@ function api(assigned = [assignment(32, "CTK47B", 5), assignment(31, "CTK47A", 5
     if (path.endsWith("/academic-years")) return catalog([{ id: 5, code: "2026-2027" }]);
     if (path.endsWith("/academic-terms")) return catalog([{ id: 13, academic_year_id: 5, code: "HK01" }]);
     if (path.endsWith("/assignments")) return response(assigned);
+    const metric = new URL(url, "http://localhost").searchParams.get("metric");
+    if (path.endsWith("/reports/statistics/students")) return response({ metric, items: metric === "warning:3" ? [] : [listed("2312001")] });
+    if (path.endsWith("/course-registrations/progress")) return response({
+      student_class_id: 31, class_code: "CTK47A", academic_term_id: 13, year_study: "2026-2027", term_code: "HK01", term_has_data: true, counts: {},
+      items: [planned("2312001", "NEEDS_ATTENTION"), planned("2312002", "NOT_REGISTERED"), planned("2312003", "ON_TRACK")],
+    });
     return response(dashboard);
   });
   return calls;
@@ -96,15 +111,15 @@ it("opens the first class assigned in the year and names the result and warning 
   expect(screen.queryByText("Ổn Định")).not.toBeInTheDocument();
 });
 
-it("lines figures up on the right, with two decimals for a GPA", async () => {
+it("centres short values and keeps names and reasons on the left", async () => {
   api();
   mount();
   const row = (await screen.findByText("Cần Gặp")).closest("tr")!;
   const cells = within(row).getAllByRole("cell");
   // MSSV, name, group, reasons, GPA, credits, warning level, conduct score.
   expect(cells[4]).toHaveTextContent("1.90");
-  for (const index of [4, 5, 7]) expect(cells[index]).toHaveStyle({ textAlign: "right" });
-  for (const index of [0, 1, 2, 3, 6]) expect(cells[index]).not.toHaveStyle({ textAlign: "right" });
+  for (const index of [2, 4, 5, 6, 7]) expect(cells[index]).toHaveStyle({ textAlign: "center" });
+  for (const index of [0, 1, 3]) expect(cells[index]).not.toHaveStyle({ textAlign: "center" });
   expect(cells[5]).toHaveClass("col-nowrap");
 });
 
@@ -120,18 +135,33 @@ it("filters a priority group and every student, keeping the choice in the URL", 
   expect(screen.getByRole("button", { name: "Sinh viên hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/);
 });
 
-it("opens a GPA band of the class at the result term", async () => {
-  api();
+it("opens a GPA band of the class beside the dashboard, at the result term", async () => {
+  const calls = api();
   mount();
   fireEvent.click(await screen.findByRole("button", { name: "Yếu: 1 SV, mở danh sách" }));
-  expect(screen.getByTestId("location")).toHaveTextContent("/bao-cao?year=4&term=11&class=31&metric=cumulative_gpa%3AWEAK");
+  const panel = await screen.findByRole("dialog");
+  expect(await within(panel).findByText("1 / 2 SV có GPA tích lũy = 50%")).toBeInTheDocument();
+  expect(within(panel).getByText("HK02 2025-2026 · Lớp CTK47A")).toBeInTheDocument();
+  expect(within(panel).getByRole("link", { name: "Mở trong Báo cáo" })).toHaveAttribute("href", "/bao-cao?year=4&term=11&class=31&metric=cumulative_gpa%3AWEAK");
+  expect(calls).toContain("/api/v1/reports/statistics/students?academic_term_id=11&student_class_id=31&metric=cumulative_gpa%3AWEAK");
+});
+
+it("lists the students behind the registration shortfall of the class", async () => {
+  api();
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Đăng ký thiếu theo kế hoạch: mở danh sách" }));
+  const panel = await screen.findByRole("dialog");
+  expect(await within(panel).findByText("2 / 3 SV đã có dữ liệu đăng ký = 66,7%")).toBeInTheDocument();
+  expect(within(panel).queryByRole("link", { name: "2312003" })).not.toBeInTheDocument();
 });
 
 it("opens the pending warning reviews of the term being viewed", async () => {
   api();
   mount();
   fireEvent.click(await screen.findByRole("button", { name: "SV cảnh báo (từ mức Nguy cơ): mở danh sách" }));
-  expect(screen.getByTestId("location")).toHaveTextContent("/canh-bao-hoc-tap?year=5&term=13&class=CTK47A&review=PENDING");
+  const panel = await screen.findByRole("dialog");
+  expect(await within(panel).findByText("1 / 2 SV được đánh giá = 50%")).toBeInTheDocument();
+  expect(within(panel).getByRole("link", { name: "Mở trang Cảnh báo học tập" })).toHaveAttribute("href", "/canh-bao-hoc-tap?year=5&term=13&class=CTK47A&review=PENDING");
 });
 
 it("lays out the class like the faculty dashboard: both GPA bands and the warning section", async () => {

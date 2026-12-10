@@ -55,6 +55,7 @@ type StudentRegistrationProgress struct {
 	Credits          float64               `json:"credits"`
 	PlanCredits      *float64              `json:"plan_credits"`
 	OutOfPlan        int                   `json:"out_of_plan"`
+	OutOfPlanCourses []MissingPlanCourse   `json:"out_of_plan_courses"`
 	MissingMandatory []MissingPlanCourse   `json:"missing_mandatory"`
 	CompletedEarlier []MissingPlanCourse   `json:"completed_earlier"`
 	ShortGroups      []ShortSelectionGroup `json:"short_groups"`
@@ -83,6 +84,7 @@ type progressRules struct {
 func evaluateRegistrationProgress(item *StudentRegistrationProgress, plan curriculum.TermPlan, term, earlier, later []CourseRegistration, earlierPlans []curriculum.Document, rules progressRules) {
 	item.PlanStatus, item.PlanCode = plan.Status, plan.Code
 	item.MissingMandatory, item.CompletedEarlier, item.ShortGroups, item.OutstandingDebts = []MissingPlanCourse{}, []MissingPlanCourse{}, []ShortSelectionGroup{}, []NotPassedCourse{}
+	item.OutOfPlanCourses = []MissingPlanCourse{}
 	// A student without any registration has no imported file yet: absence proves nothing.
 	if !rules.TermHasData || len(term)+len(earlier)+len(later) == 0 {
 		item.Status = ProgressNoData
@@ -122,6 +124,7 @@ func evaluateRegistrationProgress(item *StudentRegistrationProgress, plan curric
 		for _, row := range comparison.Items {
 			if row.PlanStatus == RegistrationOutOfPlan {
 				item.OutOfPlan++
+				item.OutOfPlanCourses = append(item.OutOfPlanCourses, MissingPlanCourse{CourseCode: row.CourseCode, CourseName: row.CourseName, Credits: row.Credits, RegisteredIn: []string{}})
 			}
 		}
 		for _, group := range comparison.Groups {

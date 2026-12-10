@@ -577,7 +577,10 @@ func (s *Service) ListRuns(ctx context.Context, termID int64) ([]Run, error) {
 type ResultFilter struct {
 	// Level is "" for every level, "0"–"4", or "NONE" for students without one.
 	Level, ReviewStatus, ClassCode, Search string
-	Page, PageSize                         int32
+	// Criterion is "" for any, "<type>" for the students it raises above the safe level, or
+	// "<type>:<level>" for those it puts at that level.
+	Criterion      string
+	Page, PageSize int32
 }
 
 type ResultItem struct {
@@ -639,6 +642,17 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 		}
 		level = pgtype.Int2{Int16: int16(l), Valid: true}
 	}
+	criterion, levelText, atLevel := strings.Cut(f.Criterion, ":")
+	criterionLevel := 0
+	if f.Criterion != "" {
+		var err error
+		if atLevel {
+			criterionLevel, err = strconv.Atoi(levelText)
+		}
+		if _, known := criterionType(criterion); !known || err != nil || atLevel && (criterionLevel < 1 || criterionLevel > MaxLevel) {
+			return page, invalid("Tiêu chí không hợp lệ.")
+		}
+	}
 	switch {
 	case termID < 1:
 		return page, invalid("Cần chọn học kỳ hợp lệ.")
@@ -654,11 +668,11 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
 	scope, search, classCode := auth.ScopeAccountID(ctx), strings.TrimSpace(f.Search), strings.TrimSpace(f.ClassCode)
-	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, ClassCode: classCode, Search: search, PageLimit: f.PageSize, PageOffset: int32(offset)})
+	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PageLimit: f.PageSize, PageOffset: int32(offset)})
 	if err != nil {
 		return page, err
 	}
-	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, ClassCode: classCode, Search: search})
+	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search})
 	if err != nil {
 		return page, err
 	}

@@ -16,7 +16,7 @@ import StudentDashboard from "./StudentDashboard";
 import StudentNotes from "./StudentNotes";
 import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
-import { nowrapColumn } from "../../shared/ui/columns";
+import { centerColumn } from "../../shared/ui/columns";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -35,8 +35,8 @@ function StudentHistory({ studentId }: { studentId: string }) {
         loading={history.isPending}
         dataSource={history.data?.items ?? []}
         columns={[
-          { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
-          { title: "Thao tác", dataIndex: "action" },
+          { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
+          { ...centerColumn, title: "Thao tác", dataIndex: "action" },
           { title: "Admin", dataIndex: "admin_id" },
         ]}
         expandable={{

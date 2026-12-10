@@ -86,7 +86,7 @@ const progressSchema = z.object({
   counts: z.record(z.string(), z.number()),
   items: z.array(z.object({
     student_id: z.string(), class_code: z.string(), name: z.string(), study_status: z.string(), active: z.boolean(), study_program_code: z.string(),
-    plan_status: z.string(), plan_code: z.string(), registered: z.boolean(), course_count: z.number(), credits: z.number(), plan_credits: z.number().nullable(), out_of_plan: z.number(),
+    plan_status: z.string(), plan_code: z.string(), registered: z.boolean(), course_count: z.number(), credits: z.number(), plan_credits: z.number().nullable(), out_of_plan: z.number(), out_of_plan_courses: z.array(missingCourseSchema),
     missing_mandatory: z.array(missingCourseSchema), completed_earlier: z.array(missingCourseSchema),
     short_groups: z.array(comparisonSchema.shape.groups.element.extend({ passed_earlier: z.array(missingCourseSchema) })),
     outstanding_debts: studentTermsSchema.shape.not_passed,

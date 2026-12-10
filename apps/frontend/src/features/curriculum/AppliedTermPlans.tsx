@@ -21,6 +21,7 @@ import {
 import { errorMessage, StatusTag } from "./CurriculumTables";
 import { planDetailPath } from "./frameworkNavigation";
 import { PlanBatchTable } from "./PlanImportModal";
+import { centerColumn } from "../../shared/ui/columns";
 
 const sameScope = (a: Version, b: Version) =>
   a.major_id === b.major_id &&
@@ -100,7 +101,7 @@ export default function AppliedTermPlans({
           scroll={{ x: 900 }}
           dataSource={rows}
           columns={[
-            { title: "Kỳ", render: (_, row) => `HK${row.semester}`, width: 60 },
+            { ...centerColumn, title: "Kỳ", render: (_, row) => `HK${row.semester}`, width: 60 },
             {
               title: "Học kỳ thực tế",
               render: (_, row) =>
@@ -122,7 +123,7 @@ export default function AppliedTermPlans({
                 ),
             },
             {
-              title: "Trạng thái",
+              ...centerColumn, title: "Trạng thái",
               render: (_, row) =>
                 row.plan && <StatusTag status={row.plan.status} />,
             },
@@ -144,7 +145,7 @@ export default function AppliedTermPlans({
               },
             },
             {
-              title: "Cách tạo",
+              ...centerColumn, title: "Cách tạo",
               render: (_, row) => {
                 const source = row.plan?.document.cloned_from;
                 if (!row.plan) return null;
@@ -317,7 +318,7 @@ export function PlanCloneModal({
               }}
               columns={[
                 {
-                  title: "Kỳ",
+                  ...centerColumn, title: "Kỳ",
                   render: (_, plan) => `HK${plan.document.semester}`,
                   width: 60,
                 },
@@ -331,7 +332,7 @@ export function PlanCloneModal({
                   render: (_, plan) => `${plan.code} v${plan.version}`,
                 },
                 {
-                  title: "Trạng thái",
+                  ...centerColumn, title: "Trạng thái",
                   render: (_, plan) => <StatusTag status={plan.status} />,
                 },
                 {

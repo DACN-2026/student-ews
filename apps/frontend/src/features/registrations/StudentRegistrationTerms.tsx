@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { studentRegistrationTerms } from "./api";
 import ComparisonBadge from "./ComparisonBadge";
 import { registrationDetailPath } from "./CourseRegistrationsPage";
-import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function StudentRegistrationTerms({ studentId }: { studentId: string }) {
   const terms = useQuery({ queryKey: ["course-registrations", "terms", studentId], queryFn: () => studentRegistrationTerms(studentId) });
@@ -20,13 +20,13 @@ export default function StudentRegistrationTerms({ studentId }: { studentId: str
       scroll={{ x: 700 }}
       locale={{ emptyText: "Chưa có dữ liệu đăng ký học phần." }}
       columns={[
-        { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={registrationDetailPath(row)}>{row.year_study} / {row.term_code}</Link> },
+        { ...centerColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={registrationDetailPath(row)}>{row.year_study} / {row.term_code}</Link> },
         { ...numberColumn, title: "Số môn", dataIndex: "course_count" },
         { ...wideNumberColumn, title: "TC\u00a0đăng\u00a0ký tích\u00a0lũy", dataIndex: "accumulating_credits" },
         { ...wideNumberColumn, title: "TC\u00a0đăng\u00a0ký không\u00a0tích\u00a0lũy", dataIndex: "non_accumulating_credits" },
         { ...wideNumberColumn, title: "Chưa\u00a0có điểm", dataIndex: "without_score" },
         { ...numberColumn, title: "Không đạt", dataIndex: "not_passed" },
-        { title: "Đối chiếu", key: "comparison", render: (_, row) => <ComparisonBadge summary={row.comparison} /> },
+        { ...centerColumn, title: "Đối chiếu", key: "comparison", render: (_, row) => <ComparisonBadge summary={row.comparison} /> },
       ]}
     /></div>
     <Typography.Text type="secondary">Số môn không tính SHCD.</Typography.Text>

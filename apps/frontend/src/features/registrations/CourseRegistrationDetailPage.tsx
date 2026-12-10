@@ -6,7 +6,7 @@ import { useCan } from "../auth/session";
 import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { courseRegistrationHistory, registrationComparison, studentRegistrationTerms, type ComparedRegistration, type NotPassedCourse } from "./api";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 const planStatus: Record<string, { label: string; color?: string }> = {
   IN_PLAN: { label: "Trong kế hoạch", color: "green" },
@@ -44,14 +44,14 @@ function NotPassedCourses({ courses }: { courses: NotPassedCourse[] }) {
       rowKey="course_code"
       dataSource={courses}
       pagination={false}
-      scroll={{ x: 760 }}
+      scroll={{ x: 600 }}
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
         { ...numberColumn, title: "TC", dataIndex: "credits" },
-        { title: "Theo kế hoạch", dataIndex: "plan_rule", render: (value: string) => planRule[value] ? <Tag color={planRule[value].color}>{planRule[value].label}</Tag> : "Chưa xác định" },
+        { ...centerColumn, title: "Theo kế hoạch", dataIndex: "plan_rule", render: (value: string) => planRule[value] ? <Tag color={planRule[value].color}>{planRule[value].label}</Tag> : "Chưa xác định" },
         { title: "Các lượt", key: "attempts", render: (_, course) => course.attempts.map((attempt) => `${attempt.year_study}/${attempt.term_code}: ${resultStatus[attempt.result_status]?.label ?? attempt.result_status}`).join(" → ") },
-        { title: "Tình trạng", dataIndex: "retaking", render: (value: boolean) => value ? <Tag color="blue">Đang học lại</Tag> : <Tag>Chưa đạt</Tag> },
+        { ...centerColumn, title: "Tình trạng", dataIndex: "retaking", render: (value: boolean) => value ? <Tag color="blue">Đang học lại</Tag> : <Tag>Chưa đạt</Tag> },
       ]}
     /></div>
     <Typography.Text type="secondary">Tự chọn chưa đạt chưa hẳn là còn nợ, vì có thể đủ tín chỉ nhóm bằng môn khác.</Typography.Text>
@@ -99,7 +99,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
           { title: "Nhóm", key: "group", render: (_, group) => group.name || group.code },
           { ...numberColumn, title: "TC tối thiểu", dataIndex: "minimum_credits", render: (value: number | null) => value ?? "Chưa xác định" },
           { ...numberColumn, title: "TC đã đăng ký", dataIndex: "registered_credits" },
-          { title: "Trạng thái", dataIndex: "status", render: (value: string) => <Tag color={groupStatus[value]?.color}>{groupStatus[value]?.label ?? value}</Tag> },
+          { ...centerColumn, title: "Trạng thái", dataIndex: "status", render: (value: string) => <Tag color={groupStatus[value]?.color}>{groupStatus[value]?.label ?? value}</Tag> },
         ]}
       /></div>
       {data.groups.some((group) => group.status === "SHORT") && <Typography.Text type="secondary">“Chưa đủ trong kỳ” chỉ xét riêng kỳ này; sinh viên có thể đã học bù ở kỳ khác.</Typography.Text>}
@@ -116,21 +116,21 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
       rowKey="id"
       dataSource={data.items.filter((row) => civic || !row.is_civic_activity)}
       pagination={false}
-      scroll={{ x: 760 }}
+      scroll={{ x: 600 }}
       locale={{ emptyText: "Kỳ này chỉ có hoạt động SHCD." }}
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", key: "course", render: (_, row) => <>{row.course_name}<br /><Typography.Text type="secondary">Nhóm {row.schedule_study_unit_id}</Typography.Text></> },
         { ...numberColumn, title: "TC", key: "credits", render: (_, row) => row.credits_differ ? <Typography.Text type="warning">{row.credits} (kế hoạch {row.plan_credits})</Typography.Text> : row.credits },
-        { title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
-        { title: "Kết quả", key: "result", render: (_, row) => row.is_civic_activity ? "Không áp dụng" : <>
+        { ...centerColumn, title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
+        { ...centerColumn, title: "Kết quả", key: "result", render: (_, row) => row.is_civic_activity ? "Không áp dụng" : <>
           <Tag color={resultStatus[row.result_status]?.color}>{resultStatus[row.result_status]?.label ?? row.result_status}</Tag>
           {row.attempt_total > 1 && <><br /><Typography.Text type="secondary">Lượt {row.attempt}/{row.attempt_total}</Typography.Text></>}
         </> },
-        { title: "Đối chiếu", key: "plan", render: (_, row) => row.plan_status === "REPEAT"
+        { ...centerColumn, title: "Đối chiếu", key: "plan", render: (_, row) => row.plan_status === "REPEAT"
           ? <Tag color="blue">{attemptKind[row.attempt_kind]}</Tag>
           : planStatus[row.plan_status] ? <Tag color={planStatus[row.plan_status].color}>{planStatus[row.plan_status].label}</Tag> : "Chưa xác định" },
-        ...(canReadLog ? [{ title: "Thao tác", key: "actions", render: (_: unknown, row: ComparedRegistration) => <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button> }] : []),
+        ...(canReadLog ? [{ ...centerColumn, title: "Thao tác", key: "actions", render: (_: unknown, row: ComparedRegistration) => <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button> }] : []),
       ]}
     /></div>
     <Typography.Text type="secondary">Kết quả chỉ để tra cứu trong kỳ đang xem, không phải đánh giá tiến độ hay điều kiện tốt nghiệp. Danh sách lấy từ bảng điểm nên có thể không gồm môn đã hủy đăng ký.</Typography.Text>

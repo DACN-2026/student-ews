@@ -7,10 +7,11 @@ import { statisticsPrograms, type StatisticsBucket } from "../reports/api";
 import { facultyDashboard, facultyDashboardFramework, facultyDashboardProgress, rate, type DashboardTrendPoint } from "./api";
 import CriteriaLevelChart from "./CriteriaLevelChart";
 import { bucketOf, GpaDonut, RegistrationProgress, Tile, WarningDonut } from "./DashboardBlocks";
+import DrillDrawer, { bandDrill, drillTerm, evaluatedCount, levelDrill, listDrill, useDrill, warnedDrill, warningDrill, type Drill, type DrillTerm, type DrillTotal } from "./DrillDrawer";
+import WarningLevelChart, { levelLabels } from "./WarningLevelChart";
 import FrameworkProgress from "./FrameworkProgress";
 import TrendChart, { termLabel } from "./TrendChart";
-import WarningLevelChart from "./WarningLevelChart";
-import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import { gpa } from "../scores/api";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
@@ -21,11 +22,12 @@ const termName = (term: { term_code: string; year_study: string }) => `${term.te
 const coverage = (count: number, total: number, what: string) => total > 0 ? `${count}/${total} SV ${what}` : `0 SV ${what}`;
 
 // Faculty overview of a term on the class and program filters (SPEC 14 v2.0). Results, GPA bands,
-// credits and conduct come from the result term; every count opens its list on the statistics
-// report of the term it was counted in.
+// credits and conduct come from the result term; every number opens the students behind it beside
+// the dashboard, read from the term it was counted in.
 export default function FacultyDashboard() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const [drill, setDrill] = useDrill();
   const termParam = params.get("term") ? Number(params.get("term")) : undefined;
   const programParam = params.get("program") ?? undefined;
   const classParam = params.get("class") ? Number(params.get("class")) : undefined;
@@ -58,7 +60,7 @@ export default function FacultyDashboard() {
     }
     setParams(next, { replace: true });
   };
-  // A list on the statistics report of the term a count was taken in, on the same filters.
+  // A page of the term a count was taken in, on the same filters.
   const report = (point: { academic_year_id: number; academic_term_id: number }, extra: Record<string, string | number> = {}, path = "/bao-cao") => {
     const next = new URLSearchParams({ year: String(point.academic_year_id), term: String(point.academic_term_id) });
     if (programParam) next.set("program", programParam);
@@ -67,10 +69,12 @@ export default function FacultyDashboard() {
     void navigate(path + "?" + next);
   };
   const current = snap && yearId !== undefined ? { academic_year_id: yearId, academic_term_id: snap.academic_term_id } : undefined;
-  const openCurrent = (bucket: StatisticsBucket) => current && report(current, { metric: bucket.metric });
+  const currentTerm = snap && current ? drillTerm({ ...current, term_code: snap.term_code, year_study: snap.year_study }) : undefined;
+  const listBucket = (term: DrillTerm | undefined, bucket: StatisticsBucket, title: string, total?: DrillTotal) => term && setDrill(listDrill(term, bucket, title, total));
   const resultTerm = data?.result_term ?? null;
   const results = data?.results ?? null;
-  const openResult = (bucket: StatisticsBucket) => resultTerm && report(resultTerm, { metric: bucket.metric });
+  const openResult = (bucket: StatisticsBucket) => resultTerm && results && setDrill(bandDrill(drillTerm(resultTerm), results, bucket));
+  const openAverage = (term: DrillTerm, field: "gpa" | "conduct") => setDrill({ kind: "average", term, field });
   const borrowed = snap && resultTerm && resultTerm.academic_term_id !== snap.academic_term_id;
   // Active students who enrolled after the result term have no result there.
   const newcomers = snap && results ? snap.enrollment.active.students - results.enrollment.active.students : 0;
@@ -82,12 +86,25 @@ export default function FacultyDashboard() {
   const warningTerm = data?.warning_term ?? null;
   const warnings = data?.warnings ?? null;
   const early = warnings?.warning.run?.scores_finalized === false;
-  const openWarning = (bucket: StatisticsBucket) => warningTerm && report(warningTerm, { metric: bucket.metric });
   const levels = warnings?.warning.levels ?? [];
   const levelCount = (key: string) => bucketOf(levels, key)?.students ?? 0;
-  const evaluated = [0, 1, 2, 3, 4].reduce((sum, l) => sum + levelCount(String(l)), 0);
+  const evaluated = evaluatedCount(levels);
   const flagged = levelCount("3") + levelCount("4");
-  const levelsCell = (p: DashboardTrendPoint) => p.warning_run ? [4, 3, 2, 1].map((level) => p.warning_levels[level]).join(" · ") + (p.warning_scores_finalized ? "" : " (đầu kỳ)") : "—";
+  const openWarning = (bucket: StatisticsBucket) => warningTerm && setDrill(warningDrill(drillTerm(warningTerm), bucket, evaluated));
+  const openLevel = (point: DashboardTrendPoint, level: number) => setDrill(levelDrill(point, level));
+  const classCode = classParam === undefined ? undefined : String((classes.data ?? []).find((item) => item.id === classParam)?.code ?? "");
+  // The warnings page filters by class code.
+  const warningsPage = (term: { academic_year_id: number; academic_term_id: number }) =>
+    `/canh-bao-hoc-tap?year=${term.academic_year_id}&term=${term.academic_term_id}${classCode ? `&class=${encodeURIComponent(classCode)}` : ""}`;
+  const cellButton = (label: string, text: string | number, onClick: () => void) =>
+    <Button type="link" size="small" aria-label={`${label}: ${text}, mở danh sách`} onClick={onClick}>{text}</Button>;
+  const levelsCell = (p: DashboardTrendPoint) => p.warning_run ? <span className="whitespace-nowrap">
+    {[4, 3, 2, 1].map((level, i) => <span key={level}>{i > 0 && " · "}{p.warning_levels[level]
+      ? cellButton(`${levelLabels[level]} ${termLabel(p)}`, p.warning_levels[level]!, () => openLevel(p, level)) : 0}</span>)}
+    {p.warning_scores_finalized ? "" : " (đầu kỳ)"}
+  </span> : "—";
+  const averageCell = (p: DashboardTrendPoint, name: string, value: number | null, field: "gpa" | "conduct") =>
+    value === null ? gpa(value) : cellButton(`${name} ${termLabel(p)}`, gpa(value), () => openAverage(drillTerm(p), field));
 
   return <Space orientation="vertical" size="large" className="catalog-page-content">
     <Card className="catalog-card" title="Dashboard điều hành Khoa">
@@ -130,15 +147,16 @@ export default function FacultyDashboard() {
     {snap && current && <>
       <div className="framework-summary dashboard-tiles dashboard-tiles-3">
         <Tile title="Tổng số lớp" value={classCount} caption={withoutClass > 0 ? `${withoutClass} SV hiện còn học chưa có lớp` : "Lớp có sinh viên hiện còn học"} />
-        <Tile title="Tổng số sinh viên" value={snap.enrollment.total.students} caption={`${snap.enrollment.inactive.students} SV không còn học`} onClick={() => openCurrent(snap.enrollment.total)} />
-        <Tile title="Sinh viên hiện còn học" value={snap.enrollment.active.students} primary caption={`${percent(rate(snap.enrollment.active.students, snap.enrollment.total.students))} tổng sinh viên`} onClick={() => openCurrent(snap.enrollment.active)} />
-        <Tile title="GPA trung bình (hệ 4)" value={results?.academic.average_term_gpa_4 ?? "Chưa có dữ liệu"}
+        <Tile title="Tổng số sinh viên" value={snap.enrollment.total.students} caption={`${snap.enrollment.inactive.students} SV không còn học`} onClick={() => listBucket(currentTerm, snap.enrollment.total, "Tổng số sinh viên")} />
+        <Tile title="Sinh viên hiện còn học" value={snap.enrollment.active.students} primary caption={`${percent(rate(snap.enrollment.active.students, snap.enrollment.total.students))} tổng sinh viên`}
+          onClick={() => listBucket(currentTerm, snap.enrollment.active, "Sinh viên hiện còn học", [snap.enrollment.total.students, "trong phạm vi"])} />
+        <Tile title="GPA trung bình (hệ 4)" value={results?.academic.average_term_gpa_4 ?? "Chưa có dữ liệu"} onClick={results && resultTerm ? () => openAverage(drillTerm(resultTerm), "gpa") : undefined}
           caption={results && resultTerm ? <>GPA học kỳ {termName(resultTerm)} · TB tích lũy {results.academic.average_cumulative_gpa_4 ?? "—"}<br />{coverage(results.academic.with_result, results.enrollment.active.students, "có kết quả")}</> : "Chưa có kỳ chốt điểm"} />
-        <Tile title="Điểm rèn luyện trung bình" value={results?.conduct.average_score ?? "Chưa có dữ liệu"}
+        <Tile title="Điểm rèn luyện trung bình" value={results?.conduct.average_score ?? "Chưa có dữ liệu"} onClick={results && resultTerm ? () => openAverage(drillTerm(resultTerm), "conduct") : undefined}
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
         <Tile title="SV cảnh báo (từ mức Nguy cơ)" value={warningTerm ? flagged : "Chưa có dữ liệu"}
           caption={!warningTerm ? `Kỳ ${termName(snap)} chưa được đánh giá cảnh báo` : <>{percent(rate(flagged, evaluated))} SV được đánh giá · {levelCount("4")} SV mức Vi phạm<br />Đợt đánh giá {termName(warningTerm)}{early ? " (đầu kỳ)" : ""}</>}
-          onClick={warningTerm ? () => report(warningTerm, {}, "/canh-bao-hoc-tap") : undefined} />
+          onClick={warningTerm ? () => setDrill(warnedDrill(drillTerm(warningTerm), levels, warningsPage(warningTerm))) : undefined} />
       </div>
 
       <Card className="catalog-card" title={`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`}>
@@ -153,43 +171,47 @@ export default function FacultyDashboard() {
         extra={classParam !== undefined && <Button size="small" type="link" onClick={() => report(current, {}, "/tien-do-dang-ky")}>Mở danh sách của lớp</Button>}>
         {progress.isError ? <Alert type="error" showIcon title={`Không tính được tiến độ đăng ký: ${progress.error.message}`} action={<Button onClick={() => void progress.refetch()}>Thử lại</Button>} />
           : !prog ? <Typography.Text type="secondary">Đang đối chiếu với kế hoạch học kỳ…</Typography.Text>
-            : <RegistrationProgress plan={prog.plan} reasons={prog.reasons} onSelect={classParam !== undefined ? (status) => report(current, { status }, "/tien-do-dang-ky") : undefined} />}
+            : <RegistrationProgress plan={prog.plan} reasons={prog.reasons}
+              onSelect={(status, label) => setDrill({ kind: "registration", term: currentTerm!, title: `${label} · đăng ký học phần`, statuses: [status], total: [Object.values(prog.plan.counts).reduce((sum, n) => sum + n, 0) - (prog.plan.counts.INACTIVE ?? 0), "hiện còn học"] })}
+              onReason={(reason, label) => setDrill({ kind: "registration", term: currentTerm!, title: label, reason,
+                total: [["ON_TRACK", "NEEDS_ATTENTION", "UNDETERMINED"].reduce((sum, key) => sum + (prog.plan.counts[key] ?? 0), 0), "đã đăng ký"] })} />}
       </Card>
 
       <Card className="catalog-card" title={`Hoàn thành khung CTĐT CDIO${framework.data?.framework_term ? ` · ${termName(framework.data.framework_term)}` : ""}`}>
         {framework.isError ? <Alert type="error" showIcon title={`Không tải được kết quả kiểm tra hoàn thành khung: ${framework.error.message}`} action={<Button onClick={() => void framework.refetch()}>Thử lại</Button>} />
           : !framework.data ? <Typography.Text type="secondary">Đang tải kết quả kiểm tra hoàn thành khung…</Typography.Text>
-            : <FrameworkProgress data={framework.data} programCode={programParam} open={(term, extra) => report(term, extra)} />}
+            : <FrameworkProgress data={framework.data} programCode={programParam} open={(term, extra) => report(term, extra)} drill={(next: Drill) => setDrill(next)} />}
       </Card>
 
       <Card className="catalog-card" title={`Xu hướng ${trends.length} học kỳ`}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
-            <TrendChart title="Xu hướng GPA trung bình" kind="line" domain={[0, 4]} points={trends} onSelect={(p) => report(p)}
+            <TrendChart title="Xu hướng GPA trung bình" kind="line" domain={[0, 4]} points={trends} onSelect={(p) => openAverage(drillTerm(p), "gpa")}
               coverage={(p) => p.scores_finalized ? coverage(p.with_term_result, p.students, "có kết quả học kỳ") : "Kỳ chưa chốt điểm"}
               series={[{ key: "term", label: "GPA học kỳ", value: (p) => p.average_term_gpa_4 }, { key: "cumulative", label: "GPA tích lũy", value: (p) => p.average_cumulative_gpa_4 }]} />
           </Card>
           <Card size="small" title="Điểm rèn luyện trung bình">
-            <TrendChart title="Xu hướng điểm rèn luyện trung bình" kind="line" domain={[0, 100]} points={trends} onSelect={(p) => report(p)}
+            <TrendChart title="Xu hướng điểm rèn luyện trung bình" kind="line" domain={[0, 100]} points={trends} onSelect={(p) => openAverage(drillTerm(p), "conduct")}
               coverage={(p) => coverage(p.with_conduct_score, p.students, "có điểm rèn luyện")}
               series={[{ key: "conduct", label: "Điểm RL TB", value: (p) => p.average_conduct_score }]} />
           </Card>
         </div>
-        <Typography.Text type="secondary" className="report-card-footer block">Chọn một học kỳ để mở báo cáo của kỳ đó. Tính trên SV hiện còn học; SV đã thôi học không được tính vào các kỳ trước.</Typography.Text>
+        <Typography.Text type="secondary" className="report-card-footer block">Chọn một học kỳ để xem số trung bình được tính trên những ai. Tính trên SV hiện còn học; SV đã thôi học không được tính vào các kỳ trước.</Typography.Text>
         <Collapse ghost className="dashboard-table-toggle" items={[{ key: "table", label: "Bảng số liệu theo học kỳ", children:
           <Table size="small" rowKey="academic_term_id" pagination={false} scroll={{ x: true }} dataSource={trends} columns={[
-            { ...nowrapColumn, title: "Học kỳ", key: "term", render: (_, p) => <Button type="link" size="small" onClick={() => report(p)}>{termLabel(p)}</Button> },
-            { ...wideNumberColumn, title: "SV hiện còn học", dataIndex: "students" },
+            { ...centerColumn, title: "Học kỳ", key: "term", render: (_, p) => <Button type="link" size="small" onClick={() => report(p)}>{termLabel(p)}</Button> },
+            { ...wideNumberColumn, title: "SV hiện còn học", key: "students", render: (_, p) => cellButton(`SV hiện còn học ${termLabel(p)}`, p.students,
+              () => setDrill({ kind: "students", term: drillTerm(p), title: "Sinh viên hiện còn học", parts: [{ metric: "enrollment:active", label: "Đang học" }] })) },
             { ...wideNumberColumn, title: "Có KQ học kỳ", dataIndex: "with_term_result" },
-            { ...numberColumn, title: "GPA HK TB", dataIndex: "average_term_gpa_4", render: gpa },
-            { ...numberColumn, title: "GPA TL TB", dataIndex: "average_cumulative_gpa_4", render: gpa },
-            { ...numberColumn, title: "Điểm RL TB", dataIndex: "average_conduct_score", render: gpa },
+            { ...numberColumn, title: "GPA HK TB", key: "term_gpa", render: (_, p) => averageCell(p, "GPA học kỳ", p.average_term_gpa_4, "gpa") },
+            { ...numberColumn, title: "GPA TL TB", key: "cumulative_gpa", render: (_, p) => averageCell(p, "GPA tích lũy", p.average_cumulative_gpa_4, "gpa") },
+            { ...numberColumn, title: "Điểm RL TB", key: "conduct", render: (_, p) => averageCell(p, "Điểm rèn luyện", p.average_conduct_score, "conduct") },
             { ...wideNumberColumn, title: "Vi phạm · Nguy cơ · Chú ý · Theo dõi", key: "levels", render: (_, p) => levelsCell(p) },
           ]} /> }]} />
       </Card>
 
       <Card className="catalog-card" title={`Cảnh báo học tập${warningTerm ? ` · ${termName(warningTerm)}` : ""}`}
-        extra={warningTerm && <Button size="small" type="link" onClick={() => report(warningTerm, {}, "/canh-bao-hoc-tap")}>Mở kết quả đánh giá</Button>}>
+        extra={warningTerm && <Button size="small" type="link" onClick={() => void navigate(warningsPage(warningTerm))}>Mở kết quả đánh giá</Button>}>
         {!warnings || !warningTerm ? <Typography.Paragraph type="secondary">Kỳ {termName(snap)} chưa được đánh giá cảnh báo. Chạy đánh giá ở trang Cảnh báo học tập.</Typography.Paragraph> : <>
           {early && <Typography.Paragraph type="secondary">
             Đợt đánh giá đầu kỳ: kỳ {termName(snap)} chưa chốt điểm khi chạy; các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá (xem trang Cảnh báo học tập).
@@ -200,14 +222,15 @@ export default function FacultyDashboard() {
             </Card>
             <Card size="small" title="Tiêu chí đưa sinh viên lên từng mức">
               <CriteriaLevelChart criteria={warnings.warning.criteria} onSelect={openWarning} />
-              <Typography.Text type="secondary" className="report-card-footer block">Mức của SV là mức cao nhất trong các tiêu chí; một SV được đếm ở mọi tiêu chí đạt mức.</Typography.Text>
+              <Typography.Text type="secondary" className="report-card-footer block">Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí.</Typography.Text>
             </Card>
           </div>
         </>}
         <Card size="small" title="Tỷ lệ các mức cảnh báo theo học kỳ" className="report-card-footer">
-          <WarningLevelChart points={trends} onSelect={(p) => report(p, {}, "/canh-bao-hoc-tap")} />
+          <WarningLevelChart points={trends} onSelect={openLevel} />
         </Card>
       </Card>
     </>}
+    <DrillDrawer drill={drill} onClose={() => setDrill()} scope={{ classId: classParam, program: programParam, classCode }} />
   </Space>;
 }

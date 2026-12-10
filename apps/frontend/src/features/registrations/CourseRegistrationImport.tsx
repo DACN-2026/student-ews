@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Modal, Space, Table, Typography } from "antd";
 import { importCourseRegistrations, type CourseRegistrationImportResult } from "./api";
 import { attemptTerm } from "../scores/api";
-import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const recognitionAction: Record<string, string> = { create: "Mới", update: "Cập nhật", unchanged: "Không đổi" };
 
@@ -93,8 +93,8 @@ export default function CourseRegistrationImport({ onClose }: { onClose: () => v
           pagination={false}
           scroll={{ x: true }}
           columns={[
-            { title: "Năm học", dataIndex: "year_study" },
-            { title: "Học kỳ", dataIndex: "term_code" },
+            { ...centerColumn, title: "Năm học", dataIndex: "year_study" },
+            { ...centerColumn, title: "Học kỳ", dataIndex: "term_code" },
             { ...numberColumn, title: "Số dòng", dataIndex: "rows" },
             { ...numberColumn, title: "Tín chỉ", dataIndex: "credits" },
             { ...wideNumberColumn, title: "TC không tích lũy", dataIndex: "non_accumulating_credits" },
@@ -116,7 +116,7 @@ export default function CourseRegistrationImport({ onClose }: { onClose: () => v
               { title: "Mã", dataIndex: "course_code" },
               { title: "Học phần", dataIndex: "course_name" },
               { ...numberColumn, title: "TC", dataIndex: "credits" },
-              { title: "Chữ", dataIndex: "letter_grade" },
+              { ...centerColumn, title: "Chữ", dataIndex: "letter_grade" },
               { title: "Thay đổi", dataIndex: "action", render: (value: string) => recognitionAction[value] ?? value },
             ]}
           /></div>

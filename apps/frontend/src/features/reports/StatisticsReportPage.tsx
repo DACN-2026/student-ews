@@ -10,9 +10,9 @@ import { statisticsPrograms, statisticsReport, statisticsStudents, type Statisti
 import DistributionChart from "./DistributionChart";
 import ExportButton from "./ExportButton";
 import FrameworkStatistics from "./FrameworkStatistics";
-import LevelTag from "../warnings/LevelTag";
 import ScoresPendingAlert from "../scores/ScoresPendingAlert";
-import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import LevelTag from "../warnings/LevelTag";
 import { gpa } from "../scores/api";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
@@ -206,7 +206,7 @@ export default function StatisticsReportPage() {
             <div className="catalog-table-scroll">
               <Table size="small" rowKey="class_code" dataSource={data.by_class} scroll={{ x: 900 }} pagination={data.by_class.length > 100 ? { pageSize: 100, showSizeChanger: false } : false}
                 locale={{ emptyText: "Không có sinh viên trong phạm vi." }} columns={[
-                  { title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "Chưa có lớp" },
+                  { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "Chưa có lớp" },
                   ...(["total", "active"] as const).map((key) => ({ ...wideNumberColumn, title: classMetrics[key].title, key, render: (_: unknown, row: StatisticsReport["by_class"][number]) =>
                     <Button size="small" type="link" disabled={row[key] === 0 || row.student_class_id === 0} onClick={() => open(classMetrics[key], row.student_class_id)}>{row[key]}</Button> })),
                   { ...wideNumberColumn, title: "Có kết quả HK", dataIndex: "with_result" },
@@ -234,14 +234,14 @@ export default function StatisticsReportPage() {
             locale={{ emptyText: "Không có sinh viên." }} columns={[
               { title: "MSSV", key: "student", render: (_, row) => <Link to={progressDetailPath(row.student_id, termId)}>{row.student_id}</Link> },
               { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
-              { title: "Lớp", dataIndex: "class_code" },
-              { ...nowrapColumn, title: "Chuyên ngành", key: "specialization", render: (_, row) => row.specialization_code || "—" },
+              { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
+              { ...centerColumn, title: "Chuyên ngành", key: "specialization", render: (_, row) => row.specialization_code || "—" },
               { title: "Chi tiết", key: "detail", render: (_, row) => row.detail || (row.active ? "" : row.status) },
-              { title: "Xếp loại (TB TL)", key: "classification", render: (_, row) => row.classification || "—" },
+              { ...centerColumn, title: "Xếp loại (TB TL)", key: "classification", render: (_, row) => row.classification || "—" },
               { ...numberColumn, title: "GPA HK / TL", key: "gpa", render: (_, row) => `${gpa(row.term_gpa_4)} / ${gpa(row.cumulative_gpa_4)}` },
               { ...numberColumn, title: "Điểm RL", key: "conduct", render: (_, row) => row.conduct_score ?? "—" },
               { ...numberColumn, title: "TC đăng ký", dataIndex: "registered_credits" },
-              { ...nowrapColumn, title: "Mức cảnh báo", key: "warning", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
+              { ...centerColumn, title: "Mức cảnh báo", key: "warning", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
             ]} />
         </div>
       </Drawer>

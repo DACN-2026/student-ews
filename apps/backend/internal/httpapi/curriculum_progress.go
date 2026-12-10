@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
@@ -50,6 +51,17 @@ func registerCurriculumProgressRoutes(routes *http.ServeMux, service *students.S
 	})
 	routes.HandleFunc("GET /curriculum-progress/cohort-comparison", func(w http.ResponseWriter, r *http.Request) {
 		result, err := service.CurriculumCohortComparison(r.Context())
+		writeCurriculumProgress(w, r, http.StatusOK, result, err)
+	})
+	routes.HandleFunc("GET /curriculum-progress/cohort-comparison/students", func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		semester, _ := strconv.Atoi(query.Get("semester"))
+		var cohort *string
+		if query.Has("cohort_code") {
+			value := query.Get("cohort_code")
+			cohort = &value
+		}
+		result, err := service.CurriculumCohortStudents(r.Context(), semester, cohort)
 		writeCurriculumProgress(w, r, http.StatusOK, result, err)
 	})
 	routes.HandleFunc("GET /students/{id}/curriculum-progress", func(w http.ResponseWriter, r *http.Request) {

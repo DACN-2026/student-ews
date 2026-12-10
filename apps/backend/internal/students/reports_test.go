@@ -2,6 +2,7 @@ package students
 
 import (
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/curriculum"
+	"slices"
 	"testing"
 
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
@@ -291,5 +292,16 @@ func TestDashboardFrameworkBlocks(t *testing.T) {
 	}
 	if len(result.TopNotPassed) != 1 || result.TopNotPassed[0].CourseCode != "20TN0002" || result.TopNotPassed[0].NotPassed != 3 {
 		t.Fatalf("courses %+v", result.TopNotPassed)
+	}
+}
+
+// A warning list names the criteria behind each student's level.
+func TestStatisticsStudentNamesWarningCriteria(t *testing.T) {
+	entry := statisticsStudent(t, "1", true, db.StudentsForStatisticsRow{WarningCriteria: []string{"TERM_GPA:4"}})
+	if got := entry.student(""); !slices.Equal(got.WarningCriteria, []string{"TERM_GPA:4"}) {
+		t.Fatalf("criteria = %q", got.WarningCriteria)
+	}
+	if got := statisticsStudent(t, "2", true, db.StudentsForStatisticsRow{}).student(""); got.WarningCriteria == nil {
+		t.Fatal("no criteria must be an empty list, not null")
 	}
 }

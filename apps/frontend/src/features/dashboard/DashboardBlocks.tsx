@@ -62,9 +62,10 @@ export function CreditBands({ report, onSelect }: { report: StatisticsReport; on
 
 // Registration statuses as a donut beside the reasons of the students who registered but miss part of
 // the term plan (SPEC 14 §4.7). Students who did not register have no reason on record.
-export function RegistrationProgress({ plan, reasons, onSelect }: {
+export function RegistrationProgress({ plan, reasons, onSelect, onReason }: {
   plan: { term_has_data: boolean; counts: Record<string, number> }; reasons: { missing_mandatory: number; short_groups: number; outstanding_debts: number; out_of_plan: number };
-  onSelect?: (status: string) => void;
+  onSelect?: (status: string, label: string) => void;
+  onReason?: (reason: keyof typeof reasons, label: string) => void;
 }) {
   if (!plan.term_has_data) return <Typography.Text type="secondary">Kỳ này chưa có dữ liệu đăng ký học phần.</Typography.Text>;
   const count = (key: string) => plan.counts[key] ?? 0;
@@ -72,16 +73,16 @@ export function RegistrationProgress({ plan, reasons, onSelect }: {
   const notRegistered = count("NOT_REGISTERED");
   return <div className="report-grid">
     <Card size="small" title="Trạng thái đăng ký so với kế hoạch">
-      <DonutChart title="Phân bố trạng thái đăng ký học phần" onSelect={onSelect && ((bucket) => onSelect(bucket.key))}
+      <DonutChart title="Phân bố trạng thái đăng ký học phần" onSelect={onSelect && ((bucket) => onSelect(bucket.key, bucket.label))}
         slices={planStatuses.map((status) => ({ bucket: { key: status.key, label: status.label, metric: status.key, students: count(status.key) }, color: status.color }))} />
     </Card>
     <Card size="small" title={`Lý do cần xem · trên ${registered} SV đã đăng ký`}>
-      <BarList title="Lý do thiếu so với kế hoạch" total={registered} rows={[
-        { key: "missing_mandatory", label: "Thiếu học phần bắt buộc", value: reasons.missing_mandatory, color: "#e2733f" },
-        { key: "short_groups", label: "Thiếu TC nhóm tự chọn", value: reasons.short_groups, color: "#e2733f" },
-        { key: "outstanding_debts", label: "Nợ bắt buộc chưa đăng ký lại", value: reasons.outstanding_debts, color: "#e2733f" },
-        { key: "out_of_plan", label: "Có học phần ngoài kế hoạch kỳ (chỉ để biết)", value: reasons.out_of_plan, color: "#94a3b8" },
-      ]} />
+      <BarList title="Lý do thiếu so với kế hoạch" total={registered} rows={([
+        ["missing_mandatory", "Thiếu học phần bắt buộc", "#e2733f"],
+        ["short_groups", "Thiếu TC nhóm tự chọn", "#e2733f"],
+        ["outstanding_debts", "Nợ bắt buộc chưa đăng ký lại", "#e2733f"],
+        ["out_of_plan", "Có học phần ngoài kế hoạch kỳ", "#94a3b8"],
+      ] as const).map(([key, label, color]) => ({ key, label, value: reasons[key], color, onClick: onReason && (() => onReason(key, label)) }))} />
       <Typography.Text type="secondary" className="report-card-footer block">
         Một SV có thể có nhiều lý do.{notRegistered > 0 && ` ${notRegistered} SV chưa đăng ký học phần nào: dữ liệu không ghi nhận lý do không đăng ký.`}
       </Typography.Text>

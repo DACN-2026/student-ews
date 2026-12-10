@@ -66,7 +66,7 @@ import AppliedCurriculumModal from "./AppliedCurriculumModal";
 import PlanCurriculumModal from "./PlanCurriculumModal";
 import PlanImportModal from "./PlanImportModal";
 import { useCan } from "../auth/session";
-import { wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
 async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
   const items: CatalogRecord[] = [];
   let page = 1;
@@ -199,7 +199,8 @@ export default function CurriculumPage({ kind }: { kind: string }) {
     metadata.data?.cohorts.find((c) => c.id === v.cohort_id);
   const cohortLabel = (v: Version) => {
     const cohort = cohortOf(v);
-    return cohort ? `${String(cohort.name ?? "")} · ${String(cohort.code ?? "")}` : "Chưa gán khóa";
+    // Most cohorts are named by their code; it is not written twice.
+    return cohort ? [...new Set([String(cohort.name ?? ""), String(cohort.code ?? "")])].filter(Boolean).join(" · ") : "Chưa gán khóa";
   };
   // Cohorts in code order (DHCQ2022 = K46 first); a version without a cohort goes last.
   const cohortKey = (v: Version) =>
@@ -402,13 +403,13 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                   },
                 ]
               : []),
-            { title: "Mã", dataIndex: "code" },
+            { title: "Mã", dataIndex: "code", ...(kind === "PLAN" ? { width: 270 } : {}) },
             // A term plan's name repeats its code, term and part.
             ...(kind === "PLAN" ? [] : [{ title: "Tên", dataIndex: "name" }]),
             ...(kind === "APPLIED"
               ? [
                   {
-                    title: "Phần",
+                    ...centerColumn, title: "Phần",
                     render: (_: unknown, v: Version) =>
                       v.specialization_id == null ? (
                         <Tag>Chung</Tag>
@@ -427,7 +428,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
             ...(kind === "PLAN"
               ? [
                   {
-                    title: "Học kỳ",
+                    ...centerColumn, title: "Học kỳ",
                     render: (_: unknown, v: Version) =>
                       v.document.semester ? (
                         <Space orientation="vertical" size={0}>
@@ -441,7 +442,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                       ),
                   },
                   {
-                    title: "Phần kế hoạch",
+                    ...centerColumn, title: "Phần kế hoạch",
                     render: (_: unknown, v: Version) =>
                       ({
                         COMMON: "Chung",
@@ -456,7 +457,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                       planStatus.get(v.id)?.totals.to_register ?? "—",
                   },
                   {
-                    title: "Cần đối chiếu",
+                    ...centerColumn, title: "Cần đối chiếu",
                     render: (_: unknown, v: Version) => {
                       const plan = planStatus.get(v.id);
                       if (!plan) return "—";
@@ -470,7 +471,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                     },
                   },
                   {
-                    title: "Cách tạo",
+                    ...centerColumn, title: "Cách tạo",
                     render: (_: unknown, v: Version) =>
                       v.document.cloned_from ? (
                         <Tooltip
@@ -484,14 +485,14 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                   },
                 ]
               : []),
-            { title: "Phiên bản", dataIndex: "version" },
+            { ...centerColumn, title: "Phiên bản", dataIndex: "version" },
             {
-              title: "Trạng thái",
+              ...centerColumn, title: "Trạng thái",
               dataIndex: "status",
               render: (v: string) => <StatusTag status={v} />,
             },
             {
-              title: "",
+              ...centerColumn, title: "",
               render: (_, v) =>
                 hasDetailRoute ? (
                   <Link to={detailPath(v.id)}>Chi tiết</Link>

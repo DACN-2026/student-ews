@@ -515,27 +515,35 @@ LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
 AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
 AND ($3::text = '' OR a.review_status = $3)
-AND ($4::text = '' OR c.code = $4)
-AND ($5::text = '' OR s.student_id ILIKE '%' || $5 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $5 || '%')
-AND access_record_visible($6::smallint, a.student_class_id, a.academic_year_id)
+AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
+    AND ($5::int = 0 OR (e->>'level')::int = $5)))
+AND ($6::text = '' OR c.code = $6)
+AND ($7::text = '' OR s.student_id ILIKE '%' || $7 || '%' OR
+coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $7 || '%')
+AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
 `
 
 type CountAcademicWarningAssessmentsParams struct {
 	AcademicTermID int64       `json:"academic_term_id"`
 	Level          pgtype.Int2 `json:"level"`
 	ReviewStatus   string      `json:"review_status"`
+	CriterionType  string      `json:"criterion_type"`
+	CriterionLevel int32       `json:"criterion_level"`
 	ClassCode      string      `json:"class_code"`
 	Search         string      `json:"search"`
 	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
 }
 
 // A level filter of -1 keeps the students without a level.
+// One criterion above the safe level; level 0 means any level.
 func (q *Queries) CountAcademicWarningAssessments(ctx context.Context, arg CountAcademicWarningAssessmentsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAcademicWarningAssessments,
 		arg.AcademicTermID,
 		arg.Level,
 		arg.ReviewStatus,
+		arg.CriterionType,
+		arg.CriterionLevel,
 		arg.ClassCode,
 		arg.Search,
 		arg.ScopeAccountID,
@@ -726,18 +734,23 @@ LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
 AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
 AND ($3::text = '' OR a.review_status = $3)
-AND ($4::text = '' OR c.code = $4)
-AND ($5::text = '' OR s.student_id ILIKE '%' || $5 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $5 || '%')
-AND access_record_visible($6::smallint, a.student_class_id, a.academic_year_id)
+AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
+    AND ($5::int = 0 OR (e->>'level')::int = $5)))
+AND ($6::text = '' OR c.code = $6)
+AND ($7::text = '' OR s.student_id ILIKE '%' || $7 || '%' OR
+coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $7 || '%')
+AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
 ORDER BY a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
-LIMIT $8 OFFSET $7
+LIMIT $10 OFFSET $9
 `
 
 type ListAcademicWarningAssessmentsParams struct {
 	AcademicTermID int64       `json:"academic_term_id"`
 	Level          pgtype.Int2 `json:"level"`
 	ReviewStatus   string      `json:"review_status"`
+	CriterionType  string      `json:"criterion_type"`
+	CriterionLevel int32       `json:"criterion_level"`
 	ClassCode      string      `json:"class_code"`
 	Search         string      `json:"search"`
 	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
@@ -754,11 +767,14 @@ type ListAcademicWarningAssessmentsRow struct {
 }
 
 // A level filter of -1 keeps the students without a level.
+// One criterion above the safe level; level 0 means any level.
 func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAcademicWarningAssessmentsParams) ([]ListAcademicWarningAssessmentsRow, error) {
 	rows, err := q.db.Query(ctx, listAcademicWarningAssessments,
 		arg.AcademicTermID,
 		arg.Level,
 		arg.ReviewStatus,
+		arg.CriterionType,
+		arg.CriterionLevel,
 		arg.ClassCode,
 		arg.Search,
 		arg.ScopeAccountID,

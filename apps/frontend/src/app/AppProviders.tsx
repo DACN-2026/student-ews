@@ -33,6 +33,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
             fontSize: 14,
             borderRadius: 8,
           },
+          // Wide tables fit a laptop screen before they need to scroll.
+          components: { Table: { cellPaddingInline: 10 } },
         }}
       >
         <QueryClientProvider client={queryClient}>

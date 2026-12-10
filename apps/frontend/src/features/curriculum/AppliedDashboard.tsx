@@ -37,7 +37,7 @@ import {
 import { StatusTag, errorMessage, originLabels } from "./CurriculumTables";
 import { mappingTypeLabels } from "./QuickMapping";
 import { appliedDetailPath } from "./frameworkNavigation";
-import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const trackLabels: Record<string, string> = {
   SOFTWARE_ENGINEERING: "Phần mềm",
@@ -293,7 +293,7 @@ function ReconciliationCard({
             pagination={false}
             dataSource={rows}
             columns={[
-              { title: "Kỳ", dataIndex: "label" },
+              { ...centerColumn, title: "Kỳ", dataIndex: "label" },
               ...reconciliationSeries.map((s) => ({
                 ...wideNumberColumn, title: s.label,
                 dataIndex: s.key,
@@ -330,7 +330,7 @@ function ReconciliationCard({
                       : credits(d.credits),
                 },
                 {
-                  title: "Khác biệt",
+                  ...centerColumn, title: "Khác biệt",
                   filters: [
                     { value: "code", text: "Khác mã" },
                     { value: "credits", text: "Khác tín chỉ" },
@@ -516,7 +516,7 @@ export default function AppliedDashboard({
                     : `${b.required_covered} / ${b.required_courses}`,
               },
               {
-                title: "Trạng thái",
+                ...centerColumn, title: "Trạng thái",
                 render: (_, b) =>
                   b.is_out_of_scope ? null : (
                     <MetTag
@@ -591,7 +591,7 @@ export default function AppliedDashboard({
               },
             },
             {
-              title: "Trạng thái",
+              ...centerColumn, title: "Trạng thái",
               render: (_, g) => (
                 <MetTag
                   met={
@@ -634,7 +634,7 @@ export default function AppliedDashboard({
             { title: "Mã", dataIndex: "course_code" },
             { title: "Tên học phần", dataIndex: "course_name" },
             { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
-            { title: "Khối", dataIndex: "block_code" },
+            { ...centerColumn, title: "Khối", dataIndex: "block_code" },
             {
               title: "Loại",
               render: (_, m) =>
@@ -662,14 +662,14 @@ export default function AppliedDashboard({
           pagination={{ pageSize: 8, hideOnSinglePage: true }}
           scroll={{ x: 600 }}
           columns={[
-            { title: "Kỳ", dataIndex: "semester" },
+            { ...centerColumn, title: "Kỳ", dataIndex: "semester" },
             {
               title: "Học phần",
               render: (_, o) => `${o.course_code} — ${o.course_name}`,
             },
             { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
             {
-              title: "Tình trạng",
+              ...centerColumn, title: "Tình trạng",
               render: (_, o) =>
                 o.selection_code ? (
                   <Tag color="blue">Bổ sung vào {o.selection_code}</Tag>

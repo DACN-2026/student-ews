@@ -18,7 +18,7 @@ import {
   RegistrationTag,
   registrationRuleLabels,
 } from "./PlanRegistration";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 export default function DocumentEditor({
   value,
   onChange,
@@ -171,11 +171,11 @@ export default function DocumentEditor({
                       <RegistrationTag item={item} />
                     ),
                   },
-                  { title: "Nhóm", dataIndex: "selection_group" },
+                  { ...centerColumn, title: "Nhóm", dataIndex: "selection_group" },
                 ]
               : itemColumns),
           {
-            title: "",
+            ...centerColumn, title: "",
             render: (_, item) => (
               <Space>
                 <Button
@@ -398,12 +398,12 @@ function RuleEditor({
         dataSource={value.blocks ?? []}
         pagination={{ pageSize: 5 }}
         columns={[
-          { title: "Khối", dataIndex: "code" },
-          { title: "Cha", dataIndex: "parent" },
+          { ...centerColumn, title: "Khối", dataIndex: "code" },
+          { ...centerColumn, title: "Cha", dataIndex: "parent" },
           { title: "Tên", dataIndex: "name" },
           { ...numberColumn, title: "TC yêu cầu", dataIndex: "required_credits" },
           {
-            title: "",
+            ...centerColumn, title: "",
             render: (_, r) => (
               <Space>
                 <Button
@@ -435,7 +435,7 @@ function RuleEditor({
         dataSource={value.selection_groups ?? []}
         pagination={{ pageSize: 5 }}
         columns={[
-          { title: "Nhóm", dataIndex: "code" },
+          { ...centerColumn, title: "Nhóm", dataIndex: "code" },
           ...(value.kind === "PLAN"
             ? [
                 { title: "Tên", dataIndex: "name" },
@@ -450,14 +450,14 @@ function RuleEditor({
                     groupOffered(value, r.code),
                 },
               ]
-            : [{ title: "Nhánh", dataIndex: "track" }]),
+            : [{ ...centerColumn, title: "Nhánh", dataIndex: "track" }]),
           {
             ...numberColumn, title: "TC tối thiểu",
             dataIndex: "minimum_credits",
             render: (n: number | null) => n ?? "Chưa xác minh",
           },
           {
-            title: "",
+            ...centerColumn, title: "",
             render: (_, r) => (
               <Space>
                 <Button

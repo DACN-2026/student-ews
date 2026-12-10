@@ -19,7 +19,7 @@ import CourseImport from "./CourseImport";
 import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
 import { useCan } from "../auth/session";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 const courseSchema = z.object({
   id: z.number(),
   canonical_code: z.string(),
@@ -144,7 +144,7 @@ export default function CoursesPage() {
                             render: (value: number | null) => value ?? "—",
                           },
                           {
-                            title: "",
+                            ...centerColumn, title: "",
                             hidden: !canWrite,
                             render: (_, r) => (
                               <Button
@@ -184,7 +184,7 @@ export default function CoursesPage() {
                           { ...numberColumn, title: "Kỳ", dataIndex: "semester" },
                           { title: "Mã chuẩn", dataIndex: "canonical_code" },
                           {
-                            title: "",
+                            ...centerColumn, title: "",
                             hidden: !canWrite,
                             render: (_, r) => (
                               <Button

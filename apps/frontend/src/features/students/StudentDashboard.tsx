@@ -11,7 +11,7 @@ import { studentDashboard, type StudentDashboard as Dashboard } from "./api";
 import { atRiskLevel, studentWarningHistory } from "../warnings/api";
 import LevelTag from "../warnings/LevelTag";
 import ScoresPendingAlert from "../scores/ScoresPendingAlert";
-import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 type Term = Dashboard["terms"][number];
 
@@ -120,10 +120,10 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
         <Card className="catalog-card" size="small" title="Số liệu theo học kỳ">
           <div className="catalog-table-scroll"><Table<Term> size="small" rowKey="academic_term_id" dataSource={data.terms} pagination={false} scroll={{ x: 760 }}
             locale={{ emptyText: "Chưa có dữ liệu theo học kỳ." }} columns={[
-              { title: "Học kỳ", key: "term", render: (_, term) => <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onTermChange(term.academic_term_id)}>{termLabel(term)}</Button> },
+              { ...centerColumn, title: "Học kỳ", key: "term", render: (_, term) => <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onTermChange(term.academic_term_id)}>{termLabel(term)}</Button> },
               { ...numberColumn, title: "TB HK", key: "gpa", render: (_, term) => gpa(term.term_gpa_4) },
               { ...numberColumn, title: "TB tích lũy", key: "cumulative", render: (_, term) => gpa(term.cumulative_gpa_4) },
-              { ...nowrapColumn, title: "Xếp loại", key: "classification", render: (_, term) => term.classification || "—" },
+              { ...centerColumn, title: "Xếp loại", key: "classification", render: (_, term) => term.classification || "—" },
               { ...numberColumn, title: "TC đăng ký", key: "registered", render: (_, term) => amount(term.registered_credits) },
               { ...numberColumn, title: "TC đạt", key: "passed", render: (_, term) => amount(term.term_passed_credits) },
               { ...numberColumn, title: "HP chưa đạt", key: "not_passed", render: (_, term) => amount(term.not_passed) },
@@ -139,7 +139,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                 { title: "Học phần", dataIndex: "course_name" },
                 { ...numberColumn, title: "TC", dataIndex: "credits" },
                 { ...numberColumn, title: "Số lần học", key: "attempts", render: (_, course) => course.attempts.length },
-                { title: "Đang học lại", key: "retaking", render: (_, course) => course.retaking ? "Có" : "Không" },
+                { ...centerColumn, title: "Đang học lại", key: "retaking", render: (_, course) => course.retaking ? "Có" : "Không" },
               ]} /></div>
           </Card>
           <Card className="catalog-card" size="small" title="Hoạt động gần đây">

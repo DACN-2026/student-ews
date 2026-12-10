@@ -1,11 +1,17 @@
-// Table alignment for the whole app. Text, codes, terms, tags and dates stay on the left. Quantities
-// (counts, credits, grades, ratios) go on the right, header included, so digits compare down a column.
+// Table alignment for the whole app. Names and running text stay on the left. Short values (figures,
+// codes, terms, dates, tags and actions) sit in the middle, header included.
+
+/** A short value that reads badly on two lines: a code, term, date, tag or action. */
+export const centerColumn = { align: "center", className: "col-nowrap" } as const;
 
 /** A quantity under a short header: neither the header nor the value wraps. */
-export const numberColumn = { align: "right", className: "col-nowrap" } as const;
+export const numberColumn = centerColumn;
 
-/** A quantity under a long header: it may wrap, but the width keeps it to two or three lines. */
-export const wideNumberColumn = { align: "right", width: 110 } as const;
+/** A quantity under a long header: the header takes up to two lines, see col-wide in styles.css. */
+export const wideNumberColumn = { align: "center", width: 96, className: "col-wide" } as const;
 
-/** A short code, date or tag that reads badly on two lines. */
+/** Running text: it wraps, but keeps room for about thirty characters a line. */
+export const longColumn = { className: "col-long" } as const;
+
+/** Left-aligned text that stays on one line: a name or an identifier. */
 export const nowrapColumn = { className: "col-nowrap" } as const;

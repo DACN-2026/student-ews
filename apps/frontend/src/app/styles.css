@@ -315,6 +315,25 @@ body {
   text-wrap-style: balance;
 }
 
+/* A long header over a figure keeps room for two lines; a table out of room scrolls instead of
+   squeezing it into a column of single words. A cell has no min-width, so a block gives it one. */
+.ant-table-thead .ant-table-cell.col-wide::after,
+.ant-table-thead .ant-table-cell.col-long::after {
+  content: "";
+  display: block;
+  width: 72px;
+  margin-inline: auto;
+}
+
+.ant-table-thead .ant-table-cell.col-long::after {
+  width: 220px;
+}
+
+/* The buttons of a row stay side by side; antd writes its wrapping into the element's own style. */
+.ant-table-cell.col-nowrap .ant-space {
+  flex-wrap: nowrap !important;
+}
+
 .admin-shell .catalog-table-scroll {
   width: 100%;
   min-width: 0;
@@ -636,6 +655,17 @@ body {
 .admin-shell .report-metric-button:hover .framework-summary-card,
 .admin-shell .report-metric-button:focus-visible .framework-summary-card {
   border-color: #1677ff;
+}
+
+/* A number of a table that opens its students. */
+.admin-shell .dashboard-cell-button {
+  border-radius: 4px;
+  text-align: right;
+}
+
+.admin-shell .dashboard-cell-button:hover,
+.admin-shell .dashboard-cell-button:focus-visible {
+  background: #e6f4ff;
 }
 
 .admin-shell .report-card-footer {

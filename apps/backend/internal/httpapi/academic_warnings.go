@@ -122,7 +122,7 @@ func registerAcademicWarningRoutes(mux *http.ServeMux, options AuthOptions) {
 			return
 		}
 		query := r.URL.Query()
-		result, err := service.ListResults(r.Context(), termID, academicwarning.ResultFilter{Level: query.Get("level"), ReviewStatus: query.Get("review_status"), ClassCode: query.Get("class_code"), Search: query.Get("search"), Page: page, PageSize: size})
+		result, err := service.ListResults(r.Context(), termID, academicwarning.ResultFilter{Level: query.Get("level"), ReviewStatus: query.Get("review_status"), Criterion: query.Get("criterion"), ClassCode: query.Get("class_code"), Search: query.Get("search"), Page: page, PageSize: size})
 		writeAcademicWarning(w, r, http.StatusOK, result, err)
 	})
 	routes.HandleFunc("PATCH /academic-warnings/assessments/{id}", func(w http.ResponseWriter, r *http.Request) {

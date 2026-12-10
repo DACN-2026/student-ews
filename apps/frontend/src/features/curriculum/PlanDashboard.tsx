@@ -29,7 +29,7 @@ import type { PlanStatus, PlanSummaryReport } from "./api";
 import { StatusTag, statusLabels } from "./CurriculumTables";
 import { planDetailPath } from "./frameworkNavigation";
 import { cohortName, planGrid, type PlanGridRow } from "./PlanMatrix";
-import { wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const inkSecondary = "#475569";
 const grid = "#eef0f3";
@@ -344,7 +344,7 @@ function LoadChart({
           scroll={{ x: true }}
           dataSource={data}
           columns={[
-            { title: "Học kỳ", dataIndex: "label" },
+            { ...centerColumn, title: "Học kỳ", dataIndex: "label" },
             ...rows.map((row) => ({
               ...wideNumberColumn, title: row.label,
               dataIndex: row.key,
@@ -474,8 +474,8 @@ export default function PlanDashboard({
                 render: (_, { plan }) =>
                   plan.cohort_id ? cohortName(cohorts, plan.cohort_id) : "—",
               },
-              { title: "CTĐT", render: (_, { plan }) => curriculumLabel(plan) },
-              { title: "Kỳ", width: 60, render: (_, { plan }) => `HK${plan.semester}` },
+              { ...centerColumn, title: "CTĐT", render: (_, { plan }) => curriculumLabel(plan) },
+              { ...centerColumn, title: "Kỳ", width: 60, render: (_, { plan }) => `HK${plan.semester}` },
               {
                 title: "Kế hoạch",
                 render: (_, { plan, todo }) => (
@@ -485,7 +485,7 @@ export default function PlanDashboard({
                 ),
               },
               {
-                title: "Trạng thái",
+                ...centerColumn, title: "Trạng thái",
                 render: (_, { plan }) => <StatusTag status={plan.status} />,
               },
               {

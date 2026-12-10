@@ -106,6 +106,16 @@ it("opens the stored results of the current term with each criterion's level", a
   expect(getAdminPage("/bo-tieu-chi-canh-bao")).toMatchObject({ key: "/bo-tieu-chi-canh-bao", title: "Bộ tiêu chí cảnh báo", group: "Theo dõi & báo cáo" });
 });
 
+it("narrows the results to one criterion at one level, and clears it", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Tiêu chí" }));
+  fireEvent.click(await screen.findByTitle("TC không đạt trong kỳ: Nguy cơ"));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("criterion=TERM_FAILED_CREDIT_RATIO%3A3"));
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("criterion=&"));
+});
 it("leaves the faculty total out of the last run for an advisor and asks only for the assigned classes", async () => {
   const calls = api({ hidden: true });
   mount("/canh-bao-hoc-tap");

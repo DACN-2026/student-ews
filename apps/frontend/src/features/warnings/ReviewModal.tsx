@@ -6,7 +6,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import { criterionNames, debtStatuses, evidenceStatuses, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import LevelTag from "./LevelTag";
 import { useCan } from "../auth/session";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 
@@ -17,7 +17,7 @@ function DebtCourses({ courses }: { courses: DebtCourse[] }) {
       columns={[
         { title: "Học phần", key: "course", render: (_, c) => `${c.course_code} — ${c.course_name}` },
         { ...numberColumn, title: "TC", dataIndex: "credits" },
-        { title: "Tình trạng", dataIndex: "status", render: (value: string) => <Tag color={debtStatuses[value]?.color}>{debtStatuses[value]?.label ?? value}</Tag> },
+        { ...centerColumn, title: "Tình trạng", dataIndex: "status", render: (value: string) => <Tag color={debtStatuses[value]?.color}>{debtStatuses[value]?.label ?? value}</Tag> },
         { title: "Ghi chú", dataIndex: "note", render: (value?: string) => value || "—" },
       ]}
     />
@@ -55,7 +55,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
           }}
           columns={[
             { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
-            { title: "Mức", dataIndex: "level", render: (value: number | null, e) => value === null ? <Tag color={evidenceStatuses[e.status]?.color}>{evidenceStatuses[e.status]?.label ?? e.status}</Tag> : <LevelTag level={value} /> },
+            { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null, e) => value === null ? <Tag color={evidenceStatuses[e.status]?.color}>{evidenceStatuses[e.status]?.label ?? e.status}</Tag> : <LevelTag level={value} /> },
             { title: "Căn cứ", dataIndex: "detail" },
             { title: "Lấy từ", key: "source", render: (_, e) => e.copied_from
               ? `Chép từ kỳ ${termName(e.copied_from)}${e.copied_from.run_id ? ` (đợt #${e.copied_from.run_id})` : ""}`

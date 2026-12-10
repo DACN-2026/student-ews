@@ -6,7 +6,7 @@ import { criterionNames, listCriteriaSets, listCriterionTypes, saveCriteriaSet, 
 import CriteriaSetModal from "./CriteriaSetModal";
 import { criteriaInput, initialRows } from "./CriterionDrawer";
 import { useCan } from "../auth/session";
-import { nowrapColumn } from "../../shared/ui/columns";
+import { centerColumn, longColumn } from "../../shared/ui/columns";
 
 export const criteriaSetPath = (id: number) => `/bo-tieu-chi-canh-bao/${id}`;
 
@@ -35,7 +35,7 @@ export default function CriteriaSetsPage() {
                 onRow={(set) => ({ className: "cursor-pointer", onClick: () => void navigate(criteriaSetPath(set.id)) })}
                 columns={[
                   { title: "Mã", key: "code", render: (_, set) => <Link to={criteriaSetPath(set.id)} onClick={(event) => event.stopPropagation()}>{set.code}</Link> },
-                  { title: "Tên", key: "name", render: (_, set) => <Space orientation="vertical" size={0}><span>{set.name}</span>{set.description && <Typography.Text type="secondary">{set.description}</Typography.Text>}</Space> },
+                  { ...longColumn, title: "Tên", key: "name", render: (_, set) => <Space orientation="vertical" size={0}><span>{set.name}</span>{set.description && <Typography.Text type="secondary">{set.description}</Typography.Text>}</Space> },
                   {
                     title: "Tiêu chí bật", key: "enabled", render: (_, set) => (
                       <Space orientation="vertical" size={4}>
@@ -44,7 +44,7 @@ export default function CriteriaSetsPage() {
                       </Space>
                     ),
                   },
-                  { ...nowrapColumn, title: "Mặc định", key: "default", render: (_, set) => set.is_default ? <Tag color="green">Mặc định</Tag> : null },
+                  { ...centerColumn, title: "Mặc định", key: "default", render: (_, set) => set.is_default ? <Tag color="green">Mặc định</Tag> : null },
                 ]}
               />
             </div>

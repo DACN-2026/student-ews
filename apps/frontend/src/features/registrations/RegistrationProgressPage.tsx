@@ -8,7 +8,7 @@ import { registrationProgress, type StudentRegistrationProgress } from "./api";
 import { registrationDetailPath } from "./CourseRegistrationsPage";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -110,25 +110,25 @@ export default function RegistrationProgressPage() {
               <Table<StudentRegistrationProgress>
                 rowKey="student_id"
                 dataSource={rows}
-                scroll={{ x: 1000 }}
+                scroll={{ x: 900 }}
                 pagination={rows.length > 100 ? { pageSize: 100, showSizeChanger: false } : false}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 expandable={{ expandedRowRender: (row) => <ProgressDetails row={row} />, rowExpandable: hasDetails }}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ from: location.search }}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
-                  ...(classId === undefined ? [{ title: "Lớp", dataIndex: "class_code" }] : []),
-                  { ...nowrapColumn, title: "CTĐT", dataIndex: "study_program_code" },
+                  ...(classId === undefined ? [{ ...centerColumn, title: "Lớp", dataIndex: "class_code" }] : []),
+                  { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },
                   { ...numberColumn, title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
                   { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => `${row.credits} / ${row.plan_credits ?? "—"}` },
                   {
-                    title: "Thiếu theo kế hoạch", key: "missing", render: (_, row) => <Space size={4} wrap>
+                    ...wideNumberColumn, title: "Thiếu theo kế hoạch", key: "missing", render: (_, row) => <Space size={4} wrap>
                       {row.missing_mandatory.length > 0 && <Tag color="orange">{row.missing_mandatory.length} môn bắt buộc</Tag>}
                       {row.short_groups.length > 0 && <Tag color="orange">{row.short_groups.length} nhóm tự chọn</Tag>}
                     </Space>,
                   },
-                  { title: "Nợ chưa đăng ký lại", key: "debts", render: (_, row) => row.outstanding_debts.length > 0 && <Tag color="orange">{row.outstanding_debts.length} môn</Tag> },
-                  { title: "Trạng thái", key: "status", render: (_, row) => <Tag color={progressStatus[row.status]?.color}>{progressStatus[row.status]?.label ?? row.status}</Tag> },
+                  { ...wideNumberColumn, title: "Nợ chưa đăng ký lại", key: "debts", render: (_, row) => row.outstanding_debts.length > 0 && <Tag color="orange">{row.outstanding_debts.length} môn</Tag> },
+                  { ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => <Tag color={progressStatus[row.status]?.color}>{progressStatus[row.status]?.label ?? row.status}</Tag> },
                 ]}
               />
             </div>}

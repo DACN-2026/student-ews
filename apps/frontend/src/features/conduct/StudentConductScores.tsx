@@ -3,7 +3,7 @@ import { Alert, Button, Space, Table, Typography } from "antd";
 import { Link } from "react-router";
 import { studentConductScores, type ConductScore } from "./api";
 import { conductDetailPath, conductValue, labels, scoreKeys } from "./ConductScoresPage";
-import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function StudentConductScores({ studentId }: { studentId: string }) {
   const scores = useQuery({ queryKey: ["conduct-scores", "student", studentId], queryFn: () => studentConductScores(studentId) });
@@ -19,8 +19,8 @@ export default function StudentConductScores({ studentId }: { studentId: string 
       scroll={{ x: 700 }}
       locale={{ emptyText: "Chưa có điểm rèn luyện." }}
       columns={[
-        { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
-        { title: "Lớp", dataIndex: "class_code" },
+        { ...centerColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
+        { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
         ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
       ]}
     /></div>

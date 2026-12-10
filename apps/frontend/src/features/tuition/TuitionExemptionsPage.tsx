@@ -7,7 +7,7 @@ import { DetailList, type DetailRow } from "../../shared/ui/DetailList";
 import { tuitionExemptionHistory, getTuitionExemption, listTuitionExemptions, type TuitionExemption, exemptionCategories } from "./api";
 import TuitionExemptionImport from "./TuitionExemptionImport";
 import { useCan } from "../auth/session";
-import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { centerColumn, longColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -61,8 +61,8 @@ function TuitionExemptionHistory({ exemption, onClose }: { exemption: TuitionExe
           dataSource={history.data?.items ?? []}
           scroll={{ x: true }}
           columns={[
-            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
-            { title: "Thao tác", dataIndex: "action" },
+            { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...centerColumn, title: "Thao tác", dataIndex: "action" },
             { title: "Admin", dataIndex: "admin_id" },
           ]}
           pagination={{ current: page, pageSize: 20, total: history.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: setPage }}
@@ -142,7 +142,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
           rowKey="id"
           loading={exemptions.isPending}
           dataSource={exemptions.data?.items ?? []}
-          scroll={{ x: studentId ? 1000 : 1450 }}
+          scroll={{ x: 900 }}
           locale={{ emptyText: "Chưa có miễn giảm học phí phù hợp." }}
           columns={[
             // Inside a student's record the page header already says who this is.
@@ -150,14 +150,14 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
               { title: "MSSV", dataIndex: "student_id" },
               { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
             ]),
-            { title: "Số quyết định", dataIndex: "decision_number" },
-            { title: "Mã diện", dataIndex: "fee_object_dic_id" },
-            { title: "Tên diện", render: (_, row) => row.source_data.FeeObjectDicName },
+            { ...nowrapColumn, title: "Số quyết định", dataIndex: "decision_number" },
+            { ...centerColumn, title: "Mã diện", dataIndex: "fee_object_dic_id" },
+            { ...longColumn, title: "Tên diện", render: (_, row) => row.source_data.FeeObjectDicName },
             { ...wideNumberColumn, title: "Mức miễn giảm", render: (_, row) => row.source_data.Coefficient },
-            { title: "Năm học", dataIndex: "year_study" },
-            { title: "Học kỳ", dataIndex: "term_id" },
+            { ...centerColumn, title: "Năm học", dataIndex: "year_study" },
+            { ...centerColumn, title: "Học kỳ", dataIndex: "term_id" },
             {
-              title: "Thao tác",
+              ...centerColumn, title: "Thao tác",
               key: "actions",
               render: (_, row) => (
                 <Space wrap>

@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { resultStatus } from "../registrations/CourseRegistrationDetailPage";
 import { amount, attemptTerm, gpa, studentCourseScores, type CourseRecognition, type CourseScore, type StudentScoreTerm } from "./api";
 import { studentProfilePath } from "../students/studentNavigation";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
 const score = (value: number | null) => value === null ? "—" : value.toFixed(1);
 
@@ -40,17 +40,17 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
       rowKey="id"
       dataSource={term.courses.filter((row) => civic || !row.is_civic_activity)}
       pagination={false}
-      scroll={{ x: 760 }}
+      scroll={{ x: 600 }}
       locale={{ emptyText: "Kỳ này chỉ có hoạt động SHCD." }}
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
         { ...numberColumn, title: "TC", dataIndex: "credits" },
-        { title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
+        { ...centerColumn, title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
         { ...numberColumn, title: "Hệ 10", dataIndex: "score_10", render: score },
         { ...numberColumn, title: "Hệ 4", dataIndex: "score_4", render: score },
-        { title: "Chữ", dataIndex: "letter_grade", render: (value: string) => value || "—" },
-        { title: "Kết quả", key: "result", render: (_, row) => row.is_civic_activity ? "Không áp dụng" : !row.score_imported ? <Tag>Chưa nhập điểm</Tag> : <>
+        { ...centerColumn, title: "Chữ", dataIndex: "letter_grade", render: (value: string) => value || "—" },
+        { ...centerColumn, title: "Kết quả", key: "result", render: (_, row) => row.is_civic_activity ? "Không áp dụng" : !row.score_imported ? <Tag>Chưa nhập điểm</Tag> : <>
           <Tag color={resultStatus[row.result_status]?.color}>{resultStatus[row.result_status]?.label ?? row.result_status}</Tag>
           {row.attempt_total > 1 && <><br /><Typography.Text type="secondary">Lượt {row.attempt}/{row.attempt_total}</Typography.Text></>}
         </> },
@@ -69,16 +69,16 @@ function Recognitions({ rows }: { rows: CourseRecognition[] }) {
       rowKey="id"
       dataSource={rows}
       pagination={false}
-      scroll={{ x: 760 }}
+      scroll={{ x: 600 }}
       columns={[
         { title: "Loại", key: "kind", render: (_, row) => <Tag>{attemptTerm({ ...row, recognition_kind: row.kind })}</Tag> },
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
         { ...numberColumn, title: "TC", dataIndex: "credits" },
-        { title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
+        { ...centerColumn, title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
         { ...numberColumn, title: "Hệ 10", dataIndex: "score_10", render: score },
         { ...numberColumn, title: "Hệ 4", dataIndex: "score_4", render: score },
-        { title: "Chữ", dataIndex: "letter_grade" },
+        { ...centerColumn, title: "Chữ", dataIndex: "letter_grade" },
       ]}
     /></div>
     <Typography.Text type="secondary">Học phần được trường công nhận đạt, không qua lớp học phần; miễn (M) không có điểm. Lượt học cùng học phần ở kỳ sau vẫn được giữ và hiển thị là lượt tiếp theo.</Typography.Text>

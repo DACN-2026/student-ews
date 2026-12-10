@@ -27,7 +27,7 @@ import {
 } from "./api";
 import { studentProfilePath } from "./studentNavigation";
 import { useCan } from "../auth/session";
-import { nowrapColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn } from "../../shared/ui/columns";
 import { FilterBar } from "../../shared/ui/FilterBar";
 
 const errorText = (e: unknown) =>
@@ -242,7 +242,7 @@ export default function StudentsPage() {
             rowKey="student_id"
             loading={list.isPending}
             dataSource={list.data?.items ?? []}
-            scroll={{ x: 1000 }}
+            scroll={{ x: 900 }}
             locale={{ emptyText: "Chưa có hồ sơ sinh viên." }}
             pagination={{
               current: page,
@@ -286,16 +286,16 @@ export default function StudentsPage() {
                   </Space>
                 ),
               },
-              { title: "Lớp", dataIndex: "class_code" },
-              { title: "Mã khóa", dataIndex: "course_code" },
-              { title: "Mã CTĐT", dataIndex: "program_code" },
-              { title: "Tình trạng", dataIndex: "status" },
+              { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
+              { ...centerColumn, title: "Mã khóa", dataIndex: "course_code" },
+              { ...centerColumn, title: "Mã CTĐT", dataIndex: "program_code" },
+              { ...centerColumn, title: "Tình trạng", dataIndex: "status" },
               {
-                title: "Điện thoại cập nhật",
+                ...centerColumn, title: "Điện thoại cập nhật",
                 dataIndex: "custom_student_phone",
               },
               {
-                title: "Thao tác",
+                ...centerColumn, title: "Thao tác",
                 render: (_, row) => (
                   <Link {...profileLink(row.student_id)}>Xem hồ sơ</Link>
                 ),
@@ -526,7 +526,7 @@ export default function StudentsPage() {
                     columns={[
                       { title: "MSSV", dataIndex: "student_id" },
                       { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
-                      { title: "Lớp", dataIndex: "class_code" },
+                      { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
                     ]}
                   />
                   <Checkbox

@@ -148,6 +148,26 @@ func TestRunEvaluatesTermAndKeepsSnapshot(t *testing.T) {
 	if _, err = service.ListResults(ctx, hk02, ResultFilter{Level: "5", Page: 1, PageSize: 20}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("level 5: %v", err)
 	}
+	// The list can be narrowed to one criterion, at any level or at one. The level asked for is the
+	// criterion's own: A is at Vi phạm overall, and at Nguy cơ by the cumulative GPA.
+	for criterion, want := range map[string][]string{
+		TermGPA: {"A"}, TermGPA + ":4": {"A"}, TermGPA + ":3": {}, CumulativeGPAByYear + ":3": {"A"}, NoRegistration: {"B", "C"},
+	} {
+		got, listErr := service.ListResults(ctx, hk02, ResultFilter{Criterion: criterion, Page: 1, PageSize: 20})
+		ids := []string{}
+		for _, item := range got.Items {
+			ids = append(ids, item.StudentID)
+		}
+		slices.Sort(ids)
+		if listErr != nil || !slices.Equal(ids, want) || got.Pagination.TotalCount != int64(len(want)) {
+			t.Fatalf("criterion %s: %v of %d, want %v (%v)", criterion, ids, got.Pagination.TotalCount, want, listErr)
+		}
+	}
+	for _, criterion := range []string{"UNKNOWN", TermGPA + ":0", TermGPA + ":5"} {
+		if _, err = service.ListResults(ctx, hk02, ResultFilter{Criterion: criterion, Page: 1, PageSize: 20}); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("criterion %s: %v", criterion, err)
+		}
+	}
 
 	// CBHT-04 and CBHT-12: sets used by a run cannot be deleted and edits do not touch the snapshot.
 	sets, err := service.ListCriteriaSets(ctx)

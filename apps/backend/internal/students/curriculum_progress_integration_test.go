@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -158,6 +159,34 @@ func TestCurriculumProgressRuns(t *testing.T) {
 	}
 	// Only results with a known standing enter the cohort comparison.
 	exec(`UPDATE curriculum_progress_assessments SET status = 'IN_PROGRESS', evaluation_semester = 1, detail = jsonb_set(detail, '{blocks}', '[]') WHERE academic_term_id = $1`, term1)
+	exec(`UPDATE students SET detail_data = coalesce(detail_data, '{}'::jsonb) || '{"StudentName":"Sinh Viên Thử"}'`)
+	// Every number of the comparison can be opened as the students behind it.
+	compared, err := s.CurriculumCohortComparison(ctx)
+	if err != nil || len(compared.Rows) == 0 {
+		t.Fatalf("comparison = %+v, %v", compared, err)
+	}
+	for _, row := range compared.Rows {
+		list, err := s.CurriculumCohortStudents(ctx, row.Semester, &row.CohortCode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		counted := 0.0
+		for _, item := range list.Items {
+			if item.CohortCode != row.CohortCode || item.StudentID == "" || item.Name == "" || item.TermCode == "" {
+				t.Fatalf("student = %+v", item)
+			}
+			counted += item.CountedCredits
+		}
+		if len(list.Items) != row.Students || math.Abs(counted/float64(row.Students)-row.AverageCountedCredits) > 1e-9 {
+			t.Fatalf("students of %s semester %d = %d (%.2f TC), want %d (%.2f TC)", row.CohortCode, row.Semester, len(list.Items), counted, row.Students, row.AverageCountedCredits)
+		}
+	}
+	if all, err := s.CurriculumCohortStudents(ctx, compared.Rows[0].Semester, nil); err != nil || len(all.Items) < compared.Rows[0].Students {
+		t.Fatalf("all cohorts = %+v, %v", all, err)
+	}
+	if _, err := s.CurriculumCohortStudents(ctx, 0, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("semester 0: %v", err)
+	}
 	closed := views()
 	exec(`UPDATE academic_terms SET scores_finalized_at = NULL WHERE id = $1`, term1)
 	want := []string{"report run=false items=0", "student assessed=false terms=0", "profile=false", "cohorts=0", "statistics=0", "jump=false"}

@@ -216,6 +216,10 @@ WHERE a.academic_term_id = sqlc.arg(academic_term_id)
 -- A level filter of -1 keeps the students without a level.
 AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
 AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
+-- One criterion above the safe level; level 0 means any level.
+AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = sqlc.arg(criterion_type) AND (e->>'level')::int > 0
+    AND (sqlc.arg(criterion_level)::int = 0 OR (e->>'level')::int = sqlc.arg(criterion_level))))
 AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
 AND (sqlc.arg(search)::text = '' OR s.student_id ILIKE '%' || sqlc.arg(search) || '%' OR
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
@@ -232,6 +236,10 @@ WHERE a.academic_term_id = sqlc.arg(academic_term_id)
 -- A level filter of -1 keeps the students without a level.
 AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
 AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
+-- One criterion above the safe level; level 0 means any level.
+AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = sqlc.arg(criterion_type) AND (e->>'level')::int > 0
+    AND (sqlc.arg(criterion_level)::int = 0 OR (e->>'level')::int = sqlc.arg(criterion_level))))
 AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
 AND (sqlc.arg(search)::text = '' OR s.student_id ILIKE '%' || sqlc.arg(search) || '%' OR
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')

@@ -16,10 +16,15 @@ import ReviewModal from "./ReviewModal";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
+// One criterion at any level or at one, worded as the chips of the list are.
+const criterionOptions = Object.entries(criterionNames).map(([type, name]) => ({
+  label: name,
+  options: [{ value: type, label: `${name}: mọi mức` }, ...[4, 3, 2, 1].map((l) => ({ value: `${type}:${l}`, label: `${name}: ${levels[l]!.label}` }))],
+}));
 
 type RunTarget = { yearId?: number; termId?: number };
 
@@ -212,7 +217,7 @@ export default function AcademicWarningsPage() {
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "academic-warnings"], queryFn: () => conductCatalogOptions("student-classes") });
   const runs = useQuery({ queryKey: ["academic-warnings", "runs", termId], queryFn: () => listRuns(termId as number), enabled: typeof termId === "number" });
-  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
+  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
   const results = useQuery({
     queryKey: ["academic-warnings", "results", query.toString()],
     queryFn: () => listAssessments(query),
@@ -234,7 +239,7 @@ export default function AcademicWarningsPage() {
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
               {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}{run.scores_finalized ? "" : " · đánh giá đầu kỳ, chưa chốt điểm"}{run.copy_source ? `, chép tiêu chí từ ${termName(run.copy_source)}` : ""}</Typography.Text>}
             </div>
-            <FilterBar onClear={["level", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
+            <FilterBar onClear={["level", "criterion", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -242,6 +247,8 @@ export default function AcademicWarningsPage() {
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
                 onChange={(value) => update({ term: value })} />
+              <Select className="catalog-filter catalog-filter-wide" aria-label="Tiêu chí" prefix="Tiêu chí" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} value={params.get("criterion") ?? undefined}
+                options={criterionOptions} onChange={(value) => update({ criterion: value })} />
               <Select className="catalog-filter" aria-label="Xem xét" prefix="Xem xét" placeholder="Tất cả" allowClear value={params.get("review") ?? undefined}
                 options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} onChange={(value) => update({ review: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
@@ -268,18 +275,18 @@ export default function AcademicWarningsPage() {
                 rowKey="id"
                 loading={results.isFetching && !results.data}
                 dataSource={typeof termId === "number" ? results.data?.items ?? [] : []}
-                scroll={{ x: 1000 }}
+                scroll={{ x: 900 }}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
                   { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id)} onClick={(e) => e.stopPropagation()}>{id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
-                  { ...nowrapColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
-                  { ...nowrapColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
+                  { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
+                  { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
                   { ...numberColumn, title: "Chỉ số", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
                   { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
-                  { ...nowrapColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-                  { ...nowrapColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
+                  { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
+                  { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

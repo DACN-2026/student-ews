@@ -1,7 +1,7 @@
 import { Space, Statistic, Table, Tag, Button } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Detail, Document, Item, Issue } from "./api";
-import { numberColumn } from "../../shared/ui/columns";
+import { centerColumn, numberColumn } from "../../shared/ui/columns";
 export const labels: Record<string, string> = {
   FRAMEWORK: "Khung chương trình",
   APPLIED: "CTĐT áp dụng",
@@ -50,14 +50,14 @@ export const itemColumns: ColumnsType<Item> = [
   { title: "Tên học phần", dataIndex: "course_name" },
   { ...numberColumn, title: "TC", dataIndex: "credits", width: 65 },
   {
-    title: "Yêu cầu",
+    ...centerColumn, title: "Yêu cầu",
     dataIndex: "requirement",
     render: (v: string) => (v === "REQUIRED" ? "Bắt buộc" : "Tự chọn"),
   },
-  { title: "Khối", dataIndex: "block_code" },
-  { title: "Chuyên ngành", dataIndex: "track" },
+  { ...centerColumn, title: "Khối", dataIndex: "block_code" },
+  { ...centerColumn, title: "Chuyên ngành", dataIndex: "track" },
   {
-    title: "Cách thêm",
+    ...centerColumn, title: "Cách thêm",
     dataIndex: "origin",
     render: (v: string) => (
       <Tag color={originColors[v]}>{originLabels[v] ?? v}</Tag>
@@ -211,17 +211,17 @@ export function IssueTable({
       pagination={{ pageSize: 10 }}
       columns={[
         {
-          title: "Mức",
+          ...centerColumn, title: "Mức",
           dataIndex: "severity",
           render: (v: string) => (
             <Tag color={v === "BLOCKER" ? "red" : "orange"}>{v}</Tag>
           ),
         },
         { title: "Nội dung", dataIndex: "message" },
-        { title: "Trạng thái", dataIndex: "status" },
+        { ...centerColumn, title: "Trạng thái", dataIndex: "status" },
         { title: "Lý do", dataIndex: "reason" },
         {
-          title: "",
+          ...centerColumn, title: "",
           render: (_, i) =>
             resolve && i.severity !== "BLOCKER" && i.status === "OPEN" ? (
               <Button onClick={() => resolve(i)}>Xác nhận cảnh báo</Button>

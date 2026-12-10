@@ -7,7 +7,7 @@ import RegistrationProgressPage from "./RegistrationProgressPage";
 
 const student = (overrides = {}) => ({
   student_id: "900001", name: "Đúng Tiến Độ", class_code: "CTK46A", study_status: "Còn học", active: true, study_program_code: "CQ22CT-PM",
-  plan_status: "OK", plan_code: "KH-HK01", registered: true, course_count: 5, credits: 16, plan_credits: 16, out_of_plan: 0,
+  plan_status: "OK", plan_code: "KH-HK01", registered: true, course_count: 5, credits: 16, plan_credits: 16, out_of_plan: 0, out_of_plan_courses: [],
   missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], status: "ON_TRACK", ...overrides,
 });
 const report = (overrides = {}) => ({
