@@ -1031,10 +1031,9 @@ body {
   font-size: 13px;
 }
 
-/* Warning levels (SPEC 09 §3, SPEC 21 §8): levels 1–4 on one warm hue, validated as an ordinal ramp
-   (monotone lightness, light end 2:1 on the surface); level 0 is an outlined chip. Swatches and
-   chips come before the level classes so a level's border wins. Not scoped to .admin-shell so chips
-   keep their colours in modals and drawers, which render outside it. */
+/* Warning levels (SPEC 09 §3, SPEC 21 §8): levels 1–4 use the same semantic colours as
+   WarningLevelChart; level 0 is neutral. Swatches and chips come before the level classes so a
+   level's border wins. Not scoped to .admin-shell so chips keep their colours in modals and drawers. */
 .warning-level-swatch {
   display: inline-block;
   width: 14px;
@@ -1060,22 +1059,22 @@ body {
 }
 
 .warning-level-1 {
-  background: #f2a477;
-  color: #0b0b0b;
+  background: #8B5CF6;
+  color: #fff;
 }
 
 .warning-level-2 {
-  background: #e8794a;
+  background: #EAB308;
   color: #0b0b0b;
 }
 
 .warning-level-3 {
-  background: #cc5426;
-  color: #fff;
+  background: #F97316;
+  color: #0b0b0b;
 }
 
 .warning-level-4 {
-  background: #9c3a14;
+  background: #B91C1C;
   color: #fff;
 }
 
