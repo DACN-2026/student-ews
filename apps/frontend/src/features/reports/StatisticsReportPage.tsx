@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Drawer, Select, Space, Statistic, Table, Tabs, Tag, Typography } from "antd";
 import { Link, useSearchParams } from "react-router";
+import { useSession } from "../auth/session";
 import { getCatalogRecords, getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
 import { progressDetailPath } from "../progress/CurriculumProgressPage";
@@ -90,7 +91,8 @@ export default function StatisticsReportPage() {
   const open = (bucket: { metric: string }, scopeClass?: number) => update({ metric: bucket.metric, metric_class: scopeClass });
   const data = report.data;
   const drawerClass = data?.by_class.find((row) => row.student_class_id === metricClass)?.class_code;
-  const scope = data ? [data.cohort_code && `Khóa ${data.cohort_code}`, data.class_code && `Lớp ${data.class_code}`, data.specialization_code && `Chuyên ngành ${data.specialization_code}`, data.program_code && `CTĐT ${data.program_code}`].filter(Boolean).join(" · ") || "Toàn Khoa" : "";
+  const assignedOnly = useSession()?.full_scope === false;
+  const scope = data ? [data.cohort_code && `Khóa ${data.cohort_code}`, data.class_code && `Lớp ${data.class_code}`, data.specialization_code && `Chuyên ngành ${data.specialization_code}`, data.program_code && `CTĐT ${data.program_code}`, assignedOnly && !data.class_code && "Lớp được phân công"].filter(Boolean).join(" · ") || "Toàn Khoa" : "";
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Báo cáo thống kê</h1>
@@ -108,7 +110,7 @@ export default function StatisticsReportPage() {
               <Select className="catalog-filter" aria-label="Học kỳ báo cáo" placeholder="Học kỳ báo cáo" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
                 options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter" aria-label="Khóa" placeholder="Toàn Khoa" allowClear showSearch optionFilterProp="label" loading={cohorts.isPending} value={cohortId}
+              <Select className="catalog-filter" aria-label="Khóa" placeholder={assignedOnly ? "Khóa" : "Toàn Khoa"} allowClear showSearch optionFilterProp="label" loading={cohorts.isPending} value={cohortId}
                 options={(cohorts.data ?? []).map((item) => ({ value: item.id, label: item.name ? `${item.code} — ${item.name}` : item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ cohort: value, class: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined })} />
               <Select className="catalog-filter" aria-label="Lớp" placeholder="Lớp" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}

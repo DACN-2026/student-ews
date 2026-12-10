@@ -9,7 +9,7 @@ const sourceSchema = z.object({
 });
 const scoreSchema = z.object({
  id:z.number(),student_id:z.string(),name:z.string(),academic_year_id:z.number(),academic_term_id:z.number(),student_class_id:z.number(),year_study:z.string(),term_id:z.string(),class_code:z.string(),
- source_data:sourceSchema,created_at:z.string(),updated_at:z.string(),imported_by:z.number(),
+ source_data:sourceSchema,created_at:z.string(),updated_at:z.string(),imported_by:z.number().optional(),
 });
 export type ConductScore = z.infer<typeof scoreSchema>;
 const pagination = z.object({ page: z.number(), page_size: z.number(), total_count: z.number() });

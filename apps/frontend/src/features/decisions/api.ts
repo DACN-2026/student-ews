@@ -13,7 +13,7 @@ export const decisionSchema = z.object({
   year_study: z.string(), term_id: z.string(), decision_type_id: z.number(),
   is_academic_warning: z.boolean(),
   sign_date: z.string(), source_update_date: z.string(), source_data: sourceSchema,
-  created_at: z.string(), updated_at: z.string(), imported_by: z.number(),
+  created_at: z.string(), updated_at: z.string(), imported_by: z.number().optional(),
 });
 export type Decision = z.infer<typeof decisionSchema>;
 const pagination = z.object({ page: z.number(), page_size: z.number(), total_count: z.number() });

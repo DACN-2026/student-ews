@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -271,7 +272,7 @@ func requireAuth(service *auth.Service, next http.Handler) http.Handler {
 		if !authorize(w, r, actor) {
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(auth.WithActor(r.Context(), actor)))
+		next.ServeHTTP(forActor(w, actor), r.WithContext(auth.WithActor(r.Context(), actor)))
 	})
 }
 
@@ -400,9 +401,56 @@ func (w *statusWriter) Unwrap() http.ResponseWriter {
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
+	if _, hide := w.(withoutAccountIDs); hide {
+		body = dropAccountIDs(body)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+// withoutAccountIDs marks the response to a user who cannot read the system log: which account
+// wrote or imported a record is part of that log.
+type withoutAccountIDs struct{ http.ResponseWriter }
+
+func (w withoutAccountIDs) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func forActor(w http.ResponseWriter, actor auth.Actor) http.ResponseWriter {
+	if actor.Can(auth.PermAccountsManage) {
+		return w
+	}
+	return withoutAccountIDs{w}
+}
+
+// dropAccountIDs removes the account id fields at any depth, including stored snapshots.
+func dropAccountIDs(body any) any {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return body
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	var value any
+	if err = decoder.Decode(&value); err != nil {
+		return nil
+	}
+	var drop func(any)
+	drop = func(node any) {
+		switch node := node.(type) {
+		case map[string]any:
+			delete(node, "imported_by")
+			delete(node, "admin_id")
+			for _, child := range node {
+				drop(child)
+			}
+		case []any:
+			for _, child := range node {
+				drop(child)
+			}
+		}
+	}
+	drop(value)
+	return value
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string, details []fieldError) {

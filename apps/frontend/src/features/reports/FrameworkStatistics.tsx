@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Drawer, Progress, Select, Space, Statistic, Table, Tag, Typography } from "antd";
 import { Link } from "react-router";
+import { useSession } from "../auth/session";
 import { CreditProgress, curriculumStatus, progressDetailPath, statusLabel } from "../progress/CurriculumProgressPage";
 import {
   curriculumStatistics, curriculumStatisticsStudents,
@@ -63,6 +64,7 @@ type Props = {
 export default function FrameworkStatistics({ query, termId, framework, metric, update }: Props) {
   const reportQuery = new URLSearchParams(query);
   if (framework) reportQuery.set("framework_code", framework);
+  const assignedOnly = useSession()?.full_scope === false;
   const report = useQuery({ queryKey: ["reports", "curriculum", reportQuery.toString()], queryFn: () => curriculumStatistics(reportQuery) });
   const listQuery = new URLSearchParams(reportQuery);
   listQuery.set("metric", metric);
@@ -72,7 +74,7 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
   if (report.isError) return <Alert type="error" showIcon title={report.error.message} action={<Button onClick={() => void report.refetch()}>Thử lại</Button>} />;
   if (!data) return <Typography.Text>Đang tải kết quả kiểm tra…</Typography.Text>;
   const partLabel = { COMMON: "Đối chiếu phần chung", TRACK: "Đối chiếu chung + chuyên ngành" }[query.get("scope") ?? ""];
-  const scope = [data.cohort_code && `Khóa ${data.cohort_code}`, data.class_code && `Lớp ${data.class_code}`, data.specialization_code && `Chuyên ngành ${data.specialization_code}`, partLabel].filter(Boolean).join(" · ") || "Toàn Khoa";
+  const scope = [data.cohort_code && `Khóa ${data.cohort_code}`, data.class_code && `Lớp ${data.class_code}`, data.specialization_code && `Chuyên ngành ${data.specialization_code}`, partLabel, assignedOnly && !data.class_code && "Lớp được phân công"].filter(Boolean).join(" · ") || "Toàn Khoa";
   const notRun = data.statuses.find((item) => item.key === "NOT_RUN");
   const blockDepth = (code: string) => data.blocks.find((item) => item.code === code)?.parent ? 1 : 0;
   // Exports name the framework shown, so the file matches the screen even when it was the default.

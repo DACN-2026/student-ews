@@ -3,9 +3,11 @@ package students
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -76,6 +78,15 @@ func (s *Service) ListNotes(ctx context.Context, studentID string, page, pageSiz
 	return result, tx.Commit(ctx)
 }
 
+// ErrNoteOwner refuses a change to a note written by another account.
+var ErrNoteOwner = errors.New("note written by another account")
+
+// canChangeNote: only the author of a note, or the administrator, edits or deletes it.
+func canChangeNote(ctx context.Context, author, actor int16) bool {
+	current, ok := auth.ActorFromContext(ctx)
+	return author == actor || (ok && current.Can(auth.PermAccountsManage))
+}
+
 // A zero note ID creates a note; a positive ID edits a note belonging to this student.
 func (s *Service) SaveNote(ctx context.Context, studentID string, noteID int64, content, request string, actor int16) (Note, error) {
 	content, err := validateNoteContent(content)
@@ -101,6 +112,9 @@ func (s *Service) SaveNote(ctx context.Context, studentID string, noteID int64, 
 		row, err := q.LockStudentNote(ctx, db.LockStudentNoteParams{ID: noteID, StudentID: student.ID})
 		if err != nil {
 			return Note{}, err
+		}
+		if !canChangeNote(ctx, row.CreatedBy, actor) {
+			return Note{}, ErrNoteOwner
 		}
 		before = &row
 		authorID = row.CreatedBy
@@ -147,6 +161,9 @@ func (s *Service) DeleteNote(ctx context.Context, studentID string, noteID int64
 	before, err := q.LockStudentNote(ctx, db.LockStudentNoteParams{ID: noteID, StudentID: student.ID})
 	if err != nil {
 		return err
+	}
+	if !canChangeNote(ctx, before.CreatedBy, actor) {
+		return ErrNoteOwner
 	}
 	author, err := q.StudentNoteAuthor(ctx, before.CreatedBy)
 	if err != nil {

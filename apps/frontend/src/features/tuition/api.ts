@@ -8,7 +8,7 @@ const sourceSchema = z.object({
 const exemptionSchema = z.object({
  id:z.number(),student_id:z.string(),name:z.string(),fee_object_id:z.number(),
  year_study:z.string(),term_id:z.string(),fee_object_dic_id:z.string(),coefficient_basis_points:z.number(),decision_number:z.string(),
- source_data:sourceSchema,created_at:z.string(),updated_at:z.string(),imported_by:z.number(),
+ source_data:sourceSchema,created_at:z.string(),updated_at:z.string(),imported_by:z.number().optional(),
 });
 export type TuitionExemption = z.infer<typeof exemptionSchema>;
 const pagination = z.object({ page: z.number(), page_size: z.number(), total_count: z.number() });

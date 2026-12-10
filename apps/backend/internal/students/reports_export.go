@@ -51,7 +51,7 @@ func sourceTime(value pgtype.Timestamptz) string {
 	return exportTime(value.Time)
 }
 
-func scopeLabel(scope StatisticsScope) string {
+func scopeLabel(ctx context.Context, scope StatisticsScope) string {
 	parts := []string{}
 	if scope.CohortCode != "" {
 		parts = append(parts, "Khóa "+scope.CohortCode)
@@ -64,6 +64,10 @@ func scopeLabel(scope StatisticsScope) string {
 	}
 	if scope.ProgramCode != "" {
 		parts = append(parts, "CTĐT "+scope.ProgramCode)
+	}
+	// An advisor without a class filter reads their assigned classes only.
+	if scope.ClassCode == "" && auth.ScopeAccountID(ctx).Valid {
+		parts = append(parts, "Lớp được phân công")
 	}
 	if len(parts) == 0 {
 		return "Toàn Khoa"
@@ -109,7 +113,7 @@ func (s *Service) infoSheet(ctx context.Context, title string, scope StatisticsS
 	rows := []xlsx.Row{
 		xlsx.Header("Academic 360 — " + title),
 		xlsx.Values("Kỳ báo cáo", scope.TermCode+" · "+scope.YearStudy),
-		xlsx.Values("Phạm vi", scopeLabel(scope)),
+		xlsx.Values("Phạm vi", scopeLabel(ctx, scope)),
 	}
 	rows = append(rows, extra...)
 	rows = append(rows,
@@ -183,7 +187,7 @@ func (s *Service) StatisticsExport(ctx context.Context, params StatisticsParams)
 		courses = append(courses, xlsx.Values(c.CourseCode, c.CourseName, c.Students, c.Failed, c.Absent, c.NoResult))
 	}
 	return ReportExport{
-		FileName: fileName("Báo cáo thống kê", report.TermCode+" "+report.YearStudy, scopeLabel(report.StatisticsScope)),
+		FileName: fileName("Báo cáo thống kê", report.TermCode+" "+report.YearStudy, scopeLabel(ctx, report.StatisticsScope)),
 		Sheets: []xlsx.Sheet{info,
 			{Name: "Tổng hợp", Widths: []float64{28, 46, 10, 10}, Rows: summary},
 			{Name: "Theo lớp", Widths: []float64{16, 9, 10, 13, 11, 11, 15, 15, 16, 13}, Rows: classes},
@@ -248,7 +252,7 @@ func (s *Service) StatisticsStudentsExport(ctx context.Context, params Statistic
 	audit := scopeParams(params)
 	audit["metric"] = metric
 	return ReportExport{
-		FileName: fileName("Danh sách SV", label, report.TermCode+" "+report.YearStudy, scopeLabel(report.StatisticsScope)),
+		FileName: fileName("Danh sách SV", label, report.TermCode+" "+report.YearStudy, scopeLabel(ctx, report.StatisticsScope)),
 		Sheets:   []xlsx.Sheet{info, {Name: "Danh sách", Widths: []float64{6, 12, 28, 12, 13, 14, 28, 12, 8, 8, 8, 11, 11, 16}, Rows: rows}},
 		kind:     ExportStatisticsStudents, termID: params.AcademicTermID, params: audit, rows: count,
 	}, nil
@@ -321,7 +325,7 @@ func (s *Service) CurriculumExport(ctx context.Context, params CurriculumStatist
 	audit := scopeParams(params.StatisticsParams)
 	audit["framework_code"] = report.FrameworkCode
 	return ReportExport{
-		FileName: fileName("Thống kê theo khung CTĐT", report.TermCode+" "+report.YearStudy, scopeLabel(report.StatisticsScope)),
+		FileName: fileName("Thống kê theo khung CTĐT", report.TermCode+" "+report.YearStudy, scopeLabel(ctx, report.StatisticsScope)),
 		Sheets: []xlsx.Sheet{info,
 			{Name: "Tổng hợp", Widths: []float64{22, 40, 10, 10}, Rows: summary},
 			{Name: "Khối kiến thức", Widths: []float64{10, 10, 40, 11, 14, 8, 18, 12}, Rows: blocks},
@@ -450,7 +454,7 @@ func (s *Service) CurriculumStudentsExport(ctx context.Context, params Curriculu
 	audit := scopeParams(params.StatisticsParams)
 	audit["framework_code"], audit["metric"] = code, metric
 	return ReportExport{
-		FileName: fileName("Danh sách SV", label, scope.TermCode+" "+scope.YearStudy, scopeLabel(scope)),
+		FileName: fileName("Danh sách SV", label, scope.TermCode+" "+scope.YearStudy, scopeLabel(ctx, scope)),
 		Sheets:   []xlsx.Sheet{info, {Name: "Danh sách", Widths: []float64{6, 12, 28, 12, 13, 14, 20, 22, 8, 16, 13, 12, 34}, Rows: rows}},
 		kind:     ExportCurriculumStudents, termID: params.AcademicTermID, params: audit, rows: count,
 	}, nil

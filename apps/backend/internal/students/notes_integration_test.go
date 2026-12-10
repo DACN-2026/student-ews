@@ -4,11 +4,54 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// Only the author of a note, or the administrator, edits or deletes it.
+func TestStudentNoteBelongsToItsAuthor(t *testing.T) {
+	ctx := context.Background()
+	pool := studentTestPool(t)
+	service := NewService(pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO admin_accounts (id, username, password_hash) VALUES (2, 'dean', 'x'), (3, 'gv', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	body := []json.RawMessage{json.RawMessage(`{"StudentID":"N1","ClassStudentID":"CTK47C"}`)}
+	if imported, err := service.Import(ctx, "overview", body, true, "seed", 1); err != nil || !imported.Confirmed {
+		t.Fatalf("seed=%+v %v", imported, err)
+	}
+	as := func(id int16, role auth.Role) context.Context {
+		return auth.WithActor(ctx, auth.Actor{AdminID: id, Roles: []auth.Role{role}})
+	}
+	admin, dean, advisor := as(1, auth.RoleAdmin), as(2, auth.RoleFacultyBoard), as(3, auth.RoleAdvisor)
+	note, err := service.SaveNote(dean, "N1", 0, "Của dean", "create", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, content := range []string{"Advisor sửa", "Của dean"} {
+		if _, err = service.SaveNote(advisor, "N1", note.ID, content, "edit", 3); !errors.Is(err, ErrNoteOwner) {
+			t.Fatalf("edit of another account's note: %v", err)
+		}
+	}
+	if err = service.DeleteNote(advisor, "N1", note.ID, "delete", 3); !errors.Is(err, ErrNoteOwner) {
+		t.Fatalf("delete of another account's note: %v", err)
+	}
+	if page, err := service.ListNotes(advisor, "N1", 1, 20); err != nil || len(page.Items) != 1 || page.Items[0].Content != "Của dean" {
+		t.Fatalf("refused changes altered the note: %+v %v", page, err)
+	}
+	if _, err = service.SaveNote(dean, "N1", note.ID, "Dean sửa", "own", 2); err != nil {
+		t.Fatalf("author edit: %v", err)
+	}
+	if _, err = service.SaveNote(admin, "N1", note.ID, "Admin sửa", "admin", 1); err != nil {
+		t.Fatalf("administrator edit: %v", err)
+	}
+	if err = service.DeleteNote(admin, "N1", note.ID, "admin-delete", 1); err != nil {
+		t.Fatalf("administrator delete: %v", err)
+	}
+}
 
 func TestStudentNotesAreScopedAuditedAndPreservedByImports(t *testing.T) {
 	ctx := context.Background()
@@ -103,10 +146,11 @@ func TestStudentNotesAreScopedAuditedAndPreservedByImports(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Audit failure must roll back an edit and a soft deletion.
-	if _, err = service.SaveNote(ctx, "N1", first.ID, "Must roll back", "bad-actor", 99); err == nil {
+	unknown := auth.WithActor(ctx, auth.Actor{AdminID: 99, Roles: []auth.Role{auth.RoleAdmin}})
+	if _, err = service.SaveNote(unknown, "N1", first.ID, "Must roll back", "bad-actor", 99); err == nil {
 		t.Fatal("expected edit audit failure")
 	}
-	if err = service.DeleteNote(ctx, "N1", first.ID, "bad-actor", 99); err == nil {
+	if err = service.DeleteNote(unknown, "N1", first.ID, "bad-actor", 99); err == nil {
 		t.Fatal("expected delete audit failure")
 	}
 	assertNoteCount("N1", 3)

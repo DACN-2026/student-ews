@@ -78,7 +78,7 @@ it("opens a student's term detail from the row with source fields and history",a
  expect(await screen.findByRole("button",{name:"Nhập JSON"})).toBeInTheDocument();
 });
 it("offers the change history to the administrator only",async()=>{
- vi.stubGlobal("fetch",catalogFetch(vi.fn(async()=>response(page([score()])))));mount("/ren-luyen/001",nonAdminSession);
+ vi.stubGlobal("fetch",catalogFetch(vi.fn(async()=>response(page([{...score(),imported_by:undefined}])))));mount("/ren-luyen/001",nonAdminSession);
  expect(await screen.findByText("2025-08-18T08:31:00")).toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"Lịch sử"})).not.toBeInTheDocument();
  expect(screen.queryByText("Admin nhập gần nhất")).not.toBeInTheDocument();

@@ -2936,7 +2936,7 @@ paths:
     patch:
       operationId: updateStudentNote
       tags: [students]
-      summary: Edit an active note belonging to this student, preserving creator and creation time
+      summary: Edit an active note belonging to this student, preserving creator and creation time; its author or the administrator only
       security:
         - AdminSessionCookie: []
       parameters:
@@ -2968,7 +2968,7 @@ paths:
     delete:
       operationId: deleteStudentNote
       tags: [students]
-      summary: Soft-delete an active note belonging to this student and retain its audit trail
+      summary: Soft-delete an active note belonging to this student and retain its audit trail; its author or the administrator only
       security:
         - AdminSessionCookie: []
       parameters:
@@ -4784,7 +4784,6 @@ components:
       - name
       - year_study
       - term_id
-      - imported_by
       - created_at
       - updated_at
       - source_data
@@ -4810,6 +4809,7 @@ components:
         term_id:
           type: string
         imported_by:
+          description: Account that last imported the record; sent only to the administrator.
           type: integer
         created_at:
           type: string
@@ -4900,7 +4900,6 @@ components:
       - result_status
       - created_at
       - updated_at
-      - imported_by
       properties:
         id:
           type: integer
@@ -4952,6 +4951,7 @@ components:
           type: string
           format: date-time
         imported_by:
+          description: Account that last imported the record; sent only to the administrator.
           type: integer
     RegistrationComparisonSummary:
       type: object
@@ -7365,7 +7365,6 @@ components:
       - fee_object_dic_id
       - coefficient_basis_points
       - decision_number
-      - imported_by
       - created_at
       - updated_at
       - source_data
@@ -7392,6 +7391,7 @@ components:
         decision_number:
           type: string
         imported_by:
+          description: Account that last imported the record; sent only to the administrator.
           type: integer
         created_at:
           type: string
@@ -7598,7 +7598,6 @@ components:
         - "year_study"
         - "term_id"
         - "decision_type_id"
-        - "imported_by"
         - "sign_date"
         - "source_update_date"
         - "created_at"
@@ -7630,6 +7629,7 @@ components:
         decision_type_id:
           type: "integer"
         imported_by:
+          description: Account that last imported the record; sent only to the administrator.
           type: "integer"
         sign_date:
           type: "string"

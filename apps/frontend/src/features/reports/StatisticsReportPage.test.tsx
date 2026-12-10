@@ -4,6 +4,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StatisticsReportPage from "./StatisticsReportPage";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
+import type { AdminSession } from "../../shared/api/client";
 
 const bucket = (metric: string, label: string, students: number) => ({ key: metric.split(":")[1] ?? metric, label, metric, students });
 const report = {
@@ -71,11 +74,11 @@ function api() {
   });
   return calls;
 }
-function mount(path: string) {
+function mount(path: string, session: AdminSession | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+  return render(<SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/bao-cao" element={<StatisticsReportPage />} />
-  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider></SessionContext.Provider>);
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
@@ -91,6 +94,13 @@ it("reports the current term for the whole faculty with scope, sources and distr
   expect(screen.getByRole("button", { name: /Khá: 1/ })).toBeInTheDocument();
   expect(screen.getByText("Mạng máy tính")).toBeInTheDocument();
   expect(screen.getByText("CTK46A")).toBeInTheDocument();
+});
+
+it.each(["/bao-cao?year=4&term=11", "/bao-cao?year=5&term=13&tab=framework"])("names the assigned classes, not the whole faculty, for an advisor at %s", async (path) => {
+  api();
+  mount(path, nonAdminSession);
+  expect(await screen.findByText(/Lớp được phân công/)).toBeInTheDocument();
+  expect(screen.queryByText("Toàn Khoa")).not.toBeInTheDocument();
 });
 
 it("passes the scope filters from the URL to the report", async () => {

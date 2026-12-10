@@ -105,6 +105,8 @@ func writeStudentNoteError(w http.ResponseWriter, r *http.Request, err error) {
 			message = strings.TrimPrefix(err.Error(), students.ErrInvalid.Error()+": ")
 		}
 		writeError(w, r, http.StatusBadRequest, "validation_error", message, nil)
+	case errors.Is(err, students.ErrNoteOwner):
+		writeError(w, r, http.StatusForbidden, "forbidden", "Chỉ người viết ghi chú hoặc Quản trị hệ thống được sửa, xóa ghi chú này.", nil)
 	case errors.Is(err, pgx.ErrNoRows):
 		writeError(w, r, http.StatusNotFound, "not_found", "Không tìm thấy sinh viên hoặc ghi chú.", nil)
 	default:

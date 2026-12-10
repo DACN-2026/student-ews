@@ -46,7 +46,7 @@ it("reads details and audited snapshots without inferring the effective date or 
 });
 
 it("offers the change history to the administrator only", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input) === "/api/v1/student-decisions/1" ? decision() : page([decision()]))));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input) === "/api/v1/student-decisions/1" ? { ...decision(), imported_by: undefined } : page([{ ...decision(), imported_by: undefined }]))));
   mount(undefined, nonAdminSession);
   const detail = await screen.findByRole("button", { name: "Chi tiết" });
   expect(screen.getByRole("columnheader", { name: "MSSV" })).toBeInTheDocument();

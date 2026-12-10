@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StudentNotes from "./StudentNotes";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
+import type { AdminSession } from "../../shared/api/client";
 import type { StudentNote } from "./notesApi";
 
 const response = (body: unknown, status = 200) =>
@@ -19,14 +22,16 @@ const note = (id: number, studentId: string, content: string): StudentNote => ({
   updated_at: null,
   deleted_at: null,
 });
-function renderNotes(studentId = "001") {
+function renderNotes(studentId = "001", session: AdminSession | null = null) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const view = (id: string) => (
-    <QueryClientProvider client={client}>
-      <StudentNotes key={id} studentId={id} />
-    </QueryClientProvider>
+    <SessionContext.Provider value={session}>
+      <QueryClientProvider client={client}>
+        <StudentNotes key={id} studentId={id} />
+      </QueryClientProvider>
+    </SessionContext.Provider>
   );
   return { ...render(view(studentId)), view };
 }
@@ -163,4 +168,16 @@ it("clears an unsaved edit when switching students and only saves to the current
   expect(mock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(
     false,
   );
+});
+
+it.each([
+  ["its author", ["students.notes.write" as const], 1],
+  ["the administrator", ["students.notes.write" as const, "accounts.manage" as const], 2],
+])("offers editing and deleting a note to %s", async (_, permissions, buttons) => {
+  const items = [note(1, "001", "Ghi chú của quản trị"), { ...note(2, "001", "Ghi chú của tôi"), created_by: 2 }];
+  vi.stubGlobal("fetch", vi.fn(async () => response({ items, pagination: { page: 1, page_size: 20, total_count: 2 } })));
+  renderNotes("001", { ...nonAdminSession, permissions });
+  expect(await screen.findByText("Ghi chú của tôi")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Sửa" })).toHaveLength(buttons);
+  expect(screen.getAllByRole("button", { name: "Xóa" })).toHaveLength(buttons);
 });

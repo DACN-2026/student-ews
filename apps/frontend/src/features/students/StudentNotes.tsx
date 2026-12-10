@@ -19,7 +19,7 @@ import {
   saveStudentNote,
   type StudentNote,
 } from "./notesApi";
-import { useCan } from "../auth/session";
+import { useCan, useSession } from "../auth/session";
 
 const formatTime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -28,6 +28,8 @@ const errorText = (error: unknown) =>
 
 export default function StudentNotes({ studentId }: { studentId: string }) {
   const canWrite = useCan("students.notes.write");
+  const isAdmin = useCan("accounts.manage");
+  const accountId = useSession()?.id;
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState("");
@@ -166,7 +168,7 @@ export default function StudentNotes({ studentId }: { studentId: string }) {
                 >
                   {note.content}
                 </Typography.Paragraph>
-                {canWrite && <Space>
+                {canWrite && (isAdmin || note.created_by === accountId) && <Space>
                   <Button
                     size="small"
                     disabled={busy}

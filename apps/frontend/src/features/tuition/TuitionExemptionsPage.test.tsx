@@ -44,7 +44,7 @@ it("reads S8 source details and audited snapshots without inferring effectivenes
 });
 
 it("offers the change history to the administrator only", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input).endsWith("/categories") ? [] : String(input) === "/api/v1/tuition-exemptions/1" ? decision() : page([decision()]))));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input).endsWith("/categories") ? [] : String(input) === "/api/v1/tuition-exemptions/1" ? { ...decision(), imported_by: undefined } : page([{ ...decision(), imported_by: undefined }]))));
   mount(undefined, nonAdminSession);
   const detail = await screen.findByRole("button", { name: "Chi tiết" });
   expect(screen.getByRole("columnheader", { name: "MSSV" })).toBeInTheDocument();
