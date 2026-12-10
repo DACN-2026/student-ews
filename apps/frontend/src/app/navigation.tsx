@@ -1,7 +1,10 @@
 import {
-  AppstoreOutlined, BookOutlined, DatabaseOutlined,
-  LineChartOutlined, TeamOutlined, ReadOutlined, SettingOutlined,
+  ApartmentOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BookOutlined,
+  CalendarOutlined, CarryOutOutlined, FieldTimeOutlined, FileProtectOutlined, FormOutlined, HistoryOutlined,
+  IdcardOutlined, PercentageOutlined, ProfileOutlined, ReadOutlined, SafetyOutlined, SlidersOutlined,
+  StarOutlined, TagsOutlined, TeamOutlined, UserOutlined, WarningOutlined,
 } from "@ant-design/icons";
+import type { ReactNode } from "react";
 import { catalogNavigation } from "../features/catalog/catalogConfig";
 import {frameworkPath,frameworkTabs,appliedPath,appliedTabs,planPath,planTabs} from "../features/curriculum/frameworkNavigation";
 import { academicModules } from "../features/modules/modules";
@@ -10,12 +13,40 @@ import { hasPermission } from "../features/auth/session";
 import type { AdminSession, Permission } from "../shared/api/client";
 
 export const adminNavigationGroups = [
-  { key: "training", label: "Đào tạo", icon: <BookOutlined aria-hidden="true" /> },
-  { key: "students", label: "Sinh viên", icon: <TeamOutlined aria-hidden="true" /> },
-  { key: "results", label: "Đăng ký & kết quả", icon: <ReadOutlined aria-hidden="true" /> },
-  { key: "monitoring", label: "Theo dõi & báo cáo", icon: <LineChartOutlined aria-hidden="true" /> },
-  { key: "system", label: "Hệ thống", icon: <SettingOutlined aria-hidden="true" /> },
+  { key: "training", label: "Đào tạo" },
+  { key: "students", label: "Sinh viên" },
+  { key: "results", label: "Đăng ký & kết quả" },
+  { key: "monitoring", label: "Theo dõi & báo cáo" },
+  { key: "system", label: "Hệ thống" },
 ];
+
+// One icon per page, so the sidebar narrowed to icons can still tell them apart.
+const pageIcons: Record<string, ReactNode> = {
+  "/hoc-phan": <BookOutlined aria-hidden="true" />,
+  "/khung-chuong-trinh": <ApartmentOutlined aria-hidden="true" />,
+  "/chuong-trinh-thuc-te": <ProfileOutlined aria-hidden="true" />,
+  "/ke-hoach-dang-ky": <CalendarOutlined aria-hidden="true" />,
+  "/sinh-vien": <TeamOutlined aria-hidden="true" />,
+  "/quyet-dinh-sinh-vien": <FileProtectOutlined aria-hidden="true" />,
+  "/mien-giam-hoc-phi": <PercentageOutlined aria-hidden="true" />,
+  "/dang-ky-hoc-phan": <FormOutlined aria-hidden="true" />,
+  "/diem-so": <ReadOutlined aria-hidden="true" />,
+  "/ren-luyen": <StarOutlined aria-hidden="true" />,
+  "/tien-do-dang-ky": <CarryOutOutlined aria-hidden="true" />,
+  "/doi-chieu-tien-do": <AuditOutlined aria-hidden="true" />,
+  "/canh-bao-hoc-tap": <WarningOutlined aria-hidden="true" />,
+  "/bo-tieu-chi-canh-bao": <SlidersOutlined aria-hidden="true" />,
+  "/bao-cao": <BarChartOutlined aria-hidden="true" />,
+  "/danh-muc/to-chuc": <BankOutlined aria-hidden="true" />,
+  "/danh-muc/khoa-lop": <IdcardOutlined aria-hidden="true" />,
+  "/danh-muc/nam-hoc-hoc-ky": <FieldTimeOutlined aria-hidden="true" />,
+  "/danh-muc/phu-tro": <TagsOutlined aria-hidden="true" />,
+  "/he-thong/nguoi-dung": <UserOutlined aria-hidden="true" />,
+  "/he-thong/phan-quyen": <SafetyOutlined aria-hidden="true" />,
+  "/he-thong/nhat-ky": <HistoryOutlined aria-hidden="true" />,
+};
+
+const menuPage = (key: string, label: string) => ({ key, label, icon: pageIcons[key] });
 
 // Pages temporarily left out of the menu; their routes and links from other pages still work.
 const hiddenFromMenu = new Set<string>();
@@ -24,7 +55,7 @@ function moduleGroup(group: (typeof adminNavigationGroups)[number]) {
   return {
     ...group,
     children: academicModules.filter((module) => module.group === group.label && !hiddenFromMenu.has(module.path))
-      .map((module) => ({ key: module.path, label: module.title })),
+      .map((module) => menuPage(module.path, module.title)),
   };
 }
 
@@ -32,8 +63,8 @@ export const adminNavigationItems = [
   { key: "/", label: "Tổng quan", icon: <AppstoreOutlined aria-hidden="true" /> },
   ...adminNavigationGroups.filter((group) => group.key !== "system").map(moduleGroup),
   {
-    key: "/danh-muc", label: "Danh mục", icon: <DatabaseOutlined aria-hidden="true" />,
-    children: catalogNavigation.map((group) => ({ key: group.key, label: group.label })),
+    key: "/danh-muc", label: "Danh mục",
+    children: catalogNavigation.map((group) => menuPage(group.key, group.label)),
   },
   // System administration closes the menu, after the shared catalog.
   ...adminNavigationGroups.filter((group) => group.key === "system").map(moduleGroup),

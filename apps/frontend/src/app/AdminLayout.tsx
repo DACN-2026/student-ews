@@ -39,15 +39,6 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
     () => window.matchMedia?.(mobileBreakpoint).matches ?? false,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Only the group of the current page is open, so the menu fits without its own scrollbar.
-  const navigationItems = navigationItemsFor(session);
-  const currentGroupKey = navigationItems.find(
-    (item) => "children" in item && item.children.some((child) => child.key === page.key),
-  )?.key;
-  const [openKeys, setOpenKeys] = useState<string[]>(() => (currentGroupKey ? [currentGroupKey] : []));
-  useEffect(() => {
-    if (currentGroupKey) setOpenKeys([currentGroupKey]);
-  }, [currentGroupKey]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const wasDrawerOpen = useRef(false);
   const currentTerm = currentTermQuery.data;
@@ -122,24 +113,21 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
         mode="inline"
         inlineCollapsed={!isMobile && collapsed}
         selectedKeys={[page.key]}
-        openKeys={openKeys}
-        onOpenChange={(keys) => {
-          const opened = keys.find((key) => !openKeys.includes(key));
-          setOpenKeys(opened ? [opened] : keys);
-        }}
-        items={navigationItems.map((item) => ({
+        // Section headings with every page listed under them: there is nothing to unfold.
+        items={navigationItemsFor(session).map((item) => "children" in item ? {
+          type: "group" as const,
+          key: item.key,
+          label: item.label,
+          children: item.children.map((child) => ({
+            ...child,
+            title: child.label,
+            label: <NavLink to={child.key} aria-current={page.key === child.key ? "page" : undefined}>{child.label}</NavLink>,
+          })),
+        } : {
           ...item,
           title: item.label,
-          ...("children" in item ? {
-            children: item.children.map((child) => ({
-              ...child,
-              title: child.label,
-              label: <NavLink to={child.key} aria-current={page.key === child.key ? "page" : undefined}>{child.label}</NavLink>,
-            })),
-          } : {
-            label: <NavLink to={item.key} end={item.key === "/"}>{item.label}</NavLink>,
-          }),
-        }))}
+          label: <NavLink to={item.key} end={item.key === "/"}>{item.label}</NavLink>,
+        })}
         onClick={() => {
           if (isMobile) setDrawerOpen(false);
         }}
