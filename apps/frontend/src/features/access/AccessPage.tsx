@@ -13,6 +13,7 @@ import {
   permissionLabels, resetPassword, updateAccount, type Account,
 } from "./api";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { nowrapColumn } from "../../shared/ui/columns";
 
 const formatTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—";
 const roleOptions = roleCodes.map((code) => ({ value: code, label: roleLabels[code] }));
@@ -119,7 +120,7 @@ function AccountsTab() {
           pagination={false}
           columns={[
             { title: "Tên đăng nhập", dataIndex: "username" },
-            { title: "Họ tên", dataIndex: "full_name" },
+            { ...nowrapColumn, title: "Họ tên", dataIndex: "full_name" },
             { title: "Email", dataIndex: "email" },
             { title: "Vai trò", key: "roles", render: (_, row) => <Space size={4} wrap>{row.roles.map((role) => <Tag key={role}>{roleLabels[role]}</Tag>)}</Space> },
             {
@@ -128,7 +129,7 @@ function AccountsTab() {
                 {row.must_change_password && <Tag color="orange">Mật khẩu tạm</Tag>}
               </Space>,
             },
-            { title: "Đăng nhập gần nhất", key: "last_login_at", render: (_, row) => formatTime(row.last_login_at) },
+            { ...nowrapColumn, title: "Đăng nhập gần nhất", key: "last_login_at", render: (_, row) => formatTime(row.last_login_at) },
             {
               title: "Thao tác", key: "actions", render: (_, row) => <Space size={4} wrap>
                 <Button size="small" onClick={() => setEditing(row)}>Sửa</Button>
@@ -286,6 +287,7 @@ function RolesTab() {
             ...(roles.data ?? []).map((role) => ({
               title: role.name,
               key: role.code,
+              align: "center" as const,
               render: (_: unknown, row: { permission: string }) => row.permission === "scope"
                 ? (role.full_scope ? "Toàn Khoa" : "Lớp được phân công")
                 : role.permissions.includes(row.permission) ? <Tag color="green">Có</Tag> : "—",

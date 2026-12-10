@@ -27,6 +27,7 @@ import {
 } from "./api";
 import { studentProfilePath } from "./studentNavigation";
 import { useCan } from "../auth/session";
+import { nowrapColumn } from "../../shared/ui/columns";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -247,6 +248,7 @@ export default function StudentsPage() {
                 render: (id: string) => <Link {...profileLink(id)}>{id}</Link>,
               },
               {
+                ...nowrapColumn,
                 title: "Họ tên",
                 dataIndex: "name",
                 render: (name: string, row) => (
@@ -513,7 +515,7 @@ export default function StudentsPage() {
                     pagination={{ pageSize: 10, showSizeChanger: false }}
                     columns={[
                       { title: "MSSV", dataIndex: "student_id" },
-                      { title: "Họ tên", dataIndex: "name" },
+                      { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
                       { title: "Lớp", dataIndex: "class_code" },
                     ]}
                   />

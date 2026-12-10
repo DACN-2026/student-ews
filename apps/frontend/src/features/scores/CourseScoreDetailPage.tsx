@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { resultStatus } from "../registrations/CourseRegistrationDetailPage";
 import { amount, attemptTerm, gpa, studentCourseScores, type CourseRecognition, type CourseScore, type StudentScoreTerm } from "./api";
 import { studentProfilePath } from "../students/studentNavigation";
+import { numberColumn } from "../../shared/ui/columns";
 
 const score = (value: number | null) => value === null ? "—" : value.toFixed(1);
 
@@ -44,10 +45,10 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
-        { title: "TC", dataIndex: "credits" },
+        { ...numberColumn, title: "TC", dataIndex: "credits" },
         { title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
-        { title: "Hệ 10", dataIndex: "score_10", render: score },
-        { title: "Hệ 4", dataIndex: "score_4", render: score },
+        { ...numberColumn, title: "Hệ 10", dataIndex: "score_10", render: score },
+        { ...numberColumn, title: "Hệ 4", dataIndex: "score_4", render: score },
         { title: "Chữ", dataIndex: "letter_grade", render: (value: string) => value || "—" },
         { title: "Kết quả", key: "result", render: (_, row) => row.is_civic_activity ? "Không áp dụng" : !row.score_imported ? <Tag>Chưa nhập điểm</Tag> : <>
           <Tag color={resultStatus[row.result_status]?.color}>{resultStatus[row.result_status]?.label ?? row.result_status}</Tag>
@@ -73,10 +74,10 @@ function Recognitions({ rows }: { rows: CourseRecognition[] }) {
         { title: "Loại", key: "kind", render: (_, row) => <Tag>{attemptTerm({ ...row, recognition_kind: row.kind })}</Tag> },
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
-        { title: "TC", dataIndex: "credits" },
+        { ...numberColumn, title: "TC", dataIndex: "credits" },
         { title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
-        { title: "Hệ 10", dataIndex: "score_10", render: score },
-        { title: "Hệ 4", dataIndex: "score_4", render: score },
+        { ...numberColumn, title: "Hệ 10", dataIndex: "score_10", render: score },
+        { ...numberColumn, title: "Hệ 4", dataIndex: "score_4", render: score },
         { title: "Chữ", dataIndex: "letter_grade" },
       ]}
     /></div>

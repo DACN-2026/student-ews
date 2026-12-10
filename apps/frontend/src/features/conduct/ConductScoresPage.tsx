@@ -7,6 +7,7 @@ import { conductCatalogOptions, listConductScores, type ConductScore } from "./a
 import ConductScoreImport from "./ConductScoreImport";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const labels: Record<string,string> = {
  YearStudy:"Năm học nguồn",TermId:"Học kỳ nguồn",Id:"Lớp metadata",Orders:"Số thứ tự nguồn",
@@ -89,10 +90,10 @@ export default function ConductScoresPage() {
                 onRow={(row) => ({ onClick: () => void navigate(conductDetailPath(row), { state: { from: location.search } }), style: { cursor: "pointer" } })}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={conductDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
-                  { title: "Họ tên hiện tại", dataIndex: "name" },
+                  { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
                   { title: "Lớp nguồn", dataIndex: "class_code" },
-                  { title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_id}` },
-                  ...scoreKeys.map((key) => ({ title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
+                  { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_id}` },
+                  ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
                 ]}
                 pagination={{ current: page, pageSize: 20, total: scores.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

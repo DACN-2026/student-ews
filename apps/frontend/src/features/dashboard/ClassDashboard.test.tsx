@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ClassDashboard from "./ClassDashboard";
@@ -94,6 +94,18 @@ it("opens the first class assigned in the year and names the result and warning 
   expect(screen.getByText("Nợ học phần bắt buộc chưa đăng ký lại")).toBeInTheDocument();
   expect(screen.getByText("GPA tích lũy dưới 2,0: GPA TL 1,9")).toBeInTheDocument();
   expect(screen.queryByText("Ổn Định")).not.toBeInTheDocument();
+});
+
+it("lines figures up on the right, with two decimals for a GPA", async () => {
+  api();
+  mount();
+  const row = (await screen.findByText("Cần Gặp")).closest("tr")!;
+  const cells = within(row).getAllByRole("cell");
+  // MSSV, name, group, reasons, GPA, credits, warning level, conduct score.
+  expect(cells[4]).toHaveTextContent("1.90");
+  for (const index of [4, 5, 7]) expect(cells[index]).toHaveStyle({ textAlign: "right" });
+  for (const index of [0, 1, 2, 3, 6]) expect(cells[index]).not.toHaveStyle({ textAlign: "right" });
+  expect(cells[5]).toHaveClass("col-nowrap");
 });
 
 it("filters a priority group and every student, keeping the choice in the URL", async () => {

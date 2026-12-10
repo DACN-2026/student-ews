@@ -6,6 +6,7 @@ import { getPlanOverview, type Version } from "./api";
 import { errorMessage, IssueTable, StatusTag } from "./CurriculumTables";
 import { planDetailPath, planTrackLabels } from "./frameworkNavigation";
 import PlanCourses, { PlanSummary } from "./PlanCourses";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function PlanOverview({
   versions,
@@ -90,7 +91,7 @@ export default function PlanOverview({
             scroll={{ x: 600 }}
             dataSource={result.data.terms}
             columns={[
-              { title: "Kỳ", dataIndex: "semester", width: 60 },
+              { ...numberColumn, title: "Kỳ", dataIndex: "semester", width: 60 },
               {
                 title: "Học kỳ thực tế",
                 render: (_, term) => `${term.term_code} ${term.academic_year}`,
@@ -106,11 +107,11 @@ export default function PlanOverview({
                 render: (_, term) => <StatusTag status={term.status} />,
               },
               {
-                title: "TC phải đăng ký",
+                ...wideNumberColumn, title: "TC phải đăng ký",
                 render: (_, term) => term.totals.to_register,
               },
               {
-                title: "TC không tích lũy",
+                ...wideNumberColumn, title: "TC không tích lũy",
                 render: (_, term) => term.totals.to_register_non_accumulating,
               },
             ]}

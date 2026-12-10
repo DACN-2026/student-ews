@@ -247,6 +247,25 @@ input {
   width: 220px;
 }
 
+/* Every table, modals and drawers included: digits of one width, so figures line up down a column.
+   Which column goes right is set per column, see shared/ui/columns.ts. */
+.ant-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.ant-table-cell.col-nowrap {
+  white-space: nowrap;
+}
+
+/* A figure that opens a list lines up with the plain figures and headers around it. */
+.ant-table-tbody .ant-table-cell > .ant-btn-link {
+  padding-inline: 0;
+}
+
+.ant-table-thead .ant-table-cell {
+  text-wrap-style: balance;
+}
+
 .admin-shell .catalog-table-scroll {
   width: 100%;
   min-width: 0;

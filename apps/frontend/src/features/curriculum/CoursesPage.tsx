@@ -17,6 +17,7 @@ import CourseImport from "./CourseImport";
 import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
 import { useCan } from "../auth/session";
+import { numberColumn } from "../../shared/ui/columns";
 const courseSchema = z.object({
   id: z.number(),
   canonical_code: z.string(),
@@ -131,7 +132,7 @@ export default function CoursesPage() {
                           { title: "Mã", dataIndex: "canonical_code" },
                           { title: "Tên", dataIndex: "canonical_name" },
                           {
-                            title: "Tín chỉ",
+                            ...numberColumn, title: "Tín chỉ",
                             dataIndex: "credits",
                             render: (value: number | null) => value ?? "—",
                           },
@@ -168,12 +169,12 @@ export default function CoursesPage() {
                         columns={[
                           { title: "Mã học phần", dataIndex: "course_code" },
                           { title: "Tên học phần", dataIndex: "course_name" },
-                          { title: "Tín chỉ", dataIndex: "credits" },
+                          { ...numberColumn, title: "Tín chỉ", dataIndex: "credits" },
                           {
                             title: "Chương trình",
                             dataIndex: "curriculum_code",
                           },
-                          { title: "Kỳ", dataIndex: "semester" },
+                          { ...numberColumn, title: "Kỳ", dataIndex: "semester" },
                           { title: "Mã chuẩn", dataIndex: "canonical_code" },
                           {
                             title: "",

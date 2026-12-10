@@ -101,6 +101,10 @@ it("reports the current term for the whole faculty with scope, sources and distr
   expect(headers).toEqual(expect.arrayContaining(["Cảnh báo học tập", "Vi phạm", "Nguy cơ"]));
   expect(headers).not.toContain("Cần quan tâm");
   expect(within(row).getAllByRole("cell").slice(-2).map((cell) => cell.textContent)).toEqual(["5", "7"]);
+  // Counts and averages line up on the right; the class code stays on the left.
+  const [code, ...figures] = within(row).getAllByRole("cell");
+  expect(code).not.toHaveStyle({ textAlign: "right" });
+  for (const figure of figures) expect(figure).toHaveStyle({ textAlign: "right" });
   expect(screen.getByRole("button", { name: "Hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/i);
 });
 

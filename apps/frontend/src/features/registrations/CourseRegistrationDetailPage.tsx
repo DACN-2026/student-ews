@@ -6,6 +6,7 @@ import { useCan } from "../auth/session";
 import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { courseRegistrationHistory, registrationComparison, studentRegistrationTerms, type ComparedRegistration, type NotPassedCourse } from "./api";
+import { numberColumn } from "../../shared/ui/columns";
 
 const planStatus: Record<string, { label: string; color?: string }> = {
   IN_PLAN: { label: "Trong kế hoạch", color: "green" },
@@ -47,7 +48,7 @@ function NotPassedCourses({ courses }: { courses: NotPassedCourse[] }) {
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
-        { title: "TC", dataIndex: "credits" },
+        { ...numberColumn, title: "TC", dataIndex: "credits" },
         { title: "Theo kế hoạch", dataIndex: "plan_rule", render: (value: string) => planRule[value] ? <Tag color={planRule[value].color}>{planRule[value].label}</Tag> : "Chưa xác định" },
         { title: "Các lượt", key: "attempts", render: (_, course) => course.attempts.map((attempt) => `${attempt.year_study}/${attempt.term_code}: ${resultStatus[attempt.result_status]?.label ?? attempt.result_status}`).join(" → ") },
         { title: "Tình trạng", dataIndex: "retaking", render: (value: boolean) => value ? <Tag color="blue">Đang học lại</Tag> : <Tag>Chưa đạt</Tag> },
@@ -96,8 +97,8 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
         scroll={{ x: true }}
         columns={[
           { title: "Nhóm", key: "group", render: (_, group) => group.name || group.code },
-          { title: "TC tối thiểu", dataIndex: "minimum_credits", render: (value: number | null) => value ?? "Chưa xác định" },
-          { title: "TC đã đăng ký", dataIndex: "registered_credits" },
+          { ...numberColumn, title: "TC tối thiểu", dataIndex: "minimum_credits", render: (value: number | null) => value ?? "Chưa xác định" },
+          { ...numberColumn, title: "TC đã đăng ký", dataIndex: "registered_credits" },
           { title: "Trạng thái", dataIndex: "status", render: (value: string) => <Tag color={groupStatus[value]?.color}>{groupStatus[value]?.label ?? value}</Tag> },
         ]}
       /></div>
@@ -120,7 +121,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", key: "course", render: (_, row) => <>{row.course_name}<br /><Typography.Text type="secondary">Nhóm {row.schedule_study_unit_id}</Typography.Text></> },
-        { title: "TC", key: "credits", render: (_, row) => row.credits_differ ? <Typography.Text type="warning">{row.credits} (kế hoạch {row.plan_credits})</Typography.Text> : row.credits },
+        { ...numberColumn, title: "TC", key: "credits", render: (_, row) => row.credits_differ ? <Typography.Text type="warning">{row.credits} (kế hoạch {row.plan_credits})</Typography.Text> : row.credits },
         { title: "Tích lũy", key: "accumulating", render: (_, row) => row.is_non_accumulating ? "Không" : "Có" },
         { title: "Kết quả", key: "result", render: (_, row) => row.is_civic_activity ? "Không áp dụng" : <>
           <Tag color={resultStatus[row.result_status]?.color}>{resultStatus[row.result_status]?.label ?? row.result_status}</Tag>

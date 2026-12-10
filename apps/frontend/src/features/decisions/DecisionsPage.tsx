@@ -4,6 +4,7 @@ import { Alert, Button, Card, Descriptions, Drawer, Input, InputNumber, Modal, S
 import { decisionHistory, getDecision, listDecisions, type Decision } from "./api";
 import DecisionImport from "./DecisionImport";
 import { useCan } from "../auth/session";
+import { nowrapColumn } from "../../shared/ui/columns";
 
 const labels: Record<string, string> = {
   YearStudy: "Năm học nguồn", TermID: "Học kỳ nguồn", StudentID: "MSSV nguồn", DecisionNumber: "Số quyết định nguồn",
@@ -57,7 +58,7 @@ function DecisionHistory({ decision, onClose }: { decision: Decision; onClose: (
           dataSource={history.data?.items ?? []}
           scroll={{ x: true }}
           columns={[
-            { title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Thao tác", dataIndex: "action" },
             { title: "Admin", dataIndex: "admin_id" },
           ]}
@@ -156,7 +157,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
             // Inside a student's record the page header already says who this is.
             ...(studentId ? [] : [
               { title: "MSSV", dataIndex: "student_id" },
-              { title: "Họ tên hiện tại", dataIndex: "name" },
+              { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
             ]),
             { title: "Số quyết định", dataIndex: "decision_number" },
             { title: "Loại quyết định", render: (_, row) => row.source_data.DecisionName },
@@ -164,7 +165,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
             { title: "Nội dung", render: (_, row) => row.source_data.FullText },
             { title: "Năm học", dataIndex: "year_study" },
             { title: "Học kỳ", dataIndex: "term_id" },
-            { title: "Ngày ký", dataIndex: "sign_date", render: formatDate },
+            { ...nowrapColumn, title: "Ngày ký", dataIndex: "sign_date", render: formatDate },
             {
               title: "Thao tác",
               key: "actions",

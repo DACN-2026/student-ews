@@ -6,6 +6,7 @@ import { conductCatalogOptions } from "../conduct/api";
 import { registrationProgress, type StudentRegistrationProgress } from "./api";
 import { registrationDetailPath } from "./CourseRegistrationsPage";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -112,10 +113,10 @@ export default function RegistrationProgressPage() {
                 expandable={{ expandedRowRender: (row) => <ProgressDetails row={row} />, rowExpandable: hasDetails }}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ from: location.search }}>{row.student_id}</Link> },
-                  { title: "Họ tên", dataIndex: "name" },
-                  { title: "CTĐT", dataIndex: "study_program_code" },
-                  { title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
-                  { title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => `${row.credits} / ${row.plan_credits ?? "—"}` },
+                  { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
+                  { ...nowrapColumn, title: "CTĐT", dataIndex: "study_program_code" },
+                  { ...numberColumn, title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
+                  { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => `${row.credits} / ${row.plan_credits ?? "—"}` },
                   {
                     title: "Thiếu theo kế hoạch", key: "missing", render: (_, row) => <Space size={4} wrap>
                       {row.missing_mandatory.length > 0 && <Tag color="orange">{row.missing_mandatory.length} môn bắt buộc</Tag>}

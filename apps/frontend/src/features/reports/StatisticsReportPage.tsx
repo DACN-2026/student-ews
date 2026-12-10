@@ -11,6 +11,8 @@ import ExportButton from "./ExportButton";
 import FrameworkStatistics from "./FrameworkStatistics";
 import LevelTag from "../warnings/LevelTag";
 import ScoresPendingAlert from "../scores/ScoresPendingAlert";
+import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { gpa } from "../scores/api";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
 
@@ -193,10 +195,10 @@ export default function StatisticsReportPage() {
               locale={{ emptyText: "Không có học phần chưa đạt trong kỳ." }} columns={[
                 { title: "Mã", dataIndex: "course_code" },
                 { title: "Học phần", dataIndex: "course_name" },
-                { title: "Không đạt", dataIndex: "failed" },
-                { title: "Vắng thi", dataIndex: "absent" },
-                { title: "Không có kết quả", dataIndex: "no_result" },
-                { title: "Số sinh viên", key: "students", render: (_, row) => <Button size="small" type="link" onClick={() => open(row)}>{row.students}</Button> },
+                { ...numberColumn, title: "Không đạt", dataIndex: "failed" },
+                { ...numberColumn, title: "Vắng thi", dataIndex: "absent" },
+                { ...wideNumberColumn, title: "Không có kết quả", dataIndex: "no_result" },
+                { ...numberColumn, title: "Số sinh viên", key: "students", render: (_, row) => <Button size="small" type="link" onClick={() => open(row)}>{row.students}</Button> },
               ]} />
           </Card>
           <Card className="catalog-card" title="Theo lớp">
@@ -204,14 +206,14 @@ export default function StatisticsReportPage() {
               <Table size="small" rowKey="class_code" dataSource={data.by_class} scroll={{ x: 900 }} pagination={data.by_class.length > 100 ? { pageSize: 100, showSizeChanger: false } : false}
                 locale={{ emptyText: "Không có sinh viên trong phạm vi." }} columns={[
                   { title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "Chưa có lớp" },
-                  ...(["total", "active"] as const).map((key) => ({ title: classMetrics[key].title, key, render: (_: unknown, row: StatisticsReport["by_class"][number]) =>
+                  ...(["total", "active"] as const).map((key) => ({ ...wideNumberColumn, title: classMetrics[key].title, key, render: (_: unknown, row: StatisticsReport["by_class"][number]) =>
                     <Button size="small" type="link" disabled={row[key] === 0 || row.student_class_id === 0} onClick={() => open(classMetrics[key], row.student_class_id)}>{row[key]}</Button> })),
-                  { title: "Có kết quả HK", dataIndex: "with_result" },
-                  { title: "GPA HK TB", key: "gpa", render: (_, row) => row.average_term_gpa_4 ?? "—" },
-                  { title: "Điểm RL TB", key: "conduct", render: (_, row) => row.average_conduct_score ?? "—" },
-                  ...(["not_registered", "unfinished"] as const).map((key) => ({ title: classMetrics[key].title, key, render: (_: unknown, row: StatisticsReport["by_class"][number]) =>
+                  { ...wideNumberColumn, title: "Có kết quả HK", dataIndex: "with_result" },
+                  { ...numberColumn, title: "GPA HK TB", key: "gpa", render: (_, row) => gpa(row.average_term_gpa_4) },
+                  { ...numberColumn, title: "Điểm RL TB", key: "conduct", render: (_, row) => gpa(row.average_conduct_score) },
+                  ...(["not_registered", "unfinished"] as const).map((key) => ({ ...wideNumberColumn, title: classMetrics[key].title, key, render: (_: unknown, row: StatisticsReport["by_class"][number]) =>
                     <Button size="small" type="link" disabled={row[key] === 0 || row.student_class_id === 0} onClick={() => open(classMetrics[key], row.student_class_id)}>{row[key]}</Button> })),
-                  { title: "Cảnh báo học tập", children: [{ title: "Vi phạm", dataIndex: "violation" }, { title: "Nguy cơ", dataIndex: "at_risk" }] },
+                  { title: "Cảnh báo học tập", children: [{ ...numberColumn, title: "Vi phạm", dataIndex: "violation" }, { ...numberColumn, title: "Nguy cơ", dataIndex: "at_risk" }] },
                 ]} />
             </div>
           </Card>
@@ -230,15 +232,15 @@ export default function StatisticsReportPage() {
             pagination={(students.data?.items.length ?? 0) > 100 ? { pageSize: 100, showSizeChanger: false } : false}
             locale={{ emptyText: "Không có sinh viên." }} columns={[
               { title: "MSSV", key: "student", render: (_, row) => <Link to={progressDetailPath(row.student_id, termId)}>{row.student_id}</Link> },
-              { title: "Họ tên", dataIndex: "name" },
+              { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
               { title: "Lớp", dataIndex: "class_code" },
-              { title: "Chuyên ngành", key: "specialization", render: (_, row) => row.specialization_code || "—" },
+              { ...nowrapColumn, title: "Chuyên ngành", key: "specialization", render: (_, row) => row.specialization_code || "—" },
               { title: "Chi tiết", key: "detail", render: (_, row) => row.detail || (row.active ? "" : row.status) },
               { title: "Xếp loại (TB TL)", key: "classification", render: (_, row) => row.classification || "—" },
-              { title: "GPA HK / TL", key: "gpa", render: (_, row) => `${row.term_gpa_4 ?? "—"} / ${row.cumulative_gpa_4 ?? "—"}` },
-              { title: "Điểm RL", key: "conduct", render: (_, row) => row.conduct_score ?? "—" },
-              { title: "TC đăng ký", dataIndex: "registered_credits" },
-              { title: "Mức cảnh báo", key: "warning", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
+              { ...numberColumn, title: "GPA HK / TL", key: "gpa", render: (_, row) => `${gpa(row.term_gpa_4)} / ${gpa(row.cumulative_gpa_4)}` },
+              { ...numberColumn, title: "Điểm RL", key: "conduct", render: (_, row) => row.conduct_score ?? "—" },
+              { ...numberColumn, title: "TC đăng ký", dataIndex: "registered_credits" },
+              { ...nowrapColumn, title: "Mức cảnh báo", key: "warning", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
             ]} />
         </div>
       </Drawer>

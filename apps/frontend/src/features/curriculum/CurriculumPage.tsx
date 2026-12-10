@@ -64,6 +64,7 @@ import AppliedCurriculumModal from "./AppliedCurriculumModal";
 import PlanCurriculumModal from "./PlanCurriculumModal";
 import PlanImportModal from "./PlanImportModal";
 import { useCan } from "../auth/session";
+import { wideNumberColumn } from "../../shared/ui/columns";
 async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
   const items: CatalogRecord[] = [];
   let page = 1;
@@ -434,7 +435,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                       "Chưa xác định",
                   },
                   {
-                    title: "TC phải đăng ký",
+                    ...wideNumberColumn, title: "TC phải đăng ký",
                     render: (_: unknown, v: Version) =>
                       planStatus.get(v.id)?.totals.to_register ?? "—",
                   },

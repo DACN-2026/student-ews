@@ -3,6 +3,7 @@ import { Alert, Button, Space, Table, Typography } from "antd";
 import { Link } from "react-router";
 import { studentConductScores, type ConductScore } from "./api";
 import { conductDetailPath, conductValue, labels, scoreKeys } from "./ConductScoresPage";
+import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function StudentConductScores({ studentId }: { studentId: string }) {
   const scores = useQuery({ queryKey: ["conduct-scores", "student", studentId], queryFn: () => studentConductScores(studentId) });
@@ -18,9 +19,9 @@ export default function StudentConductScores({ studentId }: { studentId: string 
       scroll={{ x: 700 }}
       locale={{ emptyText: "Chưa có điểm rèn luyện." }}
       columns={[
-        { title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
+        { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
         { title: "Lớp nguồn", dataIndex: "class_code" },
-        ...scoreKeys.map((key) => ({ title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
+        ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
       ]}
     /></div>
     <Typography.Text type="secondary">Điểm thiếu khác 0; lớp nguồn là lớp ghi trên kết quả, có thể khác lớp hiện tại.</Typography.Text>

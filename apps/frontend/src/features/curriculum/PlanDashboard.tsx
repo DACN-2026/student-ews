@@ -29,6 +29,7 @@ import type { PlanStatus, PlanSummaryReport } from "./api";
 import { StatusTag, statusLabels } from "./CurriculumTables";
 import { planDetailPath } from "./frameworkNavigation";
 import { cohortName, planGrid, type PlanGridRow } from "./PlanMatrix";
+import { wideNumberColumn } from "../../shared/ui/columns";
 
 const inkSecondary = "#475569";
 const grid = "#eef0f3";
@@ -193,7 +194,7 @@ function ProgressChart({ rows }: { rows: PlanGridRow[] }) {
           dataSource={data}
           columns={[
             { title: "CTĐT áp dụng", dataIndex: "label" },
-            ...progressSeries.map((s) => ({ title: s.label, dataIndex: s.key })),
+            ...progressSeries.map((s) => ({ ...wideNumberColumn, title: s.label, dataIndex: s.key })),
           ]}
         />
       )}
@@ -345,7 +346,7 @@ function LoadChart({
           columns={[
             { title: "Học kỳ", dataIndex: "label" },
             ...rows.map((row) => ({
-              title: row.label,
+              ...wideNumberColumn, title: row.label,
               dataIndex: row.key,
               render: (value: number | null) => value ?? "—",
             })),

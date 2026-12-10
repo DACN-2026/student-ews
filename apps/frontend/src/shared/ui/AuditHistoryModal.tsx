@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Modal, Table, Typography } from "antd";
+import { nowrapColumn } from "./columns";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -39,7 +40,7 @@ export default function AuditHistoryModal({ queryKey, load, title, onClose }: {
           dataSource={history.data?.items ?? []}
           scroll={{ x: true }}
           columns={[
-            { title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Thao tác", dataIndex: "action" },
             { title: "Admin", dataIndex: "admin_id" },
           ]}

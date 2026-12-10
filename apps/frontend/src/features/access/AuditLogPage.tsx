@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { catalogs } from "../catalog/catalogConfig";
 import { AdminOnly } from "./AccessPage";
 import { auditEventKinds, getAuditEvent, listAccounts, listAuditEvents, listAuthEvents, type AuditEvent, type AuthEvent, type LogFilters } from "./api";
+import { nowrapColumn } from "../../shared/ui/columns";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 // Date inputs are faculty-local days; the API takes an inclusive start and an exclusive end.
@@ -140,7 +141,7 @@ function AccessTab() {
           locale={{ emptyText: "Không có sự kiện." }}
           pagination={{ current: filters.page, pageSize: 20, total: events.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (page) => update({ page }, false) }}
           columns={[
-            { title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Sự kiện", dataIndex: "event_type", render: (value: string) => <Tag color={value === "login_failure" || value === "google_login_failure" ? "red" : undefined}>{label(eventLabels, value)}</Tag> },
             { title: "Tài khoản", key: "account", render: (_, row) => row.admin_id === null ? <Typography.Text type="secondary">Tên đăng nhập không tồn tại</Typography.Text> : actor(row.full_name, row.username) },
             { title: "Mã yêu cầu", dataIndex: "request_id", render: (value: string | null) => <Typography.Text type="secondary" className="audit-log-request">{value ?? "—"}</Typography.Text> },
@@ -182,7 +183,7 @@ function ChangesTab() {
           pagination={{ current: filters.page, pageSize: 20, total: events.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (page) => update({ page }, false) }}
           expandable={{ expandedRowRender: (row) => <ChangeDetail id={row.id} /> }}
           columns={[
-            { title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Người thực hiện", key: "actor", render: (_, row) => actor(row.actor_full_name, row.actor_username) },
             { title: "Đối tượng", key: "entity", render: (_, row) => `${label(entityLabels, row.entity_type)} #${row.entity_id}` },
             { title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },

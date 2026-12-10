@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Segmented, Space, Table, Typography } from "antd";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cohortComparison, type CohortSemesterRow } from "./api";
+import { wideNumberColumn } from "../../shared/ui/columns";
 
 // Categorical slots 1–5 of the dataviz reference palette, validated as adjacent pairs on the light
 // surface; contrast is below 3:1 for slots 3–5, so the legend and the table carry the values.
@@ -70,7 +71,7 @@ export function CohortComparisonChart({ rows, metric, highlight = [] }: { rows: 
         columns={[
           { title: "Khóa", key: "cohort", fixed: "left", render: (_, cohort) => cohort },
           ...semesters.map((semester) => ({
-            title: `Kỳ ${semester}`, key: String(semester), render: (_: unknown, cohort: string) => {
+            ...wideNumberColumn, title: `Kỳ ${semester}`, key: String(semester), render: (_: unknown, cohort: string) => {
               const row = at(cohort, semester);
               return row ? <>{m.value(row)} {m.unit}<br /><Typography.Text type="secondary">{row.students} SV</Typography.Text></> : "—";
             },

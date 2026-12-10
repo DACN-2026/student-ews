@@ -37,6 +37,7 @@ import {
 import { StatusTag, errorMessage, originLabels } from "./CurriculumTables";
 import { mappingTypeLabels } from "./QuickMapping";
 import { appliedDetailPath } from "./frameworkNavigation";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const trackLabels: Record<string, string> = {
   SOFTWARE_ENGINEERING: "Phần mềm",
@@ -294,7 +295,7 @@ function ReconciliationCard({
             columns={[
               { title: "Kỳ", dataIndex: "label" },
               ...reconciliationSeries.map((s) => ({
-                title: s.label,
+                ...wideNumberColumn, title: s.label,
                 dataIndex: s.key,
               })),
             ]}
@@ -322,7 +323,7 @@ function ReconciliationCard({
                     `${d.framework_course_code} — ${d.framework_course_name}`,
                 },
                 {
-                  title: "TC",
+                  ...numberColumn, title: "TC",
                   render: (_, d) =>
                     d.credits_differ
                       ? `${credits(d.credits)} / khung ${credits(d.framework_credits)}`
@@ -501,14 +502,14 @@ export default function AppliedDashboard({
                   ),
               },
               {
-                title: "TC đã phủ / yêu cầu",
+                ...wideNumberColumn, title: "TC đã phủ / yêu cầu",
                 render: (_, b) =>
                   b.is_out_of_scope
                     ? "—"
                     : `${credits(b.covered_credits)} / ${credits(b.target_credits)}`,
               },
               {
-                title: "HP bắt buộc",
+                ...wideNumberColumn, title: "HP bắt buộc",
                 render: (_, b) =>
                   b.is_out_of_scope || !b.required_courses
                     ? "—"
@@ -578,7 +579,7 @@ export default function AppliedDashboard({
                 ),
             },
             {
-              title: "TC đã có / tối thiểu",
+              ...wideNumberColumn, title: "TC đã có / tối thiểu",
               render: (_, g) =>
                 `${credits(g.covered_credits)} / ${g.minimum_credits == null ? "chưa xác định" : credits(g.minimum_credits)}`,
             },
@@ -632,7 +633,7 @@ export default function AppliedDashboard({
           columns={[
             { title: "Mã", dataIndex: "course_code" },
             { title: "Tên học phần", dataIndex: "course_name" },
-            { title: "TC", dataIndex: "credits", render: credits },
+            { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
             { title: "Khối", dataIndex: "block_code" },
             {
               title: "Loại",
@@ -666,7 +667,7 @@ export default function AppliedDashboard({
               title: "Học phần",
               render: (_, o) => `${o.course_code} — ${o.course_name}`,
             },
-            { title: "TC", dataIndex: "credits", render: credits },
+            { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
             {
               title: "Tình trạng",
               render: (_, o) =>

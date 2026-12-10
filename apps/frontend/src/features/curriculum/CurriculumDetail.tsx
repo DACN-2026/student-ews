@@ -52,6 +52,7 @@ import {
   IssueTable,
 } from "./CurriculumTables";
 import { useCan } from "../auth/session";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 export default function VersionDetail({
   detail,
   versions,
@@ -180,6 +181,7 @@ export default function VersionDetail({
             "% Thi",
             "Hình thức thi",
           ][n],
+          ...(field === "exam_format" ? {} : numberColumn),
           render: (_: unknown, row: Item) =>
             row[field as keyof Item] == null
               ? "—"
@@ -187,7 +189,7 @@ export default function VersionDetail({
         }))
       : d.kind === "APPLIED"
         ? ["LT", "TH"].map((field) => ({
-            title: `Số tiết ${field}`,
+            ...wideNumberColumn, title: `Số tiết ${field}`,
             render: (_: unknown, row: Item) =>
               row[field as keyof Item] == null
                 ? "—"
@@ -508,7 +510,7 @@ export default function VersionDetail({
                         { title: "Khối", dataIndex: "code" },
                         { title: "Khối cha", dataIndex: "parent" },
                         { title: "Tên", dataIndex: "name" },
-                        { title: "TC yêu cầu", dataIndex: "required_credits" },
+                        { ...numberColumn, title: "TC yêu cầu", dataIndex: "required_credits" },
                       ]}
                     />
                   )}
@@ -519,7 +521,7 @@ export default function VersionDetail({
                       { title: "Nhóm", dataIndex: "code" },
                       { title: "Chuyên ngành", dataIndex: "track" },
                       {
-                        title: "TC tối thiểu",
+                        ...numberColumn, title: "TC tối thiểu",
                         dataIndex: "minimum_credits",
                         render: (n: number | null) => n ?? "Chưa xác minh",
                       },
@@ -614,34 +616,34 @@ export default function VersionDetail({
                   rowKey={(r) => `${r.semester}-${r.specialization}`}
                   dataSource={d.semester_summaries ?? []}
                   columns={[
-                    { title: "Kỳ", dataIndex: "semester" },
+                    { ...numberColumn, title: "Kỳ", dataIndex: "semester" },
                     { title: "Năm học", dataIndex: "academic_year" },
                     { title: "Nhánh", dataIndex: "specialization" },
                     {
-                      title: "TC cung cấp (nguồn)",
+                      ...wideNumberColumn, title: "TC cung cấp (nguồn)",
                       dataIndex: "offered_credits_total",
                     },
                     ...(d.kind === "PLAN"
                       ? [
                           {
-                            title: "TC bắt buộc (nguồn)",
+                            ...wideNumberColumn, title: "TC bắt buộc (nguồn)",
                             dataIndex: "required_credits_total",
                           },
                           {
-                            title: "TC tự chọn cung cấp (nguồn)",
+                            ...wideNumberColumn, title: "TC tự chọn cung cấp (nguồn)",
                             dataIndex: "elective_credits_offered_total",
                           },
                         ]
                       : []),
                     {
-                      title: "TC phải chọn",
+                      ...wideNumberColumn, title: "TC phải chọn",
                       dataIndex: "elective_credits_to_register",
                     },
                     ...(d.kind === "PLAN"
                       ? []
                       : [
                           {
-                            title: "TC đăng ký (nguồn)",
+                            ...wideNumberColumn, title: "TC đăng ký (nguồn)",
                             dataIndex:
                               "total_credits_to_register_excluding_non_accumulating",
                           },

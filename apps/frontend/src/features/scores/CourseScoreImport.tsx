@@ -3,6 +3,7 @@ import { UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Modal, Space, Table, Typography } from "antd";
 import { gpa, importCourseScores, type CourseScoreImportResult } from "./api";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export default function CourseScoreImport({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
@@ -90,11 +91,11 @@ export default function CourseScoreImport({ onClose }: { onClose: () => void }) 
           columns={[
             { title: "Năm học", dataIndex: "year_study" },
             { title: "Học kỳ", dataIndex: "term_code" },
-            { title: "Số dòng", dataIndex: "rows" },
-            { title: "Có điểm", dataIndex: "scored" },
-            { title: "Vắng thi", dataIndex: "absent" },
-            { title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
-            { title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
+            { ...numberColumn, title: "Số dòng", dataIndex: "rows" },
+            { ...numberColumn, title: "Có điểm", dataIndex: "scored" },
+            { ...numberColumn, title: "Vắng thi", dataIndex: "absent" },
+            { ...wideNumberColumn, title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
+            { ...wideNumberColumn, title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
             { title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
           ]}
         /></div>}

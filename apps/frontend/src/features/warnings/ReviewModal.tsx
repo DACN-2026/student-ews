@@ -6,6 +6,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import { criterionNames, debtStatuses, evidenceStatuses, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import LevelTag from "./LevelTag";
 import { useCan } from "../auth/session";
+import { numberColumn } from "../../shared/ui/columns";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 
@@ -15,7 +16,7 @@ function DebtCourses({ courses }: { courses: DebtCourse[] }) {
       rowKey="course_code" size="small" pagination={false} dataSource={courses}
       columns={[
         { title: "Học phần", key: "course", render: (_, c) => `${c.course_code} — ${c.course_name}` },
-        { title: "TC", dataIndex: "credits" },
+        { ...numberColumn, title: "TC", dataIndex: "credits" },
         { title: "Tình trạng", dataIndex: "status", render: (value: string) => <Tag color={debtStatuses[value]?.color}>{debtStatuses[value]?.label ?? value}</Tag> },
         { title: "Ghi chú", dataIndex: "note", render: (value?: string) => value || "—" },
       ]}

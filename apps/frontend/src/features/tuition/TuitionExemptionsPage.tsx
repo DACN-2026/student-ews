@@ -4,6 +4,7 @@ import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space,
 import { tuitionExemptionHistory, getTuitionExemption, listTuitionExemptions, type TuitionExemption, exemptionCategories } from "./api";
 import TuitionExemptionImport from "./TuitionExemptionImport";
 import { useCan } from "../auth/session";
+import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const labels: Record<string,string> = {
  StudentID:"MSSV nguồn",FeeObjectID:"ID bản ghi nguồn",YearStudy:"Năm học nguồn",TermID:"Học kỳ nguồn",
@@ -54,7 +55,7 @@ function TuitionExemptionHistory({ exemption, onClose }: { exemption: TuitionExe
           dataSource={history.data?.items ?? []}
           scroll={{ x: true }}
           columns={[
-            { title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
+            { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Thao tác", dataIndex: "action" },
             { title: "Admin", dataIndex: "admin_id" },
           ]}
@@ -137,12 +138,12 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
             // Inside a student's record the page header already says who this is.
             ...(studentId ? [] : [
               { title: "MSSV", dataIndex: "student_id" },
-              { title: "Họ tên hiện tại", dataIndex: "name" },
+              { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
             ]),
             { title: "Số quyết định", dataIndex: "decision_number" },
             { title: "Mã diện", dataIndex: "fee_object_dic_id" },
             { title: "Tên diện", render: (_, row) => row.source_data.FeeObjectDicName },
-            { title: "Mức miễn giảm", render: (_, row) => row.source_data.Coefficient },
+            { ...wideNumberColumn, title: "Mức miễn giảm", render: (_, row) => row.source_data.Coefficient },
             { title: "Năm học", dataIndex: "year_study" },
             { title: "Học kỳ", dataIndex: "term_id" },
             {

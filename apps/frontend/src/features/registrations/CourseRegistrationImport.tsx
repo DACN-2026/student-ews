@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Modal, Space, Table, Typography } from "antd";
 import { importCourseRegistrations, type CourseRegistrationImportResult } from "./api";
 import { attemptTerm } from "../scores/api";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const recognitionAction: Record<string, string> = { create: "Mới", update: "Cập nhật", unchanged: "Không đổi" };
 
@@ -94,11 +95,11 @@ export default function CourseRegistrationImport({ onClose }: { onClose: () => v
           columns={[
             { title: "Năm học", dataIndex: "year_study" },
             { title: "Học kỳ", dataIndex: "term_code" },
-            { title: "Số dòng", dataIndex: "rows" },
-            { title: "Tín chỉ", dataIndex: "credits" },
-            { title: "TC không tích lũy", dataIndex: "non_accumulating_credits" },
-            { title: "SHCD", dataIndex: "civic_activities" },
-            { title: "Chưa có điểm", dataIndex: "without_score" },
+            { ...numberColumn, title: "Số dòng", dataIndex: "rows" },
+            { ...numberColumn, title: "Tín chỉ", dataIndex: "credits" },
+            { ...wideNumberColumn, title: "TC không tích lũy", dataIndex: "non_accumulating_credits" },
+            { ...numberColumn, title: "SHCD", dataIndex: "civic_activities" },
+            { ...wideNumberColumn, title: "Chưa có điểm", dataIndex: "without_score" },
           ]}
         /></div>}
         {result.recognitions.length > 0 && <>
@@ -110,11 +111,11 @@ export default function CourseRegistrationImport({ onClose }: { onClose: () => v
             pagination={false}
             scroll={{ x: true }}
             columns={[
-              { title: "Dòng", dataIndex: "row" },
+              { ...numberColumn, title: "Dòng", dataIndex: "row" },
               { title: "Loại", key: "kind", render: (_, row) => attemptTerm({ ...row, recognition_kind: row.kind }) },
               { title: "Mã", dataIndex: "course_code" },
               { title: "Học phần", dataIndex: "course_name" },
-              { title: "TC", dataIndex: "credits" },
+              { ...numberColumn, title: "TC", dataIndex: "credits" },
               { title: "Chữ", dataIndex: "letter_grade" },
               { title: "Thay đổi", dataIndex: "action", render: (value: string) => recognitionAction[value] ?? value },
             ]}

@@ -1,6 +1,7 @@
 import { Space, Statistic, Table, Tag, Button } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Detail, Document, Item, Issue } from "./api";
+import { numberColumn } from "../../shared/ui/columns";
 export const labels: Record<string, string> = {
   FRAMEWORK: "Khung chương trình",
   APPLIED: "CTĐT áp dụng",
@@ -40,14 +41,14 @@ export const errorMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Không thể xử lý dữ liệu.";
 export const itemColumns: ColumnsType<Item> = [
   {
-    title: "Kỳ",
+    ...numberColumn, title: "Kỳ",
     dataIndex: "semester",
     width: 65,
     render: (v: number) => v || "—",
   },
   { title: "Mã học phần", dataIndex: "course_code" },
   { title: "Tên học phần", dataIndex: "course_name" },
-  { title: "TC", dataIndex: "credits", width: 65 },
+  { ...numberColumn, title: "TC", dataIndex: "credits", width: 65 },
   {
     title: "Yêu cầu",
     dataIndex: "requirement",

@@ -9,6 +9,7 @@ import { termScoreStatus } from "../scores/api";
 import CohortComparison from "./CohortComparison";
 import { createProgressRun, curriculumProgress, type CurriculumProgressRun, type CurriculumProgressSummary, type RunScope } from "./api";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
 
 export const curriculumStatus: Record<string, { label: string; color?: string }> = {
   IN_PROGRESS: { label: "Đang thực hiện", color: "blue" },
@@ -185,16 +186,16 @@ function TermResults() {
           locale={{ emptyText: "Không có sinh viên phù hợp." }}
           columns={[
             { title: "MSSV", key: "student", render: (_, row) => <Link to={progressDetailPath(row.student_id, data.academic_term_id)} state={{ from: location.search }}>{row.student_id}</Link> },
-            { title: "Họ tên", key: "name", render: (_, row) => <>{row.name}{!row.active && <><br /><Typography.Text type="secondary">Không còn học</Typography.Text></>}</> },
+            { ...nowrapColumn, title: "Họ tên", key: "name", render: (_, row) => <>{row.name}{!row.active && <><br /><Typography.Text type="secondary">Không còn học</Typography.Text></>}</> },
             { title: "Lớp", dataIndex: "class_code" },
             { title: "CTĐT", key: "program", render: (_, row) => <>{row.study_program_code || "—"}{programStatus[row.program_status] && <><br /><Typography.Text type="secondary">{programStatus[row.program_status]}</Typography.Text></>}</> },
             { title: "Phạm vi đối chiếu", key: "scope", render: (_, row) => row.scope === "TRACK" ? trackLabel[row.track] ?? (row.track || scopeLabel.TRACK) : row.scope ? scopeLabel[row.scope] : "—" },
-            { title: "Kỳ thứ", key: "semester", render: (_, row) => row.evaluation_semester ?? "—" },
+            { ...numberColumn, title: "Kỳ thứ", key: "semester", render: (_, row) => row.evaluation_semester ?? "—" },
             { title: "TC tính vào khung / tốt nghiệp", key: "credits", render: (_, row) => <CreditProgress counted={row.counted_credits} graduation={row.graduation_credits} /> },
             { title: "Phần chung", key: "common", render: (_, row) => <PartCredits counted={row.common_counted_credits} required={row.common_required_credits} /> },
             { title: "Phần chuyên ngành", key: "track", render: (_, row) => <PartCredits counted={row.track_counted_credits} required={row.track_required_credits} empty={row.scope === "COMMON" ? "Chưa chọn chuyên ngành" : "—"} /> },
             { title: "Còn lại", key: "remaining", render: (_, row) => row.status === "NO_DATA" || row.program_status !== "OK" ? "—" : `${row.remaining_required} học phần · ${row.remaining_groups} nhóm` },
-            { title: "Vấn đề dữ liệu", key: "issues", render: (_, row) => row.data_issues > 0 && <Tag color="gold">{row.data_issues}</Tag> },
+            { ...numberColumn, title: "Vấn đề dữ liệu", key: "issues", render: (_, row) => row.data_issues > 0 && <Tag color="gold">{row.data_issues}</Tag> },
             { title: "Trạng thái", key: "status", render: (_, row) => <Tag color={curriculumStatus[row.status]?.color}>{statusLabel(row)}</Tag> },
           ]}
         />

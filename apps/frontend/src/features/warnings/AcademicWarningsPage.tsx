@@ -13,6 +13,7 @@ import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewModal from "./ReviewModal";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
@@ -257,14 +258,14 @@ export default function AcademicWarningsPage() {
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
-                  { title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id)} onClick={(e) => e.stopPropagation()}>{id}</Link> },
-                  { title: "Họ tên", dataIndex: "student_name" },
-                  { title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
-                  { title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-                  { title: "Chỉ số", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id)} onClick={(e) => e.stopPropagation()}>{id}</Link> },
+                  { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
+                  { ...nowrapColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
+                  { ...nowrapColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
+                  { ...numberColumn, title: "Chỉ số", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
                   { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
-                  { title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-                  { title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
+                  { ...nowrapColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
+                  { ...nowrapColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

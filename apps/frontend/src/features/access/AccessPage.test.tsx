@@ -80,7 +80,7 @@ describe("AccessPage", () => {
     renderPage("/he-thong/phan-quyen", <PermissionsPage />);
 
     expect((await screen.findAllByText("Quản trị hệ thống")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Lớp được phân công")).toBeInTheDocument();
+    expect(screen.getByText("Lớp được phân công")).toHaveStyle({ textAlign: "center" });
     expect(screen.queryByRole("tab", { name: "Tài khoản" })).not.toBeInTheDocument();
   });
 });

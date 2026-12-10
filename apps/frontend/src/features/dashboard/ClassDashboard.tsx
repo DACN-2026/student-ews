@@ -13,6 +13,8 @@ import CriteriaLevelChart from "./CriteriaLevelChart";
 import { GpaDonut, RegistrationProgress, Tile, WarningDonut, bucketOf } from "./DashboardBlocks";
 import TrendChart from "./TrendChart";
 import WarningLevelChart from "./WarningLevelChart";
+import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import { gpa } from "../scores/api";
 
 const percent = (part: number, whole: number) => { const value = rate(part, whole); return value === null ? "—" : `${value.toLocaleString("vi-VN")}%`; };
 const termName = (term: { term_code: string; year_study: string }) => `${term.term_code} ${term.year_study}`;
@@ -169,14 +171,14 @@ export default function ClassDashboard() {
             <Table<ClassDashboardStudent> size="small" rowKey="student_id" dataSource={rows} scroll={{ x: 1000 }} pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
               locale={{ emptyText: group === "all" ? "Lớp không có sinh viên hiện còn học." : "Không có sinh viên nào trong nhóm này theo dữ liệu hiện có." }} columns={[
                 { title: "MSSV", key: "student", render: (_, row) => <Link to={studentProfilePath(row.student_id, "tong-quan", termId)}>{row.student_id}</Link> },
-                { title: "Họ tên", dataIndex: "name", width: 170 },
+                { ...nowrapColumn, title: "Họ tên", dataIndex: "name", width: 170 },
                 { title: "Nhóm", key: "tier", render: (_, row) => tiers[row.tier] ? <Tag color={tiers[row.tier].color}>{tiers[row.tier].label}</Tag> : "—" },
                 { title: "Lý do", key: "reasons", filters: reasonFilters, onFilter: (value, row) => row.reasons.some((r) => r.key === value),
                   render: (_, row) => <div className="attention-reasons">{row.reasons.map((r) => <ReasonTag key={r.key} reason={r} />)}</div> },
-                { title: "GPA TL", key: "gpa", render: (_, row) => row.cumulative_gpa_4 ?? "—" },
-                { title: "TC tích lũy", key: "credits", render: (_, row) => yearLevel(row.cumulative_credits) },
-                { title: "Mức cảnh báo", key: "level", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
-                { title: "Điểm RL", key: "conduct", render: (_, row) => row.conduct_score ?? "—" },
+                { ...numberColumn, title: "GPA TL", key: "gpa", render: (_, row) => gpa(row.cumulative_gpa_4) },
+                { ...numberColumn, title: "TC tích lũy", key: "credits", render: (_, row) => yearLevel(row.cumulative_credits) },
+                { ...nowrapColumn, title: "Mức cảnh báo", key: "level", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
+                { ...numberColumn, title: "Điểm RL", key: "conduct", render: (_, row) => row.conduct_score ?? "—" },
               ]} />
           </div>
         </Space>

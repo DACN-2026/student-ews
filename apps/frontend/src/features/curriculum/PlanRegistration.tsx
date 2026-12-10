@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card, Segmented, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Document, Item, Selection, Totals } from "./api";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const groupTypeLabels: Record<string, string> = {
   GENERAL: "Tự chọn",
@@ -148,10 +149,10 @@ function courseColumns(extra: ColumnsType<Item> = []): ColumnsType<Item> {
           item.course_name
         ),
     },
-    { title: "TC", dataIndex: "credits", width: 60 },
-    { title: "LT / BT / TH", width: 110, render: (_, item) => split(item) },
+    { ...numberColumn, title: "TC", dataIndex: "credits", width: 60 },
+    { ...numberColumn, title: "LT / BT / TH", width: 110, render: (_, item) => split(item) },
     {
-      title: "Đánh giá QT / Thi",
+      ...wideNumberColumn, title: "Đánh giá QT / Thi",
       width: 130,
       render: (_, item) =>
         item.continuous_assessment_percent != null

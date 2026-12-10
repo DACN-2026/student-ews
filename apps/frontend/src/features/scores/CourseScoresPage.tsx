@@ -9,6 +9,7 @@ import CourseScoreImport from "./CourseScoreImport";
 import TermScoreFinalization from "./TermScoreFinalization";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
+import { nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const scoreDetailPath = (row: Pick<TermResult, "student_id" | "academic_term_id">) =>
   `/diem-so/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
@@ -84,16 +85,16 @@ export default function CourseScoresPage() {
                 onRow={(row) => ({ onClick: () => void navigate(scoreDetailPath(row), { state: { from: location.search } }), style: { cursor: "pointer" } })}
                 columns={[
                   { title: "MSSV", key: "student", render: (_, row) => <Link to={scoreDetailPath(row)} state={{ from: location.search }} onClick={(event) => event.stopPropagation()}>{row.student_id}</Link> },
-                  { title: "Họ tên hiện tại", dataIndex: "name" },
+                  { ...nowrapColumn, title: "Họ tên hiện tại", dataIndex: "name" },
                   { title: "Lớp nguồn", dataIndex: "class_code" },
-                  { title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_code}` },
-                  { title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
-                  { title: "TB học kỳ (10)", dataIndex: "term_gpa_10", render: gpa },
-                  { title: "TC đạt trong kỳ", dataIndex: "term_passed_credits", render: amount },
-                  { title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
-                  { title: "TB lũy kế (10)", dataIndex: "cumulative_gpa_10", render: gpa },
-                  { title: "TC lũy kế đạt", dataIndex: "cumulative_passed_credits", render: amount },
-                  { title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
+                  { ...nowrapColumn, title: "Kỳ", key: "term", render: (_, row) => `${row.year_study} / ${row.term_code}` },
+                  { ...wideNumberColumn, title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
+                  { ...wideNumberColumn, title: "TB học kỳ (10)", dataIndex: "term_gpa_10", render: gpa },
+                  { ...wideNumberColumn, title: "TC đạt trong kỳ", dataIndex: "term_passed_credits", render: amount },
+                  { ...wideNumberColumn, title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
+                  { ...wideNumberColumn, title: "TB lũy kế (10)", dataIndex: "cumulative_gpa_10", render: gpa },
+                  { ...wideNumberColumn, title: "TC lũy kế đạt", dataIndex: "cumulative_passed_credits", render: amount },
+                  { ...nowrapColumn, title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

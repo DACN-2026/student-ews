@@ -19,6 +19,7 @@ import {
 } from "./api";
 import { errorMessage } from "./CurriculumTables";
 import { planTrackLabels } from "./frameworkNavigation";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const actionLabels: Record<string, string> = {
   CREATE: "Tạo mới",
@@ -66,7 +67,7 @@ export function PlanBatchTable({
             : undefined
         }
         columns={[
-          { title: "Kỳ", dataIndex: "semester", width: 60 },
+          { ...numberColumn, title: "Kỳ", dataIndex: "semester", width: 60 },
           {
             title: "Học kỳ thực tế",
             render: (_, plan) => `${plan.term_code} ${plan.academic_year}`,
@@ -76,9 +77,9 @@ export function PlanBatchTable({
             title: "Phần",
             render: (_, plan) => planTrackLabels[plan.plan_track],
           },
-          { title: "Dòng", dataIndex: "rows", width: 70 },
+          { ...numberColumn, title: "Dòng", dataIndex: "rows", width: 70 },
           {
-            title: "Phải đăng ký",
+            ...wideNumberColumn, title: "Phải đăng ký",
             render: (_, plan) => `${plan.totals.to_register} TC`,
           },
           {

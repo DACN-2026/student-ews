@@ -18,6 +18,7 @@ import {
   RegistrationTag,
   registrationRuleLabels,
 } from "./PlanRegistration";
+import { numberColumn } from "../../shared/ui/columns";
 export default function DocumentEditor({
   value,
   onChange,
@@ -400,7 +401,7 @@ function RuleEditor({
           { title: "Khối", dataIndex: "code" },
           { title: "Cha", dataIndex: "parent" },
           { title: "Tên", dataIndex: "name" },
-          { title: "TC yêu cầu", dataIndex: "required_credits" },
+          { ...numberColumn, title: "TC yêu cầu", dataIndex: "required_credits" },
           {
             title: "",
             render: (_, r) => (
@@ -444,14 +445,14 @@ function RuleEditor({
                   render: (type: string) => groupTypeLabels[type] ?? type,
                 },
                 {
-                  title: "TC cung cấp",
+                  ...numberColumn, title: "TC cung cấp",
                   render: (_: unknown, r: Selection) =>
                     groupOffered(value, r.code),
                 },
               ]
             : [{ title: "Nhánh", dataIndex: "track" }]),
           {
-            title: "TC tối thiểu",
+            ...numberColumn, title: "TC tối thiểu",
             dataIndex: "minimum_credits",
             render: (n: number | null) => n ?? "Chưa xác minh",
           },

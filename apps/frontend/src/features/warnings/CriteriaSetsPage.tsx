@@ -6,6 +6,7 @@ import { criterionNames, listCriteriaSets, listCriterionTypes, saveCriteriaSet, 
 import CriteriaSetModal from "./CriteriaSetModal";
 import { criteriaInput, initialRows } from "./CriterionDrawer";
 import { useCan } from "../auth/session";
+import { nowrapColumn } from "../../shared/ui/columns";
 
 export const criteriaSetPath = (id: number) => `/bo-tieu-chi-canh-bao/${id}`;
 
@@ -43,7 +44,7 @@ export default function CriteriaSetsPage() {
                       </Space>
                     ),
                   },
-                  { title: "Mặc định", key: "default", render: (_, set) => set.is_default ? <Tag color="green">Mặc định</Tag> : null },
+                  { ...nowrapColumn, title: "Mặc định", key: "default", render: (_, set) => set.is_default ? <Tag color="green">Mặc định</Tag> : null },
                 ]}
               />
             </div>

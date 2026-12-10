@@ -2,6 +2,7 @@ import { Button, Collapse, Table } from "antd";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { StatisticsBucket, StatisticsReport } from "../reports/api";
 import { levelColors, levelLabels } from "./WarningLevelChart";
+import { numberColumn } from "../../shared/ui/columns";
 
 type Criterion = StatisticsReport["warning"]["criteria"][number];
 type Row = { criterion: Criterion; label: string; total: number } & Record<string, unknown>;
@@ -53,7 +54,7 @@ export default function CriteriaLevelChart({ criteria, onSelect }: { criteria: C
     <Collapse ghost className="dashboard-table-toggle" items={[{ key: "table", label: "Bảng số liệu theo tiêu chí", children:
       <Table size="small" rowKey="criterion_type" pagination={false} scroll={{ x: true }} dataSource={criteria} columns={[
         { title: "Tiêu chí", dataIndex: "label" },
-        ...[4, 3, 2, 1].map((l) => ({ title: levelLabels[l], key: `l${l}`, render: (_: unknown, c: Criterion) => cell(c, l) })),
+        ...[4, 3, 2, 1].map((l) => ({ ...numberColumn, title: levelLabels[l], key: `l${l}`, render: (_: unknown, c: Criterion) => cell(c, l) })),
       ]} /> }]} />
   </figure>;
 }

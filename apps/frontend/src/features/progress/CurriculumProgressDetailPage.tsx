@@ -7,6 +7,7 @@ import { attemptTerm } from "../scores/api";
 import { studentCurriculumProgress, type CurriculumOutsideCourse, type CurriculumProgressTerm, type CurriculumRequirement } from "./api";
 import { CreditProgress, PartCredits, curriculumStatus, progressDetailPath, programStatus, scopeLabel, statusLabel, trackLabel } from "./CurriculumProgressPage";
 import { studentProfilePath } from "../students/studentNavigation";
+import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 const requirementStatus: Record<string, { label: string; color?: string }> = {
   COMPLETED: { label: "Đạt", color: "green" },
@@ -40,8 +41,8 @@ function RequirementTable({ rows, blocks }: { rows: CurriculumRequirement[]; blo
       ...(blocks ? [{ title: "Khối", key: "block", render: (_: unknown, row: CurriculumRequirement) => blocks[row.block_code] ? `${row.block_code} — ${blocks[row.block_code]}` : row.block_code }] : []),
       { title: "Mã khung", dataIndex: "course_code" },
       { title: "Học phần", dataIndex: "course_name" },
-      { title: "TC", dataIndex: "credits" },
-      { title: "Kỳ trong CTĐT", key: "semester", render: (_, row) => row.semester > 0 ? `HK${row.semester}` : "—" },
+      { ...numberColumn, title: "TC", dataIndex: "credits" },
+      { ...wideNumberColumn, title: "Kỳ trong CTĐT", key: "semester", render: (_, row) => row.semester > 0 ? `HK${row.semester}` : "—" },
       { title: "Trạng thái", key: "status", render: (_, row) => <StatusTag row={row} /> },
       { title: "Lượt học", key: "attempts", render: (_, row) => attempts(row) },
     ]}
@@ -61,7 +62,7 @@ function OutsideTable({ title, rows, note }: { title: string; rows: CurriculumOu
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
-        { title: "TC", dataIndex: "credits" },
+        { ...numberColumn, title: "TC", dataIndex: "credits" },
         { title: "Kỳ", key: "term", render: (_, row) => attemptTerm(row) },
         { title: "Kết quả", key: "result", render: (_, row) => <Tag color={resultStatus[row.result_status]?.color}>{resultStatus[row.result_status]?.label ?? row.result_status}</Tag> },
         ...(rows.some((row) => row.framework_code) ? [{ title: "Học phần khung", dataIndex: "framework_code" }] : []),
@@ -84,7 +85,7 @@ function TermHistory({ terms, selected, onSelect }: { terms: CurriculumProgressT
     onRow={(term) => ({ onClick: () => onSelect(term.academic_term_id), style: { cursor: "pointer" } })}
     columns={[
       { title: "Học kỳ", key: "term", render: (_, term) => termName(term) },
-      { title: "Kỳ thứ", key: "semester", render: (_, term) => term.evaluation_semester ?? "—" },
+      { ...numberColumn, title: "Kỳ thứ", key: "semester", render: (_, term) => term.evaluation_semester ?? "—" },
       { title: "CTĐT", key: "program", render: (_, term) => <>{term.study_program_code || "—"}{term.scope && <><br /><Typography.Text type="secondary">{scopeLabel[term.scope]}</Typography.Text></>}</> },
       { title: "TC tính vào khung", key: "credits", render: (_, term) => <CreditProgress counted={term.counted_credits} graduation={term.graduation_credits} /> },
       { title: "Phần chung", key: "common", render: (_, term) => <PartCredits counted={term.common_counted_credits} required={term.common_required_credits} /> },
@@ -150,7 +151,7 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
             scroll={{ x: 600 }}
             columns={[
               { title: "Khối", key: "block", render: (_, block) => <span style={{ paddingLeft: block.parent ? 24 : 0, fontWeight: block.parent ? undefined : 600 }}>{block.code} — {block.name}</span> },
-              { title: "TC tính vào / yêu cầu", key: "credits", render: (_, block) => `${block.counted_credits} / ${block.required_credits ?? "—"}${block.non_accumulating ? " (không tích lũy)" : ""}` },
+              { ...wideNumberColumn, title: "TC tính vào / yêu cầu", key: "credits", render: (_, block) => `${block.counted_credits} / ${block.required_credits ?? "—"}${block.non_accumulating ? " (không tích lũy)" : ""}` },
               { title: "Tình trạng", key: "completed", render: (_, block) => block.completed ? <Tag color="green">Hoàn thành</Tag> : <Tag>Chưa hoàn thành</Tag> },
             ]}
           /></div>
@@ -172,8 +173,8 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
             expandable={{ expandedRowRender: (group) => <RequirementTable rows={group.courses} /> }}
             columns={[
               { title: "Nhóm", key: "group", render: (_, group) => <>{group.name || group.code}<br /><Typography.Text type="secondary">{group.code}{group.track && ` · ${trackLabel[group.track] ?? group.track}`}</Typography.Text></> },
-              { title: "TC đạt / tối thiểu", key: "credits", render: (_, group) => `${group.earned_credits}${group.in_progress_credits > 0 ? ` (+${group.in_progress_credits} đang học)` : ""} / ${group.minimum_credits ?? "Chưa xác định"}` },
-              { title: "TC trong CTĐT", dataIndex: "offered_credits" },
+              { ...wideNumberColumn, title: "TC đạt / tối thiểu", key: "credits", render: (_, group) => `${group.earned_credits}${group.in_progress_credits > 0 ? ` (+${group.in_progress_credits} đang học)` : ""} / ${group.minimum_credits ?? "Chưa xác định"}` },
+              { ...wideNumberColumn, title: "TC trong CTĐT", dataIndex: "offered_credits" },
               { title: "Trạng thái", key: "status", render: (_, group) => <Tag color={groupStatus[group.status]?.color}>{groupStatus[group.status]?.label ?? group.status}</Tag> },
             ]}
           /></div>

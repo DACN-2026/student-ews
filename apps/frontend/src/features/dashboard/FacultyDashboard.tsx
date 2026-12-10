@@ -9,6 +9,8 @@ import { bucketOf, GpaDonut, RegistrationProgress, Tile, WarningDonut } from "./
 import FrameworkProgress from "./FrameworkProgress";
 import TrendChart, { termLabel } from "./TrendChart";
 import WarningLevelChart from "./WarningLevelChart";
+import { nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { gpa } from "../scores/api";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
 const windowOptions = [4, 6, 8, 12].map((value) => ({ value, label: `${value} học kỳ gần nhất` }));
@@ -175,13 +177,13 @@ export default function FacultyDashboard() {
         <Typography.Text type="secondary" className="report-card-footer block">Chọn một học kỳ để mở báo cáo của kỳ đó. Tính trên SV hiện còn học; SV đã thôi học không được tính vào các kỳ trước.</Typography.Text>
         <Collapse ghost className="dashboard-table-toggle" items={[{ key: "table", label: "Bảng số liệu theo học kỳ", children:
           <Table size="small" rowKey="academic_term_id" pagination={false} scroll={{ x: true }} dataSource={trends} columns={[
-            { title: "Học kỳ", key: "term", render: (_, p) => <Button type="link" size="small" onClick={() => report(p)}>{termLabel(p)}</Button> },
-            { title: "SV hiện còn học", dataIndex: "students" },
-            { title: "Có KQ học kỳ", dataIndex: "with_term_result" },
-            { title: "GPA HK TB", dataIndex: "average_term_gpa_4", render: (v: number | null) => v ?? "—" },
-            { title: "GPA TL TB", dataIndex: "average_cumulative_gpa_4", render: (v: number | null) => v ?? "—" },
-            { title: "Điểm RL TB", dataIndex: "average_conduct_score", render: (v: number | null) => v ?? "—" },
-            { title: "Vi phạm · Nguy cơ · Chú ý · Theo dõi", key: "levels", render: (_, p) => levelsCell(p) },
+            { ...nowrapColumn, title: "Học kỳ", key: "term", render: (_, p) => <Button type="link" size="small" onClick={() => report(p)}>{termLabel(p)}</Button> },
+            { ...wideNumberColumn, title: "SV hiện còn học", dataIndex: "students" },
+            { ...wideNumberColumn, title: "Có KQ học kỳ", dataIndex: "with_term_result" },
+            { ...numberColumn, title: "GPA HK TB", dataIndex: "average_term_gpa_4", render: gpa },
+            { ...numberColumn, title: "GPA TL TB", dataIndex: "average_cumulative_gpa_4", render: gpa },
+            { ...numberColumn, title: "Điểm RL TB", dataIndex: "average_conduct_score", render: gpa },
+            { ...wideNumberColumn, title: "Vi phạm · Nguy cơ · Chú ý · Theo dõi", key: "levels", render: (_, p) => levelsCell(p) },
           ]} /> }]} />
       </Card>
 

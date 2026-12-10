@@ -31,6 +31,7 @@ import {
 import { catalogNavigation } from "./catalogConfig";
 import type { AdminLayoutOutletContext } from "../../app/AdminLayout";
 import { useCan } from "../auth/session";
+import { nowrapColumn, numberColumn } from "../../shared/ui/columns";
 
 type EditorMode = "create" | "edit" | "current" | null;
 type HistorySelection = { resource: CatalogResource; record: CatalogRecord } | null;
@@ -139,6 +140,7 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
       title: field.label,
       dataIndex: field.name,
       key: field.name,
+      ...(field.kind === "number" ? numberColumn : {}),
       render: (value: unknown) => {
         if (field.kind === "parent") {
           const parent = parentRecords.find((item) => item.id === Number(value));
@@ -340,7 +342,7 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
               pagination={false}
               scroll={{ x: true }}
               columns={[
-              { title: "Thời điểm", dataIndex: "occurred_at", key: "occurred_at", render: (value: string) => new Date(value).toLocaleString("vi-VN") },
+              { ...nowrapColumn, title: "Thời điểm", dataIndex: "occurred_at", key: "occurred_at", render: (value: string) => new Date(value).toLocaleString("vi-VN") },
               { title: "Thao tác", dataIndex: "action", key: "action" },
               { title: "Admin", dataIndex: "admin_id", key: "admin_id" },
               { title: "Request", dataIndex: "request_id", key: "request_id", render: displayValue },

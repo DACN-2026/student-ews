@@ -25,6 +25,7 @@ import {
 } from "./api";
 import { errorMessage } from "./CurriculumTables";
 import { courseBaseCode, mappingTypeLabels } from "./QuickMapping";
+import { numberColumn } from "../../shared/ui/columns";
 
 const planMatchColors: Record<string, string> = {
   CONFIRMED: "green",
@@ -199,7 +200,7 @@ export default function PlanCourses({
         scroll={{ x: 1000 }}
         columns={[
           ...(semesters.length > 1
-            ? [{ title: "Kỳ", dataIndex: "semester", width: 60 }]
+            ? [{ ...numberColumn, title: "Kỳ", dataIndex: "semester", width: 60 }]
             : []),
           {
             title: "Học phần kế hoạch",
@@ -210,7 +211,7 @@ export default function PlanCourses({
               </Space>
             ),
           },
-          { title: "TC", dataIndex: "credits", width: 60 },
+          { ...numberColumn, title: "TC", dataIndex: "credits", width: 60 },
           {
             title: "Đối chiếu",
             filters: Object.entries(planMatchLabels).map(([value, text]) => ({
