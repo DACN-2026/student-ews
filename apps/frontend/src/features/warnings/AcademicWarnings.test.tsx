@@ -43,7 +43,7 @@ const earlyResult = {
 };
 const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ early = false, hidden = false } = {}) {
+function api({ early = false, hidden = false, reopened = false } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -56,7 +56,9 @@ function api({ early = false, hidden = false } = {}) {
     if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
     if (path.endsWith("/student-classes")) return catalog([{ id: 30, code: "CTK46A", cohort_id: 40 }, { id: 31, code: "CTK47A", cohort_id: 41 }]);
     if (path.endsWith("/cohorts")) return catalog([{ id: 40, code: "DHCQ2022", name: "K46" }, { id: 41, code: "DHCQ2023", name: "K47" }]);
-    if (path.endsWith("/run-preview")) return response(early
+    if (path.endsWith("/finalization")) return response({ academic_term_id: 20, academic_year_id: 10, year_study: "2026-2027", term_code: "HK01", is_current: true,
+      finalized: !early && !reopened, finalized_at: null, finalized_by: "", check: null, latest_finalized: null });
+    if (path.endsWith("/run-preview")) return response(early || reopened
       ? { scores_finalized: false, student_count: 38, registered_students: 38, pending_students: 38, term_result_students: 0, copy_sources: copySources, copy_source_students: url.includes("copy_source_term_id=19") ? 35 : 0 }
       : { scores_finalized: true, student_count: 38, registered_students: 38, pending_students: 5, term_result_students: 30, copy_sources: [], copy_source_students: 0 });
     if (path.endsWith("/criteria-types")) return response(types);
@@ -96,6 +98,7 @@ it("opens the stored results of the current term with each criterion's level", a
   expect(screen.queryByText(/TB học kỳ:/)).not.toBeInTheDocument();
   expect(screen.getByText("Tất cả (38)")).toBeInTheDocument();
   expect(screen.getByText("Đã có QĐ")).toBeInTheDocument();
+  expect(screen.queryByText(/Kỳ đã được mở lại/)).not.toBeInTheDocument();
   expect(assessmentCalls(calls).every((call) => call.url.includes("academic_term_id=20") && call.url.includes("level=&"))).toBe(true);
   expect(calls.some((call) => call.url.endsWith("/runs?academic_term_id=20"))).toBe(true);
   fireEvent.click(screen.getByText("Vi phạm (1)"));
@@ -205,6 +208,8 @@ it("copies the score criteria of an early run from the latest finalized main ter
   mount("/canh-bao-hoc-tap");
   expect(await screen.findByText("Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí TB tích lũy theo trình độ năm lấy từ kết quả đã chốt của kỳ HK02 2025-2026; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.")).toBeInTheDocument();
   expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm (kỳ HK02 2025-2026)")).toBeInTheDocument();
+  // An early run of a term never closed has nothing official to lose.
+  expect(screen.queryByText(/Kỳ đã được mở lại/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("Sinh Viên Mẫu"));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Chép từ kỳ HK02 2025-2026 (đợt #6)")).toBeInTheDocument();
@@ -226,4 +231,20 @@ it("copies the score criteria of an early run from the latest finalized main ter
   await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
     academic_term_id: 20, criteria_set_id: 1, cohort_ids: [], student_class_ids: [], copy_source_term_id: 19, copied_criteria: ["CUMULATIVE_GPA_BY_YEAR"],
   }));
+});
+
+it("says the results are from before the term was reopened and asks before overwriting them", async () => {
+  const calls = api({ reopened: true });
+  mount("/canh-bao-hoc-tap");
+  expect(await screen.findByText("Kỳ đã được mở lại: kết quả dưới đây được tính khi kỳ còn chốt điểm.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Chạy đánh giá" }));
+  const runDialog = await screen.findByRole("dialog");
+  await within(runDialog).findByText("HK02 2025-2026 — 700 kết quả");
+  const submit = within(runDialog).getByRole("button", { name: "Chạy đánh giá" });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  expect(await screen.findByText("Ghi đè kết quả đã tính lúc chốt điểm?")).toBeInTheDocument();
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Ghi đè" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "POST")).toBeDefined());
 });

@@ -301,7 +301,7 @@ func (s *Service) CurriculumProgress(ctx context.Context, params CurriculumProgr
 	if err != nil {
 		return result, err
 	}
-	if len(runs) > 0 {
+	if len(runs) > 0 && term.ScoresFinalized {
 		r := runs[0]
 		latest := progressRun(r.CurriculumProgressRun, r.YearCode, r.TermCode, r.CohortCodes, r.ClassCodes, r.CreatedByName).scoped(ctx)
 		result.LatestRun = &latest

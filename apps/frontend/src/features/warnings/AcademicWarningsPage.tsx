@@ -1,11 +1,12 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Checkbox, Descriptions, Form, Modal, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Descriptions, Form, Modal, Popconfirm, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import { Link, useSearchParams } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
+import { termScoreStatus } from "../scores/api";
 import {
   atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, termName,
   type CopySource, type Run, type RunScope, type WarningResult,
@@ -43,6 +44,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
     enabled: target.termId !== undefined,
   });
   const selected = sets.data?.find((set) => set.id === setId) ?? sets.data?.find((set) => set.is_default);
+  const targetRuns = useQuery({ queryKey: ["academic-warnings", "runs", target.termId], queryFn: () => listRuns(target.termId as number), enabled: target.termId !== undefined });
   // On a term not finalized, the score criteria may be copied from a finalized term (SPEC 09 §5.1).
   // Copying is on by default with the latest main term and every enabled score criterion;
   // outstanding credits are evaluated on the term unless ticked.
@@ -78,9 +80,15 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
     if (p.term_result_students < p.registered_students) return <Alert type="info" showIcon title={`${p.registered_students - p.term_result_students} sinh viên có đăng ký nhưng chưa có TB học kỳ; tiêu chí TB học kỳ sẽ ghi “Chưa đủ dữ liệu”.`} />;
     return <Alert type="success" showIcon title="Học kỳ đã có điểm cho các sinh viên đăng ký học phần." />;
   };
+  // A run on a term that is open again replaces the results computed while it was closed.
+  const overwrites = p !== undefined && !p.scores_finalized && (targetRuns.data ?? []).some((item) => item.scores_finalized);
+  const waiting = target.termId !== undefined && (preview.isPending || targetRuns.isPending);
+  const submit = <Button type="primary" loading={run.isPending} disabled={selected === undefined || target.termId === undefined || waiting} onClick={overwrites ? undefined : () => run.mutate()}>Chạy đánh giá</Button>;
   return (
     <Modal open width={820} title="Chạy đánh giá cảnh báo học tập" onCancel={() => !run.isPending && onClose()}
-      footer={<Space><Button onClick={onClose} disabled={run.isPending}>Hủy</Button><Button type="primary" loading={run.isPending} disabled={selected === undefined || target.termId === undefined} onClick={() => run.mutate()}>Chạy đánh giá</Button></Space>}>
+      footer={<Space><Button onClick={onClose} disabled={run.isPending}>Hủy</Button>{overwrites
+        ? <Popconfirm title="Ghi đè kết quả đã tính lúc chốt điểm?" description="Kỳ đang được mở lại. Chạy bây giờ sẽ thay kết quả của sinh viên trong phạm vi bằng sàng lọc đầu kỳ." okText="Ghi đè" cancelText="Hủy" onConfirm={() => run.mutate()}>{submit}</Popconfirm>
+        : submit}</Space>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Form layout="vertical" component="div" className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           <Form.Item label="Năm học" required>
@@ -211,6 +219,9 @@ export default function AcademicWarningsPage() {
     enabled: typeof termId === "number",
   });
   const run = runs.data?.[0];
+  const finalization = useQuery({ queryKey: ["course-scores", "finalization", termId], queryFn: () => termScoreStatus(termId as number), enabled: typeof termId === "number" });
+  // Results computed while the term was closed stay stored after it is opened again.
+  const reopened = finalization.data?.finalized === false && (run?.scores_finalized || results.data?.items.some((item) => item.scores_finalized));
   const counts = results.data?.level_counts ?? [];
   return (
     <div className="admin-page catalog-page">
@@ -240,6 +251,7 @@ export default function AcademicWarningsPage() {
             {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem hoặc chạy đánh giá." />}
             {termId !== undefined && runs.data?.length === 0 && <Alert type="info" showIcon title="Học kỳ này chưa được đánh giá. Bấm “Chạy đánh giá” để xếp mức cho sinh viên." />}
             {(runs.isError || results.isError) && <Alert type="error" showIcon title={(runs.error ?? results.error)?.message} action={<Button onClick={() => void (runs.isError ? runs.refetch() : results.refetch())}>Thử lại</Button>} />}
+            {reopened && <Alert type="warning" showIcon title="Kỳ đã được mở lại: kết quả dưới đây được tính khi kỳ còn chốt điểm." description={canRun ? "Chạy đánh giá bây giờ sẽ ghi đè bằng sàng lọc đầu kỳ. Chốt điểm lại rồi chạy đánh giá nếu điểm của kỳ có thay đổi." : undefined} />}
             {results.data?.items.some((item) => !item.scores_finalized) && <Alert type="warning" showIcon title={run?.copy_source
               ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
               : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."} />}

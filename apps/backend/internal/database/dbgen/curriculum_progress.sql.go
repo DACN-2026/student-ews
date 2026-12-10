@@ -149,7 +149,7 @@ SELECT DISTINCT ON (a.student_id, a.evaluation_semester) a.student_id, coalesce(
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
 JOIN academic_years y ON y.id = a.academic_year_id
-JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN cohorts co ON co.id = a.cohort_id
 WHERE a.is_active AND a.status IN ('IN_PROGRESS', 'COMPLETED') AND a.evaluation_semester > 0
 AND access_student_visible($1::smallint, s.student_class_id)
@@ -207,6 +207,7 @@ const curriculumProgressDetailsForTerm = `-- name: CurriculumProgressDetailsForT
 SELECT a.student_id, a.detail
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 WHERE a.academic_term_id = $1
 AND ($2::bigint IS NULL OR s.cohort_id = $2)
 AND ($3::bigint IS NULL OR s.student_class_id = $3)
@@ -282,7 +283,7 @@ SELECT y.id AS academic_year_id, t.id AS academic_term_id, y.code AS year_code, 
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
 JOIN academic_years y ON y.id = a.academic_year_id
-JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 WHERE ($1::bigint IS NULL OR a.cohort_id = $1)
 AND ($2::bigint IS NULL OR a.student_class_id = $2)
 AND access_student_visible($3::smallint, s.student_class_id)
@@ -324,6 +325,7 @@ SELECT a.student_id, a.is_active, a.study_program_code, a.program_status, coales
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 LEFT JOIN cohorts co ON co.id = a.cohort_id
 WHERE a.academic_term_id = $1
@@ -366,6 +368,8 @@ type ListCurriculumProgressAssessmentsRow struct {
 	StudentName           string        `json:"student_name"`
 }
 
+// Stored results are read only while their term is closed: reopening it hides them and closing it
+// again brings them back.
 // Stored results of a term, within the advisor scope; the detail is left out.
 func (q *Queries) ListCurriculumProgressAssessments(ctx context.Context, arg ListCurriculumProgressAssessmentsParams) ([]ListCurriculumProgressAssessmentsRow, error) {
 	rows, err := q.db.Query(ctx, listCurriculumProgressAssessments,
@@ -641,7 +645,7 @@ const studentCurriculumProgressAssessments = `-- name: StudentCurriculumProgress
 SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.student_class_id, a.cohort_id, a.is_active, a.study_program_code, a.program_status, a.scope, a.track, a.framework_code, a.status, a.evaluation_semester, a.counted_credits, a.graduation_credits, a.common_counted_credits, a.common_required_credits, a.track_counted_credits, a.track_required_credits, a.passed_credits, a.in_progress_credits, a.remaining_required, a.remaining_groups, a.data_issues, a.detail, a.updated_at, y.code AS year_code, t.code AS term_code, coalesce(c.code, '')::text AS class_code
 FROM curriculum_progress_assessments a
 JOIN academic_years y ON y.id = a.academic_year_id
-JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.student_id = $1
 ORDER BY y.code, t.code

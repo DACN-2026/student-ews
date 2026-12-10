@@ -146,3 +146,10 @@ it("finalizes the scores of the selected term after confirming what is missing",
   fireEvent.click(within(dialog).getByRole("button", { name: "Chốt điểm" }));
   await waitFor(() => expect(posts).toEqual(["/api/v1/course-scores/terms/20/finalize"]));
 });
+
+it("says what stays and what is hidden before reopening a closed term", async () => {
+  api(() => ({ items: [result({})], pagination: { page: 1, page_size: 20, total_count: 1 } }), { finalized: true, finalized_at: "2026-11-06T08:00:00Z" });
+  mount("/diem-so");
+  fireEvent.click(await screen.findByRole("button", { name: "Mở lại kỳ" }));
+  expect(await screen.findByText("Cho tới khi chốt lại, điểm của kỳ không được dùng cho thống kê, dashboard và kết quả kiểm tra CTĐT của kỳ được ẩn. Kết quả cảnh báo học tập đã chạy vẫn được giữ và hiển thị.")).toBeInTheDocument();
+});

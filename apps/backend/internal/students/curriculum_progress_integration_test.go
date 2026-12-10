@@ -3,9 +3,12 @@ package students
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
+	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 )
 
 // SPEC 11 §5: a run needs a finalized term, stores one result per student and term, replaces the
@@ -115,5 +118,54 @@ func TestCurriculumProgressRuns(t *testing.T) {
 	}
 	if got, err := s.CurriculumProgress(ctx, CurriculumProgressParams{AcademicTermID: term1}); err != nil || got.LatestAssessedTerm != nil {
 		t.Fatalf("a checked term needs no jump: %+v, %v", got.LatestAssessedTerm, err)
+	}
+
+	// Reopening a term hides its stored results everywhere; closing it again brings them back.
+	views := func() []string {
+		t.Helper()
+		report, err := s.CurriculumProgress(ctx, CurriculumProgressParams{AcademicTermID: term1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		student, err := s.StudentCurriculumProgress(ctx, "9401", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		profile, err := s.latestCurriculumProgress(ctx, "9401", "2061-2062", "HK02")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cohorts, err := s.CurriculumCohortComparison(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored, err := s.q.CurriculumProgressDetailsForTerm(ctx, db.CurriculumProgressDetailsForTermParams{AcademicTermID: term1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, err := s.CurriculumProgress(ctx, CurriculumProgressParams{AcademicTermID: term2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []string{
+			fmt.Sprintf("report run=%t items=%d", report.LatestRun != nil, len(report.Items)),
+			fmt.Sprintf("student assessed=%t terms=%d", student.Assessed, len(student.Terms)),
+			fmt.Sprintf("profile=%t", profile != nil),
+			fmt.Sprintf("cohorts=%d", len(cohorts.Rows)),
+			fmt.Sprintf("statistics=%d", len(stored)),
+			fmt.Sprintf("jump=%t", other.LatestAssessedTerm != nil),
+		}
+	}
+	// Only results with a known standing enter the cohort comparison.
+	exec(`UPDATE curriculum_progress_assessments SET status = 'IN_PROGRESS', evaluation_semester = 1, detail = jsonb_set(detail, '{blocks}', '[]') WHERE academic_term_id = $1`, term1)
+	closed := views()
+	exec(`UPDATE academic_terms SET scores_finalized_at = NULL WHERE id = $1`, term1)
+	want := []string{"report run=false items=0", "student assessed=false terms=0", "profile=false", "cohorts=0", "statistics=0", "jump=false"}
+	if got := views(); !slices.Equal(got, want) {
+		t.Fatalf("reopened term = %q, want %q (closed %q)", got, want, closed)
+	}
+	exec(`UPDATE academic_terms SET scores_finalized_at = now() WHERE id = $1`, term1)
+	if got := views(); !slices.Equal(got, closed) {
+		t.Fatalf("closed again = %q, want %q", got, closed)
 	}
 }

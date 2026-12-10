@@ -89,6 +89,8 @@ AND NOT (a.student_id = ANY (sqlc.arg(student_ids)::bigint[]))
 AND (cardinality(sqlc.arg(cohort_ids)::bigint[]) = 0 OR a.cohort_id = ANY (sqlc.arg(cohort_ids)::bigint[]))
 AND (cardinality(sqlc.arg(student_class_ids)::bigint[]) = 0 OR a.student_class_id = ANY (sqlc.arg(student_class_ids)::bigint[]));
 
+-- Stored results are read only while their term is closed: reopening it hides them and closing it
+-- again brings them back.
 -- Stored results of a term, within the advisor scope; the detail is left out.
 -- name: ListCurriculumProgressAssessments :many
 SELECT a.student_id, a.is_active, a.study_program_code, a.program_status, coalesce(a.scope, '')::text AS scope, a.track, a.status,
@@ -98,6 +100,7 @@ SELECT a.student_id, a.is_active, a.study_program_code, a.program_status, coales
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 LEFT JOIN cohorts co ON co.id = a.cohort_id
 WHERE a.academic_term_id = sqlc.arg(academic_term_id)
@@ -112,7 +115,7 @@ SELECT y.id AS academic_year_id, t.id AS academic_term_id, y.code AS year_code, 
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
 JOIN academic_years y ON y.id = a.academic_year_id
-JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 WHERE (sqlc.narg(cohort_id)::bigint IS NULL OR a.cohort_id = sqlc.narg(cohort_id))
 AND (sqlc.narg(student_class_id)::bigint IS NULL OR a.student_class_id = sqlc.narg(student_class_id))
 AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)
@@ -124,6 +127,7 @@ LIMIT 1;
 SELECT a.student_id, a.detail
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 WHERE a.academic_term_id = sqlc.arg(academic_term_id)
 AND (sqlc.narg(cohort_id)::bigint IS NULL OR s.cohort_id = sqlc.narg(cohort_id))
 AND (sqlc.narg(student_class_id)::bigint IS NULL OR s.student_class_id = sqlc.narg(student_class_id))
@@ -134,7 +138,7 @@ AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_clas
 SELECT sqlc.embed(a), y.code AS year_code, t.code AS term_code, coalesce(c.code, '')::text AS class_code
 FROM curriculum_progress_assessments a
 JOIN academic_years y ON y.id = a.academic_year_id
-JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.student_id = $1
 ORDER BY y.code, t.code;
@@ -151,7 +155,7 @@ SELECT DISTINCT ON (a.student_id, a.evaluation_semester) a.student_id, coalesce(
 FROM curriculum_progress_assessments a
 JOIN students s ON s.id = a.student_id
 JOIN academic_years y ON y.id = a.academic_year_id
-JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_terms t ON t.id = a.academic_term_id AND t.scores_finalized_at IS NOT NULL
 LEFT JOIN cohorts co ON co.id = a.cohort_id
 WHERE a.is_active AND a.status IN ('IN_PROGRESS', 'COMPLETED') AND a.evaluation_semester > 0
 AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)

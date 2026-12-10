@@ -34,7 +34,7 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
   if (s.finalized) {
     return <Alert type="success" showIcon title={`Kỳ ${term} đã chốt điểm${s.finalized_at ? ` lúc ${dateTime(s.finalized_at)}` : ""}${s.finalized_by ? ` bởi ${s.finalized_by}` : " (chốt khi nâng cấp hệ thống)"}.`}
       description="Điểm và tổng hợp học kỳ của kỳ này được dùng cho thống kê, dashboard và cảnh báo học tập. Muốn nhập điểm thay đổi kỳ này, cần mở lại kỳ trước."
-      action={canFinalize && <Popconfirm title={`Mở lại điểm kỳ ${term}?`} description="Thống kê và cảnh báo sẽ không dùng điểm của kỳ cho tới khi chốt lại." okText="Mở lại" cancelText="Hủy" onConfirm={() => change.mutate(false)}>
+      action={canFinalize && <Popconfirm title={`Mở lại điểm kỳ ${term}?`} description="Cho tới khi chốt lại, điểm của kỳ không được dùng cho thống kê, dashboard và kết quả kiểm tra CTĐT của kỳ được ẩn. Kết quả cảnh báo học tập đã chạy vẫn được giữ và hiển thị." okText="Mở lại" cancelText="Hủy" onConfirm={() => change.mutate(false)}>
         <Button size="small" loading={change.isPending}>Mở lại kỳ</Button>
       </Popconfirm>} />;
   }

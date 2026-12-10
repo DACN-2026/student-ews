@@ -28,6 +28,8 @@ func TestAdvisorGetsNoFacultyTotals(t *testing.T) {
 	}
 	exec(`INSERT INTO admin_accounts (id, username, password_hash) VALUES (2, 'gv', 'x')`)
 	exec(`INSERT INTO curriculum_progress_runs (academic_year_id, academic_term_id, student_count, status_counts, created_by) VALUES ($1, $2, 772, '{"IN_PROGRESS": 772}', 1)`, year, term)
+	// A run exists only on a closed term; the report shows it only while the term stays closed.
+	exec(`UPDATE academic_terms SET scores_finalized_at = now() WHERE id = $1`, term)
 	advisor := auth.WithActor(ctx, auth.Actor{AdminID: 2, Roles: []auth.Role{auth.RoleAdvisor}})
 	asJSON := func(value any, err error) string {
 		t.Helper()
