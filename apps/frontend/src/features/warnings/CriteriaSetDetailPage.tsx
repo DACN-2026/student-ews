@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Popconfirm, Space, Switch, Tag, Typography } from "antd";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { deleteCriteriaSet, levels, listCriteriaSets, listCriterionTypes, makeDefaultCriteriaSet, saveCriteriaSet, type CriteriaSet } from "./api";
 import CriteriaSetModal from "./CriteriaSetModal";
 import CriterionDrawer, { criteriaInput, initialRows, LevelScale, type Row } from "./CriterionDrawer";
 import { criteriaSetPath } from "./CriteriaSetsPage";
 import { useCan } from "../auth/session";
+import DetailNav from "../../shared/ui/DetailNav";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -39,7 +40,7 @@ export default function CriteriaSetDetailPage() {
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">{set ? `Bộ tiêu chí ${set.code}` : "Bộ tiêu chí cảnh báo"}</h1>
       <Space orientation="vertical" size="large" className="catalog-page-content">
-        <Link to="/bo-tieu-chi-canh-bao">← Danh sách bộ tiêu chí</Link>
+        <DetailNav back={{ to: "/bo-tieu-chi-canh-bao", label: "Danh sách bộ tiêu chí" }} />
         {(types.isError || sets.isError) && <Alert type="error" showIcon title="Không tải được bộ tiêu chí." action={<Button onClick={() => void sets.refetch()}>Thử lại</Button>} />}
         {sets.isSuccess && !set && <Alert type="warning" showIcon title="Không tìm thấy bộ tiêu chí." />}
         {(sets.isPending || types.isPending) && <Card loading />}

@@ -143,7 +143,7 @@ export const academicModules = [
     "description": "Nhập và tra cứu điểm tổng kết từng lượt học và tổng hợp học kỳ theo nguồn từ bảng điểm chi tiết; v1 không sửa điểm chính thức.",
     "features": [
       "Nhập JSON theo từng sinh viên sau khi đã nhập đăng ký học phần, có xem trước và xác nhận",
-      "Danh sách TB học kỳ, TB lũy kế, tín chỉ đạt và xếp loại theo sinh viên/kỳ; trang chi tiết điểm từng học phần và lượt học",
+      "Danh sách TB học kỳ, TB tích lũy, tín chỉ đạt và xếp loại theo sinh viên/kỳ; trang chi tiết điểm từng học phần và lượt học",
       "Phân biệt chờ điểm, vắng thi (VT), không đạt và điểm thiếu; giữ giá trị nguồn, không tính lại GPA"
     ],
     "columns": [

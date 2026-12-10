@@ -95,7 +95,7 @@ export default function CourseScoreImport({ onClose }: { onClose: () => void }) 
             { ...numberColumn, title: "Có điểm", dataIndex: "scored" },
             { ...numberColumn, title: "Vắng thi", dataIndex: "absent" },
             { ...wideNumberColumn, title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
-            { ...wideNumberColumn, title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
+            { ...wideNumberColumn, title: "TB tích lũy (4)", dataIndex: "cumulative_gpa_4", render: gpa },
             { ...centerColumn, title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
           ]}
         /></div>}

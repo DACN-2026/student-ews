@@ -87,7 +87,7 @@ it("opens a student's term detail from the row without the school's internal col
  fireEvent.click(screen.getByRole("button",{name:"Lịch sử"}));
  expect(await screen.findByText("import_create")).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"Đóng"}));
- fireEvent.click(screen.getByRole("link",{name:/← Danh sách/}));
+ fireEvent.click(screen.getByRole("link",{name:/^Danh sách/}));
  expect(await screen.findByRole("button",{name:"Nhập JSON"})).toBeInTheDocument();
 });
 it("offers the change history to the administrator only",async()=>{

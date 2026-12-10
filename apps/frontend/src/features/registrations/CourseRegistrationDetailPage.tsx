@@ -7,6 +7,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { courseRegistrationHistory, registrationComparison, studentRegistrationTerms, type ComparedRegistration, type NotPassedCourse } from "./api";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import DetailNav from "../../shared/ui/DetailNav";
 
 const planStatus: Record<string, { label: string; color?: string }> = {
   IN_PLAN: { label: "Trong kế hoạch", color: "green" },
@@ -156,10 +157,7 @@ export default function CourseRegistrationDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Space wrap>
-              <Link to={`/dang-ky-hoc-phan${from}`}>← Danh sách đăng ký</Link>
-              <Link to={studentProfilePath(studentId, "dang-ky")}>Hồ sơ 360</Link>
-            </Space>
+            <DetailNav back={{ to: `/dang-ky-hoc-phan${from}`, label: "Danh sách đăng ký" }} profile={studentProfilePath(studentId, "dang-ky")} />
             {student.isPending && <Typography.Text>Đang tải sinh viên…</Typography.Text>}
             {student.isError && <Alert type="error" showIcon title={student.error.message} action={<Button onClick={() => void student.refetch()}>Thử lại</Button>} />}
             {student.data && <>

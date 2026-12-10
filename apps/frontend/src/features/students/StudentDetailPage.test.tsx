@@ -178,6 +178,17 @@ it("keeps the tab in the URL and redirects an unknown tab to the overview", asyn
   expect(await screen.findByText("Ê Đê")).toBeInTheDocument();
 });
 
+// A term is chosen for the tab on screen. Carrying it along would show another tab at a term nobody
+// picked there.
+it("does not take the term chosen on one tab to another tab", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/diem?term=21");
+  for (const [name, path] of [["Tiến độ CTĐT", "tien-do"], ["Tổng quan", ""], ["Điểm học phần", "diem"]]) {
+    fireEvent.click(await screen.findByRole("tab", { name }));
+    expect(screen.getByLabelText("URL").textContent).toBe(path ? `/sinh-vien/001/${path}` : "/sinh-vien/001");
+  }
+});
+
 // The imported record stays in the database; only the profile tab shows it.
 it("has no raw source tab and sends its old address to the overview", async () => {
   vi.stubGlobal("fetch", api());
@@ -219,7 +230,7 @@ it("reports a student outside the scope as not found", async () => {
     : undefined));
   mount("/sinh-vien/002");
   expect(await screen.findByText("Không tìm thấy sinh viên.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "← Danh sách sinh viên" })).toHaveAttribute("href", "/sinh-vien");
+  expect(screen.getByRole("link", { name: "Danh sách sinh viên" })).toHaveAttribute("href", "/sinh-vien");
   expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 });
 

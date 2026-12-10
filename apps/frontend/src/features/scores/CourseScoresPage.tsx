@@ -93,15 +93,15 @@ export default function CourseScoresPage() {
                   { ...wideNumberColumn, title: "TB học kỳ (4)", dataIndex: "term_gpa_4", render: gpa },
                   { ...wideNumberColumn, title: "TB học kỳ (10)", dataIndex: "term_gpa_10", render: gpa },
                   { ...wideNumberColumn, title: "TC đạt trong kỳ", dataIndex: "term_passed_credits", render: amount },
-                  { ...wideNumberColumn, title: "TB lũy kế (4)", dataIndex: "cumulative_gpa_4", render: gpa },
-                  { ...wideNumberColumn, title: "TB lũy kế (10)", dataIndex: "cumulative_gpa_10", render: gpa },
-                  { ...wideNumberColumn, title: "TC lũy kế đạt", dataIndex: "cumulative_passed_credits", render: amount },
+                  { ...wideNumberColumn, title: "TB tích lũy (4)", dataIndex: "cumulative_gpa_4", render: gpa },
+                  { ...wideNumberColumn, title: "TB tích lũy (10)", dataIndex: "cumulative_gpa_10", render: gpa },
+                  { ...wideNumberColumn, title: "TC tích lũy đạt", dataIndex: "cumulative_passed_credits", render: amount },
                   { ...centerColumn, title: "Xếp loại", dataIndex: "classification", render: (value: string) => value || "—" },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB lũy kế chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB lũy kế. “—” là chưa có dữ liệu, không phải 0.</Typography.Text>
+            <Typography.Text type="secondary">Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. “—” là chưa có dữ liệu, không phải 0.</Typography.Text>
           </Space>
         </Card>
       </Space>

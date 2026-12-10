@@ -8,6 +8,7 @@ import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { conductScoreHistory, studentConductScores, type ConductScore } from "./api";
 import { DetailList } from "../../shared/ui/DetailList";
 import { conductValue, labels, scoreKeys } from "./ConductScoresPage";
+import DetailNav from "../../shared/ui/DetailNav";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const termLabel = (score: ConductScore) => `${score.year_study} / ${score.term_id}`;
@@ -51,10 +52,7 @@ export default function ConductScoreDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Space wrap>
-              <Link to={`/ren-luyen${from}`}>← Danh sách điểm rèn luyện</Link>
-              <Link to={studentProfilePath(studentId, "ren-luyen")}>Hồ sơ 360</Link>
-            </Space>
+            <DetailNav back={{ to: `/ren-luyen${from}`, label: "Danh sách điểm rèn luyện" }} profile={studentProfilePath(studentId, "ren-luyen")} />
             {scores.isPending && <Typography.Text>Đang tải điểm rèn luyện…</Typography.Text>}
             {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
             {scores.data && <>

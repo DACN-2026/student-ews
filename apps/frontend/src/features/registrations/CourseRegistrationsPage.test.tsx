@@ -109,7 +109,7 @@ it("filters by course and returns from a student with the filters kept", async (
   await waitFor(() => expect(listCalls(calls).some((url) => url.includes("course=20CT4201") && url.includes("academic_term_id=20"))).toBe(true));
   fireEvent.click(await screen.findByText("Sinh Viên Mẫu"));
   expect(await screen.findByText("DHCQ2022-2026-2027-HK01-SOFTWARE", { exact: false })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("link", { name: "← Danh sách đăng ký" }));
+  fireEvent.click(screen.getByRole("link", { name: "Danh sách đăng ký" }));
   expect(await screen.findByLabelText("Có học phần")).toHaveValue("20CT4201");
 });
 

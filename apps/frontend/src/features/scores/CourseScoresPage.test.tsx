@@ -96,6 +96,32 @@ it("shows a term's source summary, absences and attempts without imported scores
   expect(screen.getByText("Sinh hoạt công dân 2")).toBeInTheDocument();
 });
 
+const civicTerm = (id: number, code: string) => ({
+  academic_term_id: id, year_study: "2025-2026", term_code: code, scores_finalized: true, result: result({ academic_term_id: id, term_gpa_4: null }),
+  courses: [course({ id, course_code: `SHCD-${id}`, is_civic_activity: true, result_status: "PENDING", attempt: 0, attempt_total: 0 })],
+});
+const profileOf = (terms: object[]) => ({ student_id: "900001", name: "Sinh Viên Mẫu", class_code: "CTK46A", program_code: "CQ22CT-PM", recognitions: [], terms });
+
+it("lists only the terms the student took a course in", async () => {
+  api(() => profileOf([
+    civicTerm(19, "HK02"),
+    // Registered and absent from every exam is still a term of study.
+    { academic_term_id: 18, year_study: "2024-2025", term_code: "HK02", scores_finalized: true, result: result({ academic_term_id: 18 }), courses: [course({ id: 5, result_status: "ABSENT", attempt: 1, attempt_total: 1 })] },
+  ]));
+  mount("/diem-so/900001/19");
+  const terms = await screen.findByRole("navigation", { name: "Các học kỳ" });
+  expect(within(terms).getAllByRole("link").map((link) => link.querySelector("span")?.textContent)).toEqual(["2024-2025 / HK02"]);
+  // A link to a hidden term falls back to the latest one listed.
+  expect(within(terms).getByRole("link")).toHaveAttribute("aria-current", "page");
+});
+
+it("says so when the student has taken no course in any term", async () => {
+  api(() => profileOf([civicTerm(19, "HK02"), civicTerm(17, "HK01")]));
+  mount("/diem-so/900001");
+  expect(await screen.findByText("Sinh viên chưa có học kỳ nào có học phần, ngoài sinh hoạt công dân.")).toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Các học kỳ" })).not.toBeInTheDocument();
+});
+
 it("blocks confirmation while the preview has errors and sends the unmodified file", async () => {
   const contents = JSON.stringify([{ NamHoc: "2026-2027", DanhSachDiem: [] }]);
   const bodies: string[] = [];

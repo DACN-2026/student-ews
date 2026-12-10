@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { resultStatus } from "../registrations/CourseRegistrationDetailPage";
 import { attemptTerm } from "../scores/api";
-import { studentCurriculumProgress, type CurriculumOutsideCourse, type CurriculumProgressTerm, type CurriculumRequirement } from "./api";
+import { studentCurriculumProgress, type CurriculumOutsideCourse, type CurriculumProgressDetail, type CurriculumProgressTerm, type CurriculumRequirement } from "./api";
 import { CreditProgress, PartCredits, curriculumStatus, progressDetailPath, programStatus, scopeLabel, statusLabel, trackLabel } from "./CurriculumProgressPage";
 import { studentProfilePath } from "../students/studentNavigation";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import DetailNav from "../../shared/ui/DetailNav";
 
 const requirementStatus: Record<string, { label: string; color?: string }> = {
   COMPLETED: { label: "Đạt", color: "green" },
@@ -29,24 +30,88 @@ function StatusTag({ row }: { row: CurriculumRequirement }) {
   return <Tag color={requirementStatus[row.status]?.color}>{requirementStatus[row.status]?.label ?? row.status}</Tag>;
 }
 
-function RequirementTable({ rows, blocks }: { rows: CurriculumRequirement[]; blocks?: Record<string, string> }) {
+function RequirementTable({ rows }: { rows: CurriculumRequirement[] }) {
   return <div className="catalog-table-scroll"><Table<CurriculumRequirement>
     size="small"
     rowKey="course_code"
     dataSource={rows}
     pagination={false}
-    scroll={{ x: 900 }}
+    // Several of these tables stack inside the knowledge blocks: fixed widths keep their columns in line.
+    tableLayout="fixed"
+    scroll={{ x: 1100 }}
     locale={{ emptyText: "Không có học phần phù hợp." }}
     columns={[
-      ...(blocks ? [{ title: "Khối", key: "block", render: (_: unknown, row: CurriculumRequirement) => blocks[row.block_code] ? `${row.block_code} — ${blocks[row.block_code]}` : row.block_code }] : []),
-      { ...centerColumn, title: "Mã khung", dataIndex: "course_code" },
-      { title: "Học phần", dataIndex: "course_name" },
-      { ...numberColumn, title: "TC", dataIndex: "credits" },
+      { ...centerColumn, width: 130, title: "Mã khung", dataIndex: "course_code" },
+      { width: 340, title: "Học phần", dataIndex: "course_name" },
+      { ...numberColumn, width: 64, title: "TC", dataIndex: "credits" },
       { ...wideNumberColumn, title: "Kỳ trong CTĐT", key: "semester", render: (_, row) => row.semester > 0 ? `HK${row.semester}` : "—" },
-      { ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => <StatusTag row={row} /> },
+      { ...centerColumn, width: 120, title: "Trạng thái", key: "status", render: (_, row) => <StatusTag row={row} /> },
       { title: "Lượt học", key: "attempts", render: (_, row) => attempts(row) },
     ]}
   /></div>;
+}
+
+// One table for the knowledge blocks: a block opens to its required courses and its elective choices,
+// so what is missing is read where the shortfall is.
+function KnowledgeBlocks({ data }: { data: CurriculumProgressDetail }) {
+  const [openOnly, setOpenOnly] = useState(false);
+  // Blocks opened or closed by hand; the others follow the switch.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const shown = (row: CurriculumRequirement) => !openOnly || row.status !== "COMPLETED";
+  const groupsOf = (code: string) => data.groups.filter((group) => group.block_code === code);
+  const content = (code: string) => ({
+    courses: data.requirements.filter((row) => row.block_code === code && shown(row)),
+    groups: groupsOf(code).filter((group) => !openOnly || group.status !== "MET"),
+  });
+  const hasCourses = (code: string) => data.requirements.some((row) => row.block_code === code) || groupsOf(code).length > 0;
+  const isOpen = (code: string) => {
+    const { courses, groups } = content(code);
+    return toggled[code] ?? (openOnly && courses.length + groups.length > 0);
+  };
+  return <>
+    <div className="catalog-toolbar">
+      <Typography.Title level={5} style={{ margin: 0 }}>Khối kiến thức</Typography.Title>
+      <Space>
+        <Switch aria-label="Chỉ hiện chưa hoàn thành" size="small" checked={openOnly} onChange={(value) => { setOpenOnly(value); setToggled({}); }} />
+        <Typography.Text>Chỉ hiện chưa hoàn thành</Typography.Text>
+      </Space>
+    </div>
+    <div className="catalog-table-scroll"><Table<CurriculumProgressDetail["blocks"][number]>
+      size="small"
+      rowKey="code"
+      dataSource={data.blocks}
+      pagination={false}
+      scroll={{ x: 600 }}
+      expandable={{
+        rowExpandable: (block) => hasCourses(block.code),
+        expandedRowKeys: data.blocks.filter((block) => isOpen(block.code)).map((block) => block.code),
+        onExpand: (open, block) => setToggled({ ...toggled, [block.code]: open }),
+        expandedRowRender: (block) => {
+          const { courses, groups } = content(block.code);
+          return <Space orientation="vertical" size="small" className="w-full">
+            {courses.length > 0 && <><Typography.Text strong>Học phần bắt buộc</Typography.Text><RequirementTable rows={courses} /></>}
+            {groups.map((group) => <Fragment key={group.code}>
+              <Space wrap>
+                <Typography.Text strong>{group.name && group.name !== block.name ? group.name : "Tự chọn"}{group.track && ` · ${trackLabel[group.track] ?? group.track}`}</Typography.Text>
+                <Typography.Text type="secondary">{group.earned_credits}{group.in_progress_credits > 0 ? ` (+${group.in_progress_credits} đang học)` : ""} / {group.minimum_credits ?? "Chưa xác định"} TC tối thiểu · {group.offered_credits} TC trong CTĐT</Typography.Text>
+                <Tag color={groupStatus[group.status]?.color}>{groupStatus[group.status]?.label ?? group.status}</Tag>
+              </Space>
+              <RequirementTable rows={group.courses.filter(shown)} />
+            </Fragment>)}
+            {courses.length + groups.length === 0 && <Typography.Text type="secondary">Không còn học phần chưa hoàn thành.</Typography.Text>}
+          </Space>;
+        },
+      }}
+      columns={[
+        { title: "Khối", key: "block", render: (_, block) => <span style={{ paddingLeft: block.parent ? 24 : 0, fontWeight: block.parent ? undefined : 600 }}>{block.code} — {block.name}</span> },
+        { ...wideNumberColumn, title: "TC tính vào / yêu cầu", key: "credits", render: (_, block) => `${block.counted_credits} / ${block.required_credits ?? "—"}${block.non_accumulating ? " (không tích lũy)" : ""}` },
+        { ...centerColumn, title: "Tình trạng", key: "completed", render: (_, block) => <>
+          {block.completed ? <Tag color="green">Hoàn thành</Tag> : <Tag>Chưa hoàn thành</Tag>}
+          {groupsOf(block.code).map((group) => <div key={group.code}><Typography.Text type="secondary">Tự chọn: {group.earned_credits} / {group.minimum_credits ?? "—"} TC</Typography.Text></div>)}
+        </> },
+      ]}
+    /></div>
+  </>;
 }
 
 function OutsideTable({ title, rows, note }: { title: string; rows: CurriculumOutsideCourse[]; note: string }) {
@@ -103,14 +168,16 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
   onTermChange: (id: number) => void;
   heading?: boolean;
 }) {
-  const [openOnly, setOpenOnly] = useState(false);
-  const progress = useQuery({ queryKey: ["curriculum-progress", "student", studentId, termId], queryFn: () => studentCurriculumProgress(studentId, termId) });
+  // The term in the URL may come from another tab (a summer term, say) and have no stored result; the
+  // latest checked one is shown then, and said so.
+  const progress = useQuery({ queryKey: ["curriculum-progress", "student", studentId, termId], queryFn: async () => {
+    const asked = await studentCurriculumProgress(studentId, termId);
+    if (termId === undefined || asked.assessed || asked.terms.length === 0) return { ...asked, fallback: false };
+    return { ...await studentCurriculumProgress(studentId), fallback: true };
+  } });
   const result = progress.data;
   const data = result?.progress ?? undefined;
   const termOptions = [...(result?.terms ?? [])].reverse().map((term) => ({ value: term.academic_term_id, label: termName(term) }));
-  const blockNames = Object.fromEntries((data?.blocks ?? []).map((block) => [block.code, block.name]));
-  const required = (data?.requirements ?? []).filter((row) => !row.non_accumulating && (!openOnly || row.status !== "COMPLETED"));
-  const nonAccumulating = (data?.requirements ?? []).filter((row) => row.non_accumulating);
   const evaluated = data && data.program_status === "OK" && data.status !== "NO_DATA";
   return (
     <Space orientation="vertical" size="middle" className="w-full">
@@ -118,10 +185,10 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
       {progress.isError && <Alert type="error" showIcon title={progress.error.message} action={<Button onClick={() => void progress.refetch()}>Thử lại</Button>} />}
       {result && <div className="catalog-toolbar">
         {heading && data ? <Typography.Title level={4} style={{ margin: 0 }}>{data.student_id} · {data.name || "Chưa có họ tên"}</Typography.Title> : <span />}
-        {termOptions.length > 0 && <Select className="catalog-filter" aria-label="Học kỳ kiểm tra" prefix="Học kỳ" value={data?.academic_term_id ?? termId} options={termOptions} onChange={onTermChange} />}
+        {termOptions.length > 0 && <Select className="catalog-filter" aria-label="Học kỳ kiểm tra" prefix="Học kỳ" value={data?.academic_term_id} options={termOptions} onChange={onTermChange} />}
       </div>}
       {result && result.terms.length === 0 && <Alert type="info" showIcon title="Sinh viên chưa có kết quả kiểm tra hoàn thành khung." description="Kết quả có sau khi chạy kiểm tra trên một học kỳ đã chốt điểm (trang Kiểm tra hoàn thành khung CTĐT)." />}
-      {result && result.terms.length > 0 && !result.assessed && <Alert type="info" showIcon title="Học kỳ này chưa có kết quả kiểm tra của sinh viên. Chọn một học kỳ đã kiểm tra." />}
+      {result?.fallback && data && <Alert type="info" showIcon title={`Học kỳ đang chọn chưa có kết quả kiểm tra, nên đang hiện kết quả gần nhất: ${data.term_code} ${data.year_study}.`} />}
       {data && <>
         <Typography.Text type="secondary">
           Lớp {data.class_code || "—"} · CTĐT {data.study_program_code || "—"}
@@ -132,56 +199,14 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
         <div className="framework-summary">
           <div className="framework-summary-card"><Statistic title="Trạng thái" valueRender={() => <Tag color={curriculumStatus[data.status]?.color}>{statusLabel(data)}</Tag>} /></div>
           <div className="framework-summary-card"><Statistic title="TC tính vào khung / tốt nghiệp" valueRender={() => <CreditProgress counted={data.counted_credits} graduation={data.graduation_credits} />} /></div>
-          <div className="framework-summary-card"><Statistic title="Phần chung" valueRender={() => <PartCredits counted={data.common_counted_credits} required={data.common_required_credits} />} /></div>
-          <div className="framework-summary-card"><Statistic title="Phần chuyên ngành" valueRender={() => <PartCredits counted={data.track_counted_credits} required={data.track_required_credits} empty={data.scope === "COMMON" ? "Chưa chọn chuyên ngành" : "—"} />} /></div>
-          <div className="framework-summary-card"><Statistic title="TC đạt (tích lũy)" value={data.passed_credits} /></div>
-          <div className="framework-summary-card"><Statistic title="TC đang học" value={data.in_progress_credits} /></div>
+          {data.in_progress_credits > 0 && <div className="framework-summary-card"><Statistic title="TC đang học" value={data.in_progress_credits} /></div>}
         </div>
         {programStatus[data.program_status] && <Alert type="info" showIcon title={`${programStatus[data.program_status]} (${data.study_program_code || "không có mã CTĐT"}); chưa đối chiếu được với khung.`} />}
         {data.status === "NO_DATA" && <Alert type="info" showIcon title="Sinh viên chưa có dữ liệu đăng ký đến học kỳ này. Điều này không có nghĩa là sinh viên chưa học." />}
         {data.issues.length > 0 && <Alert type="warning" showIcon title="Vấn đề dữ liệu (không phải lỗi của sinh viên)" description={<ul>{data.issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>} />}
         {data.scope === "COMMON" && <Alert type="info" showIcon title="Sinh viên học CTĐT chung nên chỉ đối chiếu phần chung của khung. Khi sinh viên có CTĐT chuyên ngành, chạy lại kiểm tra để đối chiếu thêm phần chuyên ngành." />}
         {evaluated && <>
-          <Typography.Title level={5} style={{ margin: 0 }}>Khối kiến thức</Typography.Title>
-          <div className="catalog-table-scroll"><Table
-            size="small"
-            rowKey="code"
-            dataSource={data.blocks}
-            pagination={false}
-            scroll={{ x: 600 }}
-            columns={[
-              { title: "Khối", key: "block", render: (_, block) => <span style={{ paddingLeft: block.parent ? 24 : 0, fontWeight: block.parent ? undefined : 600 }}>{block.code} — {block.name}</span> },
-              { ...wideNumberColumn, title: "TC tính vào / yêu cầu", key: "credits", render: (_, block) => `${block.counted_credits} / ${block.required_credits ?? "—"}${block.non_accumulating ? " (không tích lũy)" : ""}` },
-              { ...centerColumn, title: "Tình trạng", key: "completed", render: (_, block) => block.completed ? <Tag color="green">Hoàn thành</Tag> : <Tag>Chưa hoàn thành</Tag> },
-            ]}
-          /></div>
-          <div className="catalog-toolbar">
-            <Typography.Title level={5} style={{ margin: 0 }}>Học phần bắt buộc ({data.requirements.filter((row) => !row.non_accumulating).length})</Typography.Title>
-            <Space>
-              <Switch aria-label="Chỉ hiện chưa hoàn thành" size="small" checked={openOnly} onChange={setOpenOnly} />
-              <Typography.Text>Chỉ hiện chưa hoàn thành</Typography.Text>
-            </Space>
-          </div>
-          <RequirementTable rows={required} blocks={blockNames} />
-          <Typography.Title level={5} style={{ margin: 0 }}>Nhóm tự chọn</Typography.Title>
-          <div className="catalog-table-scroll"><Table
-            size="small"
-            rowKey="code"
-            dataSource={data.groups}
-            pagination={false}
-            scroll={{ x: 680 }}
-            expandable={{ expandedRowRender: (group) => <RequirementTable rows={group.courses} /> }}
-            columns={[
-              { title: "Nhóm", key: "group", render: (_, group) => <>{group.name || group.code}<br /><Typography.Text type="secondary">{group.code}{group.track && ` · ${trackLabel[group.track] ?? group.track}`}</Typography.Text></> },
-              { ...wideNumberColumn, title: "TC đạt / tối thiểu", key: "credits", render: (_, group) => `${group.earned_credits}${group.in_progress_credits > 0 ? ` (+${group.in_progress_credits} đang học)` : ""} / ${group.minimum_credits ?? "Chưa xác định"}` },
-              { ...wideNumberColumn, title: "TC trong CTĐT", dataIndex: "offered_credits" },
-              { ...centerColumn, title: "Trạng thái", key: "status", render: (_, group) => <Tag color={groupStatus[group.status]?.color}>{groupStatus[group.status]?.label ?? group.status}</Tag> },
-            ]}
-          /></div>
-          {nonAccumulating.length > 0 && <>
-            <Typography.Title level={5} style={{ margin: 0 }}>Điều kiện không tích lũy (GDTC, GDQP–AN)</Typography.Title>
-            <RequirementTable rows={nonAccumulating} blocks={blockNames} />
-          </>}
+          <KnowledgeBlocks data={data} />
           <OutsideTable title="Học phần ngoài CTĐT áp dụng" rows={data.outside_program} note="Không khớp học phần nào của CTĐT áp dụng nên không cộng tín chỉ vào khung. Nếu được công nhận, cần bổ sung vào CTĐT hoặc ánh xạ." />
           <OutsideTable title="Học phần chuyên ngành chưa tính vào khung" rows={data.outside_track} note={data.scope === "COMMON"
             ? "Học phần thuộc phần chuyên ngành của khung, sinh viên đã học trước khi chọn chuyên ngành. Không phải lỗi ánh xạ: học phần sẽ được tính khi sinh viên có CTĐT chuyên ngành và chạy lại kiểm tra."
@@ -213,10 +238,7 @@ export default function CurriculumProgressDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Space wrap>
-              <Link to={`/doi-chieu-tien-do${from}`}>← Danh sách kiểm tra</Link>
-              <Link to={studentProfilePath(studentId, "tien-do", termId)}>Hồ sơ 360</Link>
-            </Space>
+            <DetailNav back={{ to: `/doi-chieu-tien-do${from}`, label: "Danh sách kiểm tra" }} profile={studentProfilePath(studentId, "tien-do", termId)} />
             <StudentCurriculumProgressView
               studentId={studentId}
               termId={termId}

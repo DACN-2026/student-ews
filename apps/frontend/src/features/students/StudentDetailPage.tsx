@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Form, Input, Modal, Space, Table, Tabs, Tag, Typography } from "antd";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import StudentConductScores from "../conduct/StudentConductScores";
 import DecisionsPage from "../decisions/DecisionsPage";
 import { StudentCurriculumProgressView } from "../progress/CurriculumProgressDetailPage";
@@ -17,6 +17,7 @@ import StudentNotes from "./StudentNotes";
 import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
 import { centerColumn } from "../../shared/ui/columns";
+import DetailNav from "../../shared/ui/DetailNav";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -86,7 +87,8 @@ export default function StudentDetailPage() {
     return <Navigate replace to={studentProfilePath(studentId)} state={location.state} />;
   }
   const activeTab = tab ?? defaultStudentTab;
-  // Term-based tabs keep the term in the URL; other links carry the list filters back.
+  // Term-based tabs keep the term in the URL; other links carry the list filters back. Only a link that
+  // is about that term takes it along: the tab bar opens every tab at its own latest term.
   const tabPath = (key: string, term = termId) => studentProfilePath(studentId, key, term);
   const goTerm = (key: string) => (id: number) => void navigate(tabPath(key, id), { replace: true, state: location.state });
   const student = detail.data;
@@ -97,7 +99,7 @@ export default function StudentDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Link to={`${studentsPath}${from}`}>← Danh sách sinh viên</Link>
+            <DetailNav back={{ to: `${studentsPath}${from}`, label: "Danh sách sinh viên" }} />
             {detail.isPending && <Typography.Text>Đang tải hồ sơ…</Typography.Text>}
             {detail.isError && <Alert type="error" showIcon title={errorText(detail.error)} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
             {student && <div className="student-profile-header">
@@ -130,7 +132,7 @@ export default function StudentDetailPage() {
         {student && <Card className="catalog-card">
           <Tabs
             activeKey={activeTab}
-            onChange={(key) => void navigate(tabPath(key), { state: location.state })}
+            onChange={(key) => void navigate(studentProfilePath(studentId, key), { state: location.state })}
             items={tabs.map(([key, label]) => ({ key, label }))}
           />
           {activeTab === "tong-quan" && <StudentDashboard studentId={studentId} termId={termId} onTermChange={goTerm("tong-quan")} tabPath={(key) => tabPath(key)} />}

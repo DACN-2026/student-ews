@@ -6,6 +6,7 @@ import { resultStatus } from "../registrations/CourseRegistrationDetailPage";
 import { amount, attemptTerm, gpa, studentCourseScores, type CourseRecognition, type CourseScore, type StudentScoreTerm } from "./api";
 import { studentProfilePath } from "../students/studentNavigation";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import DetailNav from "../../shared/ui/DetailNav";
 
 const score = (value: number | null) => value === null ? "—" : value.toFixed(1);
 
@@ -16,8 +17,8 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
   const metrics: [string, string][] = summary ? [
     ["TB học kỳ (4 / 10)", `${gpa(summary.term_gpa_4)} / ${gpa(summary.term_gpa_10)}`],
     ["TC đạt trong kỳ", amount(summary.term_passed_credits)],
-    ["TB lũy kế (4 / 10)", `${gpa(summary.cumulative_gpa_4)} / ${gpa(summary.cumulative_gpa_10)}`],
-    ["TC lũy kế đạt / đã học", `${amount(summary.cumulative_passed_credits)} / ${amount(summary.cumulative_studied_credits)}`],
+    ["TB tích lũy (4 / 10)", `${gpa(summary.cumulative_gpa_4)} / ${gpa(summary.cumulative_gpa_10)}`],
+    ["TC tích lũy đạt / đã học", `${amount(summary.cumulative_passed_credits)} / ${amount(summary.cumulative_studied_credits)}`],
     ["Xếp loại", summary.classification || "—"],
   ] : [];
   return <Space orientation="vertical" size="middle" className="w-full">
@@ -41,7 +42,6 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
       dataSource={term.courses.filter((row) => civic || !row.is_civic_activity)}
       pagination={false}
       scroll={{ x: 600 }}
-      locale={{ emptyText: "Kỳ này chỉ có hoạt động SHCD." }}
       columns={[
         { title: "Mã", dataIndex: "course_code" },
         { title: "Học phần", dataIndex: "course_name" },
@@ -56,7 +56,7 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
         </> },
       ]}
     /></div>
-    <Typography.Text type="secondary">Điểm và số liệu tổng hợp theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB lũy kế chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB lũy kế. Vắng thi (VT) không phải điểm 0.</Typography.Text>
+    <Typography.Text type="secondary">Điểm và số liệu tổng hợp theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. Vắng thi (VT) không phải điểm 0.</Typography.Text>
   </Space>;
 }
 
@@ -97,13 +97,16 @@ export function StudentCourseScoreTerms({ studentId, termId, termLink, onTermSel
     queryKey: ["course-scores", "student", studentId],
     queryFn: () => studentCourseScores(studentId),
   });
-  const terms = student.data?.terms ?? [];
+  // A term is listed when the student took a course in it: civic activities alone carry no score.
+  const terms = (student.data?.terms ?? []).filter((term) => term.courses.some((course) => !course.is_civic_activity));
   const selected = terms.find((term) => term.academic_term_id === termId) ?? terms[0];
   if (student.isPending) return <Typography.Text>Đang tải điểm…</Typography.Text>;
   if (student.isError) return <Alert type="error" showIcon title={student.error.message} action={<Button onClick={() => void student.refetch()}>Thử lại</Button>} />;
   const recognitions = student.data?.recognitions ?? [];
   if (terms.length === 0) return <Space orientation="vertical" size="middle" className="w-full">
-    <Alert type="info" showIcon title="Sinh viên chưa có dữ liệu đăng ký học phần. Nhập file bảng điểm ở trang Đăng ký học phần trước, rồi nhập điểm." />
+    <Alert type="info" showIcon title={student.data.terms.length === 0
+      ? "Sinh viên chưa có dữ liệu đăng ký học phần. Nhập file bảng điểm ở trang Đăng ký học phần trước, rồi nhập điểm."
+      : "Sinh viên chưa có học kỳ nào có học phần, ngoài sinh hoạt công dân."} />
     {recognitions.length > 0 && <Recognitions rows={recognitions} />}
   </Space>;
   return <Space orientation="vertical" size="large" className="w-full">
@@ -152,10 +155,7 @@ export default function CourseScoreDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Space wrap>
-              <Link to={`/diem-so${from}`}>← Danh sách điểm</Link>
-              <Link to={studentProfilePath(studentId, "diem")}>Hồ sơ 360</Link>
-            </Space>
+            <DetailNav back={{ to: `/diem-so${from}`, label: "Danh sách điểm" }} profile={studentProfilePath(studentId, "diem")} />
             {student.data && <>
               <Typography.Title level={4} style={{ margin: 0 }}>{student.data.student_id} · {student.data.name || "Chưa có họ tên"}</Typography.Title>
               <Typography.Text type="secondary">Lớp hiện tại: {student.data.class_code || "—"} · CTĐT trong hồ sơ: {student.data.program_code || "—"}</Typography.Text>
