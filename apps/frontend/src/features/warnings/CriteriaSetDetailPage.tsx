@@ -8,6 +8,7 @@ import CriterionDrawer, { criteriaInput, initialRows, LevelScale, type Row } fro
 import { criteriaSetPath } from "./CriteriaSetsPage";
 import { useCan } from "../auth/session";
 import DetailNav from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -67,11 +68,8 @@ export default function CriteriaSetDetailPage() {
           </Card>
           {canWrite && <Alert type="info" showIcon title="Mỗi thay đổi được lưu ngay và áp dụng từ lần chạy đánh giá sau; kết quả đã lưu của các học kỳ giữ nguyên cho tới khi chạy lại." />}
           {actionError && <Alert type="error" showIcon closable title={actionError.message} />}
-          <Card className="catalog-card" title={`Tiêu chí (${rows.filter((row) => row.is_enabled).length}/${rows.length} đang bật)`}>
+          <Card className="catalog-card" title={<>{`Tiêu chí (${rows.filter((row) => row.is_enabled).length}/${rows.length} đang bật)`} <InfoHint text={`Mỗi tiêu chí xếp sinh viên vào 5 mức; mức ${levels[4].label} là đúng điều kiện cảnh báo của quy chế. Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.`} /></>}>
             <Space orientation="vertical" size="middle" className="w-full">
-              <Typography.Text type="secondary">
-                Mỗi tiêu chí xếp sinh viên vào 5 mức; mức {levels[4].label} là đúng điều kiện cảnh báo của quy chế. Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.
-              </Typography.Text>
               {rows.map((row) => (
                 <Card key={row.criterion_type} size="small" className={row.is_enabled ? undefined : "criteria-card-disabled"}
                   title={<Space wrap>

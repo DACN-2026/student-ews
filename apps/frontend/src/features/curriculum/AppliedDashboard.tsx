@@ -38,6 +38,7 @@ import { StatusTag, errorMessage, originLabels } from "./CurriculumTables";
 import { mappingTypeLabels } from "./QuickMapping";
 import { appliedDetailPath } from "./frameworkNavigation";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const trackLabels: Record<string, string> = {
   SOFTWARE_ENGINEERING: "Phần mềm",
@@ -461,10 +462,11 @@ export default function AppliedDashboard({
             potential={s.potential_credits}
             target={s.target_credits}
           />
-          <Typography.Text type="secondary">
-            Phần xanh lá: đã duyệt; phần xanh dương: tăng thêm nếu duyệt các đề
-            xuất. GDTC/GDQP là điều kiện riêng, không cộng vào tổng.
-          </Typography.Text>
+          <Space size={4} wrap>
+            <Tag color="green">Đã duyệt</Tag>
+            <Tag color="blue">Thêm nếu duyệt đề xuất</Tag>
+            <InfoHint text="GDTC/GDQP là điều kiện riêng, không cộng vào tổng." />
+          </Space>
           <Table<BlockRow>
             size="small"
             rowKey="code"

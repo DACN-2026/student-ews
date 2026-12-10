@@ -9,6 +9,7 @@ import { registrationDetailPath } from "./CourseRegistrationsPage";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -85,7 +86,7 @@ export default function RegistrationProgressPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <FilterBar onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
+            <FilterBar hint={<InfoHint text="Danh sách gồm sinh viên hiện thuộc lớp. Đối chiếu với kế hoạch học kỳ: đăng ký đủ học phần bắt buộc và đủ tín chỉ tối thiểu của từng nhóm tự chọn; môn bắt buộc đã đạt ở kỳ trước không bị tính là thiếu. Môn ngoài kế hoạch và tín chỉ vượt kế hoạch chỉ để tham khảo. Tín chỉ không tính học phần không tích lũy và SHCD. Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy." />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -135,11 +136,6 @@ export default function RegistrationProgressPage() {
               />
             </div>}
             {report.isFetching && !data && <Typography.Text>Đang kiểm tra…</Typography.Text>}
-            <Typography.Text type="secondary">
-              Danh sách gồm sinh viên hiện thuộc lớp. Đối chiếu với kế hoạch học kỳ: đăng ký đủ học phần bắt buộc và đủ tín chỉ tối thiểu của từng nhóm tự chọn;
-              môn bắt buộc đã đạt ở kỳ trước không bị tính là thiếu. Môn ngoài kế hoạch và tín chỉ vượt kế hoạch chỉ để tham khảo. Tín chỉ không tính học phần không tích lũy và SHCD.
-              Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy.
-            </Typography.Text>
           </Space>
         </Card>
       </Space>

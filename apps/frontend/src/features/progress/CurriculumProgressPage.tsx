@@ -13,6 +13,7 @@ import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export const curriculumStatus: Record<string, { label: string; color?: string }> = {
   IN_PROGRESS: { label: "Đang thực hiện", color: "blue" },
@@ -97,10 +98,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: { yearId?: number;
         </Form>
         {finalization.data && !finalized && <Alert type="warning" showIcon title="Học kỳ chưa chốt điểm." description="Chỉ chạy kiểm tra trên học kỳ đã chốt điểm. Chốt điểm kỳ ở trang Điểm học phần rồi chạy lại." />}
         {finalization.isError && <Alert type="error" showIcon title={finalization.error.message} />}
-        <Typography.Text type="secondary">
-          Mỗi sinh viên được đối chiếu theo mã CTĐT trong hồ sơ: CTĐT chuyên ngành với phần chung và chuyên ngành của khung, CTĐT chung với phần chung.
-          Chỉ xét lượt học đến hết học kỳ đã chọn. Chạy lại sẽ ghi đè kết quả của sinh viên trong phạm vi tại học kỳ đó.
-        </Typography.Text>
+        <Typography.Text type="secondary">Chạy lại sẽ ghi đè kết quả của sinh viên trong phạm vi tại học kỳ đó. <InfoHint text="Mỗi sinh viên được đối chiếu theo mã CTĐT trong hồ sơ: CTĐT chuyên ngành với phần chung và chuyên ngành của khung, CTĐT chung với phần chung. Chỉ xét lượt học đến hết học kỳ đã chọn." /></Typography.Text>
         {(years.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, khóa hoặc lớp." />}
         {run.isError && <Alert type="error" showIcon title={run.error.message} />}
       </Space>
@@ -162,7 +160,7 @@ function TermResults() {
         {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy kiểm tra</Button>}
         {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}{run.created_by && ` bởi ${run.created_by}`}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
       </div>
-      <FilterBar onClear={(cohortId !== undefined || classId !== undefined || status !== "" || search !== "") && (() => update({ cohort: undefined, class: undefined, status: undefined, search: undefined }))} total={data && run ? rows.length : undefined}>
+      <FilterBar hint={<InfoHint text="Kết quả đã lưu của lần kiểm tra gần nhất trên học kỳ, đối chiếu với khung CTĐT qua ánh xạ học phần đã duyệt của CTĐT áp dụng. TC tính vào khung gồm học phần bắt buộc đã đạt và tín chỉ tự chọn trong giới hạn tối thiểu của từng nhóm; không gồm GDTC, GDQP–AN. “Hoàn thành khung” không phải kết luận đủ điều kiện tốt nghiệp." />} onClear={(cohortId !== undefined || classId !== undefined || status !== "" || search !== "") && (() => update({ cohort: undefined, class: undefined, status: undefined, search: undefined }))} total={data && run ? rows.length : undefined}>
         <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
           options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -212,11 +210,6 @@ function TermResults() {
         />
       </div>}
       {report.isFetching && !data && <Typography.Text>Đang tải…</Typography.Text>}
-      <Typography.Text type="secondary">
-        Kết quả đã lưu của lần kiểm tra gần nhất trên học kỳ, đối chiếu với khung CTĐT qua ánh xạ học phần đã duyệt của CTĐT áp dụng.
-        TC tính vào khung gồm học phần bắt buộc đã đạt và tín chỉ tự chọn trong giới hạn tối thiểu của từng nhóm; không gồm GDTC, GDQP–AN.
-        “Hoàn thành khung” không phải kết luận đủ điều kiện tốt nghiệp.
-      </Typography.Text>
       {runOpen && <RunModal initial={{ yearId, termId }} onClose={() => setRunOpen(false)} onCreated={(created) => {
         setRunOpen(false);
         void client.invalidateQueries({ queryKey: ["curriculum-progress"] });

@@ -13,6 +13,7 @@ import FrameworkProgress from "./FrameworkProgress";
 import TrendChart, { termLabel } from "./TrendChart";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import { gpa } from "../scores/api";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
 const windowOptions = [4, 6, 8, 12].map((value) => ({ value, label: `${value} học kỳ gần nhất` }));
@@ -159,12 +160,11 @@ export default function FacultyDashboard() {
           onClick={warningTerm ? () => setDrill(warnedDrill(drillTerm(warningTerm), levels, warningsPage(warningTerm))) : undefined} />
       </div>
 
-      <Card className="catalog-card" title={`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`}>
+      <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text="Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường." /></>}>
         {!results ? <Typography.Text type="secondary">Chưa có học kỳ nào chốt điểm.</Typography.Text> : <div className="report-grid">
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
         </div>}
-        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường.</Typography.Text>
       </Card>
 
       <Card className="catalog-card" title={`Tiến độ đăng ký học phần · ${termName(snap)}`}
@@ -183,7 +183,7 @@ export default function FacultyDashboard() {
             : <FrameworkProgress data={framework.data} programCode={programParam} open={(term, extra) => report(term, extra)} drill={(next: Drill) => setDrill(next)} />}
       </Card>
 
-      <Card className="catalog-card" title={`Xu hướng ${trends.length} học kỳ`}>
+      <Card className="catalog-card" title={<>{`Xu hướng ${trends.length} học kỳ`} <InfoHint text="Chọn một học kỳ để xem số trung bình được tính trên những ai. Tính trên SV hiện còn học; SV đã thôi học không được tính vào các kỳ trước." /></>}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
             <TrendChart title="Xu hướng GPA trung bình" kind="line" domain={[0, 4]} points={trends} onSelect={(p) => openAverage(drillTerm(p), "gpa")}
@@ -196,7 +196,6 @@ export default function FacultyDashboard() {
               series={[{ key: "conduct", label: "Điểm RL TB", value: (p) => p.average_conduct_score }]} />
           </Card>
         </div>
-        <Typography.Text type="secondary" className="report-card-footer block">Chọn một học kỳ để xem số trung bình được tính trên những ai. Tính trên SV hiện còn học; SV đã thôi học không được tính vào các kỳ trước.</Typography.Text>
         <Collapse ghost className="dashboard-table-toggle" items={[{ key: "table", label: "Bảng số liệu theo học kỳ", children:
           <Table size="small" rowKey="academic_term_id" pagination={false} scroll={{ x: true }} dataSource={trends} columns={[
             { ...centerColumn, title: "Học kỳ", key: "term", render: (_, p) => <Button type="link" size="small" onClick={() => report(p)}>{termLabel(p)}</Button> },
@@ -213,16 +212,13 @@ export default function FacultyDashboard() {
       <Card className="catalog-card" title={`Cảnh báo học tập${warningTerm ? ` · ${termName(warningTerm)}` : ""}`}
         extra={warningTerm && <Button size="small" type="link" onClick={() => void navigate(warningsPage(warningTerm))}>Mở kết quả đánh giá</Button>}>
         {!warnings || !warningTerm ? <Typography.Paragraph type="secondary">Kỳ {termName(snap)} chưa được đánh giá cảnh báo. Chạy đánh giá ở trang Cảnh báo học tập.</Typography.Paragraph> : <>
-          {early && <Typography.Paragraph type="secondary">
-            Đợt đánh giá đầu kỳ: kỳ {termName(snap)} chưa chốt điểm khi chạy; các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá (xem trang Cảnh báo học tập).
-          </Typography.Paragraph>}
+          {early && <div><InfoHint text={`Kỳ ${termName(snap)} chưa chốt điểm khi chạy đánh giá; các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá.`}>Đánh giá đầu kỳ</InfoHint></div>}
           <div className="report-grid">
             <Card size="small" title="Phân bố 5 mức">
               <WarningDonut levels={levels} onSelect={openWarning} />
             </Card>
-            <Card size="small" title="Tiêu chí đưa sinh viên lên từng mức">
+            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text="Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí." /></>}>
               <CriteriaLevelChart criteria={warnings.warning.criteria} onSelect={openWarning} />
-              <Typography.Text type="secondary" className="report-card-footer block">Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí.</Typography.Text>
             </Card>
           </div>
         </>}

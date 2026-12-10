@@ -6,6 +6,7 @@ import { CohortComparisonChart, cohortMetrics } from "../progress/CohortComparis
 import BarList from "./BarList";
 import type { Drill, DrillTerm } from "./DrillDrawer";
 import type { DashboardFramework } from "./api";
+import InfoHint from "../../shared/ui/InfoHint";
 
 // Credit bands of 30 (0–<30 … ≥ 120 of 150), one distinct hue per band (pink → yellow → aqua → blue →
 // green) so the faculty board tells bands apart by hue, not by shade; no orange/red, which the dashboard
@@ -78,7 +79,7 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
     </Typography.Text>
     {data.academic_term_id !== term.academic_term_id && <Typography.Text type="secondary">Theo kết quả kiểm tra {term.term_code} {term.year_study} — kỳ gần nhất đã chốt điểm và đã chạy kiểm tra.</Typography.Text>}
     <div className="report-grid">
-      <Card size="small" title="Mức hoàn thành khung theo khóa">
+      <Card size="small" title={<>Mức hoàn thành khung theo khóa <InfoHint text={`TC tính vào khung trên ${data.graduation_credits ?? 150} TC tốt nghiệp.`} /></>}>
         {cohorts.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <>
           <ul className="framework-stacks" aria-label="Sinh viên theo TC tính vào khung, mỗi khóa một thanh">
             {cohorts.map((row) => <li key={row.code}>
@@ -104,19 +105,19 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
           <ul className="framework-legend">
             {data.bands.map((band, i) => <li key={band.key}><span className="framework-swatch" style={{ background: bandColors[i] }} />{band.label}</li>)}
           </ul>
-          <Typography.Text type="secondary" className="block">TC tính vào khung trên {data.graduation_credits ?? 150} TC tốt nghiệp.</Typography.Text>
         </>}
       </Card>
-      <Card size="small" title="So sánh khóa tại cùng kỳ thứ N" extra={<Link to="/doi-chieu-tien-do?view=so-sanh">Xem chi tiết</Link>}>
+      <Card size="small" title={<>So sánh khóa tại cùng kỳ thứ N <InfoHint text={`${metric === "common" && commonCredits ? `Phần chung của khung gồm ${commonCredits} TC; % là TC phần chung đã tích lũy trung bình trên ${commonCredits} TC. ` : ""}Mỗi SV còn học đọc ở học kỳ sớm nhất đạt kỳ thứ N; không theo bộ lọc học kỳ và lớp.${highlight.length > 0 ? " Khóa của CTĐT đã chọn được tô màu." : ""}`} /></>} extra={<Link to="/doi-chieu-tien-do?view=so-sanh">Xem chi tiết</Link>}>
         {data.comparison.rows.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có kết quả xác định được kỳ thứ N</div> : <Space orientation="vertical" size="small" className="w-full">
           <Segmented size="small" className="framework-segmented" aria-label="Chỉ số so sánh khóa" value={metric} onChange={(value) => setMetric(value as string)}
             options={["counted", "common"].map((value) => ({ value, label: cohortMetrics[value].label }))} />
           <CohortComparisonChart rows={data.comparison.rows} metric={metric} highlight={highlight} onSelect={(cohort, semester) => drill({ kind: "cohort", cohort, semester })} />
-          <Typography.Text type="secondary">{metric === "common" && commonCredits && `Phần chung của khung gồm ${commonCredits} TC; % là TC phần chung đã tích lũy trung bình trên ${commonCredits} TC. `}Mỗi SV còn học đọc ở học kỳ sớm nhất đạt kỳ thứ N; không theo bộ lọc học kỳ và lớp.{highlight.length > 0 && " Khóa của CTĐT đã chọn được tô màu."}</Typography.Text>
         </Space>}
       </Card>
     </div>
-    <Card size="small" title="Mức hoàn thành từng khối kiến thức">
+    <Card size="small" title={<>Mức hoàn thành từng khối kiến thức <InfoHint text={`${blockMetric === "progress"
+      ? "Tiến độ TB: TC tính vào khối trên TC yêu cầu, mỗi SV tối đa 100%, lấy trung bình; chưa xét học phần bắt buộc nên khối có thể gần 100% mà SV chưa hoàn thành. "
+      : "% SV hoàn thành: SV đủ TC của khối và không còn học phần bắt buộc, nhóm tự chọn nào chưa đạt. "}Khối chưa tới kỳ học của khóa có giá trị thấp là bình thường; so sánh theo cột giữa các khóa đã học qua khối. Bấm ô để xem SV đã và chưa hoàn thành khối.`} /></>}>
       {cohorts.length === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <Space orientation="vertical" size="small" className="w-full">
         <Segmented size="small" className="framework-segmented" aria-label="Chỉ số khối kiến thức" value={blockMetric} onChange={(value) => setBlockMetric(value as string)}
           options={[{ value: "progress", label: "Tiến độ TB" }, { value: "completed", label: "% SV hoàn thành" }]} />
@@ -150,20 +151,15 @@ export default function FrameworkProgress({ data, programCode, open, drill }: Pr
           {heatSteps.map((color, i) => <li key={color}><span className="framework-swatch" style={{ background: color }} />{i * 20}–{i === heatSteps.length - 1 ? 100 : (i + 1) * 20}%</li>)}
           <li><span className="framework-swatch framework-heat-none" />— không thuộc phần đối chiếu</li>
         </ul>
-        <Typography.Text type="secondary" className="block">{blockMetric === "progress"
-          ? "Tiến độ TB: TC tính vào khối trên TC yêu cầu, mỗi SV tối đa 100%, lấy trung bình; chưa xét học phần bắt buộc nên khối có thể gần 100% mà SV chưa hoàn thành. "
-          : "% SV hoàn thành: SV đủ TC của khối và không còn học phần bắt buộc, nhóm tự chọn nào chưa đạt. "}
-          Khối chưa tới kỳ học của khóa có giá trị thấp là bình thường; so sánh theo cột giữa các khóa đã học qua khối. Bấm ô để xem SV đã và chưa hoàn thành khối.</Typography.Text>
       </Space>}
     </Card>
-    <Card size="small" title="Học phần bắt buộc nhiều sinh viên chưa đạt">
+    <Card size="small" title={<>Học phần bắt buộc nhiều sinh viên chưa đạt <InfoHint text={`Số SV đã học nhưng chưa đạt (chưa đạt lại), tỷ lệ trên ${c.evaluated} SV đối chiếu được. “Chưa học” chỉ để biết, có thể do chưa tới kỳ.`} /></>}>
       <BarList title="Học phần bắt buộc nhiều sinh viên chưa đạt" total={data.top_not_passed.length ? c.evaluated : 0} empty="Không có học phần bắt buộc nào có SV chưa đạt" rows={data.top_not_passed.map((course) => ({
         key: course.course_code,
         label: `${course.course_code} — ${course.course_name}${course.semester ? ` · kỳ ${course.semester}` : ""}${course.not_taken ? ` · ${course.not_taken} chưa học` : ""}`,
         value: course.not_passed,
         onClick: () => drill({ kind: "framework", term: at, title: `Chưa đạt ${course.course_code} — ${course.course_name}`, parts: [{ metric: `requirement:${course.course_code}:NOT_PASSED`, label: "Chưa đạt" }], total: [c.evaluated, "đối chiếu được"] }),
       }))} />
-      <Typography.Text type="secondary" className="report-card-footer block">Số SV đã học nhưng chưa đạt (chưa đạt lại), tỷ lệ trên {c.evaluated} SV đối chiếu được. "Chưa học" chỉ để biết, có thể do chưa tới kỳ.</Typography.Text>
     </Card>
   </Space>;
 }

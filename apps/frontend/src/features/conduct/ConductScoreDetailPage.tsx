@@ -9,6 +9,7 @@ import { conductScoreHistory, studentConductScores, type ConductScore } from "./
 import { DetailList } from "../../shared/ui/DetailList";
 import { conductValue, labels, scoreKeys } from "./ConductScoresPage";
 import DetailNav from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const termLabel = (score: ConductScore) => `${score.year_study} / ${score.term_id}`;
@@ -17,7 +18,7 @@ function TermPanel({ score }: { score: ConductScore }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const canReadLog = useCan("accounts.manage");
   return <Space orientation="vertical" size="middle" className="w-full">
-    <Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text>
+    <Space size={4}><Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text><InfoHint text="Điểm lấy theo dữ liệu của trường, hệ thống không tính lại. Chưa có điểm khác với 0 điểm." /></Space>
     <div className="framework-summary">
       {scoreKeys.map((key) => <div className="framework-summary-card" key={key}><Statistic title={labels[key]} value={conductValue(score.source_data[key])} /></div>)}
     </div>
@@ -29,7 +30,6 @@ function TermPanel({ score }: { score: ConductScore }) {
         ["Admin nhập gần nhất", score.imported_by],
       ]} />
     </>}
-    <Typography.Text type="secondary">Điểm lấy theo dữ liệu của trường, hệ thống không tính lại. Chưa có điểm khác với 0 điểm.</Typography.Text>
     {historyOpen && <AuditHistoryModal queryKey={["conduct-scores", "history", score.id]} load={(page) => conductScoreHistory(score.id, page)} title={`${termLabel(score)} · ${score.student_id}`} onClose={() => setHistoryOpen(false)} />}
   </Space>;
 }

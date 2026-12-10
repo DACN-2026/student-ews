@@ -294,6 +294,10 @@ body {
 .admin-shell .filter-bar-total {
   align-self: center;
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 /* Every table, modals and drawers included: digits of one width, so figures line up down a column.

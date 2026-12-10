@@ -125,7 +125,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
           </Form.Item>
         </Form>
         {selected && (
-          <Card size="small" title={`Tiêu chí của bộ ${selected.code}`}>
+          <Card size="small" title={<>{`Tiêu chí của bộ ${selected.code}`} <InfoHint text={`Mức của sinh viên là mức cao nhất trong các tiêu chí đang dùng; mức ${levels[4].label} là đúng điều kiện cảnh báo của quy chế.`} /></>}>
             <Table
               rowKey="criterion_type" size="small" pagination={false}
               dataSource={[...selected.criteria].sort((a, b) => a.sort_order - b.sort_order)}
@@ -136,9 +136,6 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                 { title: `${levels[1].label} / ${levels[2].label} / ${levels[3].label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
               ]}
             />
-            <Typography.Paragraph type="secondary" className="mt-2 mb-0">
-              Mức của sinh viên là mức cao nhất trong các tiêu chí đang dùng; mức {levels[4].label} là đúng điều kiện cảnh báo của quy chế.
-            </Typography.Paragraph>
           </Card>
         )}
         <Card size="small" title={year && term ? `Dữ liệu đến hết học kỳ ${year.code}/${term.code}` : "Dữ liệu học kỳ"}>
@@ -162,6 +159,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
             {sources.length === 0 ? <Alert type="info" showIcon title="Chưa có kỳ nào trước kỳ này đã chốt điểm và có kết quả đánh giá trên điểm đã chốt; các tiêu chí theo điểm sẽ ghi “Kỳ chưa chốt điểm”." /> : (
               <Space orientation="vertical" size="small" className="w-full">
                 <Checkbox checked={copyOn} onChange={(event) => setCopyOn(event.target.checked)}>Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt</Checkbox>
+                <InfoHint text="Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này." />
                 {copyOn && <>
                   <Form layout="vertical" component="div">
                     <Form.Item label="Chép từ kỳ" required className="mb-2">
@@ -175,13 +173,12 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                   </Form>
                   {sourcePreview.data && <Typography.Text>{sourcePreview.data.copy_source_students}/{sourcePreview.data.student_count} sinh viên trong phạm vi có kết quả ở kỳ {source && termName(source)}; sinh viên còn lại được ghi là không có kết quả ở kỳ đó cho các tiêu chí chép.</Typography.Text>}
                   {sourcePreview.isError && <Alert type="error" showIcon title={sourcePreview.error.message} />}
-                  <Typography.Text type="secondary">Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này.</Typography.Text>
                 </>}
               </Space>
             )}
           </Card>
         )}
-        <Typography.Text type="secondary">Hệ thống chỉ dùng dữ liệu đến hết học kỳ đã chọn. Kết quả lưu theo từng sinh viên của học kỳ: chạy lại sẽ cập nhật kết quả của sinh viên trong phạm vi và giữ trạng thái xem xét. Mỗi lần chạy được ghi lại cùng cấu hình bộ tiêu chí lúc chạy.</Typography.Text>
+        <Typography.Text type="secondary">Chạy lại sẽ cập nhật kết quả cũ và giữ trạng thái xem xét. <InfoHint text="Hệ thống chỉ dùng dữ liệu đến hết học kỳ đã chọn. Kết quả lưu theo từng sinh viên của học kỳ: chạy lại sẽ cập nhật kết quả của sinh viên trong phạm vi và giữ trạng thái xem xét. Mỗi lần chạy được ghi lại cùng cấu hình bộ tiêu chí lúc chạy." /></Typography.Text>
         {(sets.isError || years.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được bộ tiêu chí hoặc danh mục năm học, khóa, lớp." />}
         {run.isError && <Alert type="error" showIcon title={run.error.message} />}
       </Space>

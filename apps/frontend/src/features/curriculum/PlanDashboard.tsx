@@ -30,6 +30,7 @@ import { StatusTag, statusLabels } from "./CurriculumTables";
 import { planDetailPath } from "./frameworkNavigation";
 import { cohortName, planGrid, type PlanGridRow } from "./PlanMatrix";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const inkSecondary = "#475569";
 const grid = "#eef0f3";
@@ -103,13 +104,9 @@ function ProgressChart({ rows }: { rows: PlanGridRow[] }) {
   return (
     <Card
       size="small"
-      title="Tiến độ hoàn thiện kế hoạch theo CTĐT"
+      title={<>Tiến độ hoàn thiện kế hoạch theo CTĐT <InfoHint text="Số học kỳ theo trạng thái, đến kỳ đã lập cuối cùng; kỳ trống là kỳ xen giữa chưa có kế hoạch." /></>}
       extra={<ViewToggle value={view} onChange={setView} />}
     >
-      <Typography.Text type="secondary">
-        Số học kỳ theo trạng thái, đến kỳ đã lập cuối cùng; kỳ trống là kỳ xen
-        giữa chưa có kế hoạch.
-      </Typography.Text>
       {view === "chart" ? (
         <figure
           className="dashboard-trend"

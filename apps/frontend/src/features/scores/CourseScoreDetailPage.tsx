@@ -7,6 +7,7 @@ import { amount, attemptTerm, gpa, studentCourseScores, type CourseRecognition, 
 import { studentProfilePath } from "../students/studentNavigation";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 import DetailNav from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const score = (value: number | null) => value === null ? "—" : value.toFixed(1);
 
@@ -30,7 +31,7 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
         </div>
       : <Alert type="info" showIcon title="Chưa nhập điểm của kỳ này. Nhập file bảng điểm của sinh viên tại trang Điểm học phần." />}
     <div className="catalog-toolbar">
-      <Typography.Title level={5} style={{ margin: 0 }}>Điểm học phần</Typography.Title>
+      <Typography.Title level={5} style={{ margin: 0 }}>Điểm học phần <InfoHint text="Điểm và số liệu tổng hợp theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. Vắng thi (VT) không phải điểm 0." /></Typography.Title>
       {civicCount > 0 && <Space>
         <Switch aria-label="Hiện sinh hoạt công dân" size="small" checked={civic} onChange={setCivic} />
         <Typography.Text>Hiện SHCD ({civicCount})</Typography.Text>
@@ -56,14 +57,13 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
         </> },
       ]}
     /></div>
-    <Typography.Text type="secondary">Điểm và số liệu tổng hợp theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. Vắng thi (VT) không phải điểm 0.</Typography.Text>
   </Space>;
 }
 
 // Recognitions are passed outside any study unit; transfers and exemptions have no term (SPEC 08 §3.4).
 function Recognitions({ rows }: { rows: CourseRecognition[] }) {
   return <Space orientation="vertical" size="small" className="w-full">
-    <Typography.Title level={5} style={{ margin: 0 }}>Miễn / chuyển điểm</Typography.Title>
+    <Typography.Title level={5} style={{ margin: 0 }}>Miễn / chuyển điểm <InfoHint text="Học phần được trường công nhận đạt, không qua lớp học phần; miễn (M) không có điểm. Lượt học cùng học phần ở kỳ sau vẫn được giữ và hiển thị là lượt tiếp theo." /></Typography.Title>
     <div className="catalog-table-scroll"><Table<CourseRecognition>
       size="small"
       rowKey="id"
@@ -81,7 +81,6 @@ function Recognitions({ rows }: { rows: CourseRecognition[] }) {
         { ...centerColumn, title: "Chữ", dataIndex: "letter_grade" },
       ]}
     /></div>
-    <Typography.Text type="secondary">Học phần được trường công nhận đạt, không qua lớp học phần; miễn (M) không có điểm. Lượt học cùng học phần ở kỳ sau vẫn được giữ và hiển thị là lượt tiếp theo.</Typography.Text>
   </Space>;
 }
 

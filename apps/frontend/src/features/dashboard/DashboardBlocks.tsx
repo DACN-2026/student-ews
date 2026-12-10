@@ -1,9 +1,10 @@
-import { Card, Statistic, Typography } from "antd";
+import { Card, Space, Statistic, Typography } from "antd";
 import type { ReactNode } from "react";
 import type { StatisticsBucket, StatisticsReport } from "../reports/api";
 import BarList from "./BarList";
 import DonutChart from "./DonutChart";
 import { levelColors } from "./WarningLevelChart";
+import InfoHint from "../../shared/ui/InfoHint";
 
 // Blocks shared by the faculty (SPEC 14) and advisor (SPEC 15) dashboards.
 
@@ -56,7 +57,10 @@ export function CreditBands({ report, onSelect }: { report: StatisticsReport; on
   const total = bands.reduce((sum, bucket) => sum + bucket.students, 0);
   return <>
     <BarList title="Sinh viên theo số TC tích lũy" total={total} rows={bands.map((bucket) => ({ key: bucket.key, label: bucket.label, value: bucket.students, color: creditColors[bucket.key], onClick: () => onSelect(bucket) }))} />
-    <Typography.Text type="secondary" className="report-card-footer block">Mốc trình độ năm 35/70/105 TC như tiêu chí cảnh báo.{none > 0 && ` ${none} SV chưa có TC tích lũy (không tính vào tỷ lệ).`}</Typography.Text>
+    <Space size={4} className="report-card-footer">
+      {none > 0 && <Typography.Text type="secondary">{none} SV chưa có TC tích lũy</Typography.Text>}
+      <InfoHint text="Mốc trình độ năm 35/70/105 TC như tiêu chí cảnh báo. SV chưa có TC tích lũy không tính vào tỷ lệ." />
+    </Space>
   </>;
 }
 
@@ -70,22 +74,18 @@ export function RegistrationProgress({ plan, reasons, onSelect, onReason }: {
   if (!plan.term_has_data) return <Typography.Text type="secondary">Kỳ này chưa có dữ liệu đăng ký học phần.</Typography.Text>;
   const count = (key: string) => plan.counts[key] ?? 0;
   const registered = count("ON_TRACK") + count("NEEDS_ATTENTION") + count("UNDETERMINED");
-  const notRegistered = count("NOT_REGISTERED");
   return <div className="report-grid">
     <Card size="small" title="Trạng thái đăng ký so với kế hoạch">
       <DonutChart title="Phân bố trạng thái đăng ký học phần" onSelect={onSelect && ((bucket) => onSelect(bucket.key, bucket.label))}
         slices={planStatuses.map((status) => ({ bucket: { key: status.key, label: status.label, metric: status.key, students: count(status.key) }, color: status.color }))} />
     </Card>
-    <Card size="small" title={`Lý do cần xem · trên ${registered} SV đã đăng ký`}>
+    <Card size="small" title={<>{`Lý do cần xem · trên ${registered} SV đã đăng ký`} <InfoHint text="Một SV có thể có nhiều lý do. SV chưa đăng ký học phần nào thì dữ liệu không ghi nhận lý do." /></>}>
       <BarList title="Lý do thiếu so với kế hoạch" total={registered} rows={([
         ["missing_mandatory", "Thiếu học phần bắt buộc", "#e2733f"],
         ["short_groups", "Thiếu TC nhóm tự chọn", "#e2733f"],
         ["outstanding_debts", "Nợ bắt buộc chưa đăng ký lại", "#e2733f"],
         ["out_of_plan", "Có học phần ngoài kế hoạch kỳ", "#94a3b8"],
       ] as const).map(([key, label, color]) => ({ key, label, value: reasons[key], color, onClick: onReason && (() => onReason(key, label)) }))} />
-      <Typography.Text type="secondary" className="report-card-footer block">
-        Một SV có thể có nhiều lý do.{notRegistered > 0 && ` ${notRegistered} SV chưa đăng ký học phần nào: dữ liệu không ghi nhận lý do không đăng ký.`}
-      </Typography.Text>
     </Card>
   </div>;
 }

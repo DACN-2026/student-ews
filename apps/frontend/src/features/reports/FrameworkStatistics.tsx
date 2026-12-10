@@ -10,6 +10,7 @@ import {
 import DistributionChart from "./DistributionChart";
 import ExportButton from "./ExportButton";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const requirementColumns = [
@@ -108,20 +109,17 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
       <div className="framework-summary-card"><Statistic title="% hoàn thành khung trung bình" value={data.average_counted_credits !== null && data.graduation_credits ? Math.round((data.average_counted_credits / data.graduation_credits) * 1000) / 10 : "—"} suffix={data.graduation_credits ? "%" : undefined} /></div>
     </div>
     <div className="report-grid">
-      <Card className="catalog-card" title="Hoàn thành so với khung">
+      <Card className="catalog-card" title={<>Hoàn thành so với khung <InfoHint text="Trên mọi sinh viên hiện còn học của phạm vi. “Chưa có dữ liệu”: chưa có lượt đăng ký đến học kỳ; “Chưa xác định”: chưa quy được về khung qua CTĐT áp dụng; “Chưa kiểm tra”: học kỳ chưa chạy kiểm tra cho sinh viên. Mỗi chỉ số đếm sinh viên phân biệt theo kết quả đã lưu của trang Kiểm tra hoàn thành khung CTĐT ở học kỳ này. Các thống kê theo thành phần khung tính trên sinh viên đối chiếu được với khung đã chọn. “Hoàn thành khung” không phải kết luận đủ điều kiện tốt nghiệp." /></>}>
         <DistributionChart title="Sinh viên theo trạng thái" buckets={data.statuses} onSelect={(bucket) => open(bucket.metric)} plotMissing={false} />
-        <Typography.Text type="secondary">Trên mọi sinh viên hiện còn học của phạm vi. “Chưa có dữ liệu”: chưa có lượt đăng ký đến học kỳ; “Chưa xác định”: chưa quy được về khung qua CTĐT áp dụng; “Chưa kiểm tra”: học kỳ chưa chạy kiểm tra cho sinh viên.</Typography.Text>
       </Card>
-      <Card className="catalog-card" title="Theo phạm vi đối chiếu">
+      <Card className="catalog-card" title={<>Theo phạm vi đối chiếu <InfoHint text="CTĐT chuyên ngành đối chiếu phần chung và chuyên ngành; CTĐT chung chỉ đối chiếu phần chung." /></>}>
         <DistributionChart title="Sinh viên theo phạm vi đối chiếu" buckets={data.scopes} onSelect={(bucket) => open(bucket.metric)} />
-        <Typography.Text type="secondary">CTĐT chuyên ngành đối chiếu phần chung và chuyên ngành; CTĐT chung chỉ đối chiếu phần chung.</Typography.Text>
       </Card>
       <Card className="catalog-card" title="Theo nhánh khung">
         <DistributionChart title="Sinh viên theo nhánh" buckets={data.tracks} onSelect={(bucket) => open(bucket.metric)} />
       </Card>
-      <Card className="catalog-card" title="Tín chỉ tính vào khung">
+      <Card className="catalog-card" title={<>Tín chỉ tính vào khung <InfoHint text="Học phần bắt buộc đã đạt và TC tự chọn trong giới hạn tối thiểu của nhóm; không gồm GDTC, GDQP–AN." /></>}>
         <DistributionChart title="Sinh viên theo TC tính vào khung" buckets={data.credit_bands} onSelect={(bucket) => open(bucket.metric)} />
-        <Typography.Text type="secondary">Học phần bắt buộc đã đạt và TC tự chọn trong giới hạn tối thiểu của nhóm; không gồm GDTC, GDQP–AN.</Typography.Text>
       </Card>
     </div>
     <Card className="catalog-card" title="Khối kiến thức">
@@ -168,7 +166,7 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
           ]} />
       </div>
     </Card>
-    <Card className="catalog-card" title="Ánh xạ CTĐT và dữ liệu">
+    <Card className="catalog-card" title={<>Ánh xạ CTĐT và dữ liệu <InfoHint text="Đối chiếu một chiều từ CTĐT áp dụng về khung: CTĐT được bổ sung theo từng học kỳ nên học phần khung chưa có trong CTĐT không phải vấn đề dữ liệu (“—” ở cột Kỳ trong CTĐT). Học phần ngoài CTĐT áp dụng chưa có dòng hoặc ánh xạ trong CTĐT nên chưa được cộng vào khung. “Học phần chuyên ngành chưa tính” không phải lỗi ánh xạ: đó là học phần thuộc nhánh khác với nhánh của SV, hoặc học phần chuyên ngành SV học CTĐT chung đã học trước (ví dụ 20CT3204 Tham quan thực tế dạy ở kỳ 3). Học phần được tính khi SV có CTĐT chuyên ngành tương ứng và chạy lại kiểm tra." /></>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Space orientation="vertical" size={4} className="w-full">
           {data.issues.map((bucket) => <div key={bucket.metric} className="report-issue">
@@ -180,17 +178,8 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
           <MappingTable title="Học phần ngoài CTĐT áp dụng" items={data.outside_program} prefix="outside_program" open={open} />
           <MappingTable title="Học phần chuyên ngành chưa tính vào khung" items={data.outside_track} prefix="outside_track" open={open} framework />
         </div>
-        <Typography.Text type="secondary">
-          Đối chiếu một chiều từ CTĐT áp dụng về khung: CTĐT được bổ sung theo từng học kỳ nên học phần khung chưa có trong CTĐT không phải vấn đề dữ liệu ("—" ở cột Kỳ trong CTĐT).
-          Học phần ngoài CTĐT áp dụng chưa có dòng hoặc ánh xạ trong CTĐT nên chưa được cộng vào khung.
-          "Học phần chuyên ngành chưa tính" không phải lỗi ánh xạ: đó là học phần thuộc nhánh khác với nhánh của SV, hoặc học phần chuyên ngành SV học CTĐT chung đã học trước (ví dụ 20CT3204 Tham quan thực tế dạy ở kỳ 3). Học phần được tính khi SV có CTĐT chuyên ngành tương ứng và chạy lại kiểm tra.
-        </Typography.Text>
       </Space>
     </Card>
-    <Typography.Text type="secondary">
-      Mỗi chỉ số đếm sinh viên phân biệt theo kết quả đã lưu của trang Kiểm tra hoàn thành khung CTĐT ở học kỳ này.
-      Các thống kê theo thành phần khung tính trên sinh viên đối chiếu được với khung đã chọn. “Hoàn thành khung” không phải kết luận đủ điều kiện tốt nghiệp.
-    </Typography.Text>
     <Drawer open={metric !== ""} width={960} onClose={() => update({ metric: undefined })}
       extra={(students.data?.items.length ?? 0) > 0 && <ExportButton path="/reports/curriculum/students/export" params={exportListQuery} label="Xuất danh sách" />}
       title={`${metricLabel(data, metric)}${students.data ? ` (${students.data.items.length})` : ""}`}>

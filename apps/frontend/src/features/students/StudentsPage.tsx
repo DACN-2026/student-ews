@@ -29,6 +29,7 @@ import { studentProfilePath } from "./studentNavigation";
 import { useCan } from "../auth/session";
 import { centerColumn, nowrapColumn } from "../../shared/ui/columns";
 import { FilterBar } from "../../shared/ui/FilterBar";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -353,12 +354,9 @@ export default function StudentsPage() {
         }}
       >
         <Space orientation="vertical" className="w-full">
-          <Typography.Paragraph>
-                        File là mảng JSON, tối đa 10 MiB và 5.000 hồ sơ. Các trường liên hệ
-            cập nhật riêng được giữ nguyên. Chọn các lớp và nhập danh sách đầy
-            đủ của các lớp này. Sinh viên vắng trong file sẽ được liệt kê để xác
-            nhận chuyển sang “Không còn trong lớp”.
-          </Typography.Paragraph>
+          <Typography.Text>
+            Chọn các lớp và file danh sách đầy đủ của các lớp đó. <InfoHint text="File là mảng JSON, tối đa 10 MiB và 5.000 hồ sơ. Sinh viên vắng trong file được liệt kê để xác nhận chuyển sang “Không còn trong lớp”. Các trường liên hệ cập nhật riêng được giữ nguyên." />
+          </Typography.Text>
           <Select
             aria-label="Loại file sinh viên"
             className="w-full"

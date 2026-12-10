@@ -7,14 +7,19 @@ type FilterBarProps = {
   onClear?: (() => void) | false;
   /** Rows matching the filters, once the list has answered. */
   total?: number;
+  /** How to read the list, kept behind an icon beside the count. */
+  hint?: ReactNode;
 };
 
-export function FilterBar({ children, onClear, total }: FilterBarProps) {
+export function FilterBar({ children, onClear, total, hint }: FilterBarProps) {
   return (
     <div className="catalog-filters filter-bar">
       {children}
       {onClear && <Button type="link" onClick={onClear}>Xóa lọc</Button>}
-      {total !== undefined && <Typography.Text type="secondary" className="filter-bar-total" aria-live="polite">{total} kết quả</Typography.Text>}
+      {(total !== undefined || hint) && <Typography.Text type="secondary" className="filter-bar-total" aria-live="polite">
+        {total !== undefined && `${total} kết quả`}
+        {hint}
+      </Typography.Text>}
     </div>
   );
 }

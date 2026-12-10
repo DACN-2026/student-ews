@@ -7,6 +7,7 @@ import { actionLabels, entityLabels, label } from "./auditLabels";
 import { AdminOnly } from "./AccessPage";
 import { auditEventKinds, getAuditEvent, listAccounts, listAuditEvents, listAuthEvents, type AuditEvent, type AuthEvent, type LogFilters } from "./api";
 import { centerColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 // Date inputs are faculty-local days; the API takes an inclusive start and an exclusive end.
@@ -101,7 +102,7 @@ function AccessTab() {
   const events = useQuery({ queryKey: ["access", "auth-events", query], queryFn: () => listAuthEvents(query) });
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <FilterBar onClear={["account", "from", "to", "event"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, event: undefined }))} total={events.data?.pagination.total_count}>
+      <FilterBar hint={<InfoHint text="Hệ thống chưa lưu địa chỉ IP và tên đăng nhập đã nhập khi đăng nhập thất bại với tài khoản không tồn tại." />} onClear={["account", "from", "to", "event"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, event: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
         <Select className="catalog-filter" aria-label="Sự kiện" prefix="Sự kiện" placeholder="Tất cả" allowClear value={filters.event_type || undefined}
           options={Object.entries(eventLabels).map(([value, text]) => ({ value, label: text }))} onChange={(value) => update({ event: value })} />
@@ -120,7 +121,6 @@ function AccessTab() {
           ]}
         />
       </div>
-      <Typography.Text type="secondary">Hệ thống chưa lưu địa chỉ IP và tên đăng nhập đã nhập khi đăng nhập thất bại với tài khoản không tồn tại.</Typography.Text>
     </Space>
   );
 }
@@ -136,7 +136,7 @@ function ChangesTab() {
     .map((value) => ({ value, label: label(actionLabels, value) })).sort((a, b) => a.label.localeCompare(b.label, "vi"));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <FilterBar onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
+      <FilterBar hint={<InfoHint text="Mở một dòng để xem dữ liệu trước và sau thay đổi. Một lần nhập dữ liệu ghi nhiều thay đổi cùng mã yêu cầu." />} onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
         <Select className="catalog-filter" aria-label="Đối tượng" prefix="Đối tượng" placeholder="Tất cả" allowClear showSearch optionFilterProp="label"
           loading={kinds.isPending} value={filters.entity_type || undefined} options={entityOptions} onChange={(value) => update({ entity: value, action: undefined })} />
@@ -167,7 +167,6 @@ function ChangesTab() {
           ]}
         />
       </div>
-      <Typography.Text type="secondary">Mở một dòng để xem dữ liệu trước và sau thay đổi. Một lần nhập dữ liệu ghi nhiều thay đổi cùng mã yêu cầu.</Typography.Text>
     </Space>
   );
 }

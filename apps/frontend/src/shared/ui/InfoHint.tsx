@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 // An explanation kept off the page until it is asked for: hover, focus or tap shows it. With children
 // it is a tag that marks something and explains it; without, an icon beside the thing it explains.
-export default function InfoHint({ text, label, children }: { text: ReactNode; label?: string; children?: ReactNode }) {
+export default function InfoHint({ text, label = "Giải thích", children }: { text: ReactNode; label?: string; children?: ReactNode }) {
   const icon = <InfoCircleOutlined aria-hidden="true" />;
   return (
     <Tooltip title={text} trigger={["hover", "focus", "click"]}>

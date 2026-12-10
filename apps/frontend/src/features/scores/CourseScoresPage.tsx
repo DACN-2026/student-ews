@@ -1,7 +1,7 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
@@ -12,6 +12,7 @@ import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export const scoreDetailPath = (row: Pick<TermResult, "student_id" | "academic_term_id">) =>
   `/diem-so/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
@@ -62,7 +63,7 @@ export default function CourseScoresPage() {
             <div className="catalog-toolbar">
               {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
             </div>
-            <FilterBar onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
+            <FilterBar hint={<InfoHint text="Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. “—” là chưa có dữ liệu, không phải 0." />} onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -101,7 +102,6 @@ export default function CourseScoresPage() {
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. “—” là chưa có dữ liệu, không phải 0.</Typography.Text>
           </Space>
         </Card>
       </Space>

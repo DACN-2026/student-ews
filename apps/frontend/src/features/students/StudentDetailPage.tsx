@@ -20,6 +20,7 @@ import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
 import { centerColumn } from "../../shared/ui/columns";
 import DetailNav, { useBack } from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -38,13 +39,12 @@ function StudentHistory({ studentId }: { studentId: string }) {
   return (
     <>
       {history.isError && <Alert type="error" title={errorText(history.error)} />}
-      <Typography.Paragraph type="secondary">Tối đa 100 thay đổi gần nhất.</Typography.Paragraph>
       <Table
         rowKey="id"
         loading={history.isPending}
         dataSource={history.data?.items ?? []}
         columns={[
-          { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
+          { ...centerColumn, title: <>Thời điểm <InfoHint text="Hiện tối đa 100 thay đổi gần nhất." /></>, dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
           { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },
           { title: "Người thực hiện", dataIndex: "admin_id", render: actor },
         ]}
@@ -165,7 +165,7 @@ export default function StudentDetailPage() {
       </Space>
 
       <Modal
-        title="Cập nhật liên hệ sinh viên"
+        title={<>Cập nhật liên hệ sinh viên <InfoHint text="Thông tin liên hệ được giữ nguyên khi nhập lại danh sách sinh viên. Để trống nếu chưa có; không tự lấy số điện thoại trong dữ liệu của trường làm số phụ huynh." /></>}
         open={editing}
         onCancel={() => setEditing(false)}
         onOk={() => form.submit()}
@@ -174,9 +174,6 @@ export default function StudentDetailPage() {
         confirmLoading={save.isPending}
       >
         {save.isError && <Alert type="error" title={errorText(save.error)} />}
-        <Typography.Paragraph type="secondary">
-          Các trường này được giữ nguyên khi nhập lại JSON. Để trống nếu chưa có; không tự lấy số điện thoại trong dữ liệu của trường làm số phụ huynh.
-        </Typography.Paragraph>
         <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
           {contactFields.map((field) => (
             <Form.Item key={field.name} name={field.name} label={field.label}>

@@ -22,6 +22,7 @@ import { errorMessage, StatusTag } from "./CurriculumTables";
 import { planDetailPath } from "./frameworkNavigation";
 import { PlanBatchTable } from "./PlanImportModal";
 import { centerColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const sameScope = (a: Version, b: Version) =>
   a.major_id === b.major_id &&
@@ -77,10 +78,7 @@ export default function AppliedTermPlans({
   const byID = new Map(versions.map((v) => [v.id, v]));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <Typography.Paragraph type="secondary">
-        Kế hoạch học kỳ của chính CTĐT này. Đăng ký học phần, tiến độ và thống
-        kê của sinh viên mang mã CTĐT này chỉ đọc các kế hoạch ở đây.
-      </Typography.Paragraph>
+      <div><InfoHint text="Kế hoạch học kỳ của chính CTĐT này. Đăng ký học phần, tiến độ và thống kê của sinh viên mang mã CTĐT này chỉ đọc các kế hoạch ở đây." /></div>
       {canWrite &&
         (curriculum.status === "PUBLISHED" ? (
           <Space>

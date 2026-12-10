@@ -104,3 +104,12 @@ it("says there is no plan instead of an unexplained dash", async () => {
   expect(await screen.findByText("Chưa có kế hoạch")).toBeInTheDocument();
   expect(screen.queryByText(/ \/ —/)).not.toBeInTheDocument();
 });
+
+it("keeps how the list is checked behind an icon instead of under the table", async () => {
+  api(report());
+  mount("/tien-do-dang-ky?class=30");
+  await screen.findByText("Chưa Đăng Ký");
+  expect(screen.queryByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Giải thích" }));
+  expect(await screen.findByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).toBeInTheDocument();
+});

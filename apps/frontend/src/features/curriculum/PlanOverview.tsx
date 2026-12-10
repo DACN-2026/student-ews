@@ -7,6 +7,7 @@ import { errorMessage, IssueTable, StatusTag } from "./CurriculumTables";
 import { planDetailPath, planTrackLabels } from "./frameworkNavigation";
 import PlanCourses, { PlanSummary } from "./PlanCourses";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export default function PlanOverview({
   versions,
@@ -56,11 +57,6 @@ export default function PlanOverview({
   });
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <Typography.Paragraph type="secondary">
-        Toàn khóa gồm các kế hoạch học kỳ của đúng một CTĐT áp dụng (chung hoặc
-        từng chuyên ngành), không lấy kế hoạch của CTĐT khác. Dữ liệu được tổng
-        hợp khi xem; không tạo thêm bản kế hoạch ghép.
-      </Typography.Paragraph>
       <div className="catalog-toolbar">
         <Select
           aria-label="Phạm vi kế hoạch"
@@ -71,6 +67,7 @@ export default function PlanOverview({
           onChange={setSpecializationID}
           options={options}
         />
+        <InfoHint text="Toàn khóa gồm các kế hoạch học kỳ của đúng một CTĐT áp dụng (chung hoặc từng chuyên ngành), không lấy kế hoạch của CTĐT khác. Dữ liệu được tổng hợp khi xem; không tạo thêm bản kế hoạch ghép." />
       </div>
       {result.isFetching && (
         <Typography.Text>Đang tổng hợp kế hoạch…</Typography.Text>

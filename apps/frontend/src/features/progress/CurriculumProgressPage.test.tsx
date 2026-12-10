@@ -178,7 +178,8 @@ it("details a common-part student with requirements, issues and the term history
   expect(await screen.findByText("900002 · Phần Chung")).toBeInTheDocument();
   expect(calls.some(({ url }) => url.includes("/api/v1/students/900002/curriculum-progress?academic_term_id=11"))).toBe(true);
   expect(screen.getByText(/kỳ thứ 4 của CTĐT/)).toBeInTheDocument();
-  expect(screen.getByText(/chỉ đối chiếu phần chung của khung/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Chỉ đối chiếu phần chung" }));
+  expect(await screen.findByText(/chỉ đối chiếu phần chung của khung/)).toBeInTheDocument();
   expect(screen.getByText(/cần nhập lại file đăng ký/)).toBeInTheDocument();
   expect(screen.getByText("Học phần ngoài CTĐT áp dụng (1)")).toBeInTheDocument();
   expect(screen.getByText("Lịch sử theo học kỳ")).toBeInTheDocument();
