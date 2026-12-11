@@ -80,7 +80,7 @@ export const academicModules = [
   },
   {
     "path": "/sinh-vien",
-    "title": "Sinh viên & hồ sơ 360",
+    "title": "Sinh viên",
     "group": "Sinh viên",
     "description": "Quản lý hồ sơ và tình trạng học tập của sinh viên trong suốt quá trình đào tạo.",
     "features": [
