@@ -3,6 +3,7 @@ package curriculum
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -35,6 +36,9 @@ func (s *Service) Mutate(ctx context.Context, versionID int64, m Mutation, actor
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
 	v, err := q.LockCurriculumVersion(ctx, versionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Detail{}, &Error{404, "not_found", "Không tìm thấy phiên bản."}
+	}
 	if err != nil {
 		return Detail{}, err
 	}
