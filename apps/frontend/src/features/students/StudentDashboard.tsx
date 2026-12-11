@@ -8,7 +8,7 @@ import TrendChart, { termLabel } from "../dashboard/TrendChart";
 import { CreditProgress, curriculumStatus, statusLabel } from "../progress/CurriculumProgressPage";
 import { amount, gpa } from "../scores/api";
 import { studentDashboard, type StudentDashboard as Dashboard } from "./api";
-import { atRiskLevel, studentWarningHistory } from "../warnings/api";
+import { atRiskLevel, debtStatuses, studentWarningHistory } from "../warnings/api";
 import LevelTag from "../warnings/LevelTag";
 import ScoresPendingAlert from "../scores/ScoresPendingAlert";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
@@ -64,6 +64,10 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const curriculum = data.curriculum;
   const debtCredits = data.not_passed.reduce((sum, course) => sum + course.credits, 0);
   const retaking = data.not_passed.filter((course) => course.retaking).length;
+  // Where each failed course stands in the latest debt check: a replaced or recognized one is no longer owed.
+  const debtCheck = [...(warnings.data?.terms ?? [])].reverse().flatMap((term) => term.evidence).find((e) => e.courses?.length);
+  const debts = new Map((debtCheck?.courses ?? []).map((course) => [course.course_code, course]));
+  const clearedCredits = data.not_passed.reduce((sum, course) => sum + (["REPLACED", "RECOGNIZED"].includes(debts.get(course.course_code)?.status ?? "") ? course.credits : 0), 0);
   const rootBlocks = (curriculum?.blocks ?? []).filter((block) => !block.parent && block.required_credits);
   // Cumulative figures of the whole course come from the latest finalized term with a source result, never an open one.
   const latest = [...data.terms].reverse().find((term) => term.scores_finalized && term.cumulative_gpa_4 != null);
@@ -85,7 +89,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
           <Tile title="Số học kỳ đã học" value={mainTerms} caption={`Kỳ chính có đăng ký${studied.length > mainTerms ? `, thêm ${studied.length - mainTerms} kỳ hè` : ""}`} />
           <Tile title="TC đã đăng ký" value={registered} caption="Cộng các kỳ, gồm kỳ hè và kỳ đang học" />
           <Tile title="Học phần chưa đạt" value={data.not_passed.length}
-            caption={data.not_passed.length ? `${debtCredits} TC chưa đạt${retaking ? `, ${retaking} đang học lại` : ""}` : "Không có học phần nợ"} />
+            caption={data.not_passed.length ? `${debtCredits} TC chưa đạt${clearedCredits ? `, còn nợ ${debtCredits - clearedCredits} TC` : ""}${retaking ? `, ${retaking} đang học lại` : ""}` : "Không có học phần nợ"} />
           <Tile title="Học phần học nhiều lần" value={data.repeated_courses} caption="Học lại hoặc học cải thiện" />
           <Tile title="Kỳ cảnh báo từ Nguy cơ" value={warnings.isSuccess ? atRisk : "—"}
             caption={warnings.isError ? "Không tải được kết quả cảnh báo" : warnings.isPending ? "Đang tải…" : `Trên ${assessed.length} kỳ chính đã chốt được đánh giá`} />
@@ -139,10 +143,17 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
             <div className="catalog-table-scroll"><Table size="small" rowKey="course_code" dataSource={data.not_passed} pagination={false} scroll={{ x: 480 }}
               locale={{ emptyText: "Không có học phần chưa đạt." }} columns={[
                 { title: "Mã", dataIndex: "course_code" },
-                { title: "Học phần", dataIndex: "course_name" },
+                { title: "Học phần", key: "course_name", render: (_, course) => {
+                  const note = debts.get(course.course_code)?.note;
+                  return <>{course.course_name}{note && <><br /><Typography.Text type="secondary">{note}</Typography.Text></>}</>;
+                } },
                 { ...numberColumn, title: "TC", dataIndex: "credits" },
                 { ...numberColumn, title: "Số lần học", key: "attempts", render: (_, course) => course.attempts.length },
                 { ...centerColumn, title: "Đang học lại", key: "retaking", render: (_, course) => course.retaking ? "Có" : "Không" },
+                ...(debts.size ? [{ ...centerColumn, title: "Tình trạng", key: "debt", render: (_: unknown, course: Dashboard["not_passed"][number]) => {
+                  const status = debts.get(course.course_code)?.status;
+                  return status ? <Tag color={debtStatuses[status]?.color}>{debtStatuses[status]?.label ?? status}</Tag> : "—";
+                } }] : []),
               ]} /></div>
           </Card>
           <Card className="catalog-card" size="small" title="Hoạt động gần đây">

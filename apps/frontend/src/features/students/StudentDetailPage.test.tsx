@@ -168,6 +168,24 @@ it("explains why reasons and curriculum are not evaluated", async () => {
   expect(screen.getByRole("link", { name: "Thêm ghi chú" })).toHaveAttribute("href", "/sinh-vien/001/ghi-chu");
 });
 
+it("đánh dấu môn đã được thay thế để số nợ khớp với trang cảnh báo", async () => {
+  const course = (code: string, name: string) => ({ course_code: code, course_name: name, credits: 3, plan_rule: "", retaking: false, attempts: [] });
+  const debt = warningTerm(32, "HK02", 3, 0.7, { evidence: [{ criterion_type: "OUTSTANDING_FAILED_CREDITS", status: "MET", level: 3, score: 0.7, value: 3, threshold: 24, detail: "Nợ đọng 3 TC.", courses: [
+    { course_code: "CT1", course_name: "Thiết kế giao diện", credits: 3, status: "REPLACED", note: "Thay bằng CT9 Phân tích phần mềm (đạt), cùng nhóm tự chọn Chuyên ngành." },
+    { course_code: "CT2", course_name: "Cấu trúc dữ liệu", credits: 3, status: "OUTSTANDING" },
+  ] }] });
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
+    ? response({ ...dashboard, not_passed: [course("CT1", "Thiết kế giao diện"), course("CT2", "Cấu trúc dữ liệu")] })
+    : path.endsWith("/academic-warnings") ? response({ terms: [debt], observations: [] }) : undefined));
+  mount("/sinh-vien/001?term=21");
+  const region = await screen.findByRole("region", { name: "Toàn khoá" });
+  await waitFor(() => expect(tile(region, "Học phần chưa đạt")).toHaveTextContent("6 TC chưa đạt, còn nợ 3 TC"));
+  const replaced = screen.getByRole("row", { name: /Thiết kế giao diện/ });
+  expect(within(replaced).getByText("Đã thay thế")).toBeInTheDocument();
+  expect(within(replaced).getByText(/Thay bằng CT9/)).toBeInTheDocument();
+  expect(within(screen.getByRole("row", { name: /Cấu trúc dữ liệu/ })).getByText("Còn nợ")).toBeInTheDocument();
+});
+
 it("keeps the tab in the URL and redirects an unknown tab to the overview", async () => {
   vi.stubGlobal("fetch", api());
   mount("/sinh-vien/001/khong-co");
