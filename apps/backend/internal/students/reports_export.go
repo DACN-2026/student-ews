@@ -111,7 +111,7 @@ func (s *Service) infoSheet(ctx context.Context, title string, scope StatisticsS
 		exporter = actor.FullName + " (" + actor.Username + ")"
 	}
 	rows := []xlsx.Row{
-		xlsx.Header("Academic 360 — " + title),
+		xlsx.Header("Student EWS — " + title),
 		xlsx.Values("Kỳ báo cáo", scope.TermCode+" · "+scope.YearStudy),
 		xlsx.Values("Phạm vi", scopeLabel(ctx, scope)),
 	}

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: CNTT Academic 360 API
+  title: Student EWS API
   version: 1.0.0
   description: |
-    Common HTTP conventions for the Academic 360 phase-one application.
+    Common HTTP conventions for the Student EWS phase-one application.
 
     Future list endpoints use one-based page pagination: page defaults to 1;
     page_size defaults to 20 and must be between 1 and 100. List responses use

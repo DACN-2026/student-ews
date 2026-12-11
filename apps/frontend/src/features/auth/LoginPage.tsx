@@ -52,7 +52,7 @@ export default function LoginPage() {
           </div>
           <Typography.Title level={2}>Đăng nhập quản trị</Typography.Title>
           <Typography.Paragraph type="secondary">
-            Dành cho quản trị viên nội bộ Academic 360.
+            Dành cho quản trị viên nội bộ Student EWS.
           </Typography.Paragraph>
           {locationState?.sessionExpired && (
             <Alert
