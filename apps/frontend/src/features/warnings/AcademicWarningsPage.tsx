@@ -223,6 +223,9 @@ export default function AcademicWarningsPage() {
     enabled: typeof termId === "number",
   });
   const run = runs.data?.[0];
+  const items = results.data?.items ?? [];
+  const reviewingAt = items.findIndex((item) => item.id === reviewing?.id);
+  const nextToReview = reviewingAt < 0 ? undefined : items[reviewingAt + 1];
   const finalization = useQuery({ queryKey: ["course-scores", "finalization", termId], queryFn: () => termScoreStatus(termId as number), enabled: typeof termId === "number" });
   // Results computed while the term was closed stay stored after it is opened again.
   const reopened = finalization.data?.finalized === false && (run?.scores_finalized || results.data?.items.some((item) => item.scores_finalized));
@@ -284,9 +287,9 @@ export default function AcademicWarningsPage() {
                   { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
                   { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
-                  { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
+                  { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags compact evidence={row.evidence} /> },
                   { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-                  { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
+                  { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string, row) => <Button type="text" size="small" aria-label={`${reviewStatuses[value]?.label ?? value}: ${row.student_name}`} onClick={(e) => { e.stopPropagation(); setReviewing(row); }}><Tag color={reviewStatuses[value]?.color} style={{ margin: 0, cursor: "pointer" }}>{reviewStatuses[value]?.label ?? value}</Tag></Button> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
@@ -303,7 +306,7 @@ export default function AcademicWarningsPage() {
           setParams(next, { replace: true });
         }} />
       )}
-      {reviewing && <ReviewModal row={reviewing} onClose={() => setReviewing(undefined)} />}
+      {reviewing && <ReviewModal key={reviewing.id} row={reviewing} onClose={() => setReviewing(undefined)} onNext={nextToReview && (() => setReviewing(nextToReview))} />}
     </div>
   );
 }
