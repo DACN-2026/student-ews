@@ -178,3 +178,21 @@ it("switches the framework when the scope has several", async () => {
   fireEvent.click(await screen.findByText("CDIO-CNTT-2025 — Khung CDIO CNTT 2025 (1 SV)"));
   await waitFor(() => expect(calls.some((url) => url.endsWith("/reports/curriculum?academic_term_id=13&framework_code=CDIO-CNTT-2025"))).toBe(true));
 });
+
+// Results, GPAs and classifications of a term not finalized are left out, so the report would open mostly blank.
+it("opens on the latest finalized term when the current one has no scores yet", async () => {
+  const calls = api();
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/academic-terms/current")) return response({ item: { id: 12, academic_year_id: 4, code: "HK03" } });
+    if (!url.includes("/api/v1/reports/statistics?academic_term_id=12")) return answer(input);
+    return response({ ...report, academic_term_id: 12, term_code: "HK03", scores_finalized: false,
+      latest_finalized_term: { academic_year_id: 4, academic_term_id: 11, year_study: "2025-2026", term_code: "HK02" } });
+  });
+  mount("/bao-cao");
+  expect(await screen.findByText("HK02 · 2025-2026")).toBeInTheDocument();
+  expect(calls.some((url) => url.endsWith("/api/v1/reports/statistics?academic_term_id=11"))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Kỳ gần nhất có dữ liệu/ }));
+  expect(await screen.findByText("HK03 · 2025-2026")).toBeInTheDocument();
+});

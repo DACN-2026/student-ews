@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Progress, Select, Space, Statistic, Table, Tag, Typography } from "antd";
-import { Link } from "react-router";
+import { Alert, Button, Card, Progress, Select, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
+import { Link, useLocation } from "react-router";
 import { conductCatalogOptions } from "../conduct/api";
 import { reasonColor } from "../dashboard/ClassDashboard";
 import TrendChart, { termLabel } from "../dashboard/TrendChart";
 import { CreditProgress, curriculumStatus, statusLabel } from "../progress/CurriculumProgressPage";
 import { amount, gpa } from "../scores/api";
 import { studentDashboard, type StudentDashboard as Dashboard } from "./api";
-import { atRiskLevel, studentWarningHistory } from "../warnings/api";
+import { atRiskLevel, debtStatuses, studentWarningHistory } from "../warnings/api";
 import LevelTag from "../warnings/LevelTag";
 import ScoresPendingAlert from "../scores/ScoresPendingAlert";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 type Term = Dashboard["terms"][number];
 
@@ -40,6 +41,8 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   onTermChange: (id: number) => void;
   tabPath: (tab: string) => string;
 }) {
+  // Tab links keep where the profile was opened from, for the way back.
+  const { state } = useLocation();
   // The whole-course part stays on screen while another term loads.
   const dashboard = useQuery({ queryKey: ["student-dashboard", studentId, termId], queryFn: () => studentDashboard(studentId, termId), placeholderData: keepPreviousData });
   const warnings = useQuery({ queryKey: ["academic-warnings", "student-history", studentId], queryFn: () => studentWarningHistory(studentId) });
@@ -61,6 +64,15 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const curriculum = data.curriculum;
   const debtCredits = data.not_passed.reduce((sum, course) => sum + course.credits, 0);
   const retaking = data.not_passed.filter((course) => course.retaking).length;
+  // Where each failed course stands in the latest debt check, so the profile owes what the warning says.
+  const checked = [...(warnings.data?.terms ?? [])].reverse().find((term) => term.evidence.some((e) => e.courses?.length));
+  const debtCheck = checked?.evidence.find((e) => e.courses?.length);
+  const debts = new Map((debtCheck?.courses ?? []).map((course) => [course.course_code, course]));
+  const checkedTo = debtCheck?.copied_from ? `${debtCheck.copied_from.year_code}/${debtCheck.copied_from.term_code}` : `${checked?.year_study}/${checked?.term_code}`;
+  // A course failed within the checked terms yet not listed never counts as debt (defence, physical education, …).
+  const debtStatus = (course: Dashboard["not_passed"][number]) => debts.get(course.course_code)?.status
+    ?? (debtCheck && course.attempts.every((a) => `${a.year_study}/${a.term_code}` <= checkedTo) ? "NOT_COUNTED" : undefined);
+  const owed = debtCheck?.value != null && debtCheck.value !== debtCredits ? debtCheck.value : undefined;
   const rootBlocks = (curriculum?.blocks ?? []).filter((block) => !block.parent && block.required_credits);
   // Cumulative figures of the whole course come from the latest finalized term with a source result, never an open one.
   const latest = [...data.terms].reverse().find((term) => term.scores_finalized && term.cumulative_gpa_4 != null);
@@ -82,7 +94,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
           <Tile title="Số học kỳ đã học" value={mainTerms} caption={`Kỳ chính có đăng ký${studied.length > mainTerms ? `, thêm ${studied.length - mainTerms} kỳ hè` : ""}`} />
           <Tile title="TC đã đăng ký" value={registered} caption="Cộng các kỳ, gồm kỳ hè và kỳ đang học" />
           <Tile title="Học phần chưa đạt" value={data.not_passed.length}
-            caption={data.not_passed.length ? `${debtCredits} TC chưa đạt${retaking ? `, ${retaking} đang học lại` : ""}` : "Không có học phần nợ"} />
+            caption={data.not_passed.length ? `${debtCredits} TC chưa đạt${owed !== undefined ? `, còn nợ ${owed} TC` : ""}${retaking ? `, ${retaking} đang học lại` : ""}` : "Không có học phần nợ"} />
           <Tile title="Học phần học nhiều lần" value={data.repeated_courses} caption="Học lại hoặc học cải thiện" />
           <Tile title="Kỳ cảnh báo từ Nguy cơ" value={warnings.isSuccess ? atRisk : "—"}
             caption={warnings.isError ? "Không tải được kết quả cảnh báo" : warnings.isPending ? "Đang tải…" : `Trên ${assessed.length} kỳ chính đã chốt được đánh giá`} />
@@ -102,7 +114,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
             <TrendChart<Term> title="Điểm rèn luyện theo kỳ" kind="bar" points={data.terms} onSelect={(term) => onTermChange(term.academic_term_id)}
               series={[{ key: "conduct", label: "Điểm rèn luyện", value: (term) => term.conduct_score }]} />
           </Card>
-          <Card className="catalog-card" size="small" title="Mức cảnh báo qua các kỳ" extra={<Link to={tabPath("canh-bao")}>Xem chi tiết</Link>}>
+          <Card className="catalog-card" size="small" title="Mức cảnh báo qua các kỳ" extra={<Link state={state} to={tabPath("canh-bao")}>Xem chi tiết</Link>}>
             {warnings.isError
               ? <Typography.Text type="danger">Không tải được kết quả cảnh báo: {warnings.error.message}</Typography.Text>
               : warnings.data?.terms.some((term) => term.term_code !== "HK03")
@@ -132,7 +144,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
         </Card>
 
         <div className="report-grid">
-          <Card className="catalog-card" size="small" title={`Học phần chưa đạt (${data.not_passed.length})`} extra={<Link to={tabPath("dang-ky")}>Đăng ký học phần</Link>}>
+          <Card className="catalog-card" size="small" title={`Học phần chưa đạt (${data.not_passed.length})`} extra={<Link state={state} to={tabPath("dang-ky")}>Đăng ký học phần</Link>}>
             <div className="catalog-table-scroll"><Table size="small" rowKey="course_code" dataSource={data.not_passed} pagination={false} scroll={{ x: 480 }}
               locale={{ emptyText: "Không có học phần chưa đạt." }} columns={[
                 { title: "Mã", dataIndex: "course_code" },
@@ -140,6 +152,14 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                 { ...numberColumn, title: "TC", dataIndex: "credits" },
                 { ...numberColumn, title: "Số lần học", key: "attempts", render: (_, course) => course.attempts.length },
                 { ...centerColumn, title: "Đang học lại", key: "retaking", render: (_, course) => course.retaking ? "Có" : "Không" },
+                ...(debts.size ? [{ ...centerColumn, title: "Tình trạng", key: "debt", render: (_: unknown, course: Dashboard["not_passed"][number]) => {
+                  const status = debtStatus(course);
+                  if (status === "NOT_COUNTED") return <Tag>Không tính nợ</Tag>;
+                  if (!status) return "—";
+                  const note = debts.get(course.course_code)?.note;
+                  const tag = <Tag color={debtStatuses[status]?.color} tabIndex={note ? 0 : undefined}>{debtStatuses[status]?.label ?? status}</Tag>;
+                  return note ? <Tooltip trigger={["hover", "focus"]} title={note}>{tag}</Tooltip> : tag;
+                } }] : []),
               ]} /></div>
           </Card>
           <Card className="catalog-card" size="small" title="Hoạt động gần đây">
@@ -152,7 +172,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                     {decision.sign_date.slice(0, 10).split("-").reverse().join("/")} · {decision.decision_number} · {decision.source_data.DecisionName || "—"}
                     {decision.is_academic_warning && <Tag color="red" style={{ marginLeft: 8 }}>Cảnh báo học vụ</Tag>}
                   </li>)}</ul>}
-                {data.decisions.total > 0 && <Link to={tabPath("quyet-dinh")}>Xem tất cả quyết định</Link>}
+                {data.decisions.total > 0 && <Link state={state} to={tabPath("quyet-dinh")}>Xem tất cả quyết định</Link>}
               </div>
               <div>
                 <Typography.Title level={5} style={{ margin: 0 }}>Ghi chú nội bộ ({data.notes.total})</Typography.Title>
@@ -162,9 +182,9 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                     <Typography.Text type="secondary">Lưu lúc {dateTime(data.notes.latest.created_at)} bởi {data.notes.latest.created_by_name}</Typography.Text>
                   </>
                   : <Typography.Text type="secondary">Chưa có ghi chú.</Typography.Text>}
-                <div><Link to={tabPath("ghi-chu")}>{data.notes.latest ? "Xem tất cả ghi chú" : "Thêm ghi chú"}</Link></div>
+                <div><Link state={state} to={tabPath("ghi-chu")}>{data.notes.latest ? "Xem tất cả ghi chú" : "Thêm ghi chú"}</Link></div>
               </div>
-              <Typography.Text>Miễn giảm học phí: {data.tuition_exemptions.total} bản ghi · <Link to={tabPath("mien-giam")}>Xem</Link></Typography.Text>
+              <Typography.Text>Miễn giảm học phí: {data.tuition_exemptions.total} bản ghi · <Link state={state} to={tabPath("mien-giam")}>Xem</Link></Typography.Text>
             </Space>
           </Card>
         </div>
@@ -174,7 +194,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
     <section aria-labelledby="student-overview-term" className="w-full">
       <Space orientation="vertical" size="middle" className="w-full">
         <div className="catalog-toolbar">
-          <Typography.Title level={5} id="student-overview-term" style={{ margin: 0 }}>Chi tiết học kỳ {data.year_study} / {data.term_code}</Typography.Title>
+          <Typography.Title level={5} id="student-overview-term" style={{ margin: 0 }}>Chi tiết học kỳ {data.year_study} / {data.term_code} <InfoHint text="Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ dữ liệu của trường, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế. Lý do cần quan tâm trùng với dashboard GVCN của lớp trong cùng kỳ. Mốc ghi chú là thời điểm lưu, không phải lần liên lạc gần nhất. Bấm một kỳ trên biểu đồ hoặc bảng để xem chi tiết kỳ đó." /></Typography.Title>
           {termSelect}
         </div>
 
@@ -205,7 +225,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
                   {data.attention.reasons.map((reason) => <li key={reason.key}>
                     <Tag color={reasonColor[reason.key]}>{reason.label}</Tag>
                     {reason.detail && <Typography.Text>{reason.detail}</Typography.Text>}
-                    {reasonTab[reason.key] && <Link to={tabPath(reasonTab[reason.key])}>Xem chi tiết</Link>}
+                    {reasonTab[reason.key] && <Link state={state} to={tabPath(reasonTab[reason.key])}>Xem chi tiết</Link>}
                   </li>)}
                 </ul>}
           </Card>
@@ -223,9 +243,5 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
       </Space>
     </section>
 
-    <Typography.Text type="secondary">
-      Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ dữ liệu của trường, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế.
-      Lý do cần quan tâm trùng với dashboard GVCN của lớp trong cùng kỳ. Mốc ghi chú là thời điểm lưu, không phải lần liên lạc gần nhất. Bấm một kỳ trên biểu đồ hoặc bảng để xem chi tiết kỳ đó.
-    </Typography.Text>
   </Space>;
 }

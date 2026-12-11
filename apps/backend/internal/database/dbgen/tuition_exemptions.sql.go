@@ -26,8 +26,8 @@ const countTuitionExemptions = `-- name: CountTuitionExemptions :one
 SELECT count(*) AS total_count
 FROM student_tuition_exemptions d JOIN students s ON s.id = d.student_id
 WHERE ($1::text = '' OR s.student_id = $1)
-AND ($2::text = '' OR s.student_id ILIKE '%' || $2 || '%' OR d.decision_number ILIKE '%' || $2 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $2 || '%')
+AND ($2::text = '' OR search_text(s.student_id) LIKE '%' || search_text($2) || '%' OR search_text(d.decision_number) LIKE '%' || search_text($2) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($2) || '%')
 AND ($3::text = '' OR d.year_study = $3)
 AND ($4::text = '' OR d.term_id = $4)
 AND ($5::text = '' OR d.fee_object_dic_id = $5)
@@ -108,8 +108,8 @@ const listTuitionExemptions = `-- name: ListTuitionExemptions :many
 SELECT d.id, d.student_id, d.fee_object_id, d.year_study, d.term_id, d.fee_object_dic_id, d.coefficient_basis_points, d.decision_number, d.source_data, d.created_at, d.updated_at, d.imported_by, s.id, s.student_id, s.is_in_class, s.student_class_id, s.cohort_id, s.overview_data, s.detail_data, s.custom_student_phone, s.custom_temporary_address, s.custom_parent_phone, s.imported_at, s.custom_updated_at
 FROM student_tuition_exemptions d JOIN students s ON s.id = d.student_id
 WHERE ($1::text = '' OR s.student_id = $1)
-AND ($2::text = '' OR s.student_id ILIKE '%' || $2 || '%' OR d.decision_number ILIKE '%' || $2 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $2 || '%')
+AND ($2::text = '' OR search_text(s.student_id) LIKE '%' || search_text($2) || '%' OR search_text(d.decision_number) LIKE '%' || search_text($2) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($2) || '%')
 AND ($3::text = '' OR d.year_study = $3)
 AND ($4::text = '' OR d.term_id = $4)
 AND ($5::text = '' OR d.fee_object_dic_id = $5)

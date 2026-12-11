@@ -30,6 +30,7 @@ import { StatusTag, statusLabels } from "./CurriculumTables";
 import { planDetailPath } from "./frameworkNavigation";
 import { cohortName, planGrid, type PlanGridRow } from "./PlanMatrix";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const inkSecondary = "#475569";
 const grid = "#eef0f3";
@@ -103,13 +104,9 @@ function ProgressChart({ rows }: { rows: PlanGridRow[] }) {
   return (
     <Card
       size="small"
-      title="Tiến độ hoàn thiện kế hoạch theo CTĐT"
+      title={<>Tiến độ hoàn thiện kế hoạch theo CTĐT <InfoHint text="Số học kỳ theo trạng thái, đến kỳ đã lập cuối cùng; kỳ trống là kỳ xen giữa chưa có kế hoạch." /></>}
       extra={<ViewToggle value={view} onChange={setView} />}
     >
-      <Typography.Text type="secondary">
-        Số học kỳ theo trạng thái, đến kỳ đã lập cuối cùng; kỳ trống là kỳ xen
-        giữa chưa có kế hoạch.
-      </Typography.Text>
       {view === "chart" ? (
         <figure
           className="dashboard-trend"
@@ -230,7 +227,7 @@ function LoadChart({
     ...rows.flatMap((row) => [...row.cells.keys()]),
   );
   const data = Array.from({ length: semesters }, (_, i) => ({
-    label: `HK${i + 1}`,
+    label: `Kỳ ${i + 1}`,
     ...Object.fromEntries(
       rows.map((row) => [row.key, row.cells.get(i + 1)?.totals.to_register ?? null]),
     ),
@@ -475,7 +472,7 @@ export default function PlanDashboard({
                   plan.cohort_id ? cohortName(cohorts, plan.cohort_id) : "—",
               },
               { ...centerColumn, title: "CTĐT", render: (_, { plan }) => curriculumLabel(plan) },
-              { ...centerColumn, title: "Kỳ", width: 60, render: (_, { plan }) => `HK${plan.semester}` },
+              { ...centerColumn, title: "Kỳ", width: 60, render: (_, { plan }) => `Kỳ ${plan.semester}` },
               {
                 title: "Kế hoạch",
                 render: (_, { plan, todo }) => (

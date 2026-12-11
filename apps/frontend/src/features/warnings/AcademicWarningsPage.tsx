@@ -2,13 +2,13 @@ import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Descriptions, Form, Modal, Popconfirm, Radio, Select, Space, Spin, Table, Tag, Typography } from "antd";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
 import { termScoreStatus } from "../scores/api";
 import {
-  atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, termName,
+  atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, scoreHelp, termName,
   type CopySource, type Run, type RunScope, type WarningResult,
 } from "./api";
 import LevelTag, { CriterionTags } from "./LevelTag";
@@ -17,6 +17,7 @@ import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
@@ -124,7 +125,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
           </Form.Item>
         </Form>
         {selected && (
-          <Card size="small" title={`Tiêu chí của bộ ${selected.code}`}>
+          <Card size="small" title={<>{`Tiêu chí của bộ ${selected.code}`} <InfoHint text={`Mức của sinh viên là mức cao nhất trong các tiêu chí đang dùng; mức ${levels[4].label} là đúng điều kiện cảnh báo của quy chế.`} /></>}>
             <Table
               rowKey="criterion_type" size="small" pagination={false}
               dataSource={[...selected.criteria].sort((a, b) => a.sort_order - b.sort_order)}
@@ -135,9 +136,6 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                 { title: `${levels[1].label} / ${levels[2].label} / ${levels[3].label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
               ]}
             />
-            <Typography.Paragraph type="secondary" className="mt-2 mb-0">
-              Mức của sinh viên là mức cao nhất trong các tiêu chí đang dùng; mức {levels[4].label} là đúng điều kiện cảnh báo của quy chế.
-            </Typography.Paragraph>
           </Card>
         )}
         <Card size="small" title={year && term ? `Dữ liệu đến hết học kỳ ${year.code}/${term.code}` : "Dữ liệu học kỳ"}>
@@ -161,6 +159,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
             {sources.length === 0 ? <Alert type="info" showIcon title="Chưa có kỳ nào trước kỳ này đã chốt điểm và có kết quả đánh giá trên điểm đã chốt; các tiêu chí theo điểm sẽ ghi “Kỳ chưa chốt điểm”." /> : (
               <Space orientation="vertical" size="small" className="w-full">
                 <Checkbox checked={copyOn} onChange={(event) => setCopyOn(event.target.checked)}>Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt</Checkbox>
+                <InfoHint text="Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này." />
                 {copyOn && <>
                   <Form layout="vertical" component="div">
                     <Form.Item label="Chép từ kỳ" required className="mb-2">
@@ -174,13 +173,12 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                   </Form>
                   {sourcePreview.data && <Typography.Text>{sourcePreview.data.copy_source_students}/{sourcePreview.data.student_count} sinh viên trong phạm vi có kết quả ở kỳ {source && termName(source)}; sinh viên còn lại được ghi là không có kết quả ở kỳ đó cho các tiêu chí chép.</Typography.Text>}
                   {sourcePreview.isError && <Alert type="error" showIcon title={sourcePreview.error.message} />}
-                  <Typography.Text type="secondary">Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này.</Typography.Text>
                 </>}
               </Space>
             )}
           </Card>
         )}
-        <Typography.Text type="secondary">Hệ thống chỉ dùng dữ liệu đến hết học kỳ đã chọn. Kết quả lưu theo từng sinh viên của học kỳ: chạy lại sẽ cập nhật kết quả của sinh viên trong phạm vi và giữ trạng thái xem xét. Mỗi lần chạy được ghi lại cùng cấu hình bộ tiêu chí lúc chạy.</Typography.Text>
+        <Typography.Text type="secondary">Chạy lại sẽ cập nhật kết quả cũ và giữ trạng thái xem xét. <InfoHint text="Hệ thống chỉ dùng dữ liệu đến hết học kỳ đã chọn. Kết quả lưu theo từng sinh viên của học kỳ: chạy lại sẽ cập nhật kết quả của sinh viên trong phạm vi và giữ trạng thái xem xét. Mỗi lần chạy được ghi lại cùng cấu hình bộ tiêu chí lúc chạy." /></Typography.Text>
         {(sets.isError || years.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được bộ tiêu chí hoặc danh mục năm học, khóa, lớp." />}
         {run.isError && <Alert type="error" showIcon title={run.error.message} />}
       </Space>
@@ -192,6 +190,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
 export default function AcademicWarningsPage() {
   const canRun = useCan("warnings.run");
   const client = useQueryClient();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [runOpen, setRunOpen] = useState(false);
   const [reviewing, setReviewing] = useState<WarningResult>();
@@ -237,7 +236,11 @@ export default function AcademicWarningsPage() {
             <div className="catalog-toolbar">
               {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy đánh giá</Button>}
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
-              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}{run.scores_finalized ? "" : " · đánh giá đầu kỳ, chưa chốt điểm"}{run.copy_source ? `, chép tiêu chí từ ${termName(run.copy_source)}` : ""}</Typography.Text>}
+              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
+              {(run?.scores_finalized === false || results.data?.items.some((item) => !item.scores_finalized)) && <InfoHint text={run?.copy_source
+                ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
+                : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."}>Đầu kỳ</InfoHint>}
+              <InfoHint label="Cách xếp mức" text={`Kết quả dùng để theo dõi, không phải quyết định cảnh báo học vụ. Mỗi tiêu chí xếp sinh viên từ ${levels[0].label} đến ${levels[4].label} (${levels[4].label} là đúng điều kiện cảnh báo của quy chế); mức của sinh viên là mức cao nhất. Sinh viên từ mức ${levels[atRiskLevel].label} cần được chú ý.`} />
             </div>
             <FilterBar onClear={["level", "criterion", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
@@ -259,9 +262,6 @@ export default function AcademicWarningsPage() {
             {termId !== undefined && runs.data?.length === 0 && <Alert type="info" showIcon title="Học kỳ này chưa được đánh giá. Bấm “Chạy đánh giá” để xếp mức cho sinh viên." />}
             {(runs.isError || results.isError) && <Alert type="error" showIcon title={(runs.error ?? results.error)?.message} action={<Button onClick={() => void (runs.isError ? runs.refetch() : results.refetch())}>Thử lại</Button>} />}
             {reopened && <Alert type="warning" showIcon title="Kỳ đã được mở lại: kết quả dưới đây được tính khi kỳ còn chốt điểm." description={canRun ? "Chạy đánh giá bây giờ sẽ ghi đè bằng sàng lọc đầu kỳ. Chốt điểm lại rồi chạy đánh giá nếu điểm của kỳ có thay đổi." : undefined} />}
-            {results.data?.items.some((item) => !item.scores_finalized) && <Alert type="warning" showIcon title={run?.copy_source
-              ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
-              : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."} />}
             {results.data && (
               <Radio.Group optionType="button" aria-label="Mức cảnh báo" value={level} onChange={(event) => update({ level: event.target.value as string })}
                 options={[
@@ -279,11 +279,11 @@ export default function AcademicWarningsPage() {
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
-                  { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id)} onClick={(e) => e.stopPropagation()}>{id}</Link> },
+                  { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `/canh-bao-hoc-tap${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
                   { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-                  { ...numberColumn, title: "Chỉ số", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
                   { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
                   { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
                   { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
@@ -291,7 +291,6 @@ export default function AcademicWarningsPage() {
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Kết quả dùng để theo dõi, không phải quyết định cảnh báo học vụ. Mỗi tiêu chí xếp sinh viên từ {levels[0].label} đến {levels[4].label} ({levels[4].label} là đúng điều kiện cảnh báo của quy chế); mức của sinh viên là mức cao nhất. Sinh viên từ mức {levels[atRiskLevel].label} cần được chú ý.</Typography.Text>
           </Space>
         </Card>
       </Space>

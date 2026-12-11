@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Space, Table, Typography } from "antd";
+import { Alert, Button, Space, Table } from "antd";
 import { Link } from "react-router";
 import { studentConductScores, type ConductScore } from "./api";
 import { conductDetailPath, conductValue, labels, scoreKeys } from "./ConductScoresPage";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export default function StudentConductScores({ studentId }: { studentId: string }) {
   const scores = useQuery({ queryKey: ["conduct-scores", "student", studentId], queryFn: () => studentConductScores(studentId) });
@@ -20,10 +21,9 @@ export default function StudentConductScores({ studentId }: { studentId: string 
       locale={{ emptyText: "Chưa có điểm rèn luyện." }}
       columns={[
         { ...centerColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
-        { ...centerColumn, title: "Lớp", dataIndex: "class_code" },
+        { ...centerColumn, title: <>Lớp <InfoHint text="Lớp ghi trên kết quả, có thể khác lớp hiện tại." /></>, dataIndex: "class_code" },
         ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
       ]}
     /></div>
-    <Typography.Text type="secondary">Chưa có điểm khác với 0 điểm. Lớp là lớp ghi trên kết quả, có thể khác lớp hiện tại.</Typography.Text>
   </Space>;
 }

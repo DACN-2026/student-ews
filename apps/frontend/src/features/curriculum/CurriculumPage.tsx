@@ -67,6 +67,7 @@ import PlanCurriculumModal from "./PlanCurriculumModal";
 import PlanImportModal from "./PlanImportModal";
 import { useCan } from "../auth/session";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { foldText } from "../../shared/text";
 async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
   const items: CatalogRecord[] = [];
   let page = 1;
@@ -215,9 +216,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
         (!cohortFilter || v.cohort_id === cohortFilter) &&
         (!semesterFilter || v.document.semester === semesterFilter) &&
         (!trackFilter || v.document.plan_track === trackFilter) &&
-        `${v.code} ${v.name}`
-          .toLocaleLowerCase()
-          .includes(search.toLocaleLowerCase()),
+        foldText(`${v.code} ${v.name}`).includes(foldText(search)),
     )
     .sort((a, b) =>
       kind === "PLAN"
@@ -363,7 +362,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               className="catalog-filter catalog-filter-narrow"
               options={Array.from({ length: 9 }, (_, i) => ({
                 value: i + 1,
-                label: `HK${i + 1}`,
+                label: `Kỳ ${i + 1}`,
               }))}
             />
           </>
@@ -392,7 +391,8 @@ export default function CurriculumPage({ kind }: { kind: string }) {
           dataSource={list}
           pagination={{ pageSize: 10 }}
           columns={[
-            ...(kind === "APPLIED"
+            // A term plan's code and name repeat its cohort, term and part, so only the cohort is shown.
+            ...(kind === "APPLIED" || kind === "PLAN"
               ? [
                   {
                     title: "Khóa",
@@ -403,9 +403,8 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                   },
                 ]
               : []),
-            { title: "Mã", dataIndex: "code", ...(kind === "PLAN" ? { width: 270 } : {}) },
-            // A term plan's name repeats its code, term and part.
-            ...(kind === "PLAN" ? [] : [{ title: "Tên", dataIndex: "name" }]),
+            ...(kind === "PLAN" ? [] : [{ title: "Mã", dataIndex: "code" }]),
+            ...(kind === "PLAN" || list.every((v) => v.name === v.code) ? [] : [{ title: "Tên", dataIndex: "name" }]),
             ...(kind === "APPLIED"
               ? [
                   {
@@ -432,7 +431,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                     render: (_: unknown, v: Version) =>
                       v.document.semester ? (
                         <Space orientation="vertical" size={0}>
-                          <span>HK{v.document.semester}</span>
+                          <span>Kỳ {v.document.semester}</span>
                           <Typography.Text type="secondary">
                             {v.document.term_code} {v.document.academic_year}
                           </Typography.Text>
@@ -457,16 +456,16 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                       planStatus.get(v.id)?.totals.to_register ?? "—",
                   },
                   {
-                    ...centerColumn, title: "Cần đối chiếu",
+                    ...centerColumn, title: "Đối chiếu CTĐT",
                     render: (_: unknown, v: Version) => {
                       const plan = planStatus.get(v.id);
                       if (!plan) return "—";
                       return plan.unreconciled > 0 ? (
                         <Link to={planDetailPath(v.id, "reconcile")}>
-                          <Tag color="warning">{plan.unreconciled} dòng</Tag>
+                          <Tag color="warning">{plan.unreconciled} dòng chờ</Tag>
                         </Link>
                       ) : (
-                        <Tag color="success">Đã đối chiếu</Tag>
+                        <Tag color="success">Đã xong</Tag>
                       );
                     },
                   },

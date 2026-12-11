@@ -1,6 +1,6 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
@@ -9,6 +9,8 @@ import { registrationDetailPath } from "./CourseRegistrationsPage";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
+import { foldText } from "../../shared/text";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -53,7 +55,7 @@ export default function RegistrationProgressPage() {
   const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
   const classId = params.get("class") ? Number(params.get("class")) : undefined;
   const status = params.get("status") ?? "";
-  const search = (params.get("search") ?? "").trim().toLowerCase();
+  const search = foldText((params.get("search") ?? "").trim());
   const update = (changes: Record<string, string | number | undefined | null>) => {
     const next = new URLSearchParams(params);
     if (yearId !== undefined) next.set("year", String(yearId));
@@ -75,7 +77,7 @@ export default function RegistrationProgressPage() {
   });
   const data = report.data;
   const rows = (data?.items ?? []).filter((row) =>
-    (status === "" || row.status === status) && (search === "" || row.student_id.toLowerCase().includes(search) || row.name.toLowerCase().includes(search)));
+    (status === "" || row.status === status) && (search === "" || foldText(row.student_id).includes(search) || foldText(row.name).includes(search)));
   const detailPath = (row: StudentRegistrationProgress) => row.registered
     ? registrationDetailPath({ student_id: row.student_id, academic_term_id: data!.academic_term_id })
     : `/dang-ky-hoc-phan/${encodeURIComponent(row.student_id)}`;
@@ -85,7 +87,7 @@ export default function RegistrationProgressPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <FilterBar onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
+            <FilterBar hint={<InfoHint text="Danh sách gồm sinh viên hiện thuộc lớp. Đối chiếu với kế hoạch học kỳ: đăng ký đủ học phần bắt buộc và đủ tín chỉ tối thiểu của từng nhóm tự chọn; môn bắt buộc đã đạt ở kỳ trước không bị tính là thiếu. Môn ngoài kế hoạch và tín chỉ vượt kế hoạch chỉ để tham khảo. Tín chỉ không tính học phần không tích lũy và SHCD. Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy." />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -115,12 +117,14 @@ export default function RegistrationProgressPage() {
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 expandable={{ expandedRowRender: (row) => <ProgressDetails row={row} />, rowExpandable: hasDetails }}
                 columns={[
-                  { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ from: location.search }}>{row.student_id}</Link> },
+                  { title: "MSSV", key: "student", render: (_, row) => <Link to={detailPath(row)} state={{ back: { to: `/tien-do-dang-ky${location.search}`, label: "Tiến độ đăng ký" } }}>{row.student_id}</Link> },
                   { ...nowrapColumn, title: "Họ tên", dataIndex: "name" },
                   ...(classId === undefined ? [{ ...centerColumn, title: "Lớp", dataIndex: "class_code" }] : []),
                   { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },
                   { ...numberColumn, title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
-                  { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => `${row.credits} / ${row.plan_credits ?? "—"}` },
+                  { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => row.plan_credits == null
+                    ? <Space size={4}>{row.credits}<Tooltip title={planStatus[row.plan_status]}><Tag>Chưa có kế hoạch</Tag></Tooltip></Space>
+                    : `${row.credits} / ${row.plan_credits}` },
                   {
                     ...wideNumberColumn, title: "Thiếu theo kế hoạch", key: "missing", render: (_, row) => <Space size={4} wrap>
                       {row.missing_mandatory.length > 0 && <Tag color="orange">{row.missing_mandatory.length} môn bắt buộc</Tag>}
@@ -133,11 +137,6 @@ export default function RegistrationProgressPage() {
               />
             </div>}
             {report.isFetching && !data && <Typography.Text>Đang kiểm tra…</Typography.Text>}
-            <Typography.Text type="secondary">
-              Danh sách gồm sinh viên hiện thuộc lớp. Đối chiếu với kế hoạch học kỳ: đăng ký đủ học phần bắt buộc và đủ tín chỉ tối thiểu của từng nhóm tự chọn;
-              môn bắt buộc đã đạt ở kỳ trước không bị tính là thiếu. Môn ngoài kế hoạch và tín chỉ vượt kế hoạch chỉ để tham khảo. Tín chỉ không tính học phần không tích lũy và SHCD.
-              Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy.
-            </Typography.Text>
           </Space>
         </Card>
       </Space>

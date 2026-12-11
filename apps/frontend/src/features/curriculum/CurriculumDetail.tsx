@@ -53,6 +53,7 @@ import {
 } from "./CurriculumTables";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { trackLabel } from "../progress/CurriculumProgressPage";
 export default function VersionDetail({
   detail,
   versions,
@@ -231,7 +232,7 @@ export default function VersionDetail({
                         });
                       }}
                     >
-                      Đối soát
+                      Đối chiếu
                     </Button>
                   )}
                 </Space>
@@ -282,7 +283,8 @@ export default function VersionDetail({
   return (
     <Card
       className="catalog-card"
-      title={`${v.name} — phiên bản ${v.version}`}
+      // "HK1" in a plan's name is the semester number of the programme, not the school term HK01.
+      title={`${d.kind === "PLAN" ? v.name.replace(/\bHK([1-9])\b/, "kỳ $1") : v.name} — phiên bản ${v.version}`}
       extra={<StatusTag status={v.status} />}
     >
       <Space direction="vertical" style={{ width: "100%" }}>
@@ -312,7 +314,7 @@ export default function VersionDetail({
               ? [
                   {
                     key: "common-base",
-                    label: "Phần chung kế thừa",
+                    label: "Phần chung dùng lại",
                     children: commonBase ? (
                       <Space size={4} wrap>
                         <span>
@@ -333,7 +335,7 @@ export default function VersionDetail({
                         )}
                       </Space>
                     ) : (
-                      "Không kế thừa — chỉ gồm học phần đã nhập"
+                      "Không dùng phần chung — chỉ gồm học phần đã nhập"
                     ),
                   },
                 ]
@@ -344,7 +346,7 @@ export default function VersionDetail({
                     key: "plan-term",
                     label: "Học kỳ",
                     children: d.semester
-                      ? `HK${d.semester} — ${d.term_code} ${d.academic_year}`
+                      ? `Kỳ ${d.semester} — ${d.term_code} ${d.academic_year}`
                       : "Mô hình cũ, cần nhập lại",
                   },
                   {
@@ -519,7 +521,7 @@ export default function VersionDetail({
                     dataSource={rulesDocument?.selection_groups ?? []}
                     columns={[
                       { ...centerColumn, title: "Nhóm", dataIndex: "code" },
-                      { ...centerColumn, title: "Chuyên ngành", dataIndex: "track" },
+                      { ...centerColumn, title: "Chuyên ngành", dataIndex: "track", render: (value: string | null) => value ? trackLabel[value] ?? value : "" },
                       {
                         ...numberColumn, title: "TC tối thiểu",
                         dataIndex: "minimum_credits",
@@ -575,7 +577,7 @@ export default function VersionDetail({
             },
             {
               key: "issues",
-              label: `${d.kind === "PLAN" ? planTabs.issues : "Đối soát"} (${detail.issues.filter((i) => i.status === "OPEN").length})`,
+              label: `${d.kind === "PLAN" ? planTabs.issues : "Đối chiếu"} (${detail.issues.filter((i) => i.status === "OPEN").length})`,
               children: (
                 <>
                   <IssueTable
@@ -692,14 +694,14 @@ export default function VersionDetail({
                         dataIndex: "before",
                         render: (item: Item | undefined) =>
                           item &&
-                          `${item.course_code} — ${item.course_name}, HK${item.semester}, ${item.credits} TC`,
+                          `${item.course_code} — ${item.course_name}, kỳ ${item.semester}, ${item.credits} TC`,
                       },
                       {
                         title: "Sau",
                         dataIndex: "after",
                         render: (item: Item | undefined) =>
                           item &&
-                          `${item.course_code} — ${item.course_name}, HK${item.semester}, ${item.credits} TC`,
+                          `${item.course_code} — ${item.course_name}, kỳ ${item.semester}, ${item.credits} TC`,
                       },
                     ]}
                   />
@@ -817,7 +819,7 @@ export default function VersionDetail({
                 optionFilterProp="label"
                 options={(targets.data ?? []).map((t) => ({
                   value: t.id,
-                  label: `${t.course_code} — ${t.course_name} ${t.track ?? ""}`,
+                  label: `${t.course_code} — ${t.course_name} ${t.track ? trackLabel[t.track] ?? t.track : ""}`,
                 }))}
               />
             </Form.Item>
@@ -835,7 +837,7 @@ export default function VersionDetail({
             <Input.TextArea />
           </Form.Item>
         </Form>
-        <Typography.Text>Gợi ý chỉ để đối soát:</Typography.Text>
+        <Typography.Text>Gợi ý chỉ để đối chiếu:</Typography.Text>
         {(suggestions.data ?? [])
           .filter((s) => s.item_index === mapIndex)
           .map((s) => (

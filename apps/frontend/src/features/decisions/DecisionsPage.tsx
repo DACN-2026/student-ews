@@ -9,6 +9,7 @@ import { decisionHistory, getDecision, listDecisions, type Decision } from "./ap
 import DecisionImport from "./DecisionImport";
 import { useCan } from "../auth/session";
 import { centerColumn, longColumn, nowrapColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const formatDate = (value: string) => value.slice(0, 10).split("-").reverse().join("/");
@@ -203,9 +204,9 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           <Typography.Text type="secondary">
             Cảnh báo học vụ: {decisions.data.summary.academic_warning_count} quyết định · {decisions.data.summary.academic_warning_student_count} sinh viên
           </Typography.Text>
+          <InfoHint text="Mỗi dòng là một quyết định của một sinh viên. Dữ liệu quyết định không tự cập nhật trạng thái học tập." />
         </Space>
       )}
-      <Typography.Text type="secondary">Mỗi dòng là một quyết định của một sinh viên. Dữ liệu quyết định không tự cập nhật trạng thái học tập.</Typography.Text>
     </Space>
   );
   return (

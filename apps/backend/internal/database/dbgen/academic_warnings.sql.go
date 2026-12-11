@@ -519,8 +519,8 @@ AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
     AND ($5::int = 0 OR (e->>'level')::int = $5)))
 AND ($6::text = '' OR c.code = $6)
-AND ($7::text = '' OR s.student_id ILIKE '%' || $7 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $7 || '%')
+AND ($7::text = '' OR search_text(s.student_id) LIKE '%' || search_text($7) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($7) || '%')
 AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
 `
 
@@ -727,6 +727,7 @@ func (q *Queries) InsertAcademicWarningCriterion(ctx context.Context, arg Insert
 const listAcademicWarningAssessments = `-- name: ListAcademicWarningAssessments :many
 SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.student_class_id, a.level, a.at_risk_count, a.evidence, a.has_official_warning, a.review_status, a.review_note, a.reviewed_at, a.updated_at, a.score, s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
     (SELECT r.scores_finalized FROM academic_warning_runs r WHERE r.id = a.run_id)::boolean AS scores_finalized,
+    (SELECT r.criteria_snapshot FROM academic_warning_runs r WHERE r.id = a.run_id)::jsonb AS criteria_snapshot,
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
@@ -738,8 +739,8 @@ AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
     AND ($5::int = 0 OR (e->>'level')::int = $5)))
 AND ($6::text = '' OR c.code = $6)
-AND ($7::text = '' OR s.student_id ILIKE '%' || $7 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $7 || '%')
+AND ($7::text = '' OR search_text(s.student_id) LIKE '%' || search_text($7) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($7) || '%')
 AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
 ORDER BY a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
 LIMIT $10 OFFSET $9
@@ -763,6 +764,7 @@ type ListAcademicWarningAssessmentsRow struct {
 	StudentCode               string                    `json:"student_code"`
 	ClassCode                 string                    `json:"class_code"`
 	ScoresFinalized           bool                      `json:"scores_finalized"`
+	CriteriaSnapshot          []byte                    `json:"criteria_snapshot"`
 	StudentName               string                    `json:"student_name"`
 }
 
@@ -807,6 +809,7 @@ func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAc
 			&i.StudentCode,
 			&i.ClassCode,
 			&i.ScoresFinalized,
+			&i.CriteriaSnapshot,
 			&i.StudentName,
 		); err != nil {
 			return nil, err

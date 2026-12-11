@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, Button, Drawer, Input, InputNumber, Select, Space, Typography } from "antd";
 import { criterionRule, levelRanges, levels, type CriteriaSet, type CriteriaSetInput, type CriterionType } from "./api";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export type Row = { criterion_type: string; name: string; description: string; params: Record<string, unknown>; is_enabled: boolean };
 
@@ -66,11 +67,10 @@ function ParamsEditor({ row, onChange }: { row: Row; onChange: (params: Record<s
     case "CUMULATIVE_GPA_BY_YEAR":
       return (
         <Space orientation="vertical" size={4}>
-          <Space size={4}><Typography.Text type="secondary">Mốc TC tích lũy</Typography.Text>
+          <Space size={4}><Typography.Text type="secondary">Mốc TC tích lũy</Typography.Text><InfoHint text="Nhập các số cách nhau bởi dấu phẩy; số ngưỡng nhiều hơn số mốc một." />
             <Input aria-label="Mốc TC tích lũy" size="small" defaultValue={list(p.credit_milestones)} onChange={(event) => onChange({ ...p, credit_milestones: numbers(event.target.value) })} /></Space>
           <Space size={4}><Typography.Text type="secondary">Ngưỡng TB theo năm</Typography.Text>
             <Input aria-label="Ngưỡng TB theo năm" size="small" defaultValue={list(p.min_by_year)} onChange={(event) => onChange({ ...p, min_by_year: numbers(event.target.value) })} /></Space>
-          <Typography.Text type="secondary">Nhập các số cách nhau bởi dấu phẩy; số ngưỡng nhiều hơn số mốc một.</Typography.Text>
         </Space>
       );
   }
@@ -129,12 +129,9 @@ export default function CriterionDrawer({ row, onClose, onSave }: Props) {
           <ParamsEditor row={draft} onChange={setParams} />
         </section>
         <section>
-          <Typography.Title level={5}>Mốc các mức {levels[1].label} / {levels[2].label} / {levels[3].label}</Typography.Title>
-          {row.criterion_type !== "NO_REGISTRATION" && (
-            <Typography.Paragraph type="secondary">
-              {gpa ? "Biên cộng thêm vào ngưỡng quy chế; TB dưới ngưỡng + biên thì vào mức đó." : row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? "Tỷ lệ (%) vượt mốc thì vào mức đó." : "Số TC vượt mốc thì vào mức đó."}
-            </Typography.Paragraph>
-          )}
+          <Typography.Title level={5}>Mốc các mức {levels[1].label} / {levels[2].label} / {levels[3].label}
+            {row.criterion_type !== "NO_REGISTRATION" && <> <InfoHint text={gpa ? "Biên cộng thêm vào ngưỡng quy chế; TB dưới ngưỡng + biên thì vào mức đó." : row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? "Tỷ lệ (%) vượt mốc thì vào mức đó." : "Số TC vượt mốc thì vào mức đó."} /></>}
+          </Typography.Title>
           <LevelsEditor row={draft} onChange={setParams} />
         </section>
         <section>

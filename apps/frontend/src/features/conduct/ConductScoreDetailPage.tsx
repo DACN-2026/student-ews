@@ -8,6 +8,8 @@ import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { conductScoreHistory, studentConductScores, type ConductScore } from "./api";
 import { DetailList } from "../../shared/ui/DetailList";
 import { conductValue, labels, scoreKeys } from "./ConductScoresPage";
+import DetailNav from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const termLabel = (score: ConductScore) => `${score.year_study} / ${score.term_id}`;
@@ -16,7 +18,7 @@ function TermPanel({ score }: { score: ConductScore }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const canReadLog = useCan("accounts.manage");
   return <Space orientation="vertical" size="middle" className="w-full">
-    <Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text>
+    <Space size={4}><Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text><InfoHint text="Điểm lấy theo dữ liệu của trường, hệ thống không tính lại. Chưa có điểm khác với 0 điểm." /></Space>
     <div className="framework-summary">
       {scoreKeys.map((key) => <div className="framework-summary-card" key={key}><Statistic title={labels[key]} value={conductValue(score.source_data[key])} /></div>)}
     </div>
@@ -28,7 +30,6 @@ function TermPanel({ score }: { score: ConductScore }) {
         ["Admin nhập gần nhất", score.imported_by],
       ]} />
     </>}
-    <Typography.Text type="secondary">Điểm lấy theo dữ liệu của trường, hệ thống không tính lại. Chưa có điểm khác với 0 điểm.</Typography.Text>
     {historyOpen && <AuditHistoryModal queryKey={["conduct-scores", "history", score.id]} load={(page) => conductScoreHistory(score.id, page)} title={`${termLabel(score)} · ${score.student_id}`} onClose={() => setHistoryOpen(false)} />}
   </Space>;
 }
@@ -51,10 +52,7 @@ export default function ConductScoreDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Space wrap>
-              <Link to={`/ren-luyen${from}`}>← Danh sách điểm rèn luyện</Link>
-              <Link to={studentProfilePath(studentId, "ren-luyen")}>Hồ sơ 360</Link>
-            </Space>
+            <DetailNav back={{ to: `/ren-luyen${from}`, label: "Danh sách điểm rèn luyện" }} profile={studentProfilePath(studentId, "ren-luyen")} />
             {scores.isPending && <Typography.Text>Đang tải điểm rèn luyện…</Typography.Text>}
             {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
             {scores.data && <>

@@ -112,6 +112,7 @@ export default function PlanTermOverview({
     (i) => i.severity === "WARNING" && i.status === "OPEN",
   );
   const base = versions.find((v) => v.id === detail.version.base_id);
+  const awaitingSubmission = detail.version.status === "DRAFT" || detail.version.status === "IN_REVIEW";
 
   // The source table of the term against what its rows add up to (SPEC 06 plan rules).
   const source = d.semester_summaries[0] as
@@ -193,8 +194,8 @@ export default function PlanTermOverview({
         <ObligationBar values={credits} />
       </Card>
       <Row gutter={[16, 16]}>
-        <Col xs={24} lg={14}>
-          <Card size="small" title="Đối chiếu với văn bản kế hoạch" className="h-full">
+        <Col xs={24} lg={awaitingSubmission ? 14 : 24}>
+          <Card size="small" title="So với bảng tổng hợp trong văn bản" className="h-full">
             {source ? (
               <Space orientation="vertical" className="w-full">
                 <Table
@@ -244,40 +245,42 @@ export default function PlanTermOverview({
             )}
           </Card>
         </Col>
-        <Col xs={24} lg={10}>
-          <Card size="small" title="Sẵn sàng trình duyệt" className="h-full">
-            <Space orientation="vertical">
-              <Check ok={unreconciled === 0}>
-                {unreconciled === 0
-                  ? "Mọi dòng đã đối chiếu với CTĐT"
-                  : `${unreconciled} dòng chưa đối chiếu với CTĐT`}
-              </Check>
-              <Check ok={dataBlockers.length === 0}>
-                {dataBlockers.length === 0
-                  ? "Không có lỗi dữ liệu"
-                  : `${dataBlockers.length} lỗi dữ liệu`}
-              </Check>
-              <Check ok={openWarnings.length === 0}>
-                {openWarnings.length === 0
-                  ? "Cảnh báo đã được xác nhận"
-                  : `${openWarnings.length} cảnh báo chưa xác nhận`}
-              </Check>
-              <Check ok={base?.status === "PUBLISHED"}>
-                CTĐT liên kết{" "}
-                {base ? `${base.code} v${base.version}` : "chưa chọn"}
-                {base && base.status !== "PUBLISHED" && " không còn hiệu lực"}
-              </Check>
-              {(dataBlockers.length > 0 || openWarnings.length > 0) && (
-                <Button
-                  size="small"
-                  onClick={() => onOpenTab?.("issues")}
-                >
-                  Xem lỗi và cảnh báo
-                </Button>
-              )}
-            </Space>
-          </Card>
-        </Col>
+        {awaitingSubmission && (
+          <Col xs={24} lg={10}>
+            <Card size="small" title="Sẵn sàng trình duyệt" className="h-full">
+              <Space orientation="vertical">
+                <Check ok={unreconciled === 0}>
+                  {unreconciled === 0
+                    ? "Mọi dòng đã đối chiếu với CTĐT"
+                    : `${unreconciled} dòng chưa đối chiếu với CTĐT`}
+                </Check>
+                <Check ok={dataBlockers.length === 0}>
+                  {dataBlockers.length === 0
+                    ? "Không có lỗi dữ liệu"
+                    : `${dataBlockers.length} lỗi dữ liệu`}
+                </Check>
+                <Check ok={openWarnings.length === 0}>
+                  {openWarnings.length === 0
+                    ? "Cảnh báo đã được xác nhận"
+                    : `${openWarnings.length} cảnh báo chưa xác nhận`}
+                </Check>
+                <Check ok={base?.status === "PUBLISHED"}>
+                  CTĐT liên kết{" "}
+                  {base ? `${base.code} v${base.version}` : "chưa chọn"}
+                  {base && base.status !== "PUBLISHED" && " không còn hiệu lực"}
+                </Check>
+                {(dataBlockers.length > 0 || openWarnings.length > 0) && (
+                  <Button
+                    size="small"
+                    onClick={() => onOpenTab?.("issues")}
+                  >
+                    Xem lỗi và cảnh báo
+                  </Button>
+                )}
+              </Space>
+            </Card>
+          </Col>
+        )}
       </Row>
     </Space>
   );

@@ -2,7 +2,7 @@
 SELECT a.id, a.username, a.full_name, a.email, a.is_active, a.must_change_password, a.last_login_at, a.created_at,
     coalesce((SELECT array_agg(r.role ORDER BY r.role) FROM account_roles r WHERE r.account_id = a.id), '{}')::text[] AS roles
 FROM admin_accounts a
-WHERE (sqlc.arg(search)::text = '' OR a.username ILIKE '%' || sqlc.arg(search) || '%' OR a.full_name ILIKE '%' || sqlc.arg(search) || '%' OR a.email ILIKE '%' || sqlc.arg(search) || '%')
+WHERE (sqlc.arg(search)::text = '' OR search_text(a.username) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR search_text(a.full_name) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR search_text(a.email) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(role)::text = '' OR EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)))
 AND (sqlc.narg(is_active)::boolean IS NULL OR a.is_active = sqlc.narg(is_active))
 ORDER BY a.username;

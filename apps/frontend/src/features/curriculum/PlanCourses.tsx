@@ -39,7 +39,7 @@ export const planMatchLabels: Record<string, string> = {
   CHANGED: "Khác tên / tín chỉ",
   NOT_FOUND: "Chưa tìm thấy",
   AMBIGUOUS: "Nhiều dòng phù hợp",
-  UNAPPROVED: "CTĐT chưa đối soát",
+  UNAPPROVED: "CTĐT chưa đối chiếu",
 };
 export function PlanSummary({
   document,
@@ -62,7 +62,7 @@ export function PlanSummary({
           document.items.length,
           "Số dòng của phần kế hoạch",
         ],
-        ["Đã đối chiếu", approved, "Kế thừa hoặc xác nhận với CTĐT áp dụng"],
+        ["Đã đối chiếu", approved, "Theo CTĐT áp dụng hoặc đã xác nhận"],
         [
           "Cần xử lý",
           document.items.length - approved,
@@ -233,7 +233,7 @@ export default function PlanCourses({
                     <Typography.Text type="secondary">
                       {match.method === "MANUAL"
                         ? "Xác nhận thủ công"
-                        : "Kế thừa CTĐT"}
+                        : "Theo CTĐT"}
                     </Typography.Text>
                   )}
                   {detail?.version.status === "DRAFT" && (
@@ -330,7 +330,7 @@ export default function PlanCourses({
         <Typography.Paragraph type="secondary">
           {selectedRow?.row_type === "GROUP_PLACEHOLDER"
             ? `Chọn đủ ${requiredCount} học phần tương ứng với các lựa chọn; tín chỉ của dòng nhóm chỉ tính một lần.`
-            : "Xác nhận học phần CTĐT tương ứng cho khác biệt; căn cứ không bắt buộc. Học phần CTĐT phải đã được đối soát với khung."}
+            : "Xác nhận học phần CTĐT tương ứng cho khác biệt; căn cứ không bắt buộc. Học phần CTĐT phải đã được đối chiếu với khung."}
         </Typography.Paragraph>
         <Form form={form} layout="vertical">
           <Form.Item

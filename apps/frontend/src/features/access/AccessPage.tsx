@@ -16,6 +16,7 @@ import {
 } from "./api";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { centerColumn, nowrapColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—";
 const roleOptions = roleCodes.map((code) => ({ value: code, label: roleLabels[code] }));
@@ -211,7 +212,7 @@ function AssignmentsTab() {
         <Button type="primary" disabled={yearId === undefined} onClick={() => setAdding(true)}>Thêm phân công</Button>
         <Button disabled={yearId === undefined} onClick={() => setCopying(true)}>Sao chép từ năm học khác</Button>
       </div>
-      <FilterBar onClear={(classId !== undefined || accountId !== undefined) && (() => update({ class: undefined, account: undefined }))} total={assignments.data?.length}>
+      <FilterBar hint={<InfoHint text="GVCN được phân công lớp nào thì xem được sinh viên và dữ liệu mọi năm học của lớp đó. Muốn thu hồi quyền, xóa phân công lớp đó ở tất cả các năm học." />} onClear={(classId !== undefined || accountId !== undefined) && (() => update({ class: undefined, account: undefined }))} total={assignments.data?.length}>
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending}
           value={yearId} options={yearOptions} onChange={(value) => update({ year: value })} />
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending}
@@ -250,9 +251,6 @@ function AssignmentsTab() {
           ]}
         />
       </div>
-      <Typography.Text type="secondary">
-        GVCN được phân công lớp nào thì xem được sinh viên và dữ liệu mọi năm học của lớp đó. Muốn thu hồi quyền, xóa phân công lớp đó ở tất cả các năm học.
-      </Typography.Text>
       <Modal open={adding} title={`Thêm phân công — năm học ${yearLabel}`} okText="Lưu" cancelText="Hủy" confirmLoading={add.isPending}
         onOk={() => form.submit()} onCancel={() => setAdding(false)} destroyOnHidden>
         {add.isError && <Alert className="mb-4" type="error" showIcon title={add.error.message} />}
@@ -294,7 +292,7 @@ function RolesTab() {
           scroll={{ x: 800 }}
           dataSource={[{ permission: "scope" }, ...permissions.map((permission) => ({ permission }))]}
           columns={[
-            { title: "Quyền", dataIndex: "permission", render: (value: string) => value === "scope" ? <strong>Phạm vi xem dữ liệu sinh viên</strong> : permissionLabels[value] },
+            { title: <>Quyền <InfoHint text="Mọi vai trò được xem danh mục, CTĐT, bộ tiêu chí và báo cáo. Một tài khoản có nhiều vai trò được hợp quyền." /></>, dataIndex: "permission", render: (value: string) => value === "scope" ? <strong>Phạm vi xem dữ liệu sinh viên</strong> : permissionLabels[value] },
             ...(roles.data ?? []).map((role) => ({
               title: role.name,
               key: role.code,
@@ -306,7 +304,6 @@ function RolesTab() {
           ]}
         />
       </div>
-      <Typography.Text type="secondary">Mọi vai trò được xem danh mục, CTĐT, bộ tiêu chí và báo cáo. Một tài khoản có nhiều vai trò được hợp quyền.</Typography.Text>
     </Space>
   );
 }

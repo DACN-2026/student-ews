@@ -28,11 +28,16 @@ const requirement = (overrides = {}) => ({
   course_code: "20CT1101", course_name: "Nhập môn", credits: 3, block_code: "A4", track: "", required: true, non_accumulating: false,
   semester: 1, status: "COMPLETED", attempts: [{ course_code: "20CT1101", course_name: "Nhập môn", credits: 3, year_study: "2022-2023", term_code: "HK01", result_status: "PASSED" }], ...overrides,
 });
+const block = (code: string, parent: string, name: string, required: number, counted: number, completed = false) =>
+  ({ code, parent, name, required_credits: required, counted_credits: counted, non_accumulating: code === "A2", completed });
 const detail = {
   ...common,
   academic_term_id: 11, year_study: "2025-2026", term_code: "HK02", framework_code: "CDIO-CNTT-2020", framework_name: "Khung CDIO CNTT 2020",
   program_parts: ["CQ24CT"],
-  blocks: [{ code: "A", parent: "", name: "Đại cương", required_credits: 46, counted_credits: 40, non_accumulating: false, completed: false }],
+  blocks: [
+    block("A", "", "Đại cương", 46, 40), block("A2", "A", "Thể chất", 3, 3, true), block("A4", "A", "Nhập môn ngành", 3, 3, true),
+    block("A6", "A", "Toán học", 20, 3), block("B1", "", "Cơ sở ngành", 25, 0),
+  ],
   requirements: [
     requirement(),
     requirement({ course_code: "20CT2101", course_name: "Cấu trúc dữ liệu", block_code: "B1", semester: 3, status: "NOT_PASSED", attempts: [{ course_code: "20CT2101D", course_name: "Cấu trúc dữ liệu", credits: 4, year_study: "2024-2025", term_code: "HK02", result_status: "FAILED" }] }),
@@ -54,7 +59,7 @@ const comparison = { rows: [
 ] };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ finalized = true, hidden = false } = {}) {
+function api({ finalized = true, hidden = false, studying = 18 } = {}) {
   const calls: { url: string; body?: string }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -70,7 +75,7 @@ function api({ finalized = true, hidden = false } = {}) {
       check: { registered_students: 0, pending_students: 0, term_results: 0, zero_gpa_students: 0, without_term_result: 0 }, latest_finalized: null });
     if (path.endsWith("/curriculum-progress/runs")) return response(run, 201);
     if (path.endsWith("/curriculum-progress/cohort-comparison")) return response(comparison);
-    if (path.endsWith("/curriculum-progress") && path.startsWith("/api/v1/students/")) return response({ assessed: true, progress: detail, updated_at: "2026-11-16T02:00:00Z", terms: [term(10, "HK01", 40), term(11, "HK02", 54)] });
+    if (path.endsWith("/curriculum-progress") && path.startsWith("/api/v1/students/")) return response({ assessed: true, progress: { ...detail, in_progress_credits: studying }, updated_at: "2026-11-16T02:00:00Z", terms: [term(10, "HK01", 40), term(11, "HK02", 54)] });
     return response(hidden ? { ...report, latest_run: { ...run, totals_hidden: true, student_count: 0, status_counts: {} } } : report);
   });
   return calls;
@@ -153,19 +158,106 @@ it("compares the cohorts at the same semester", async () => {
   expect(await screen.findByText("8.4 %")).toBeInTheDocument();
 });
 
+it("shows the latest checked term when the term carried over has no result", async () => {
+  api();
+  const answer = fetch;
+  // A summer term picked on another tab of the profile: it has no stored result.
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith("?academic_term_id=12")
+    ? response({ assessed: false, progress: null, updated_at: null, terms: [term(10, "HK01", 40), term(11, "HK02", 54)] })
+    : answer(input, init));
+  mount("/doi-chieu-tien-do/900002?term=12");
+  expect(await screen.findByText("900002 · Phần Chung")).toBeInTheDocument();
+  expect(screen.getByText("Học kỳ đang chọn chưa có kết quả kiểm tra, nên đang hiện kết quả gần nhất: HK02 2025-2026.")).toBeInTheDocument();
+  // The picker names a term, never the internal number of the one asked for.
+  expect(screen.getByRole("combobox", { name: "Học kỳ kiểm tra" }).closest(".ant-select")).toHaveTextContent("Học kỳ2025-2026 / HK02");
+});
+
 it("details a common-part student with requirements, issues and the term history", async () => {
   const calls = api();
   mount("/doi-chieu-tien-do/900002?term=11");
   expect(await screen.findByText("900002 · Phần Chung")).toBeInTheDocument();
   expect(calls.some(({ url }) => url.includes("/api/v1/students/900002/curriculum-progress?academic_term_id=11"))).toBe(true);
   expect(screen.getByText(/kỳ thứ 4 của CTĐT/)).toBeInTheDocument();
-  expect(screen.getByText(/chỉ đối chiếu phần chung của khung/)).toBeInTheDocument();
-  expect(screen.getByText("20CT2101D 2024-2025/HK02: Rớt")).toBeInTheDocument();
-  expect(screen.getByText("3 (+3 đang học) / 9")).toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Chỉ đối chiếu phần chung" }));
+  expect(await screen.findByText(/chỉ đối chiếu phần chung của khung/)).toBeInTheDocument();
   expect(screen.getByText(/cần nhập lại file đăng ký/)).toBeInTheDocument();
   expect(screen.getByText("Học phần ngoài CTĐT áp dụng (1)")).toBeInTheDocument();
   expect(screen.getByText("Lịch sử theo học kỳ")).toBeInTheDocument();
   expect(screen.getByText("40 / 150 TC · 26.7%")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("switch", { name: "Chỉ hiện chưa hoàn thành" }));
-  await waitFor(() => expect(screen.queryByText("Nhập môn")).not.toBeInTheDocument());
+  // The split into common part and track is left to the knowledge blocks and the term history.
+  const tiles = [...document.querySelectorAll(".ant-statistic-title")].map((title) => title.textContent);
+  expect(tiles).toContain("TC đang học");
+  // Passed credits are the school's figure, already on the overview and the scores tab.
+  expect(tiles).not.toContain("TC đạt (tích lũy)");
+  expect(tiles).not.toContain("Phần chung");
+  expect(tiles).not.toContain("Phần chuyên ngành");
+});
+
+it("leaves out the credits being studied when there are none", async () => {
+  api({ studying: 0 });
+  mount("/doi-chieu-tien-do/900002?term=11");
+  expect(await screen.findByText("40 / 150 TC · 26.7%")).toBeInTheDocument();
+  expect(screen.queryByText("TC đang học")).not.toBeInTheDocument();
+});
+
+it("reads the courses of a knowledge block inside the block", async () => {
+  api();
+  mount("/doi-chieu-tien-do/900002?term=11");
+  const line = async (name: string) => (await screen.findByText(name)).closest("tr")!;
+  const toggle = async (name: string) => fireEvent.click(within(await line(name)).getByRole("button", { name: /row/i }));
+  // No list of courses stands on its own; a block with electives says how far they are.
+  expect(within(await line("A6 — Toán học")).getByText("Tự chọn: 3 / 9 TC")).toBeInTheDocument();
+  for (const title of [/Học phần bắt buộc \(/, /^Nhóm tự chọn$/, /Điều kiện không tích lũy/]) expect(screen.queryByText(title)).not.toBeInTheDocument();
+  expect(screen.queryByText("Nhập môn")).not.toBeInTheDocument();
+  // A block without courses of its own does not open.
+  expect(within(await line("A — Đại cương")).queryByRole("button", { name: /row/i })).not.toBeInTheDocument();
+  await toggle("A4 — Nhập môn ngành");
+  expect(await screen.findByText("Nhập môn")).toBeInTheDocument();
+  await toggle("A2 — Thể chất");
+  expect(await screen.findByText("Thể chất 2")).toBeInTheDocument();
+  await toggle("A6 — Toán học");
+  expect(await screen.findByText(/3 \(\+3 đang học\) \/ 9 TC tối thiểu/)).toBeInTheDocument();
+});
+
+it("opens the blocks that still miss something and lists only what is missing", async () => {
+  api();
+  mount("/doi-chieu-tien-do/900002?term=11");
+  fireEvent.click(await screen.findByRole("switch", { name: "Chỉ hiện chưa hoàn thành" }));
+  expect(await screen.findByText("20CT2101D 2024-2025/HK02: Rớt")).toBeInTheDocument();
+  expect(screen.getByText(/3 \(\+3 đang học\) \/ 9 TC tối thiểu/)).toBeInTheDocument();
+  expect(screen.queryByText("Nhập môn")).not.toBeInTheDocument();
+  expect(screen.queryByText("Thể chất 2")).not.toBeInTheDocument();
+});
+
+it("lines up the columns of the course tables inside the blocks", async () => {
+  api();
+  mount("/doi-chieu-tien-do/900002?term=11");
+  fireEvent.click(await screen.findByRole("switch", { name: "Chỉ hiện chưa hoàn thành" }));
+  await screen.findByText("20CT2101D 2024-2025/HK02: Rớt");
+  const tables = [...document.querySelectorAll<HTMLTableElement>(".ant-table-expanded-row table")];
+  expect(tables.length).toBeGreaterThan(1);
+  // Each table sizes itself by its text unless every column but the course name has its own width.
+  const widths = tables.map((table) => [...table.querySelectorAll("col")].map((col) => col.style.width));
+  expect(widths[0].filter(Boolean)).toHaveLength(5);
+  // The course name is bounded too, so TC stays near it; the spare room goes to the last column.
+  expect(widths[0][1]).toBeTruthy();
+  for (const own of widths) expect(own).toEqual(widths[0]);
+  for (const table of tables) expect(table.style.tableLayout).toBe("fixed");
+});
+
+// The current term cannot be checked before its scores are finalized, so it would open empty.
+it("opens on the latest checked term when the current one cannot be checked yet", async () => {
+  api();
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/academic-terms/current")) return response({ item: { id: 12, academic_year_id: 4, code: "HK03" } });
+    if (!url.endsWith("/api/v1/curriculum-progress?academic_term_id=12")) return answer(input, init);
+    return response({ ...report, academic_term_id: 12, term_code: "HK03", scores_finalized: false, latest_run: null, counts: {}, items: [],
+      latest_assessed_term: { academic_year_id: 4, academic_term_id: 11, year_study: "2025-2026", term_code: "HK02" } });
+  });
+  mount("/doi-chieu-tien-do");
+  expect(await screen.findByText("Phần Chung")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Kỳ gần nhất có dữ liệu/ }));
+  expect(await screen.findByText("Học kỳ này chưa chốt điểm nên chưa chạy được kiểm tra.")).toBeInTheDocument();
 });

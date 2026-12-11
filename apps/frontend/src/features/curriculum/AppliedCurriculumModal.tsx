@@ -122,7 +122,7 @@ export default function AppliedCurriculumModal({
       const semesters = result.document.replacement_semesters ?? [];
       setCloneNote(
         `Đã chép ${copied} học phần từ ${base?.code ?? "phần chung"} v${base?.version ?? ""}` +
-          (semesters.length ? `, trừ các kỳ chuyên ngành HK${semesters.join(", HK")}.` : "."),
+          (semesters.length ? `, trừ các kỳ chuyên ngành ${semesters.join(", ")}.` : "."),
       );
     } catch (e) {
       setError(errorMessage(e));
@@ -242,7 +242,7 @@ export default function AppliedCurriculumModal({
     >
       <Space orientation="vertical" size="middle" className="w-full">
         <Typography.Paragraph type="secondary">
-          Mỗi CTĐT được quản lý độc lập và đối soát với khung. CTĐT chuyên ngành
+          Mỗi CTĐT được quản lý độc lập và đối chiếu với khung. CTĐT chuyên ngành
           chép học phần của phần chung khi tạo; sau đó không tự thay đổi theo
           phần chung.
         </Typography.Paragraph>
@@ -351,16 +351,16 @@ export default function AppliedCurriculumModal({
                     <Col xs={24} sm={12}>
                       <Form.Item
                         name="base_id"
-                        label="Phần chung kế thừa"
+                        label="Phần chung dùng lại"
                         extra={
                           commons.length
-                            ? "Chép học phần ngoài các kỳ chuyên ngành; bỏ trống nếu không kế thừa."
+                            ? "Chép học phần ngoài các kỳ chuyên ngành; bỏ trống nếu không dùng."
                             : "Khóa này chưa có phần chung."
                         }
                       >
                         <Select
                           allowClear
-                          placeholder="Không kế thừa phần chung"
+                          placeholder="Không dùng phần chung"
                           options={commons.map((v) => ({
                             value: v.id,
                             label: `${v.code} v${v.version} — ${statusLabels[v.status] ?? v.status}`,
@@ -418,7 +418,7 @@ export default function AppliedCurriculumModal({
                   style={{ marginTop: 12 }}
                 >
                   Chỉ tiêu tốt nghiệp và các yêu cầu khối, nhóm tự chọn tuân
-                  theo khung. Phần chương trình này chỉ cần đối soát đầy đủ các
+                  theo khung. Phần chương trình này chỉ cần đối chiếu đầy đủ các
                   học phần đã nhập.
                 </Typography.Paragraph>
               </Card>

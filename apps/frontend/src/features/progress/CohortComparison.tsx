@@ -4,6 +4,7 @@ import { Alert, Button, Segmented, Space, Table, Typography } from "antd";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cohortComparison, type CohortSemesterRow } from "./api";
 import { wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 // Categorical slots 1–5 of the dataviz reference palette, validated as adjacent pairs on the light
 // surface; contrast is below 3:1 for slots 3–5, so the legend and the table carry the values.
@@ -95,16 +96,15 @@ export default function CohortComparison() {
   const rows = comparison.data?.rows ?? [];
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <Segmented aria-label="Chỉ số so sánh" value={metric} onChange={(value) => setMetric(value as string)}
-        options={Object.entries(cohortMetrics).map(([value, item]) => ({ value, label: item.label }))} />
+      <Space wrap>
+        <Segmented aria-label="Chỉ số so sánh" value={metric} onChange={(value) => setMetric(value as string)}
+          options={Object.entries(cohortMetrics).map(([value, item]) => ({ value, label: item.label }))} />
+        <InfoHint text="Mỗi sinh viên còn học được đọc ở học kỳ sớm nhất đạt kỳ thứ N của CTĐT (kỳ hè không thay kỳ chính), theo kết quả kiểm tra đã lưu. Sinh viên chưa chọn chuyên ngành chỉ được đối chiếu phần chung nên % hoàn thành khung của khóa đó thấp hơn khi phần chuyên ngành bắt đầu." />
+      </Space>
       {comparison.isError && <Alert type="error" showIcon title={comparison.error.message} action={<Button onClick={() => void comparison.refetch()}>Thử lại</Button>} />}
       {comparison.isPending && <Typography.Text>Đang tải…</Typography.Text>}
       {comparison.data && rows.length === 0 && <Alert type="info" showIcon title="Chưa có kết quả kiểm tra nào xác định được kỳ thứ N. Chạy kiểm tra trên các học kỳ đã chốt điểm để so sánh các khóa." />}
       {rows.length > 0 && <CohortComparisonChart rows={rows} metric={metric} />}
-      <Typography.Text type="secondary">
-        Mỗi sinh viên còn học được đọc ở học kỳ sớm nhất đạt kỳ thứ N của CTĐT (kỳ hè không thay kỳ chính), theo kết quả kiểm tra đã lưu.
-        Sinh viên chưa chọn chuyên ngành chỉ được đối chiếu phần chung nên % hoàn thành khung của khóa đó thấp hơn khi phần chuyên ngành bắt đầu.
-      </Typography.Text>
     </Space>
   );
 }

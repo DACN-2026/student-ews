@@ -16,6 +16,7 @@ import TrendChart from "./TrendChart";
 import WarningLevelChart from "./WarningLevelChart";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
 import { gpa } from "../scores/api";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const percent = (part: number, whole: number) => { const value = rate(part, whole); return value === null ? "—" : `${value.toLocaleString("vi-VN")}%`; };
 const termName = (term: { term_code: string; year_study: string }) => `${term.term_code} ${term.year_study}`;
@@ -168,7 +169,7 @@ export default function ClassDashboard() {
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
       </div>
 
-      <Card className="catalog-card" title={`Sinh viên ${group === "all" ? "hiện còn học" : "cần quan tâm"} (${rows.length})`}>
+      <Card className="catalog-card" title={<>{`Sinh viên ${group === "all" ? "hiện còn học" : "cần quan tâm"} (${rows.length})`} <InfoHint text={`Cảnh báo và quyết định theo đợt đánh giá của ${termName(snap)}; GPA, TC, rèn luyện, học phần chưa đạt theo ${resultTerm ? termName(resultTerm) : "kỳ đã chốt gần nhất"}; đăng ký và tiến độ CTĐT theo ${termName(snap)}. Sinh viên thiếu loại dữ liệu nào thì không bị nêu lý do từ loại dữ liệu đó.`} /></>}>
         <Space orientation="vertical" size="middle" className="w-full">
           <Segmented<Group> value={group} onChange={(value) => update({ group: value === "attention" ? undefined : value })} options={[
             { value: "URGENT", label: `Cần xử lý ngay (${count("URGENT")})` }, { value: "REMIND", label: `Cần nhắc nhở (${count("REMIND")})` },
@@ -189,17 +190,13 @@ export default function ClassDashboard() {
               ]} />
           </div>
         </Space>
-        <Typography.Text type="secondary" className="report-card-footer block">
-          Cảnh báo và quyết định theo đợt đánh giá của {termName(snap)}; GPA, TC, rèn luyện, học phần chưa đạt theo {resultTerm ? termName(resultTerm) : "kỳ đã chốt gần nhất"}; đăng ký và tiến độ CTĐT theo {termName(snap)}. Sinh viên thiếu loại dữ liệu nào thì không bị nêu lý do từ loại dữ liệu đó.
-        </Typography.Text>
       </Card>
 
-      <Card className="catalog-card" title={`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`}>
+      <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text="Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường." /></>}>
         {!results ? <Typography.Text type="secondary">Chưa có học kỳ nào chốt điểm.</Typography.Text> : <div className="report-grid">
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
         </div>}
-        <Typography.Text type="secondary" className="report-card-footer block">Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường.</Typography.Text>
       </Card>
 
       <Card className="catalog-card" title={`Tiến độ đăng ký học phần · ${termName(snap)}`}
@@ -209,7 +206,7 @@ export default function ClassDashboard() {
           onReason={(reason, label) => registrationDrill(label, { reason }, [planned("ON_TRACK", "NEEDS_ATTENTION", "UNDETERMINED"), "đã đăng ký"])} />
       </Card>
 
-      <Card className="catalog-card" title={`Xu hướng của lớp · ${data.trends.length} học kỳ`}>
+      <Card className="catalog-card" title={<>{`Xu hướng của lớp · ${data.trends.length} học kỳ`} <InfoHint text="Tính trên SV hiện còn học của lớp; chọn một học kỳ để xem số trung bình được tính trên những ai." /></>}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
             <TrendChart title="Xu hướng GPA trung bình của lớp" kind="line" domain={[0, 4]} points={data.trends} onSelect={(p) => setDrill({ kind: "average", term: drillTerm(p), field: "gpa" })}
@@ -222,22 +219,18 @@ export default function ClassDashboard() {
               series={[{ key: "conduct", label: "Điểm RL TB", value: (p) => p.average_conduct_score }]} />
           </Card>
         </div>
-        <Typography.Text type="secondary" className="report-card-footer block">Tính trên SV hiện còn học của lớp; chọn một học kỳ để xem số trung bình được tính trên những ai.</Typography.Text>
       </Card>
 
       <Card className="catalog-card" title={`Cảnh báo học tập${warningTerm ? ` · ${termName(warningTerm)}` : ""}`}
         extra={warningTerm && <Button size="small" type="link" onClick={() => go("/canh-bao-hoc-tap", warningTerm, { class: classCode })}>Mở kết quả đánh giá</Button>}>
         {!warnings || !warningTerm ? <Typography.Paragraph type="secondary">Kỳ {termName(snap)} chưa được đánh giá cảnh báo.</Typography.Paragraph> : <>
-          {early && <Typography.Paragraph type="secondary">
-            Đợt đánh giá đầu kỳ: kỳ {termName(snap)} chưa chốt điểm khi chạy; các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá (xem trang Cảnh báo học tập).
-          </Typography.Paragraph>}
+          {early && <div><InfoHint text={`Kỳ ${termName(snap)} chưa chốt điểm khi chạy đánh giá; các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá.`}>Đánh giá đầu kỳ</InfoHint></div>}
           <div className="report-grid">
             <Card size="small" title="Phân bố 5 mức">
               <WarningDonut levels={levels} onSelect={openWarning} />
             </Card>
-            <Card size="small" title="Tiêu chí đưa sinh viên lên từng mức">
+            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text="Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí." /></>}>
               <CriteriaLevelChart criteria={warnings.warning.criteria} onSelect={openWarning} />
-              <Typography.Text type="secondary" className="report-card-footer block">Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí.</Typography.Text>
             </Card>
           </div>
         </>}

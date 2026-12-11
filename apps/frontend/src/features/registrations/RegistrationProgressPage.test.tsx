@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import RegistrationProgressPage from "./RegistrationProgressPage";
 
@@ -43,10 +43,14 @@ function api(body: unknown) {
   });
   return calls;
 }
+function Arrival() {
+  return <output data-testid="arrival">{JSON.stringify(useLocation().state)}</output>;
+}
 function mount(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/tien-do-dang-ky" element={<RegistrationProgressPage />} />
+    <Route path="/dang-ky-hoc-phan/:studentId/:termId?" element={<Arrival />} />
   </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
@@ -85,4 +89,27 @@ it("warns that a term without imported registrations concludes nothing", async (
   api(report({ term_has_data: false, counts: { NO_DATA: 1 }, items: [student({ registered: false, status: "NO_DATA" })] }));
   mount("/tien-do-dang-ky?class=30");
   expect(await screen.findByText(/chưa có dữ liệu đăng ký nào được nhập/)).toBeInTheDocument();
+});
+
+it("sends a student's page the way back to this filtered list", async () => {
+  api(report());
+  mount("/tien-do-dang-ky?class=30");
+  fireEvent.click(await screen.findByRole("link", { name: "900003" }));
+  expect(JSON.parse(screen.getByTestId("arrival").textContent!)).toEqual({ back: { to: "/tien-do-dang-ky?class=30", label: "Tiến độ đăng ký" } });
+});
+
+it("says there is no plan instead of an unexplained dash", async () => {
+  api(report({ counts: { UNDETERMINED: 1 }, items: [student({ plan_credits: null, plan_status: "NO_PLAN", status: "UNDETERMINED" })] }));
+  mount("/tien-do-dang-ky?class=30");
+  expect(await screen.findByText("Chưa có kế hoạch")).toBeInTheDocument();
+  expect(screen.queryByText(/ \/ —/)).not.toBeInTheDocument();
+});
+
+it("keeps how the list is checked behind an icon instead of under the table", async () => {
+  api(report());
+  mount("/tien-do-dang-ky?class=30");
+  await screen.findByText("Chưa Đăng Ký");
+  expect(screen.queryByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).not.toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Giải thích" }));
+  expect(await screen.findByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).toBeInTheDocument();
 });

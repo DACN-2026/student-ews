@@ -57,7 +57,7 @@ it("says a term has no conduct scores and jumps to the latest one that has them"
 it("opens the current term, distinguishes null from zero and keeps filters in the URL",async()=>{
  const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async()=>response(page([score()],21)));
  vi.stubGlobal("fetch",catalogFetch(mock,{id:20,academic_year_id:10,code:"HK02"}));mount();
- expect(await screen.findByText("Chưa có điểm")).toBeInTheDocument();expect(screen.getByText("0")).toBeInTheDocument();
+ expect(await screen.findByText("Chưa có điểm")).toBeInTheDocument();expect(screen.getByText("0")).toBeInTheDocument();expect(screen.queryByText(/Mỗi dòng là kết quả/)).not.toBeInTheDocument();
  expect(screen.getByText("2024-2025 / HK02")).toBeInTheDocument();
  const lists=()=>mock.mock.calls.map(([url])=>String(url)).filter((url)=>url.startsWith("/api/v1/conduct-scores?"));
  expect(lists().every((url)=>url.includes("academic_year_id=10")&&url.includes("academic_term_id=20"))).toBe(true);
@@ -87,7 +87,7 @@ it("opens a student's term detail from the row without the school's internal col
  fireEvent.click(screen.getByRole("button",{name:"Lịch sử"}));
  expect(await screen.findByText("import_create")).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"Đóng"}));
- fireEvent.click(screen.getByRole("link",{name:/← Danh sách/}));
+ fireEvent.click(screen.getByRole("link",{name:/^Danh sách/}));
  expect(await screen.findByRole("button",{name:"Nhập JSON"})).toBeInTheDocument();
 });
 it("offers the change history to the administrator only",async()=>{
@@ -169,4 +169,17 @@ it("blocks preview when catalog loading fails and allows retry",async()=>{
  expect(await within(screen.getByRole("dialog")).findByText("Không tải được danh mục năm học, học kỳ hoặc lớp.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Xem trước"})).toBeDisabled();
  fail=false;fireEvent.click(screen.getByRole("button",{name:"Thử tải lại"}));await waitFor(()=>expect(screen.getByRole("combobox",{name:"Năm học nhập"})).toBeEnabled());
  await choose("Năm học nhập","2024-2025");
+});
+
+// A page opened without a term would be empty while the current term has no scores yet.
+it("opens on the latest term with scores when the current one has none, with a way to the current term",async()=>{
+ const mock=vi.fn<(input:RequestInfo|URL)=>Promise<Response>>(async(input)=>response(String(input).includes("academic_term_id=21")
+  ? {...page([]),latest_term:{academic_year_id:10,academic_term_id:20,year_study:"2024-2025",term_code:"HK02"}}
+  : {...page([score()]),latest_term:null}));
+ vi.stubGlobal("fetch",catalogFetch(mock,{id:21,academic_year_id:11,code:"HK01"}));mount();
+ expect(await screen.findByText("2024-2025 / HK02")).toBeInTheDocument();
+ expect(screen.queryByText("Học kỳ này chưa có điểm rèn luyện.")).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:/Kỳ gần nhất có dữ liệu/}));
+ expect(await screen.findByText("Học kỳ này chưa có điểm rèn luyện.")).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:/Kỳ gần nhất có dữ liệu/})).not.toBeInTheDocument();
 });

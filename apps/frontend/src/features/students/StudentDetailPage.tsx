@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Form, Input, Modal, Space, Table, Tabs, Tag, Typography } from "antd";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import StudentConductScores from "../conduct/StudentConductScores";
 import DecisionsPage from "../decisions/DecisionsPage";
 import { StudentCurriculumProgressView } from "../progress/CurriculumProgressDetailPage";
@@ -11,12 +11,16 @@ import { StudentCourseScoreTerms } from "../scores/CourseScoreDetailPage";
 import TuitionExemptionsPage from "../tuition/TuitionExemptionsPage";
 import StudentWarningHistory from "../warnings/StudentWarningHistory";
 import { useCan } from "../auth/session";
+import { listAccounts } from "../access/api";
+import { actionLabels, label } from "../access/auditLabels";
 import { getStudent, saveContacts, studentHistory, type Contacts } from "./api";
 import StudentDashboard from "./StudentDashboard";
 import StudentNotes from "./StudentNotes";
 import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
 import { centerColumn } from "../../shared/ui/columns";
+import DetailNav, { useBack } from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -26,18 +30,23 @@ function StudentHistory({ studentId }: { studentId: string }) {
     queryKey: ["student-history", studentId],
     queryFn: () => studentHistory(studentId),
   });
+  // The history is for the administrator only, who may read the accounts.
+  const accounts = useQuery({ queryKey: ["access", "accounts", {}], queryFn: () => listAccounts() });
+  const actor = (id: number) => {
+    const account = accounts.data?.find((item) => item.id === id);
+    return account ? account.full_name || account.username : "—";
+  };
   return (
     <>
       {history.isError && <Alert type="error" title={errorText(history.error)} />}
-      <Typography.Paragraph type="secondary">Tối đa 100 thay đổi gần nhất.</Typography.Paragraph>
       <Table
         rowKey="id"
         loading={history.isPending}
         dataSource={history.data?.items ?? []}
         columns={[
-          { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
-          { ...centerColumn, title: "Thao tác", dataIndex: "action" },
-          { title: "Admin", dataIndex: "admin_id" },
+          { ...centerColumn, title: <>Thời điểm <InfoHint text="Hiện tối đa 100 thay đổi gần nhất." /></>, dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
+          { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },
+          { title: "Người thực hiện", dataIndex: "admin_id", render: actor },
         ]}
         expandable={{
           expandedRowRender: (row) => (
@@ -62,6 +71,7 @@ export default function StudentDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "";
+  const back = useBack({ to: `${studentsPath}${from}`, label: "Danh sách sinh viên" });
   const canEditContacts = useCan("students.contacts.write");
   // The change history is part of the system log, which only the administrator reads.
   const canReadLog = useCan("accounts.manage");
@@ -86,7 +96,8 @@ export default function StudentDetailPage() {
     return <Navigate replace to={studentProfilePath(studentId)} state={location.state} />;
   }
   const activeTab = tab ?? defaultStudentTab;
-  // Term-based tabs keep the term in the URL; other links carry the list filters back.
+  // Term-based tabs keep the term in the URL; other links carry the list filters back. Only a link that
+  // is about that term takes it along: the tab bar opens every tab at its own latest term.
   const tabPath = (key: string, term = termId) => studentProfilePath(studentId, key, term);
   const goTerm = (key: string) => (id: number) => void navigate(tabPath(key, id), { replace: true, state: location.state });
   const student = detail.data;
@@ -97,7 +108,7 @@ export default function StudentDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Link to={`${studentsPath}${from}`}>← Danh sách sinh viên</Link>
+            <DetailNav back={back} />
             {detail.isPending && <Typography.Text>Đang tải hồ sơ…</Typography.Text>}
             {detail.isError && <Alert type="error" showIcon title={errorText(detail.error)} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
             {student && <div className="student-profile-header">
@@ -129,8 +140,9 @@ export default function StudentDetailPage() {
 
         {student && <Card className="catalog-card">
           <Tabs
+            className="student-tabs"
             activeKey={activeTab}
-            onChange={(key) => void navigate(tabPath(key), { state: location.state })}
+            onChange={(key) => void navigate(studentProfilePath(studentId, key), { state: location.state })}
             items={tabs.map(([key, label]) => ({ key, label }))}
           />
           {activeTab === "tong-quan" && <StudentDashboard studentId={studentId} termId={termId} onTermChange={goTerm("tong-quan")} tabPath={(key) => tabPath(key)} />}
@@ -153,7 +165,7 @@ export default function StudentDetailPage() {
       </Space>
 
       <Modal
-        title="Cập nhật liên hệ sinh viên"
+        title={<>Cập nhật liên hệ sinh viên <InfoHint text="Thông tin liên hệ được giữ nguyên khi nhập lại danh sách sinh viên. Để trống nếu chưa có; không tự lấy số điện thoại trong dữ liệu của trường làm số phụ huynh." /></>}
         open={editing}
         onCancel={() => setEditing(false)}
         onOk={() => form.submit()}
@@ -162,9 +174,6 @@ export default function StudentDetailPage() {
         confirmLoading={save.isPending}
       >
         {save.isError && <Alert type="error" title={errorText(save.error)} />}
-        <Typography.Paragraph type="secondary">
-          Các trường này được giữ nguyên khi nhập lại JSON. Để trống nếu chưa có; không tự lấy số điện thoại trong dữ liệu của trường làm số phụ huynh.
-        </Typography.Paragraph>
         <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
           {contactFields.map((field) => (
             <Form.Item key={field.name} name={field.name} label={field.label}>

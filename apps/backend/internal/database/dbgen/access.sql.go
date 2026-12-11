@@ -344,7 +344,7 @@ const listAccounts = `-- name: ListAccounts :many
 SELECT a.id, a.username, a.full_name, a.email, a.is_active, a.must_change_password, a.last_login_at, a.created_at,
     coalesce((SELECT array_agg(r.role ORDER BY r.role) FROM account_roles r WHERE r.account_id = a.id), '{}')::text[] AS roles
 FROM admin_accounts a
-WHERE ($1::text = '' OR a.username ILIKE '%' || $1 || '%' OR a.full_name ILIKE '%' || $1 || '%' OR a.email ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(a.username) LIKE '%' || search_text($1) || '%' OR search_text(a.full_name) LIKE '%' || search_text($1) || '%' OR search_text(a.email) LIKE '%' || search_text($1) || '%')
 AND ($2::text = '' OR EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id = a.id AND r.role = $2))
 AND ($3::boolean IS NULL OR a.is_active = $3)
 ORDER BY a.username

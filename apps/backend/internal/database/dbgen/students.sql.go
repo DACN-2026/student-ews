@@ -15,8 +15,8 @@ const countStudents = `-- name: CountStudents :one
 SELECT count(*) FROM students
 LEFT JOIN student_classes AS c ON c.id = students.student_class_id
 LEFT JOIN cohorts AS h ON h.id = students.cohort_id
-WHERE ($1::text = '' OR student_id ILIKE '%' || $1 || '%' OR
-coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '') ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(student_id) LIKE '%' || search_text($1) || '%' OR
+search_text(coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '')) LIKE '%' || search_text($1) || '%')
 AND ($2::text = '' OR coalesce(c.code, nullif(btrim(detail_data->>'ClassStudentID'), ''), btrim(overview_data->>'ClassStudentID'), '') = $2)
 AND ($3::text = '' OR coalesce(h.code, nullif(btrim(detail_data->>'CourseID'), ''), btrim(overview_data->>'CourseID')) = $3)
 AND ($4::text = '' OR (CASE WHEN NOT students.is_in_class THEN 'not_in_class' ELSE coalesce(nullif(btrim(detail_data->>'StudyStatusID'), ''), nullif(btrim(overview_data->>'StudyStatusID'), ''), '1') END) = $4)
@@ -198,8 +198,8 @@ SELECT students.id, students.student_id, students.is_in_class, students.student_
 FROM students
 LEFT JOIN student_classes AS c ON c.id = students.student_class_id
 LEFT JOIN cohorts AS h ON h.id = students.cohort_id
-WHERE ($1::text = '' OR student_id ILIKE '%' || $1 || '%' OR
-coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '') ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(student_id) LIKE '%' || search_text($1) || '%' OR
+search_text(coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '')) LIKE '%' || search_text($1) || '%')
 AND ($2::text = '' OR coalesce(c.code, nullif(btrim(detail_data->>'ClassStudentID'), ''), btrim(overview_data->>'ClassStudentID'), '') = $2)
 AND ($3::text = '' OR coalesce(h.code, nullif(btrim(detail_data->>'CourseID'), ''), btrim(overview_data->>'CourseID')) = $3)
 AND ($4::text = '' OR (CASE WHEN NOT students.is_in_class THEN 'not_in_class' ELSE coalesce(nullif(btrim(detail_data->>'StudyStatusID'), ''), nullif(btrim(overview_data->>'StudyStatusID'), ''), '1') END) = $4)

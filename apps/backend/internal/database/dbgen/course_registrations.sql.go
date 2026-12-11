@@ -134,8 +134,8 @@ SELECT count(DISTINCT (r.student_id, r.academic_term_id)) AS total_count
 FROM student_course_registrations r
 JOIN students s ON s.id = r.student_id
 JOIN student_classes c ON c.id = r.student_class_id
-WHERE ($1::text = '' OR s.student_id ILIKE '%' || $1 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(s.student_id) LIKE '%' || search_text($1) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($1) || '%')
 AND ($2::bigint = 0 OR r.academic_year_id = $2)
 AND ($3::bigint = 0 OR r.academic_term_id = $3)
 AND ($4::text = '' OR c.code = $4)
@@ -143,7 +143,7 @@ AND ($5::text = '' OR r.study_program_code = $5)
 AND ($6::text = '' OR EXISTS (
  SELECT 1 FROM student_course_registrations m
  WHERE m.student_id = r.student_id AND m.academic_term_id = r.academic_term_id
- AND (m.course_code ILIKE '%' || $6 || '%' OR m.course_name ILIKE '%' || $6 || '%')))
+ AND (search_text(m.course_code) LIKE '%' || search_text($6) || '%' OR search_text(m.course_name) LIKE '%' || search_text($6) || '%')))
 AND access_record_visible($7::smallint, r.student_class_id, r.academic_year_id)
 `
 
@@ -328,8 +328,8 @@ JOIN students s ON s.id = r.student_id
 JOIN academic_years y ON y.id = r.academic_year_id
 JOIN academic_terms t ON t.id = r.academic_term_id
 JOIN student_classes c ON c.id = r.student_class_id
-WHERE ($1::text = '' OR s.student_id ILIKE '%' || $1 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(s.student_id) LIKE '%' || search_text($1) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($1) || '%')
 AND ($2::bigint = 0 OR r.academic_year_id = $2)
 AND ($3::bigint = 0 OR r.academic_term_id = $3)
 AND ($4::text = '' OR c.code = $4)
@@ -337,7 +337,7 @@ AND ($5::text = '' OR r.study_program_code = $5)
 AND ($6::text = '' OR EXISTS (
  SELECT 1 FROM student_course_registrations m
  WHERE m.student_id = r.student_id AND m.academic_term_id = r.academic_term_id
- AND (m.course_code ILIKE '%' || $6 || '%' OR m.course_name ILIKE '%' || $6 || '%')))
+ AND (search_text(m.course_code) LIKE '%' || search_text($6) || '%' OR search_text(m.course_name) LIKE '%' || search_text($6) || '%')))
 AND access_record_visible($7::smallint, r.student_class_id, r.academic_year_id)
 GROUP BY s.id, r.academic_year_id, r.academic_term_id, y.code, t.code
 ORDER BY y.code DESC, t.code DESC, min(c.code), min(r.study_program_code),

@@ -2,8 +2,8 @@
 SELECT sqlc.embed(d), sqlc.embed(s)
 FROM student_decisions d JOIN students s ON s.id = d.student_id
 WHERE (sqlc.arg(student_code)::text = '' OR s.student_id = sqlc.arg(student_code))
-AND (sqlc.arg(search)::text = '' OR s.student_id ILIKE '%' || sqlc.arg(search) || '%' OR d.decision_number ILIKE '%' || sqlc.arg(search) || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
+AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR search_text(d.decision_number) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(year_study)::text = '' OR d.year_study = sqlc.arg(year_study))
 AND (sqlc.arg(term_id)::text = '' OR d.term_id = sqlc.arg(term_id))
 AND (sqlc.narg(is_academic_warning)::boolean IS NULL OR d.is_academic_warning = sqlc.narg(is_academic_warning))
@@ -19,8 +19,8 @@ SELECT count(*) AS total_count,
     count(DISTINCT d.student_id) FILTER (WHERE d.is_academic_warning) AS academic_warning_student_count
 FROM student_decisions d JOIN students s ON s.id = d.student_id
 WHERE (sqlc.arg(student_code)::text = '' OR s.student_id = sqlc.arg(student_code))
-AND (sqlc.arg(search)::text = '' OR s.student_id ILIKE '%' || sqlc.arg(search) || '%' OR d.decision_number ILIKE '%' || sqlc.arg(search) || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
+AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR search_text(d.decision_number) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(year_study)::text = '' OR d.year_study = sqlc.arg(year_study))
 AND (sqlc.arg(term_id)::text = '' OR d.term_id = sqlc.arg(term_id))
 AND (sqlc.narg(is_academic_warning)::boolean IS NULL OR d.is_academic_warning = sqlc.narg(is_academic_warning))

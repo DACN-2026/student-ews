@@ -2,7 +2,7 @@ export const frameworkPath = "/khung-chuong-trinh";
 export const frameworkTabs: Record<string, string> = {
   items: "Học phần",
   blocks: "Khối & tự chọn",
-  issues: "Đối soát",
+  issues: "Đối chiếu",
   plans: "Tổng hợp kế hoạch",
   diff: "So sánh phiên bản",
   history: "Lịch sử",

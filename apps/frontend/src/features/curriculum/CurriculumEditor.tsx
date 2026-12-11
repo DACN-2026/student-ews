@@ -19,6 +19,7 @@ import {
   registrationRuleLabels,
 } from "./PlanRegistration";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import { trackLabel } from "../progress/CurriculumProgressPage";
 export default function DocumentEditor({
   value,
   onChange,
@@ -450,7 +451,7 @@ function RuleEditor({
                     groupOffered(value, r.code),
                 },
               ]
-            : [{ ...centerColumn, title: "Nhánh", dataIndex: "track" }]),
+            : [{ ...centerColumn, title: "Nhánh", dataIndex: "track", render: (value: string | null) => value ? trackLabel[value] ?? value : "" }]),
           {
             ...numberColumn, title: "TC tối thiểu",
             dataIndex: "minimum_credits",

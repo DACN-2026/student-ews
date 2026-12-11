@@ -84,6 +84,7 @@ func (s *Service) StudentHistory(ctx context.Context, studentCode string) (Stude
 		if err = json.Unmarshal(r.CriteriaSnapshot, &config); err != nil {
 			return result, err
 		}
+		explainLevels(t.Evidence, config)
 		for _, c := range config.Criteria {
 			if p, e := parseParams(c.Type, c.Params); c.Type == CumulativeGPAByYear && c.IsEnabled && e == nil {
 				t.cumulative = &p

@@ -7,6 +7,8 @@ import { studentProfilePath } from "../students/studentNavigation";
 import AuditHistoryModal from "../../shared/ui/AuditHistoryModal";
 import { courseRegistrationHistory, registrationComparison, studentRegistrationTerms, type ComparedRegistration, type NotPassedCourse } from "./api";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import DetailNav, { useBack } from "../../shared/ui/DetailNav";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const planStatus: Record<string, { label: string; color?: string }> = {
   IN_PLAN: { label: "Trong kế hoạch", color: "green" },
@@ -38,7 +40,7 @@ const planRule: Record<string, { label: string; color?: string }> = {
 
 function NotPassedCourses({ courses }: { courses: NotPassedCourse[] }) {
   return <>
-    <Typography.Title level={5} style={{ margin: 0 }}>Học phần chưa đạt ({courses.length})</Typography.Title>
+    <Typography.Title level={5} style={{ margin: 0 }}>Học phần chưa đạt ({courses.length}) <InfoHint text="Tự chọn chưa đạt chưa hẳn là còn nợ, vì có thể đủ tín chỉ nhóm bằng môn khác." /></Typography.Title>
     <div className="catalog-table-scroll"><Table
       size="small"
       rowKey="course_code"
@@ -54,7 +56,6 @@ function NotPassedCourses({ courses }: { courses: NotPassedCourse[] }) {
         { ...centerColumn, title: "Tình trạng", dataIndex: "retaking", render: (value: boolean) => value ? <Tag color="blue">Đang học lại</Tag> : <Tag>Chưa đạt</Tag> },
       ]}
     /></div>
-    <Typography.Text type="secondary">Tự chọn chưa đạt chưa hẳn là còn nợ, vì có thể đủ tín chỉ nhóm bằng môn khác.</Typography.Text>
   </>;
 }
 
@@ -88,7 +89,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
       {course.course_code} — {course.course_name} ({course.credits} TC){course.registered_in.length > 0 && ` · Đã đăng ký ở ${course.registered_in.join(", ")}`}
     </li>)}</ul>} />}
     {compared && data.groups.length > 0 && <>
-      <Typography.Title level={5}>Nhóm tự chọn</Typography.Title>
+      <Typography.Title level={5}>Nhóm tự chọn <InfoHint text="“Chưa đủ trong kỳ” chỉ xét riêng kỳ này; sinh viên có thể đã học bù ở kỳ khác." /></Typography.Title>
       <div className="catalog-table-scroll"><Table
         size="small"
         rowKey="code"
@@ -102,10 +103,9 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
           { ...centerColumn, title: "Trạng thái", dataIndex: "status", render: (value: string) => <Tag color={groupStatus[value]?.color}>{groupStatus[value]?.label ?? value}</Tag> },
         ]}
       /></div>
-      {data.groups.some((group) => group.status === "SHORT") && <Typography.Text type="secondary">“Chưa đủ trong kỳ” chỉ xét riêng kỳ này; sinh viên có thể đã học bù ở kỳ khác.</Typography.Text>}
     </>}
     <div className="catalog-toolbar">
-      <Typography.Title level={5} style={{ margin: 0 }}>Học phần đã đăng ký</Typography.Title>
+      <Typography.Title level={5} style={{ margin: 0 }}>Học phần đã đăng ký <InfoHint text="Kết quả chỉ để tra cứu trong kỳ đang xem, không phải đánh giá tiến độ hay điều kiện tốt nghiệp. Danh sách lấy từ bảng điểm nên có thể không gồm môn đã hủy đăng ký." /></Typography.Title>
       {civicCount > 0 && <Space>
         <Switch aria-label="Hiện sinh hoạt công dân" size="small" checked={civic} onChange={setCivic} />
         <Typography.Text>Hiện SHCD ({civicCount})</Typography.Text>
@@ -133,7 +133,6 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
         ...(canReadLog ? [{ ...centerColumn, title: "Thao tác", key: "actions", render: (_: unknown, row: ComparedRegistration) => <Button size="small" onClick={() => setHistorySelection(row)}>Lịch sử</Button> }] : []),
       ]}
     /></div>
-    <Typography.Text type="secondary">Kết quả chỉ để tra cứu trong kỳ đang xem, không phải đánh giá tiến độ hay điều kiện tốt nghiệp. Danh sách lấy từ bảng điểm nên có thể không gồm môn đã hủy đăng ký.</Typography.Text>
     {historySelection && <AuditHistoryModal key={historySelection.id} queryKey={["course-registrations", "history", historySelection.id]} load={(page) => courseRegistrationHistory(historySelection.id, page)} title={`${studentId} · ${historySelection.course_code}`} onClose={() => setHistorySelection(null)} />}
   </Space>;
 }
@@ -143,6 +142,7 @@ export default function CourseRegistrationDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "";
+  const back = useBack({ to: `/dang-ky-hoc-phan${from}`, label: "Danh sách đăng ký" });
   const student = useQuery({
     queryKey: ["course-registrations", "terms", studentId],
     queryFn: () => studentRegistrationTerms(studentId),
@@ -156,10 +156,7 @@ export default function CourseRegistrationDetailPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <Space wrap>
-              <Link to={`/dang-ky-hoc-phan${from}`}>← Danh sách đăng ký</Link>
-              <Link to={studentProfilePath(studentId, "dang-ky")}>Hồ sơ 360</Link>
-            </Space>
+            <DetailNav back={back} profile={studentProfilePath(studentId, "dang-ky")} />
             {student.isPending && <Typography.Text>Đang tải sinh viên…</Typography.Text>}
             {student.isError && <Alert type="error" showIcon title={student.error.message} action={<Button onClick={() => void student.refetch()}>Thử lại</Button>} />}
             {student.data && <>
@@ -176,7 +173,7 @@ export default function CourseRegistrationDetailPage() {
                         className={`registration-term${term.academic_term_id === selected ? " registration-term-active" : ""}`}
                         aria-current={term.academic_term_id === selected ? "page" : undefined}
                         to={termPath(term.academic_term_id)}
-                        state={{ from }}
+                        state={location.state}
                         replace
                       >
                         <span>{term.year_study} / {term.term_code}</span>
@@ -191,7 +188,7 @@ export default function CourseRegistrationDetailPage() {
                       aria-label="Chọn học kỳ"
                       value={selected}
                       options={terms.map((term) => ({ value: term.academic_term_id, label: `${term.year_study} / ${term.term_code}` }))}
-                      onChange={(value) => void navigate(termPath(value), { replace: true, state: { from } })}
+                      onChange={(value) => void navigate(termPath(value), { replace: true, state: location.state })}
                     />
                     <div className="registration-term-panel">
                       {selected !== undefined && <TermPanel key={selected} studentId={studentId} termId={selected} />}

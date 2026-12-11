@@ -234,9 +234,9 @@ it("clones the published common part into a specialized curriculum and records i
     ),
   );
   expect(
-    await screen.findByText("Đã chép 1 học phần từ CQ23CT v1, trừ các kỳ chuyên ngành HK5."),
+    await screen.findByText("Đã chép 1 học phần từ CQ23CT v1, trừ các kỳ chuyên ngành 5."),
   ).toBeInTheDocument();
-  expect(screen.getByText("Kế thừa")).toBeInTheDocument();
+  expect(screen.getByText("Từ phần chung")).toBeInTheDocument();
   expect(screen.getByText("Chuyên ngành")).toBeInTheDocument();
   const save = screen.getByRole("button", { name: /Lưu bản nháp/ });
   await waitFor(() => expect(save).toBeEnabled());

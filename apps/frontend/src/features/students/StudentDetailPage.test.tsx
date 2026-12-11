@@ -96,7 +96,7 @@ function LocationProbe() {
   const location = useLocation();
   return <output aria-label="URL">{location.pathname + location.search}</output>;
 }
-function mount(path: string, session: typeof nonAdminSession | null = null) {
+function mount(path: string | { pathname: string; state: unknown }, session: typeof nonAdminSession | null = null) {
   return render(
     <SessionContext.Provider value={session}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ConfigProvider theme={{ token: { motion: false } }}>
@@ -168,6 +168,28 @@ it("explains why reasons and curriculum are not evaluated", async () => {
   expect(screen.getByRole("link", { name: "Thêm ghi chú" })).toHaveAttribute("href", "/sinh-vien/001/ghi-chu");
 });
 
+it("đánh dấu môn đã được thay thế để số nợ khớp với trang cảnh báo", async () => {
+  const course = (code: string, name: string) => ({ course_code: code, course_name: name, credits: 3, plan_rule: "", retaking: false, attempts: [] });
+  const debt = warningTerm(32, "HK02", 3, 0.7, { evidence: [{ criterion_type: "OUTSTANDING_FAILED_CREDITS", status: "MET", level: 3, score: 0.7, value: 3, threshold: 24, detail: "Nợ đọng 3 TC.", courses: [
+    { course_code: "CT1", course_name: "Thiết kế giao diện", credits: 3, status: "REPLACED", note: "Thay bằng CT9 Phân tích phần mềm (đạt), cùng nhóm tự chọn Chuyên ngành." },
+    { course_code: "CT2", course_name: "Cấu trúc dữ liệu", credits: 3, status: "OUTSTANDING" },
+  ] }] });
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
+    // The physical education course never counts as debt, so the check does not list it.
+    ? response({ ...dashboard, not_passed: [course("CT1", "Thiết kế giao diện"), course("CT2", "Cấu trúc dữ liệu"), { ...course("TC1", "Bóng chuyền"), credits: 1, attempts: [{ year_study: "2024-2025", term_code: "HK01", result_status: "FAILED" }] }] })
+    : path.endsWith("/academic-warnings") ? response({ terms: [debt], observations: [] }) : undefined));
+  mount("/sinh-vien/001?term=21");
+  const region = await screen.findByRole("region", { name: "Toàn khoá" });
+  await waitFor(() => expect(tile(region, "Học phần chưa đạt")).toHaveTextContent("7 TC chưa đạt, còn nợ 3 TC"));
+  expect(within(screen.getByRole("row", { name: /Bóng chuyền/ })).getByText("Không tính nợ")).toBeInTheDocument();
+  const replaced = screen.getByRole("row", { name: /Thiết kế giao diện/ });
+  // Which course replaced it is told when asked, so rows stay one line high.
+  expect(screen.queryByText(/Thay bằng CT9/)).not.toBeInTheDocument();
+  fireEvent.focus(within(replaced).getByText("Đã thay thế"));
+  expect(await screen.findByText(/Thay bằng CT9/)).toBeInTheDocument();
+  expect(within(screen.getByRole("row", { name: /Cấu trúc dữ liệu/ })).getByText("Còn nợ")).toBeInTheDocument();
+});
+
 it("keeps the tab in the URL and redirects an unknown tab to the overview", async () => {
   vi.stubGlobal("fetch", api());
   mount("/sinh-vien/001/khong-co");
@@ -176,6 +198,17 @@ it("keeps the tab in the URL and redirects an unknown tab to the overview", asyn
   expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/ho-so");
   // Main attributes prefer S2, then S1.
   expect(await screen.findByText("Ê Đê")).toBeInTheDocument();
+});
+
+// A term is chosen for the tab on screen. Carrying it along would show another tab at a term nobody
+// picked there.
+it("does not take the term chosen on one tab to another tab", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/diem?term=21");
+  for (const [name, path] of [["Tiến độ CTĐT", "tien-do"], ["Tổng quan", ""], ["Điểm học phần", "diem"]]) {
+    fireEvent.click(await screen.findByRole("tab", { name }));
+    expect(screen.getByLabelText("URL").textContent).toBe(path ? `/sinh-vien/001/${path}` : "/sinh-vien/001");
+  }
 });
 
 // The imported record stays in the database; only the profile tab shows it.
@@ -219,7 +252,7 @@ it("reports a student outside the scope as not found", async () => {
     : undefined));
   mount("/sinh-vien/002");
   expect(await screen.findByText("Không tìm thấy sinh viên.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "← Danh sách sinh viên" })).toHaveAttribute("href", "/sinh-vien");
+  expect(screen.getByRole("link", { name: "Danh sách sinh viên" })).toHaveAttribute("href", "/sinh-vien");
   expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 });
 
@@ -274,4 +307,37 @@ it("exports the profile as a Word report for the term in the URL", async () => {
   await waitFor(() => expect(names).toEqual(["Báo cáo sinh viên - 001.docx"]));
   expect(mock.mock.calls.map(([url]) => String(url))).toContain("/api/v1/students/001/report?academic_term_id=21");
   click.mockRestore();
+});
+
+it("goes back to the list the profile was opened from, on every tab", async () => {
+  vi.stubGlobal("fetch", api());
+  mount({ pathname: "/sinh-vien/001/canh-bao", state: { back: { to: "/canh-bao-hoc-tap?level=4", label: "Danh sách cảnh báo" } } });
+  fireEvent.click(await screen.findByRole("tab", { name: "Thông tin hồ sơ" }));
+  expect(screen.getByRole("link", { name: "Danh sách cảnh báo" })).toHaveAttribute("href", "/canh-bao-hoc-tap?level=4");
+});
+
+it("reads the change history as actions and account names", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/history")
+    ? response({ items: [{ id: 1, action: "import_detail", admin_id: 1, occurred_at: "2026-11-10T09:39:45Z", before_data: null, after_data: {} }] })
+    : path.startsWith("/api/v1/access/accounts")
+      ? response([{ id: 1, username: "admin", full_name: "Quản trị Khoa", email: "", is_active: true, must_change_password: false, last_login_at: null, created_at: "2026-11-01T00:00:00Z", roles: ["ADMIN"] }])
+      : undefined));
+  mount("/sinh-vien/001/lich-su");
+  expect(await screen.findByText("Nhập hồ sơ chi tiết")).toBeInTheDocument();
+  expect(await screen.findByRole("cell", { name: "Quản trị Khoa" })).toBeInTheDocument();
+  expect(screen.queryByText("import_detail")).not.toBeInTheDocument();
+});
+
+it("marks the early terms of the warning tab with a tag and keeps explanations behind icons", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [...warningHistory.terms, warningTerm(34, "HK01", 2, 0.5, { year_study: "2026-2027", scores_finalized: false })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const tag = await screen.findByRole("button", { name: /^Đầu kỳ:/ });
+  expect(screen.queryByText(/không vào biểu đồ/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
+  fireEvent.focus(tag);
+  expect(await screen.findByText(/không vào biểu đồ/)).toBeInTheDocument();
+  fireEvent.focus(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
+  expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
 });

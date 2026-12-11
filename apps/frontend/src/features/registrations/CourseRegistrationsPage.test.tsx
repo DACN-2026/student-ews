@@ -52,7 +52,7 @@ function api(handler: (url: string, init?: RequestInit) => unknown, currentTerm:
   });
   return calls;
 }
-function mount(path: string, session: typeof nonAdminSession | null = null) {
+function mount(path: string | { pathname: string; state: unknown }, session: typeof nonAdminSession | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/dang-ky-hoc-phan" element={<CourseRegistrationsPage />} />
@@ -109,7 +109,7 @@ it("filters by course and returns from a student with the filters kept", async (
   await waitFor(() => expect(listCalls(calls).some((url) => url.includes("course=20CT4201") && url.includes("academic_term_id=20"))).toBe(true));
   fireEvent.click(await screen.findByText("Sinh Viên Mẫu"));
   expect(await screen.findByText("DHCQ2022-2026-2027-HK01-SOFTWARE", { exact: false })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("link", { name: "← Danh sách đăng ký" }));
+  fireEvent.click(screen.getByRole("link", { name: "Danh sách đăng ký" }));
   expect(await screen.findByLabelText("Có học phần")).toHaveValue("20CT4201");
 });
 
@@ -201,4 +201,11 @@ it("summarizes terms in the student profile tab and links to the detail page", a
 it("keeps the module selected in navigation on the detail route", () => {
   expect(getAdminPage("/dang-ky-hoc-phan/9990006/13")).toMatchObject({ key: "/dang-ky-hoc-phan", section: "Đăng ký học phần", group: "Đăng ký & kết quả" });
   expect(getAdminPage("/dang-ky-hoc-phan/9990006")).toMatchObject({ key: "/dang-ky-hoc-phan" });
+});
+
+it("goes back to the list the student was picked from, also after another term is chosen", async () => {
+  api((url) => url.includes("/comparison") ? comparison() : url.includes("/terms") ? studentTerms() : summaryPage());
+  mount({ pathname: "/dang-ky-hoc-phan/900001", state: { back: { to: "/tien-do-dang-ky?class=30", label: "Tiến độ đăng ký" } } });
+  fireEvent.click(await screen.findByRole("link", { name: /2025-2026/ }));
+  expect(screen.getByRole("link", { name: "Tiến độ đăng ký" })).toHaveAttribute("href", "/tien-do-dang-ky?class=30");
 });

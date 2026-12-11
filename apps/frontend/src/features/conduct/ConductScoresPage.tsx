@@ -1,7 +1,7 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Select, Space, Table } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions, listConductScores, type ConductScore } from "./api";
@@ -9,6 +9,7 @@ import ConductScoreImport from "./ConductScoreImport";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
+import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 
 export const labels: Record<string,string> = {
@@ -29,9 +30,12 @@ export default function ConductScoresPage() {
   const yearParam = params.get("year");
   const current = useQuery({ queryKey: ["conduct-scores", "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
   const currentYear = current.data?.academic_year_id;
+  // Set when the current term turns out to have no scores; only a page opened without a term reads it.
+  const [latestWithScores, setLatestWithScores] = useState<{ academic_year_id: number; academic_term_id: number } | null>(null);
+  const fallback = yearParam === null ? latestWithScores : null;
   const usesCurrent = yearParam === null && typeof currentYear === "number";
-  const yearId = usesCurrent ? currentYear as number : yearParam && yearParam !== "all" ? Number(yearParam) : undefined;
-  const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
+  const yearId = fallback ? fallback.academic_year_id : usesCurrent ? currentYear as number : yearParam && yearParam !== "all" ? Number(yearParam) : undefined;
+  const termId = fallback ? fallback.academic_term_id : usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
   const page = Number(params.get("page")) || 1;
   const search = params.get("search") ?? "";
   const classCode = params.get("class") ?? "";
@@ -57,6 +61,7 @@ export default function ConductScoresPage() {
     enabled: yearParam !== null || !current.isPending,
   });
   const latest = scores.data?.latest_term;
+  if (yearParam === null && !fallback && latest) setLatestWithScores(latest);
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Điểm rèn luyện</h1>
@@ -77,6 +82,7 @@ export default function ConductScoresPage() {
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}
                 onChange={(value) => update({ class: value })} />
+              {fallback && <FallbackTermTag onCurrent={() => update({ year: currentYear as number, term: current.data?.id })} />}
             </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
@@ -100,7 +106,6 @@ export default function ConductScoresPage() {
                 pagination={{ current: page, pageSize: 20, total: scores.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />
             </div>
-            <Typography.Text type="secondary">Mỗi dòng là kết quả một sinh viên/kỳ. Điểm thiếu khác 0; chưa diễn giải trạng thái hoặc tính xếp loại.</Typography.Text>
           </Space>
         </Card>
       </Space>

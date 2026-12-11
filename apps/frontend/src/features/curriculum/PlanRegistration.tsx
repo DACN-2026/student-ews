@@ -3,6 +3,7 @@ import { Card, Segmented, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Document, Item, Selection, Totals } from "./api";
 import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export const groupTypeLabels: Record<string, string> = {
   GENERAL: "Tự chọn",
@@ -178,12 +179,7 @@ function Section({
   items: Item[];
 }) {
   return (
-    <Card size="small" title={title}>
-      {caption && (
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-          {caption}
-        </Typography.Paragraph>
-      )}
+    <Card size="small" title={caption ? <>{title} <InfoHint text={caption} /></> : title}>
       <div className="catalog-table-scroll">
         <Table<Item>
           size="small"
