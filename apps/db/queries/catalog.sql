@@ -25,8 +25,8 @@ WITH catalog AS (
 SELECT data
 FROM catalog
 WHERE entity_type = sqlc.arg(entity_type)::text
-  AND (sqlc.narg(code_filter)::text IS NULL OR code ILIKE '%' || sqlc.narg(code_filter)::text || '%')
-  AND (sqlc.narg(name_filter)::text IS NULL OR name ILIKE '%' || sqlc.narg(name_filter)::text || '%')
+  AND (sqlc.narg(code_filter)::text IS NULL OR search_text(code) LIKE '%' || search_text(sqlc.narg(code_filter)::text) || '%')
+  AND (sqlc.narg(name_filter)::text IS NULL OR search_text(name) LIKE '%' || search_text(sqlc.narg(name_filter)::text) || '%')
   AND (sqlc.narg(parent_id)::bigint IS NULL OR parent_id = sqlc.narg(parent_id)::bigint)
 ORDER BY academic_year_code DESC NULLS LAST,
          CASE WHEN entity_type = 'academic-terms' THEN code END ASC NULLS LAST,
@@ -51,8 +51,8 @@ WITH catalog AS (
 SELECT count(*)::bigint
 FROM catalog
 WHERE entity_type = sqlc.arg(entity_type)::text
-  AND (sqlc.narg(code_filter)::text IS NULL OR code ILIKE '%' || sqlc.narg(code_filter)::text || '%')
-  AND (sqlc.narg(name_filter)::text IS NULL OR name ILIKE '%' || sqlc.narg(name_filter)::text || '%')
+  AND (sqlc.narg(code_filter)::text IS NULL OR search_text(code) LIKE '%' || search_text(sqlc.narg(code_filter)::text) || '%')
+  AND (sqlc.narg(name_filter)::text IS NULL OR search_text(name) LIKE '%' || search_text(sqlc.narg(name_filter)::text) || '%')
   AND (sqlc.narg(parent_id)::bigint IS NULL OR parent_id = sqlc.narg(parent_id)::bigint);
 
 -- name: GetCatalogRecord :one

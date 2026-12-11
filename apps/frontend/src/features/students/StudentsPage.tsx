@@ -244,7 +244,7 @@ export default function StudentsPage() {
             loading={list.isPending}
             dataSource={list.data?.items ?? []}
             scroll={{ x: 900 }}
-            locale={{ emptyText: "Chưa có hồ sơ sinh viên." }}
+            locale={{ emptyText: Object.values(filters).some(Boolean) ? "Không có sinh viên phù hợp. Thử từ khóa khác hoặc xóa lọc." : "Chưa có hồ sơ sinh viên." }}
             pagination={{
               current: page,
               pageSize: 20,

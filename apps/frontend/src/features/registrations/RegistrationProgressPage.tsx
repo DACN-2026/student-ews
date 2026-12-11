@@ -10,6 +10,7 @@ import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
+import { foldText } from "../../shared/text";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -54,7 +55,7 @@ export default function RegistrationProgressPage() {
   const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
   const classId = params.get("class") ? Number(params.get("class")) : undefined;
   const status = params.get("status") ?? "";
-  const search = (params.get("search") ?? "").trim().toLowerCase();
+  const search = foldText((params.get("search") ?? "").trim());
   const update = (changes: Record<string, string | number | undefined | null>) => {
     const next = new URLSearchParams(params);
     if (yearId !== undefined) next.set("year", String(yearId));
@@ -76,7 +77,7 @@ export default function RegistrationProgressPage() {
   });
   const data = report.data;
   const rows = (data?.items ?? []).filter((row) =>
-    (status === "" || row.status === status) && (search === "" || row.student_id.toLowerCase().includes(search) || row.name.toLowerCase().includes(search)));
+    (status === "" || row.status === status) && (search === "" || foldText(row.student_id).includes(search) || foldText(row.name).includes(search)));
   const detailPath = (row: StudentRegistrationProgress) => row.registered
     ? registrationDetailPath({ student_id: row.student_id, academic_term_id: data!.academic_term_id })
     : `/dang-ky-hoc-phan/${encodeURIComponent(row.student_id)}`;

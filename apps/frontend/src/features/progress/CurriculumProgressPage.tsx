@@ -14,6 +14,7 @@ import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
+import { foldText } from "../../shared/text";
 
 export const curriculumStatus: Record<string, { label: string; color?: string }> = {
   IN_PROGRESS: { label: "Đang thực hiện", color: "blue" },
@@ -125,7 +126,7 @@ function TermResults() {
   const cohortId = params.get("cohort") ? Number(params.get("cohort")) : undefined;
   const classId = params.get("class") ? Number(params.get("class")) : undefined;
   const status = params.get("status") ?? "";
-  const search = (params.get("search") ?? "").trim().toLowerCase();
+  const search = foldText((params.get("search") ?? "").trim());
   const update = (changes: Record<string, string | number | undefined | null>) => {
     const next = new URLSearchParams(params);
     if (yearId !== undefined) next.set("year", String(yearId));
@@ -153,7 +154,7 @@ function TermResults() {
   // A finalized term that is not checked yet stays: that is where the check is run.
   if (yearParam === null && !fallback && data && !data.scores_finalized && !run && assessed) setLatestAssessed(assessed);
   const rows = (data?.items ?? []).filter((row) =>
-    (status === "" || row.status === status) && (search === "" || row.student_id.toLowerCase().includes(search) || row.name.toLowerCase().includes(search)));
+    (status === "" || row.status === status) && (search === "" || foldText(row.student_id).includes(search) || foldText(row.name).includes(search)));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">

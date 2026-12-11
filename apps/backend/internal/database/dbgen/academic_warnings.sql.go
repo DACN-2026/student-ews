@@ -519,8 +519,8 @@ AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
     AND ($5::int = 0 OR (e->>'level')::int = $5)))
 AND ($6::text = '' OR c.code = $6)
-AND ($7::text = '' OR s.student_id ILIKE '%' || $7 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $7 || '%')
+AND ($7::text = '' OR search_text(s.student_id) LIKE '%' || search_text($7) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($7) || '%')
 AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
 `
 
@@ -738,8 +738,8 @@ AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
     AND ($5::int = 0 OR (e->>'level')::int = $5)))
 AND ($6::text = '' OR c.code = $6)
-AND ($7::text = '' OR s.student_id ILIKE '%' || $7 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $7 || '%')
+AND ($7::text = '' OR search_text(s.student_id) LIKE '%' || search_text($7) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($7) || '%')
 AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
 ORDER BY a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
 LIMIT $10 OFFSET $9

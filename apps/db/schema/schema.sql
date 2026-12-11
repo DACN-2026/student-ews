@@ -597,3 +597,11 @@ CREATE TABLE curriculum_progress_assessments (
 );
 CREATE INDEX curriculum_progress_assessments_term_idx ON curriculum_progress_assessments (academic_term_id);
 CREATE INDEX curriculum_progress_assessments_cohort_idx ON curriculum_progress_assessments (cohort_id, evaluation_semester);
+
+-- Folds Vietnamese accents and letter case so a search finds a name typed without them.
+CREATE FUNCTION search_text(value text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+    SELECT lower(translate(normalize(value, NFC),
+        'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ',
+        'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydaaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'))
+$$;

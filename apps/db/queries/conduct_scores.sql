@@ -2,8 +2,8 @@
 SELECT sqlc.embed(d), sqlc.embed(s)
 FROM student_conduct_scores d JOIN students s ON s.id = d.student_id
 WHERE (sqlc.arg(student_code)::text = '' OR s.student_id = sqlc.arg(student_code))
-AND (sqlc.arg(search)::text = '' OR s.student_id ILIKE '%' || sqlc.arg(search) || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
+AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(academic_year_id)::bigint = 0 OR d.academic_year_id = sqlc.arg(academic_year_id))
 AND (sqlc.arg(academic_term_id)::bigint = 0 OR d.academic_term_id = sqlc.arg(academic_term_id))
 AND (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))
@@ -31,8 +31,8 @@ LIMIT 1;
 SELECT count(*) AS total_count
 FROM student_conduct_scores d JOIN students s ON s.id = d.student_id
 WHERE (sqlc.arg(student_code)::text = '' OR s.student_id = sqlc.arg(student_code))
-AND (sqlc.arg(search)::text = '' OR s.student_id ILIKE '%' || sqlc.arg(search) || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
+AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(academic_year_id)::bigint = 0 OR d.academic_year_id = sqlc.arg(academic_year_id))
 AND (sqlc.arg(academic_term_id)::bigint = 0 OR d.academic_term_id = sqlc.arg(academic_term_id))
 AND (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))

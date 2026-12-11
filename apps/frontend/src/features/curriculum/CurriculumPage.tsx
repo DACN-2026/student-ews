@@ -67,6 +67,7 @@ import PlanCurriculumModal from "./PlanCurriculumModal";
 import PlanImportModal from "./PlanImportModal";
 import { useCan } from "../auth/session";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
+import { foldText } from "../../shared/text";
 async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
   const items: CatalogRecord[] = [];
   let page = 1;
@@ -215,9 +216,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
         (!cohortFilter || v.cohort_id === cohortFilter) &&
         (!semesterFilter || v.document.semester === semesterFilter) &&
         (!trackFilter || v.document.plan_track === trackFilter) &&
-        `${v.code} ${v.name}`
-          .toLocaleLowerCase()
-          .includes(search.toLocaleLowerCase()),
+        foldText(`${v.code} ${v.name}`).includes(foldText(search)),
     )
     .sort((a, b) =>
       kind === "PLAN"

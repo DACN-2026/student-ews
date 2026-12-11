@@ -20,6 +20,7 @@ import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
+import { foldText } from "../../shared/text";
 const courseSchema = z.object({
   id: z.number(),
   canonical_code: z.string(),
@@ -77,7 +78,7 @@ export default function CoursesPage() {
     },
   });
   const matches = (text: string) =>
-    text.toLocaleLowerCase().includes(search.toLocaleLowerCase());
+    foldText(text).includes(foldText(search));
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Học phần</h1>

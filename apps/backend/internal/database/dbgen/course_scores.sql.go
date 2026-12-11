@@ -16,8 +16,8 @@ SELECT count(*) AS total_count
 FROM student_term_results tr
 JOIN students s ON s.id = tr.student_id
 JOIN student_classes c ON c.id = tr.student_class_id
-WHERE ($1::text = '' OR s.student_id ILIKE '%' || $1 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(s.student_id) LIKE '%' || search_text($1) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($1) || '%')
 AND ($2::bigint = 0 OR tr.academic_year_id = $2)
 AND ($3::bigint = 0 OR tr.academic_term_id = $3)
 AND ($4::text = '' OR c.code = $4)
@@ -52,8 +52,8 @@ JOIN students s ON s.id = tr.student_id
 JOIN academic_years y ON y.id = tr.academic_year_id
 JOIN academic_terms t ON t.id = tr.academic_term_id
 JOIN student_classes c ON c.id = tr.student_class_id
-WHERE ($1::text = '' OR s.student_id ILIKE '%' || $1 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $1 || '%')
+WHERE ($1::text = '' OR search_text(s.student_id) LIKE '%' || search_text($1) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($1) || '%')
 AND ($2::bigint = 0 OR tr.academic_year_id = $2)
 AND ($3::bigint = 0 OR tr.academic_term_id = $3)
 AND ($4::text = '' OR c.code = $4)

@@ -4,8 +4,8 @@ SELECT sqlc.embed(students), coalesce(c.code, '')::text AS linked_class_code, co
 FROM students
 LEFT JOIN student_classes AS c ON c.id = students.student_class_id
 LEFT JOIN cohorts AS h ON h.id = students.cohort_id
-WHERE (sqlc.arg(search)::text = '' OR student_id ILIKE '%' || sqlc.arg(search) || '%' OR
-coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
+WHERE (sqlc.arg(search)::text = '' OR search_text(student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(class_code)::text = '' OR coalesce(c.code, nullif(btrim(detail_data->>'ClassStudentID'), ''), btrim(overview_data->>'ClassStudentID'), '') = sqlc.arg(class_code))
 AND (sqlc.arg(course_code)::text = '' OR coalesce(h.code, nullif(btrim(detail_data->>'CourseID'), ''), btrim(overview_data->>'CourseID')) = sqlc.arg(course_code))
 AND (sqlc.arg(status_code)::text = '' OR (CASE WHEN NOT students.is_in_class THEN 'not_in_class' ELSE coalesce(nullif(btrim(detail_data->>'StudyStatusID'), ''), nullif(btrim(overview_data->>'StudyStatusID'), ''), '1') END) = sqlc.arg(status_code))
@@ -23,8 +23,8 @@ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 SELECT count(*) FROM students
 LEFT JOIN student_classes AS c ON c.id = students.student_class_id
 LEFT JOIN cohorts AS h ON h.id = students.cohort_id
-WHERE (sqlc.arg(search)::text = '' OR student_id ILIKE '%' || sqlc.arg(search) || '%' OR
-coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '') ILIKE '%' || sqlc.arg(search) || '%')
+WHERE (sqlc.arg(search)::text = '' OR search_text(student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(detail_data->>'StudentName'), ''), nullif(btrim(detail_data->>'FirstName'), ''), nullif(btrim(overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(overview_data->>'StudentName'), ''), overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND (sqlc.arg(class_code)::text = '' OR coalesce(c.code, nullif(btrim(detail_data->>'ClassStudentID'), ''), btrim(overview_data->>'ClassStudentID'), '') = sqlc.arg(class_code))
 AND (sqlc.arg(course_code)::text = '' OR coalesce(h.code, nullif(btrim(detail_data->>'CourseID'), ''), btrim(overview_data->>'CourseID')) = sqlc.arg(course_code))
 AND (sqlc.arg(status_code)::text = '' OR (CASE WHEN NOT students.is_in_class THEN 'not_in_class' ELSE coalesce(nullif(btrim(detail_data->>'StudyStatusID'), ''), nullif(btrim(overview_data->>'StudyStatusID'), ''), '1') END) = sqlc.arg(status_code))

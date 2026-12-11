@@ -68,8 +68,8 @@ WITH catalog AS (
 SELECT count(*)::bigint
 FROM catalog
 WHERE entity_type = $1::text
-  AND ($2::text IS NULL OR code ILIKE '%' || $2::text || '%')
-  AND ($3::text IS NULL OR name ILIKE '%' || $3::text || '%')
+  AND ($2::text IS NULL OR search_text(code) LIKE '%' || search_text($2::text) || '%')
+  AND ($3::text IS NULL OR search_text(name) LIKE '%' || search_text($3::text) || '%')
   AND ($4::bigint IS NULL OR parent_id = $4::bigint)
 `
 
@@ -482,8 +482,8 @@ WITH catalog AS (
 SELECT data
 FROM catalog
 WHERE entity_type = $1::text
-  AND ($2::text IS NULL OR code ILIKE '%' || $2::text || '%')
-  AND ($3::text IS NULL OR name ILIKE '%' || $3::text || '%')
+  AND ($2::text IS NULL OR search_text(code) LIKE '%' || search_text($2::text) || '%')
+  AND ($3::text IS NULL OR search_text(name) LIKE '%' || search_text($3::text) || '%')
   AND ($4::bigint IS NULL OR parent_id = $4::bigint)
 ORDER BY academic_year_code DESC NULLS LAST,
          CASE WHEN entity_type = 'academic-terms' THEN code END ASC NULLS LAST,

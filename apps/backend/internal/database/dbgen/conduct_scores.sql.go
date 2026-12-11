@@ -123,8 +123,8 @@ const countConductScores = `-- name: CountConductScores :one
 SELECT count(*) AS total_count
 FROM student_conduct_scores d JOIN students s ON s.id = d.student_id
 WHERE ($1::text = '' OR s.student_id = $1)
-AND ($2::text = '' OR s.student_id ILIKE '%' || $2 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $2 || '%')
+AND ($2::text = '' OR search_text(s.student_id) LIKE '%' || search_text($2) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($2) || '%')
 AND ($3::bigint = 0 OR d.academic_year_id = $3)
 AND ($4::bigint = 0 OR d.academic_term_id = $4)
 AND ($5::text = '' OR d.class_code = $5)
@@ -241,8 +241,8 @@ const listConductScores = `-- name: ListConductScores :many
 SELECT d.id, d.student_id, d.academic_year_id, d.academic_term_id, d.student_class_id, d.year_study, d.term_id, d.class_code, d.source_data, d.created_at, d.updated_at, d.imported_by, s.id, s.student_id, s.is_in_class, s.student_class_id, s.cohort_id, s.overview_data, s.detail_data, s.custom_student_phone, s.custom_temporary_address, s.custom_parent_phone, s.imported_at, s.custom_updated_at
 FROM student_conduct_scores d JOIN students s ON s.id = d.student_id
 WHERE ($1::text = '' OR s.student_id = $1)
-AND ($2::text = '' OR s.student_id ILIKE '%' || $2 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $2 || '%')
+AND ($2::text = '' OR search_text(s.student_id) LIKE '%' || search_text($2) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($2) || '%')
 AND ($3::bigint = 0 OR d.academic_year_id = $3)
 AND ($4::bigint = 0 OR d.academic_term_id = $4)
 AND ($5::text = '' OR d.class_code = $5)

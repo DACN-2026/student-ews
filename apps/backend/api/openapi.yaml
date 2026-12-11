@@ -2056,7 +2056,7 @@ paths:
       - name: search
         in: query
         required: false
-        description: MSSV or current student name; ILIKE wildcards supported.
+        description: MSSV or current student name; Accents and letter case are ignored; LIKE wildcards supported.
         schema:
           type: string
       - name: academic_year_id
@@ -2181,7 +2181,7 @@ paths:
       - name: search
         in: query
         required: false
-        description: MSSV or current student name; ILIKE wildcards supported.
+        description: MSSV or current student name; Accents and letter case are ignored; LIKE wildcards supported.
         schema:
           type: string
       - name: academic_year_id
@@ -2321,7 +2321,7 @@ paths:
       - name: search
         in: query
         required: false
-        description: MSSV, current student name or decision number; ILIKE wildcards are supported.
+        description: MSSV, current student name or decision number; Accents and letter case are ignored; LIKE wildcards are supported.
         schema:
           type: string
       - name: year_study
@@ -2444,7 +2444,7 @@ paths:
       - name: search
         in: query
         required: false
-        description: MSSV, current student name or decision number; ILIKE wildcards are supported.
+        description: MSSV, current student name or decision number; Accents and letter case are ignored; LIKE wildcards are supported.
         schema:
           type: string
       - name: year_study
@@ -2614,7 +2614,7 @@ paths:
         - name: "search"
           in: "query"
           required: false
-          description: "MSSV, current student name or decision number; ILIKE wildcards are supported."
+          description: "MSSV, current student name or decision number; Accents and letter case are ignored; LIKE wildcards are supported."
           schema:
             type: "string"
         - name: "year_study"
@@ -2753,7 +2753,7 @@ paths:
         - name: "search"
           in: "query"
           required: false
-          description: "MSSV, current student name or decision number; ILIKE wildcards are supported."
+          description: "MSSV, current student name or decision number; Accents and letter case are ignored; LIKE wildcards are supported."
           schema:
             type: "string"
         - name: "year_study"

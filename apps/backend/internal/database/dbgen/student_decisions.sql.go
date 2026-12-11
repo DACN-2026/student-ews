@@ -28,8 +28,8 @@ SELECT count(*) AS total_count,
     count(DISTINCT d.student_id) FILTER (WHERE d.is_academic_warning) AS academic_warning_student_count
 FROM student_decisions d JOIN students s ON s.id = d.student_id
 WHERE ($1::text = '' OR s.student_id = $1)
-AND ($2::text = '' OR s.student_id ILIKE '%' || $2 || '%' OR d.decision_number ILIKE '%' || $2 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $2 || '%')
+AND ($2::text = '' OR search_text(s.student_id) LIKE '%' || search_text($2) || '%' OR search_text(d.decision_number) LIKE '%' || search_text($2) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($2) || '%')
 AND ($3::text = '' OR d.year_study = $3)
 AND ($4::text = '' OR d.term_id = $4)
 AND ($5::boolean IS NULL OR d.is_academic_warning = $5)
@@ -155,8 +155,8 @@ const listStudentDecisions = `-- name: ListStudentDecisions :many
 SELECT d.id, d.student_id, d.decision_number, d.academic_year_id, d.academic_term_id, d.year_study, d.term_id, d.decision_type_id, d.sign_date, d.source_update_date, d.source_data, d.is_academic_warning, d.created_at, d.updated_at, d.imported_by, s.id, s.student_id, s.is_in_class, s.student_class_id, s.cohort_id, s.overview_data, s.detail_data, s.custom_student_phone, s.custom_temporary_address, s.custom_parent_phone, s.imported_at, s.custom_updated_at
 FROM student_decisions d JOIN students s ON s.id = d.student_id
 WHERE ($1::text = '' OR s.student_id = $1)
-AND ($2::text = '' OR s.student_id ILIKE '%' || $2 || '%' OR d.decision_number ILIKE '%' || $2 || '%' OR
-coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '') ILIKE '%' || $2 || '%')
+AND ($2::text = '' OR search_text(s.student_id) LIKE '%' || search_text($2) || '%' OR search_text(d.decision_number) LIKE '%' || search_text($2) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($2) || '%')
 AND ($3::text = '' OR d.year_study = $3)
 AND ($4::text = '' OR d.term_id = $4)
 AND ($5::boolean IS NULL OR d.is_academic_warning = $5)
