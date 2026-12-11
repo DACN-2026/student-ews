@@ -107,7 +107,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
   const content = (
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
-        {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
+        {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
         <FilterBar onClear={Boolean(search || year || term || signed || warning) && clearFilters}>
           <Input
             className="catalog-filter catalog-filter-wide"

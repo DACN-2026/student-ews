@@ -236,7 +236,7 @@ export default function AcademicWarningsPage() {
             <div className="catalog-toolbar">
               {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy đánh giá</Button>}
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
-              {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
+              {run && <Typography.Text type="secondary">Lần chạy gần nhất lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
               {(run?.scores_finalized === false || results.data?.items.some((item) => !item.scores_finalized)) && <InfoHint text={run?.copy_source
                 ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
                 : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."}>Đầu kỳ</InfoHint>}

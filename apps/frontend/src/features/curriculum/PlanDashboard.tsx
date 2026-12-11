@@ -27,7 +27,7 @@ import {
 import type { CatalogRecord } from "../../shared/api/client";
 import type { PlanStatus, PlanSummaryReport } from "./api";
 import { StatusTag, statusLabels } from "./CurriculumTables";
-import { planDetailPath } from "./frameworkNavigation";
+import { planDetailPath, planCodeLabel } from "./frameworkNavigation";
 import { cohortName, planGrid, type PlanGridRow } from "./PlanMatrix";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
@@ -477,7 +477,7 @@ export default function PlanDashboard({
                 title: "Kế hoạch",
                 render: (_, { plan, todo }) => (
                   <Link to={planDetailPath(plan.version_id, todo[0].tab)}>
-                    {plan.code} v{plan.version}
+                    {planCodeLabel(plan.code)} v{plan.version}
                   </Link>
                 ),
               },

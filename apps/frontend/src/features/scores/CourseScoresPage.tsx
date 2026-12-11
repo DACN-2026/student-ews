@@ -61,7 +61,7 @@ export default function CourseScoresPage() {
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
             <div className="catalog-toolbar">
-              {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
+              {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
             </div>
             <FilterBar hint={<InfoHint text="Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. “—” là chưa có dữ liệu, không phải 0." />} onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />

@@ -72,7 +72,6 @@ export function PlanBatchTable({
             title: "Học kỳ thực tế",
             render: (_, plan) => `${plan.term_code} ${plan.academic_year}`,
           },
-          { title: "Mã kế hoạch", dataIndex: "code" },
           {
             ...centerColumn, title: "Phần",
             render: (_, plan) => planTrackLabels[plan.plan_track],

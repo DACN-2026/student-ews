@@ -285,7 +285,7 @@ func selectionError(plans []PlanImportPlan) error {
 				reasons = append(reasons, problem.Message)
 			}
 		}
-		problems = append(problems, plan.Code+": "+strings.Join(reasons, " "))
+		problems = append(problems, plan.Name+": "+strings.Join(reasons, " "))
 	}
 	if selected == 0 {
 		return invalid("Chọn ít nhất một kế hoạch để lưu.")
@@ -426,12 +426,12 @@ func planClone(ctx context.Context, tx pgx.Tx, r PlanCloneRequest) (PlanImportRe
 		}
 		terms[source.AcademicTermID.Int64] = true
 		d = clonePlanDocument(d, source, track)
-		var existing string
-		err = tx.QueryRow(ctx, "SELECT code||' v'||version FROM curriculum_versions WHERE kind='PLAN' AND status<>'ARCHIVED' AND academic_term_id=$1 AND major_id=$2 AND cohort_id=$3 AND specialization_id IS NOT DISTINCT FROM $4 ORDER BY version DESC LIMIT 1", source.AcademicTermID, target.MajorID, target.CohortID, target.SpecializationID).Scan(&existing)
+		var existing int
+		err = tx.QueryRow(ctx, "SELECT version FROM curriculum_versions WHERE kind='PLAN' AND status<>'ARCHIVED' AND academic_term_id=$1 AND major_id=$2 AND cohort_id=$3 AND specialization_id IS NOT DISTINCT FROM $4 ORDER BY version DESC LIMIT 1", source.AcademicTermID, target.MajorID, target.CohortID, target.SpecializationID).Scan(&existing)
 		if err == nil {
 			plan := newPlanRow(d, target.ID)
 			plan.Selected = true
-			blockPlan(&plan, "plan-exists", fmt.Sprintf("%s đã có kế hoạch %s của học kỳ %s %s.", target.Code, existing, d.TermCode, d.AcademicYear))
+			blockPlan(&plan, "plan-exists", fmt.Sprintf("%s đã có kế hoạch của học kỳ %s %s (phiên bản %d).", target.Code, d.TermCode, d.AcademicYear, existing))
 			batch.add(plan, nil)
 			continue
 		}

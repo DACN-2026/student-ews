@@ -47,6 +47,20 @@ afterEach(() => {
 });
 
 describe("admin authentication flow", () => {
+  it("says an unknown address does not exist instead of switching to the overview", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input).split("?")[0];
+      if (path === "/api/v1/auth/me") return jsonResponse(adminSession);
+      if (path === "/api/v1/catalog/academic-terms/current") return jsonResponse({ item: null });
+      return emptyCatalogResponse();
+    }));
+    renderApp("/khong-co-trang-nay");
+
+    expect(await screen.findByText("Không tìm thấy trang")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Về Tổng quan" })).toHaveAttribute("href", "/");
+    expect(window.location.pathname).toBe("/khong-co-trang-nay");
+  });
+
   it("keeps the shell and account consistent across pages, then logs out", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input).split("?")[0];
@@ -81,7 +95,7 @@ describe("admin authentication flow", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
 
-    expect(await screen.findByText("Dashboard điều hành Khoa")).toBeInTheDocument();
+    expect(await screen.findByText("Tổng quan Khoa")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Điều hướng chính" })).toBeInTheDocument();
     const adminChecksBeforeNavigation = fetchMock.mock.calls.filter(
       ([input]) => String(input).split("?")[0] === "/api/v1/auth/me",
@@ -203,12 +217,12 @@ describe("admin authentication flow", () => {
     }));
     renderApp("/");
 
-    expect(await screen.findByText("Dashboard điều hành Khoa")).toBeInTheDocument();
+    expect(await screen.findByText("Tổng quan Khoa")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Đăng xuất" }));
 
     expect(await screen.findByText("Không thể kết thúc phiên.")).toBeInTheDocument();
-    expect(screen.getByText("Dashboard điều hành Khoa")).toBeInTheDocument();
+    expect(screen.getByText("Tổng quan Khoa")).toBeInTheDocument();
   });
 
   it("hides the access page and write actions from an advisor", async () => {
@@ -229,7 +243,7 @@ describe("admin authentication flow", () => {
     expect(screen.queryByRole("link", { name: "Nhật ký hệ thống" })).not.toBeInTheDocument();
     expect(screen.queryByText("Hệ thống")).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Báo cáo thống kê" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Nhập JSON/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nhập dữ liệu/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
     expect(await screen.findByText("Nguyễn Văn A")).toBeInTheDocument();
     expect(screen.getByText("GVCN")).toBeInTheDocument();
@@ -252,13 +266,13 @@ describe("admin authentication flow", () => {
     renderApp("/");
 
     expect(await screen.findByRole("heading", { name: "Đổi mật khẩu" })).toBeInTheDocument();
-    expect(screen.queryByText("Dashboard điều hành Khoa")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tổng quan Khoa")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "temporary-pass-1" } });
     fireEvent.change(screen.getByLabelText("Mật khẩu mới"), { target: { value: "a-new-password-2" } });
     fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu mới"), { target: { value: "a-new-password-2" } });
     fireEvent.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
 
-    expect(await screen.findByText("Dashboard điều hành Khoa")).toBeInTheDocument();
+    expect(await screen.findByText("Tổng quan Khoa")).toBeInTheDocument();
     const call = fetchMock.mock.calls.find(([input]) => String(input) === "/api/v1/auth/change-password");
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ current_password: "temporary-pass-1", new_password: "a-new-password-2" });
   });

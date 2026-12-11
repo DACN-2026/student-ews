@@ -302,7 +302,7 @@ it("reads the whole course by specialization without combining plans by hand", a
   mount(<PlanOverview versions={[version]} current={version} />);
   await waitFor(() => expect(getPlanOverview).toHaveBeenCalledWith(1, 2, 5));
   expect(
-    await screen.findByRole("link", { name: "K46-2024-2025-HK02-NETWORK" }),
+    await screen.findByRole("link", { name: "K46 · HK02 2024-2025 · Mạng máy tính" }),
   ).toBeInTheDocument();
   expect(screen.getByText("152")).toBeInTheDocument();
   expect(

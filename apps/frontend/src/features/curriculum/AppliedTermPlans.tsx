@@ -19,7 +19,7 @@ import {
   type Version,
 } from "./api";
 import { errorMessage, StatusTag } from "./CurriculumTables";
-import { planDetailPath } from "./frameworkNavigation";
+import { planDetailPath, planCodeLabel } from "./frameworkNavigation";
 import { PlanBatchTable } from "./PlanImportModal";
 import { centerColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
@@ -112,7 +112,7 @@ export default function AppliedTermPlans({
               render: (_, row) =>
                 row.plan ? (
                   <Link to={planDetailPath(row.plan.id)}>
-                    {row.plan.code} v{row.plan.version}
+                    {planCodeLabel(row.plan.code)} v{row.plan.version}
                   </Link>
                 ) : (
                   <Typography.Text type="warning">
@@ -148,7 +148,7 @@ export default function AppliedTermPlans({
                 const source = row.plan?.document.cloned_from;
                 if (!row.plan) return null;
                 return source
-                  ? `Chép từ ${source.code} v${source.version}`
+                  ? `Chép từ ${planCodeLabel(source.code)} v${source.version}`
                   : "Nhập/tạo trực tiếp";
               },
             },
@@ -327,7 +327,7 @@ export function PlanCloneModal({
                 },
                 {
                   title: "Kế hoạch được chép",
-                  render: (_, plan) => `${plan.code} v${plan.version}`,
+                  render: (_, plan) => `${planCodeLabel(plan.code)} v${plan.version}`,
                 },
                 {
                   ...centerColumn, title: "Trạng thái",

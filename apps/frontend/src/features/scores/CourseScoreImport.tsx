@@ -26,7 +26,7 @@ export default function CourseScoreImport({ onClose }: { onClose: () => void }) 
     open
     width={760}
     styles={{ body: { maxHeight: "70vh", overflowY: "auto" } }}
-    title="Nhập JSON — Điểm học phần"
+    title="Nhập dữ liệu — Điểm học phần"
     onCancel={() => { if (!busy) onClose(); }}
     onOk={() => importing.mutate(true)}
     okText="Xác nhận nhập"

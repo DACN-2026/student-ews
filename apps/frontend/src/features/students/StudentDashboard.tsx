@@ -194,7 +194,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
     <section aria-labelledby="student-overview-term" className="w-full">
       <Space orientation="vertical" size="middle" className="w-full">
         <div className="catalog-toolbar">
-          <Typography.Title level={5} id="student-overview-term" style={{ margin: 0 }}>Chi tiết học kỳ {data.year_study} / {data.term_code} <InfoHint text="Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ dữ liệu của trường, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế. Lý do cần quan tâm trùng với dashboard GVCN của lớp trong cùng kỳ. Mốc ghi chú là thời điểm lưu, không phải lần liên lạc gần nhất. Bấm một kỳ trên biểu đồ hoặc bảng để xem chi tiết kỳ đó." /></Typography.Title>
+          <Typography.Title level={5} id="student-overview-term" style={{ margin: 0 }}>Chi tiết học kỳ {data.year_study} / {data.term_code} <InfoHint text="Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ dữ liệu của trường, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế. Lý do cần quan tâm trùng với trang Tổng quan của giáo viên chủ nhiệm trong cùng kỳ. Mốc ghi chú là thời điểm lưu, không phải lần liên lạc gần nhất. Bấm một kỳ trên biểu đồ hoặc bảng để xem chi tiết kỳ đó." /></Typography.Title>
           {termSelect}
         </div>
 

@@ -93,7 +93,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("leaves the faculty total out of the last run for an advisor", async () => {
   api({ hidden: true });
   mount("/doi-chieu-tien-do");
-  expect(await screen.findByText(/Lần chạy gần nhất: #7/)).toHaveTextContent(/toàn Khoa$/);
+  expect(await screen.findByText(/Lần chạy gần nhất/)).toHaveTextContent(/toàn Khoa$/);
 });
 
 it("lists the stored results of the current term for the whole faculty", async () => {
@@ -101,7 +101,7 @@ it("lists the stored results of the current term for the whole faculty", async (
   mount("/doi-chieu-tien-do");
   expect(await screen.findByText("Phần Chung")).toBeInTheDocument();
   expect(calls.some(({ url }) => url.endsWith("/api/v1/curriculum-progress?academic_term_id=11"))).toBe(true);
-  expect(screen.getByText(/Lần chạy gần nhất: #7 .* bởi Chuyên viên A, toàn Khoa, 2 sinh viên/)).toBeInTheDocument();
+  expect(screen.getByText(/Lần chạy gần nhất lúc .* bởi Chuyên viên A, toàn Khoa, 2 sinh viên/)).toBeInTheDocument();
   expect(screen.getByText("130 / 150 TC · 86.7%")).toBeInTheDocument();
   expect(screen.getByText("Chưa chọn chuyên ngành")).toBeInTheDocument();
   expect(screen.getByText("Hoàn thành khung")).toBeInTheDocument();

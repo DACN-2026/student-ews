@@ -209,7 +209,7 @@ it("requires preview for the current file before confirming and displays import 
   });
   vi.stubGlobal("fetch", mock);
   mount();
-  fireEvent.click(screen.getByRole("button", { name: "Nhập JSON" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nhập dữ liệu" }));
   const dialog = await screen.findByRole("dialog");
   const confirm = within(dialog).getByRole("button", { name: "Xác nhận nhập" });
   expect(
@@ -273,7 +273,7 @@ it("shows missing class members and requires explicit acknowledgement before con
   });
   vi.stubGlobal("fetch", mock);
   mount();
-  fireEvent.click(screen.getByRole("button", { name: "Nhập JSON" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nhập dữ liệu" }));
   const dialog = await screen.findByRole("dialog");
   await chooseImportClass(dialog);
   const file = new File(

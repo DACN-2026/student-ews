@@ -57,7 +57,7 @@ describe("HomePage", () => {
     const fetchMock = stubApi();
     renderHomePage(session(true));
 
-    expect(await screen.findByText("Dashboard điều hành Khoa")).toBeInTheDocument();
+    expect(await screen.findByText("Tổng quan Khoa")).toBeInTheDocument();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/v1/dashboard"))).toBe(true));
     expect(screen.queryByText("Dịch vụ chưa sẵn sàng")).not.toBeInTheDocument();
     expect(screen.queryByText("Lớp phụ trách")).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("HomePage", () => {
 
     expect(await screen.findByText("Lớp phụ trách")).toBeInTheDocument();
     expect(await screen.findByText(/Chưa được phân công lớp/)).toBeInTheDocument();
-    expect(screen.queryByText("Dashboard điều hành Khoa")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tổng quan Khoa")).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/v1/dashboard"))).toBe(false);
   });
 

@@ -111,7 +111,7 @@ describe("CatalogPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderCatalogPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Nhập JSON" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nhập dữ liệu" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("link", { name: "Tải template khoa" })).toHaveAttribute("href", "/catalog-templates/departments.json");
     const file = new File([contents], "departments.json", { type: "application/json" });

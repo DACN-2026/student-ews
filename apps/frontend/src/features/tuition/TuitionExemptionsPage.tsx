@@ -98,7 +98,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
   const content = (
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
-        {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
+        {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
         <FilterBar hint={<InfoHint text="Mỗi dòng là một kết quả miễn giảm theo dữ liệu của trường. Các mức hưởng được giữ riêng, không cộng tỷ lệ hoặc chọn mức chung." />} onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
           <Input
             className="catalog-filter catalog-filter-wide"

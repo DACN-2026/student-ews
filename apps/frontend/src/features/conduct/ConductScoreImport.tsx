@@ -37,7 +37,7 @@ export default function ConductScoreImport({ onClose }: { onClose: () => void })
     open
     width={760}
     styles={{body:{maxHeight:"70vh",overflowY:"auto"}}}
-    title="Nhập JSON — Điểm rèn luyện"
+    title="Nhập dữ liệu — Điểm rèn luyện"
     onCancel={() => { if (!busy) onClose(); }}
     onOk={() => importing.mutate(true)}
     okText="Xác nhận nhập"
@@ -49,7 +49,7 @@ export default function ConductScoreImport({ onClose }: { onClose: () => void })
     mask={{ closable: !busy }}
   >
     <Space orientation="vertical" className="w-full" size="middle">
-      <Typography.Paragraph>Chọn mảng JSON theo mẫu S9. Hồ sơ sinh viên phải có trước; các bản ghi vắng trong file vẫn được giữ.</Typography.Paragraph>
+      <Typography.Paragraph>Chọn file điểm rèn luyện (.json). Hồ sơ sinh viên phải có trước; các bản ghi vắng trong file vẫn được giữ.</Typography.Paragraph>
       <Row gutter={12}>
         <Col xs={24} sm={8}><Form.Item label="Năm học" htmlFor="conduct-import-year">
           <Select id="conduct-import-year" aria-label="Năm học nhập" className="w-full" placeholder="Chọn năm học" showSearch optionFilterProp="label" allowClear

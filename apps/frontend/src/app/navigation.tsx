@@ -113,5 +113,7 @@ export function getAdminPage(pathname: string) {
   if (module) return { key: module.path, title: module.title, group: module.group };
   return path === "/danh-muc"
     ? { key: path, title: "Danh mục" }
-    : { key: "/", title: "Tổng quan" };
+    : path === "/"
+      ? { key: "/", title: "Tổng quan" }
+      : { key: "", title: "Không tìm thấy" };
 }

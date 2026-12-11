@@ -16,8 +16,7 @@ import {
   planPath,
   planTabs,
   planDetailPath,
-  planTrackLabels,
-} from "./frameworkNavigation";
+  planTrackLabels, planCodeLabel } from "./frameworkNavigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -474,7 +473,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                     render: (_: unknown, v: Version) =>
                       v.document.cloned_from ? (
                         <Tooltip
-                          title={`Chép từ ${v.document.cloned_from.code} v${v.document.cloned_from.version}`}
+                          title={`Chép từ ${planCodeLabel(v.document.cloned_from.code)} v${v.document.cloned_from.version}`}
                         >
                           <Tag>Bản chép</Tag>
                         </Tooltip>

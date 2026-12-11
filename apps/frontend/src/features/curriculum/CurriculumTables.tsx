@@ -198,6 +198,8 @@ export function CurriculumSummary({
   );
 }
 
+const issueStates: Record<string, string> = { OPEN: "Chưa xử lý", RESOLVED: "Đã xử lý", WAIVED_WITH_REASON: "Đã xác nhận" };
+
 export function IssueTable({
   issues,
   resolve,
@@ -215,11 +217,11 @@ export function IssueTable({
           ...centerColumn, title: "Mức",
           dataIndex: "severity",
           render: (v: string) => (
-            <Tag color={v === "BLOCKER" ? "red" : "orange"}>{v}</Tag>
+            <Tag color={v === "BLOCKER" ? "red" : "orange"}>{v === "BLOCKER" ? "Phải sửa" : "Cảnh báo"}</Tag>
           ),
         },
         { title: "Nội dung", dataIndex: "message" },
-        { ...centerColumn, title: "Trạng thái", dataIndex: "status" },
+        { ...centerColumn, title: "Trạng thái", dataIndex: "status", render: (v: string) => issueStates[v] ?? v },
         { title: "Lý do", dataIndex: "reason" },
         {
           ...centerColumn, title: "",

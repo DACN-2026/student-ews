@@ -23,7 +23,7 @@ export default function DecisionImport({ onClose }: { onClose: () => void }) {
   const busy = reading || importing.isPending;
   return <Modal
     open
-    title="Nhập JSON — Quyết định sinh viên"
+    title="Nhập dữ liệu — Quyết định sinh viên"
     onCancel={() => { if (!busy) onClose(); }}
     onOk={() => importing.mutate(true)}
     okText="Xác nhận nhập"
@@ -35,7 +35,7 @@ export default function DecisionImport({ onClose }: { onClose: () => void }) {
     mask={{ closable: !busy }}
   >
     <Space orientation="vertical" className="w-full" size="middle">
-      <Typography.Paragraph>Chọn mảng JSON theo mẫu S7. Hồ sơ sinh viên và danh mục năm học/học kỳ phải có trước. Năm/kỳ được lấy từ từng dòng trong file; các quyết định vắng trong file vẫn được giữ.</Typography.Paragraph>
+      <Typography.Paragraph>Chọn file quyết định (.json). Hồ sơ sinh viên và danh mục năm học/học kỳ phải có trước. Năm/kỳ được lấy từ từng dòng trong file; các quyết định vắng trong file vẫn được giữ.</Typography.Paragraph>
       <Space orientation="vertical" size="small" className="w-full">
         <Button
           icon={<UploadOutlined aria-hidden="true" />}

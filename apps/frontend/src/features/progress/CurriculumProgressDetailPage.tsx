@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
+import { Alert, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { resultStatus } from "../registrations/CourseRegistrationDetailPage";
 import { attemptTerm } from "../scores/api";
@@ -10,6 +10,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import DetailNav from "../../shared/ui/DetailNav";
 import InfoHint from "../../shared/ui/InfoHint";
+import LoadError from "../../shared/ui/LoadError";
 
 const requirementStatus: Record<string, { label: string; color?: string }> = {
   COMPLETED: { label: "Đạt", color: "green" },
@@ -182,7 +183,7 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
   return (
     <Space orientation="vertical" size="middle" className="w-full">
       {progress.isPending && <Typography.Text>Đang tải…</Typography.Text>}
-      {progress.isError && <Alert type="error" showIcon title={progress.error.message} action={<Button onClick={() => void progress.refetch()}>Thử lại</Button>} />}
+      {progress.isError && <LoadError error={progress.error} onRetry={() => void progress.refetch()} />}
       {result && <div className="catalog-toolbar">
         {heading && data ? <Typography.Title level={4} style={{ margin: 0 }}>{data.student_id} · {data.name || "Chưa có họ tên"}</Typography.Title> : <span />}
         {termOptions.length > 0 && <Select className="catalog-filter" aria-label="Học kỳ kiểm tra" prefix="Học kỳ" value={data?.academic_term_id} options={termOptions} onChange={onTermChange} />}

@@ -160,7 +160,7 @@ func (s *Service) statisticsOf(ctx context.Context, params StatisticsParams) (St
 // summerTermError rejects the summer term HK03: the dashboard covers the main terms only (SPEC 14 §2).
 func summerTermError(report StatisticsReport) error {
 	if report.TermCode == summerTermCode {
-		return invalid("Dashboard chỉ thống kê học kỳ chính (HK01, HK02); chọn học kỳ khác.")
+		return invalid("Trang Tổng quan chỉ thống kê học kỳ chính (HK01, HK02); chọn học kỳ khác.")
 	}
 	return nil
 }

@@ -29,7 +29,7 @@ export default function CourseRegistrationImport({ onClose }: { onClose: () => v
     open
     width={760}
     styles={{ body: { maxHeight: "70vh", overflowY: "auto" } }}
-    title="Nhập JSON — Đăng ký học phần"
+    title="Nhập dữ liệu — Đăng ký học phần"
     onCancel={() => { if (!busy) onClose(); }}
     onOk={() => importing.mutate(true)}
     okText="Xác nhận nhập"

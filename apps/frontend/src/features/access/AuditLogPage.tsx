@@ -117,7 +117,6 @@ function AccessTab() {
             { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: formatTime },
             { title: "Sự kiện", dataIndex: "event_type", render: (value: string) => <Tag color={value === "login_failure" || value === "google_login_failure" ? "red" : undefined}>{label(eventLabels, value)}</Tag> },
             { title: "Tài khoản", key: "account", render: (_, row) => row.admin_id === null ? <Typography.Text type="secondary">Tên đăng nhập không tồn tại</Typography.Text> : actor(row.full_name, row.username) },
-            { title: "Mã yêu cầu", dataIndex: "request_id", render: (value: string | null) => <Typography.Text type="secondary" className="audit-log-request">{value ?? "—"}</Typography.Text> },
           ]}
         />
       </div>
@@ -136,7 +135,7 @@ function ChangesTab() {
     .map((value) => ({ value, label: label(actionLabels, value) })).sort((a, b) => a.label.localeCompare(b.label, "vi"));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <FilterBar hint={<InfoHint text="Mở một dòng để xem dữ liệu trước và sau thay đổi. Một lần nhập dữ liệu ghi nhiều thay đổi cùng mã yêu cầu." />} onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
+      <FilterBar hint={<InfoHint text="Mở một dòng để xem dữ liệu trước và sau thay đổi. Một lần nhập dữ liệu ghi nhiều thay đổi; bấm “Xem cả lần” để xem chung." />} onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
         <Select className="catalog-filter" aria-label="Đối tượng" prefix="Đối tượng" placeholder="Tất cả" allowClear showSearch optionFilterProp="label"
           loading={kinds.isPending} value={filters.entity_type || undefined} options={entityOptions} onChange={(value) => update({ entity: value, action: undefined })} />
@@ -144,7 +143,7 @@ function ChangesTab() {
           loading={kinds.isPending} value={filters.action || undefined} options={actionOptions} onChange={(value) => update({ action: value })} />
       </FilterBar>
       {filters.request_id && (
-        <Alert type="info" showIcon title={`Đang xem các thay đổi của yêu cầu ${filters.request_id}`}
+        <Alert type="info" showIcon title="Đang xem các thay đổi của cùng một lần thao tác"
           action={<Button size="small" onClick={() => update({ request: undefined })}>Bỏ lọc</Button>} />
       )}
       {(events.isError || kinds.isError) && <Alert type="error" showIcon title={events.error?.message ?? kinds.error?.message} action={<Button onClick={() => void events.refetch()}>Thử lại</Button>} />}
@@ -160,8 +159,8 @@ function ChangesTab() {
             { title: "Đối tượng", key: "entity", render: (_, row) => label(entityLabels, row.entity_type) },
             { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },
             {
-              title: "Mã yêu cầu", dataIndex: "request_id", render: (value: string | null) => value
-                ? <Button type="link" size="small" className="audit-log-request" aria-label={`Xem các thay đổi cùng yêu cầu ${value}`} onClick={() => update({ request: value })}>{value}</Button>
+              title: "Cùng lần thao tác", dataIndex: "request_id", render: (value: string | null) => value
+                ? <Button type="link" size="small" aria-label="Xem cả lần thao tác này" onClick={() => update({ request: value })}>Xem cả lần</Button>
                 : "—",
             },
           ]}

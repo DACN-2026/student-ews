@@ -66,7 +66,7 @@ export default function CourseRegistrationsPage() {
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
             <div className="catalog-toolbar">
-              {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập JSON</Button>}
+              {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
             </div>
             <FilterBar onClear={narrowed && clearFilters} total={summaries.data?.pagination.total_count}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />

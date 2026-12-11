@@ -91,7 +91,7 @@ func cloneIssues(ctx context.Context, q *db.Queries, v db.CurriculumVersion, d D
 		case err == nil && current.ID != base.ID:
 			issues = append(issues, issue(fmt.Sprintf("base:outdated:%d", current.ID), "WARNING", fmt.Sprintf("Phần chung %s đã có bản công bố v%d; CTĐT này chép từ v%d. So sánh và tạo phiên bản mới nếu cần cập nhật.", current.Code, current.Version, base.Version), -1))
 		case base.Revision != d.BaseRevision:
-			issues = append(issues, issue(fmt.Sprintf("base:changed:%d:%d", base.ID, base.Revision), "WARNING", fmt.Sprintf("Phần chung %s v%d đã cập nhật sau khi chép (lần cập nhật %d → %d).", base.Code, base.Version, d.BaseRevision, base.Revision), -1))
+			issues = append(issues, issue(fmt.Sprintf("base:changed:%d:%d", base.ID, base.Revision), "WARNING", fmt.Sprintf("Phần chung %s v%d đã cập nhật sau khi chép.", base.Code, base.Version), -1))
 		}
 	}
 	if track == "" {

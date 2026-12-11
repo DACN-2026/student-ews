@@ -23,7 +23,8 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
   if (!s) return null;
   const term = `${s.year_study}/${s.term_code}`;
   const c = s.check;
-  const checks = c && <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+  // The checks and what to do about them are for whoever can finalize; others only learn what counts.
+  const checks = canFinalize && c && <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
     { key: "registered", label: "SV có đăng ký", children: c.registered_students },
     { key: "pending", label: "SV còn học phần chờ điểm", children: c.pending_students },
     { key: "results", label: "SV có tổng hợp học kỳ", children: c.term_results },
@@ -33,15 +34,15 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
   const incomplete = c !== null && (c.pending_students > 0 || c.without_term_result > 0);
   if (s.finalized) {
     return <Alert type="success" showIcon title={`Kỳ ${term} đã chốt điểm${s.finalized_at ? ` lúc ${dateTime(s.finalized_at)}` : ""}${s.finalized_by ? ` bởi ${s.finalized_by}` : " (chốt khi nâng cấp hệ thống)"}.`}
-      description="Điểm và tổng hợp học kỳ của kỳ này được dùng cho thống kê, dashboard và cảnh báo học tập. Muốn nhập điểm thay đổi kỳ này, cần mở lại kỳ trước."
-      action={canFinalize && <Popconfirm title={`Mở lại điểm kỳ ${term}?`} description="Cho tới khi chốt lại, điểm của kỳ không được dùng cho thống kê, dashboard và kết quả kiểm tra CTĐT của kỳ được ẩn. Kết quả cảnh báo học tập đã chạy vẫn được giữ và hiển thị." okText="Mở lại" cancelText="Hủy" onConfirm={() => change.mutate(false)}>
+      description={`Điểm và tổng hợp học kỳ của kỳ này được dùng cho thống kê, trang Tổng quan và cảnh báo học tập.${canFinalize ? " Muốn nhập điểm thay đổi kỳ này, cần mở lại kỳ trước." : ""}`}
+      action={canFinalize && <Popconfirm title={`Mở lại điểm kỳ ${term}?`} description="Cho tới khi chốt lại, điểm của kỳ không được dùng cho thống kê, trang Tổng quan và kết quả kiểm tra CTĐT của kỳ được ẩn. Kết quả cảnh báo học tập đã chạy vẫn được giữ và hiển thị." okText="Mở lại" cancelText="Hủy" onConfirm={() => change.mutate(false)}>
         <Button size="small" loading={change.isPending}>Mở lại kỳ</Button>
       </Popconfirm>} />;
   }
   return <>
     <Alert type="warning" showIcon title={`Kỳ ${term} chưa chốt điểm.`}
       description={<Space orientation="vertical" size={4}>
-        <Typography.Text>Đăng ký học phần của kỳ vẫn được dùng; điểm, TB và xếp loại của kỳ chưa được dùng cho thống kê, dashboard và cảnh báo học tập. Chốt điểm sau khi đã nhập đủ điểm của kỳ.</Typography.Text>
+        <Typography.Text>Đăng ký học phần của kỳ vẫn được dùng; điểm, TB và xếp loại của kỳ chưa được dùng cho thống kê, trang Tổng quan và cảnh báo học tập.{canFinalize && " Chốt điểm sau khi đã nhập đủ điểm của kỳ."}</Typography.Text>
         {checks}
       </Space>}
       action={canFinalize && <Button size="small" type="primary" onClick={() => setConfirming(true)}>Chốt điểm kỳ</Button>} />
