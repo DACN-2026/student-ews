@@ -1,6 +1,6 @@
 import { Space, Statistic, Table, Tag, Button } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import type { Detail, Document, Item, Issue } from "./api";
+import type { Detail, Item, Issue } from "./api";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 import { trackLabel } from "../progress/CurriculumProgressPage";
 export const labels: Record<string, string> = {
@@ -91,110 +91,6 @@ export function CreditSummary({ detail }: { detail: Pick<Detail, "totals"> }) {
         value={detail.totals.non_accumulating}
       />
     </Space>
-  );
-}
-
-export function CurriculumSummary({
-  document,
-  approvedCount = 0,
-}: {
-  document: Document;
-  approvedCount?: number;
-}) {
-  const courses = new Set(
-    document.items.flatMap((item) =>
-      item.row_type === "GROUP_PLACEHOLDER"
-        ? (item.member_codes ?? [])
-        : [item.course_code],
-    ),
-  );
-  const blocks = document.blocks ?? [];
-  const rootBlocks = blocks.filter((block) => !block.parent).length;
-  const metrics =
-    document.kind === "APPLIED"
-      ? [
-          {
-            key: "courses",
-            title: "Học phần đã nhập",
-            value: document.items.length,
-            caption: "Các dòng học phần của phần chương trình này",
-          },
-          {
-            key: "approved",
-            title: "Đã đối chiếu",
-            value: approvedCount,
-            caption: document.items.length
-              ? `${Math.round((approvedCount / document.items.length) * 100)}% học phần đã được duyệt`
-              : "Chưa có học phần",
-            primary: true,
-          },
-          {
-            key: "remaining",
-            title: "Chưa đối chiếu",
-            value: document.items.length - approvedCount,
-            caption: "Cần quyết định đối chiếu được duyệt",
-          },
-          {
-            key: "credits",
-            title: "Tín chỉ tốt nghiệp",
-            value: document.graduation_credits ?? "Chưa xác định",
-            suffix: document.graduation_credits == null ? undefined : "TC",
-            caption: "Theo phiên bản khung tham chiếu",
-          },
-        ]
-      : [
-          {
-            key: "credits",
-            title: "Tín chỉ tốt nghiệp",
-            value: document.graduation_credits ?? "Chưa xác định",
-            suffix: document.graduation_credits == null ? undefined : "TC",
-            caption: "Theo yêu cầu của phiên bản khung",
-            primary: true,
-          },
-          {
-            key: "courses",
-            title: "Học phần",
-            value: courses.size,
-            caption: "Số mã học phần riêng biệt",
-          },
-          {
-            key: "blocks",
-            title: "Khối kiến thức",
-            value: blocks.length,
-            caption: `${rootBlocks} khối chính · ${blocks.length - rootBlocks} khối thành phần`,
-          },
-          {
-            key: "selections",
-            title: "Nhóm tự chọn",
-            value: (document.selection_groups ?? []).length,
-            caption: "Theo khối kiến thức và chuyên ngành",
-          },
-        ];
-  return (
-    <section
-      className="framework-summary"
-      aria-label={
-        document.kind === "APPLIED"
-          ? "Thống kê CTĐT áp dụng"
-          : "Thống kê khung chương trình"
-      }
-    >
-      {metrics.map((metric) => (
-        <div
-          key={metric.key}
-          className={`framework-summary-card${metric.primary ? " framework-summary-primary" : ""}`}
-        >
-          <Statistic
-            title={metric.title}
-            value={metric.value}
-            suffix={metric.suffix}
-            groupSeparator="."
-            decimalSeparator=","
-          />
-          <span className="framework-summary-caption">{metric.caption}</span>
-        </div>
-      ))}
-    </section>
   );
 }
 

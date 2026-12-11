@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
 import {
   Alert,
   Button,
@@ -30,13 +29,13 @@ import {
 } from "recharts";
 import {
   getCoverage,
+  type BlockCourse,
   type BlockProgress,
   type Coverage,
   type SelectionProgress,
 } from "./api";
-import { StatusTag, errorMessage, originLabels } from "./CurriculumTables";
+import { errorMessage, originLabels } from "./CurriculumTables";
 import { mappingTypeLabels } from "./QuickMapping";
-import { appliedDetailPath } from "./frameworkNavigation";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
 
@@ -63,11 +62,11 @@ function MetTag({ met, unknown }: { met: boolean; unknown?: boolean }) {
   if (unknown) return <Tag>Chưa xác định</Tag>;
   return met ? (
     <Tag color="success" icon={<CheckCircleFilled />}>
-      Đạt
+      Đủ
     </Tag>
   ) : (
     <Tag color="warning" icon={<ExclamationCircleFilled />}>
-      Chưa đạt
+      Còn thiếu
     </Tag>
   );
 }
@@ -92,10 +91,14 @@ function CreditProgress({
   );
 }
 
-type BlockRow = BlockProgress & { children?: BlockRow[] };
+// A row of the coverage table: a block with its sub-blocks and courses, or one of those courses.
+type BlockNode = BlockProgress & { key: string; children?: BlockRow[] };
+type CourseRow = BlockCourse & { key: string; children?: undefined };
+type BlockRow = BlockNode | CourseRow;
+const isCourse = (row: BlockRow): row is CourseRow => "course_code" in row;
 function blockTree(blocks: BlockProgress[]): BlockRow[] {
-  const rows = new Map<string, BlockRow>(
-    blocks.map((b) => [b.code, { ...b }]),
+  const rows = new Map<string, BlockNode>(
+    blocks.map((b) => [b.code, { ...b, key: b.code }]),
   );
   const roots: BlockRow[] = [];
   for (const row of rows.values()) {
@@ -103,6 +106,10 @@ function blockTree(blocks: BlockProgress[]): BlockRow[] {
     if (parent) (parent.children ??= []).push(row);
     else roots.push(row);
   }
+  // Courses follow the sub-blocks.
+  for (const row of rows.values())
+    for (const course of row.courses ?? [])
+      (row.children ??= []).push({ ...course, key: `${row.code}-${course.course_code}` });
   return roots;
 }
 
@@ -114,38 +121,15 @@ function Scope({ data }: { data: Coverage }) {
   return (
     <Space orientation="vertical" className="w-full">
       <Typography.Text>
-        So với khung{" "}
-        <strong>
-          {data.framework?.name} — v{data.framework?.version}
-        </strong>
-        , phạm vi{" "}
+        Phạm vi{" "}
         <strong>
           {data.track
             ? `chung + nhánh ${trackLabels[data.track] ?? data.track}`
             : "phần chung (không gồm học phần của nhánh chuyên ngành)"}
         </strong>
-        . Số liệu tính trên các học phần của chính CTĐT này; chỉ dòng đối chiếu đã
-        duyệt mới được tính.
+        {base && origins.length > 0 && <> · {origins.join(" · ")} dòng</>}{" "}
+        <InfoHint text="So với khung tham chiếu; số liệu tính trên học phần của chính CTĐT này, chỉ dòng đối chiếu đã duyệt mới được tính." />
       </Typography.Text>
-      {base && (
-        <Space wrap size={4}>
-          <Typography.Text>Chép từ phần chung</Typography.Text>
-          <Link to={appliedDetailPath(base.id)}>
-            {base.code} v{base.version}
-          </Link>
-          <StatusTag status={base.status} />
-          {base.replacement_semesters?.length ? (
-            <Typography.Text type="secondary">
-              · kỳ chuyên ngành {base.replacement_semesters.join(", ")}
-            </Typography.Text>
-          ) : null}
-          {origins.length > 0 && (
-            <Typography.Text type="secondary">
-              · {origins.join(" · ")} dòng
-            </Typography.Text>
-          )}
-        </Space>
-      )}
       {base &&
         (base.revision !== base.cloned_revision ||
           base.status === "ARCHIVED") && (
@@ -169,35 +153,41 @@ function ReconciliationCard({
   const [view, setView] = useState<"chart" | "table">("chart");
   const r = data.reconciliation;
   const rows = r.by_semester.map((s) => ({ ...s, label: `Kỳ ${s.semester}` }));
+  // With nothing left to approve, the state tags and the per-semester chart would all say the same.
+  const done = r.total > 0 && r.approved === r.total;
   return (
     <Card
       size="small"
       title="Đối chiếu học phần của phần đang xem"
       extra={
-        onOpenItems && (
+        !done && onOpenItems && (
           <Button onClick={onOpenItems}>Mở danh sách để đối chiếu</Button>
         )
       }
     >
       <Space orientation="vertical" className="w-full">
-        <Space wrap>
-          {reconciliationSeries.map((s) => (
-            <Tag key={s.key}>
-              <span
-                aria-hidden
-                style={{
-                  display: "inline-block",
-                  width: 8,
-                  height: 8,
-                  marginRight: 6,
-                  borderRadius: 2,
-                  background: s.color,
-                }}
-              />
-              {s.label}: {r[s.key]}
-            </Tag>
-          ))}
-        </Space>
+        {done ? (
+          <Typography.Text>{`Đã duyệt đủ ${r.approved}/${r.total} học phần.`}</Typography.Text>
+        ) : (
+          <Space wrap>
+            {reconciliationSeries.map((s) => (
+              <Tag key={s.key}>
+                <span
+                  aria-hidden
+                  style={{
+                    display: "inline-block",
+                    width: 8,
+                    height: 8,
+                    marginRight: 6,
+                    borderRadius: 2,
+                    background: s.color,
+                  }}
+                />
+                {s.label}: {r[s.key]}
+              </Tag>
+            ))}
+          </Space>
+        )}
         <Typography.Text type="secondary">
           Loại đã duyệt:{" "}
           {Object.entries(r.by_type)
@@ -206,101 +196,105 @@ function ReconciliationCard({
           {r.quick_candidates > 0 &&
             ` · ${r.quick_candidates} dòng trùng mã có thể duyệt nhanh`}
         </Typography.Text>
-        <Segmented
-          value={view}
-          onChange={(v) => setView(v as "chart" | "table")}
-          options={[
-            { value: "chart", label: "Biểu đồ" },
-            { value: "table", label: "Bảng" },
-          ]}
-        />
-        {view === "chart" ? (
-          <figure
-            className="dashboard-trend"
-            aria-label="Trạng thái đối chiếu theo học kỳ"
-          >
-            <div className="dashboard-trend-plot" aria-hidden="true">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={rows}
-                  margin={{ top: 16, right: 16, bottom: 0, left: 0 }}
-                >
-                  <CartesianGrid vertical={false} stroke="#eef0f3" />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: inkSecondary, fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    width={32}
-                    tick={{ fill: inkSecondary, fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "rgba(42, 120, 214, 0.08)" }}
-                    content={({ active, payload }) => {
-                      const row = payload?.[0]?.payload as
-                        | (typeof rows)[number]
-                        | undefined;
-                      if (!active || !row) return null;
-                      return (
-                        <div className="dashboard-tooltip">
-                          <strong>{row.label}</strong>
-                          {reconciliationSeries.map((s) => (
-                            <div key={s.key}>
-                              {s.label}: {row[s.key]}
+        {!done && (
+          <>
+            <Segmented
+              value={view}
+              onChange={(v) => setView(v as "chart" | "table")}
+              options={[
+                { value: "chart", label: "Biểu đồ" },
+                { value: "table", label: "Bảng" },
+              ]}
+            />
+            {view === "chart" ? (
+              <figure
+                className="dashboard-trend"
+                aria-label="Trạng thái đối chiếu theo học kỳ"
+              >
+                <div className="dashboard-trend-plot" aria-hidden="true">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={rows}
+                      margin={{ top: 16, right: 16, bottom: 0, left: 0 }}
+                    >
+                      <CartesianGrid vertical={false} stroke="#eef0f3" />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fill: inkSecondary, fontSize: 12 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        width={32}
+                        tick={{ fill: inkSecondary, fontSize: 12 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "rgba(42, 120, 214, 0.08)" }}
+                        content={({ active, payload }) => {
+                          const row = payload?.[0]?.payload as
+                            | (typeof rows)[number]
+                            | undefined;
+                          if (!active || !row) return null;
+                          return (
+                            <div className="dashboard-tooltip">
+                              <strong>{row.label}</strong>
+                              {reconciliationSeries.map((s) => (
+                                <div key={s.key}>
+                                  {s.label}: {row[s.key]}
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      );
-                    }}
-                  />
-                  <Legend
-                    iconType="square"
-                    wrapperStyle={{ fontSize: 12 }}
-                    formatter={(value) => (
-                      <span style={{ color: inkSecondary }}>{value}</span>
-                    )}
-                  />
-                  {reconciliationSeries.map((s, i) => (
-                    <Bar
-                      key={s.key}
-                      dataKey={s.key}
-                      name={s.label}
-                      stackId="status"
-                      fill={s.color}
-                      stroke="#fff"
-                      strokeWidth={2}
-                      maxBarSize={32}
-                      radius={
-                        i === reconciliationSeries.length - 1
-                          ? [4, 4, 0, 0]
-                          : undefined
-                      }
-                      isAnimationActive={false}
-                    />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </figure>
-        ) : (
-          <Table
-            size="small"
-            rowKey="semester"
-            pagination={false}
-            dataSource={rows}
-            columns={[
-              { ...centerColumn, title: "Kỳ", dataIndex: "label" },
-              ...reconciliationSeries.map((s) => ({
-                ...wideNumberColumn, title: s.label,
-                dataIndex: s.key,
-              })),
-            ]}
-          />
+                          );
+                        }}
+                      />
+                      <Legend
+                        iconType="square"
+                        wrapperStyle={{ fontSize: 12 }}
+                        formatter={(value) => (
+                          <span style={{ color: inkSecondary }}>{value}</span>
+                        )}
+                      />
+                      {reconciliationSeries.map((s, i) => (
+                        <Bar
+                          key={s.key}
+                          dataKey={s.key}
+                          name={s.label}
+                          stackId="status"
+                          fill={s.color}
+                          stroke="#fff"
+                          strokeWidth={2}
+                          maxBarSize={32}
+                          radius={
+                            i === reconciliationSeries.length - 1
+                              ? [4, 4, 0, 0]
+                              : undefined
+                          }
+                          isAnimationActive={false}
+                        />
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </figure>
+            ) : (
+              <Table
+                size="small"
+                rowKey="semester"
+                pagination={false}
+                dataSource={rows}
+                columns={[
+                  { ...centerColumn, title: "Kỳ", dataIndex: "label" },
+                  ...reconciliationSeries.map((s) => ({
+                    ...wideNumberColumn, title: s.label,
+                    dataIndex: s.key,
+                  })),
+                ]}
+              />
+            )}
+          </>
         )}
         {r.differences.length > 0 && (
           <>
@@ -380,7 +374,6 @@ export default function AppliedDashboard({
   if (coverage.error)
     return <Alert type="error" title={errorMessage(coverage.error)} />;
   const data = coverage.data;
-  const r = data.reconciliation;
   if (data.status === "NO_FRAMEWORK")
     return (
       <Space orientation="vertical" className="w-full">
@@ -400,7 +393,7 @@ export default function AppliedDashboard({
     <Space orientation="vertical" size="middle" className="w-full">
       <Scope data={data} />
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} xl={6}>
+        <Col xs={24} sm={8}>
           <Card size="small">
             <Statistic
               title="Tỷ lệ tín chỉ đã có"
@@ -415,7 +408,7 @@ export default function AppliedDashboard({
             </Typography.Text>
           </Card>
         </Col>
-        <Col xs={24} sm={12} xl={6}>
+        <Col xs={24} sm={8}>
           <Card size="small">
             <Statistic
               title="Học phần bắt buộc đã có"
@@ -429,7 +422,7 @@ export default function AppliedDashboard({
             </Typography.Text>
           </Card>
         </Col>
-        <Col xs={24} sm={12} xl={6}>
+        <Col xs={24} sm={8}>
           <Card size="small">
             <Statistic
               title="Nhóm tự chọn đạt tối thiểu"
@@ -441,21 +434,9 @@ export default function AppliedDashboard({
             </Typography.Text>
           </Card>
         </Col>
-        <Col xs={24} sm={12} xl={6}>
-          <Card size="small">
-            <Statistic
-              title="Dòng đã đối chiếu được duyệt"
-              value={r.approved}
-              suffix={`/ ${r.total}`}
-            />
-            <Typography.Text type="secondary">
-              {credits(percent(r.approved, r.total))}% dòng của phần đang xem
-            </Typography.Text>
-          </Card>
-        </Col>
       </Row>
 
-      <Card size="small" title="Tiến độ hoàn thành khung chương trình">
+      <Card size="small" title="Mức đáp ứng khung chương trình">
         <Space orientation="vertical" className="w-full">
           <CreditProgress
             covered={s.covered_credits}
@@ -469,29 +450,43 @@ export default function AppliedDashboard({
           </Space>
           <Table<BlockRow>
             size="small"
-            rowKey="code"
+            rowKey="key"
             pagination={false}
             dataSource={blockTree(data.blocks)}
-            expandable={{ defaultExpandAllRows: true }}
+            // The blocks that only hold other blocks start open; a block's courses open on demand.
+            expandable={{
+              defaultExpandedRowKeys: data.blocks.map((b) => b.parent).filter((code): code is string => Boolean(code)),
+              expandRowByClick: true,
+            }}
             scroll={{ x: 760 }}
             columns={[
               {
                 title: "Khối kiến thức",
-                render: (_, b) => (
-                  <Space size={4} wrap>
-                    <span>
-                      <Typography.Text strong>{b.code}</Typography.Text> —{" "}
-                      {b.name}
-                    </span>
-                    {b.is_non_accumulating && <Tag>Không tích lũy</Tag>}
-                  </Space>
-                ),
+                // Plain inline text, so a long name wraps beside the expand button instead of dropping under it.
+                render: (_, b) =>
+                  isCourse(b) ? (
+                    <>
+                      {b.course_code} — {b.course_name} {b.is_elective && <Tag>Tự chọn</Tag>}
+                      {b.is_addition && <Tag>Bổ sung</Tag>}
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        <Typography.Text strong>{b.code}</Typography.Text> —{" "}
+                        {b.name}
+                      </span>{" "}
+                      {b.is_non_accumulating && <Tag>Không tích lũy</Tag>}
+                      {!!b.courses?.length && (
+                        <Typography.Text type="secondary">· {b.courses.length} học phần</Typography.Text>
+                      )}
+                    </>
+                  ),
               },
               {
-                title: "Tiến độ",
+                title: "Đáp ứng",
                 width: 220,
                 render: (_, b) =>
-                  b.is_out_of_scope ? (
+                  isCourse(b) ? null : b.is_out_of_scope ? (
                     <Typography.Text type="secondary">
                       Thuộc phần chuyên ngành
                     </Typography.Text>
@@ -504,23 +499,35 @@ export default function AppliedDashboard({
                   ),
               },
               {
-                ...wideNumberColumn, title: "TC đã phủ / yêu cầu",
+                ...wideNumberColumn, title: "TC trong CTĐT / yêu cầu",
                 render: (_, b) =>
-                  b.is_out_of_scope
-                    ? "—"
-                    : `${credits(b.covered_credits)} / ${credits(b.target_credits)}`,
+                  isCourse(b)
+                    ? credits(b.credits)
+                    : b.is_out_of_scope
+                      ? "—"
+                      : `${credits(b.covered_credits)} / ${credits(b.target_credits)}`,
               },
               {
                 ...wideNumberColumn, title: "HP bắt buộc",
                 render: (_, b) =>
-                  b.is_out_of_scope || !b.required_courses
-                    ? "—"
-                    : `${b.required_covered} / ${b.required_courses}`,
+                  isCourse(b)
+                    ? null
+                    : b.is_out_of_scope || !b.required_courses
+                      ? "—"
+                      : `${b.required_covered} / ${b.required_courses}`,
               },
               {
                 ...centerColumn, title: "Trạng thái",
                 render: (_, b) =>
-                  b.is_out_of_scope ? null : (
+                  isCourse(b) ? (
+                    b.is_covered ? (
+                      <Tag color="success">Đã có</Tag>
+                    ) : b.is_proposed ? (
+                      <Tag color="gold">Có đề xuất chờ duyệt</Tag>
+                    ) : (
+                      <Tag color="warning">Còn thiếu</Tag>
+                    )
+                  ) : b.is_out_of_scope ? null : (
                     <MetTag
                       met={b.covered_credits >= b.target_credits}
                       unknown={b.target_credits === 0}
@@ -532,7 +539,7 @@ export default function AppliedDashboard({
         </Space>
       </Card>
 
-      <Card size="small" title="Tiến độ nhóm học phần tự chọn">
+      <Card size="small" title="Mức đáp ứng nhóm tự chọn">
         <Table<SelectionProgress>
           size="small"
           rowKey="code"
@@ -567,7 +574,7 @@ export default function AppliedDashboard({
               ),
             },
             {
-              title: "Tiến độ",
+              title: "Đáp ứng",
               width: 220,
               render: (_, g) =>
                 g.minimum_credits == null ? (
@@ -581,7 +588,7 @@ export default function AppliedDashboard({
                 ),
             },
             {
-              ...wideNumberColumn, title: "TC đã có / tối thiểu",
+              ...wideNumberColumn, title: "TC trong CTĐT / tối thiểu",
               render: (_, g) =>
                 `${credits(g.covered_credits)} / ${g.minimum_credits == null ? "chưa xác định" : credits(g.minimum_credits)}`,
             },
@@ -608,80 +615,84 @@ export default function AppliedDashboard({
         />
       </Card>
 
-      <ReconciliationCard data={data} onOpenItems={onOpenItems} />
-
-      <Card
-        size="small"
-        title={`Học phần khung còn thiếu (${data.missing.length})`}
-        extra={
-          <Segmented
-            value={requirement}
-            onChange={(v) => setRequirement(String(v))}
-            options={[
-              { value: "ALL", label: "Tất cả" },
-              { value: "REQUIRED", label: "Bắt buộc" },
-              { value: "ELECTIVE", label: "Tự chọn" },
+      {data.missing.length > 0 && (
+        <Card
+          size="small"
+          title={`Học phần khung còn thiếu (${data.missing.length})`}
+          extra={
+            <Segmented
+              value={requirement}
+              onChange={(v) => setRequirement(String(v))}
+              options={[
+                { value: "ALL", label: "Tất cả" },
+                { value: "REQUIRED", label: "Bắt buộc" },
+                { value: "ELECTIVE", label: "Tự chọn" },
+              ]}
+            />
+          }
+        >
+          <Table
+            size="small"
+            rowKey={(m) => `${m.selection_code ?? ""}-${m.course_code}`}
+            dataSource={missing}
+            pagination={{ pageSize: 10, hideOnSinglePage: true }}
+            scroll={{ x: 760 }}
+            locale={{ emptyText: <Empty description="Đã đủ học phần khung" /> }}
+            columns={[
+              { title: "Mã", dataIndex: "course_code" },
+              { title: "Tên học phần", dataIndex: "course_name" },
+              { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
+              { ...centerColumn, title: "Khối", dataIndex: "block_code" },
+              {
+                title: "Loại",
+                render: (_, m) =>
+                  m.requirement === "REQUIRED"
+                    ? "Bắt buộc"
+                    : `Tự chọn nhóm ${m.selection_code}`,
+              },
+              {
+                title: "Đề xuất",
+                render: (_, m) =>
+                  m.is_proposed ? <Tag color="gold">Có đề xuất chờ duyệt</Tag> : "—",
+              },
             ]}
           />
-        }
-      >
-        <Table
-          size="small"
-          rowKey={(m) => `${m.selection_code ?? ""}-${m.course_code}`}
-          dataSource={missing}
-          pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          scroll={{ x: 760 }}
-          locale={{ emptyText: <Empty description="Đã đủ học phần khung" /> }}
-          columns={[
-            { title: "Mã", dataIndex: "course_code" },
-            { title: "Tên học phần", dataIndex: "course_name" },
-            { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
-            { ...centerColumn, title: "Khối", dataIndex: "block_code" },
-            {
-              title: "Loại",
-              render: (_, m) =>
-                m.requirement === "REQUIRED"
-                  ? "Bắt buộc"
-                  : `Tự chọn nhóm ${m.selection_code}`,
-            },
-            {
-              title: "Đề xuất",
-              render: (_, m) =>
-                m.is_proposed ? <Tag color="gold">Có đề xuất chờ duyệt</Tag> : "—",
-            },
-          ]}
-        />
-      </Card>
+        </Card>
+      )}
 
-      <Card
-        size="small"
-        title={`Học phần CTĐT ngoài khung hoặc chưa ánh xạ (${data.outside.length})`}
-      >
-        <Table
+      {data.outside.length > 0 && (
+        <Card
           size="small"
-          rowKey="position"
-          dataSource={data.outside}
-          pagination={{ pageSize: 8, hideOnSinglePage: true }}
-          scroll={{ x: 600 }}
-          columns={[
-            { ...centerColumn, title: "Kỳ", dataIndex: "semester" },
-            {
-              title: "Học phần",
-              render: (_, o) => `${o.course_code} — ${o.course_name}`,
-            },
-            { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
-            {
-              ...centerColumn, title: "Tình trạng",
-              render: (_, o) =>
-                o.selection_code ? (
-                  <Tag color="blue">Bổ sung vào {o.selection_code}</Tag>
-                ) : (
-                  <Tag>Chưa có đối chiếu được duyệt</Tag>
-                ),
-            },
-          ]}
-        />
-      </Card>
+          title={`Học phần CTĐT ngoài khung hoặc chưa ánh xạ (${data.outside.length})`}
+        >
+          <Table
+            size="small"
+            rowKey="position"
+            dataSource={data.outside}
+            pagination={{ pageSize: 8, hideOnSinglePage: true }}
+            scroll={{ x: 600 }}
+            columns={[
+              { ...centerColumn, title: "Kỳ", dataIndex: "semester" },
+              {
+                title: "Học phần",
+                render: (_, o) => `${o.course_code} — ${o.course_name}`,
+              },
+              { ...numberColumn, title: "TC", dataIndex: "credits", render: credits },
+              {
+                ...centerColumn, title: "Tình trạng",
+                render: (_, o) =>
+                  o.selection_code ? (
+                    <Tag color="blue">Bổ sung vào {o.selection_code}</Tag>
+                  ) : (
+                    <Tag>Chưa có đối chiếu được duyệt</Tag>
+                  ),
+              },
+            ]}
+          />
+        </Card>
+      )}
+
+      <ReconciliationCard data={data} onOpenItems={onOpenItems} />
     </Space>
   );
 }

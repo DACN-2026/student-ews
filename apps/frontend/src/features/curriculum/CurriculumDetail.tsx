@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftOutlined, DownOutlined } from "@ant-design/icons";
 import {
   Alert,
   Button,
   Card,
   Descriptions,
+  Dropdown,
+  Empty,
   Form,
   Input,
   Modal,
@@ -15,8 +18,9 @@ import {
   Tag,
   Typography,
 } from "antd";
+import { CourseList, FrameworkRules, FrameworkTerms } from "./FrameworkViews";
+import { Link } from "react-router";
 import PlanCourses from "./PlanCourses";
-import PlanRegistration from "./PlanRegistration";
 import PlanTermOverview from "./PlanTermOverview";
 import PlanOverview from "./PlanOverview";
 import AppliedTermPlans from "./AppliedTermPlans";
@@ -27,10 +31,11 @@ import QuickMapping, {
   mappingStatusLabels,
 } from "./QuickMapping";
 import {
+  appliedDetailPath,
   appliedTabs,
   frameworkTabs,
   planTabs,
-  planTrackLabels, planCodeLabel } from "./frameworkNavigation";
+  planCodeLabel } from "./frameworkNavigation";
 import type { ColumnsType } from "antd/es/table";
 import {
   act,
@@ -46,13 +51,17 @@ import {
 import {
   StatusTag,
   errorMessage,
-  itemColumns,
-  CurriculumSummary,
   IssueTable,
 } from "./CurriculumTables";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import { trackLabel } from "../progress/CurriculumProgressPage";
+const historyActions: Record<string, string> = {
+  import: "Nhập dữ liệu", submit: "Trình duyệt", approve: "Phê duyệt", return: "Trả về nháp", publish: "Công bố",
+  archive: "Lưu trữ", archive_superseded: "Lưu trữ do có bản mới", resolve: "Xác nhận cảnh báo", mapping: "Đối chiếu học phần",
+  mapping_quick: "Đối chiếu nhanh", plan_mapping: "Đối chiếu kế hoạch", standard_course_link: "Liên kết danh mục học phần",
+  study_plan_backfill: "Bổ sung kế hoạch học tập", purge: "Xóa dữ liệu",
+};
 export default function VersionDetail({
   detail,
   versions,
@@ -60,6 +69,7 @@ export default function VersionDetail({
   onRevision,
   activeTab,
   onTabChange,
+  onBack,
 }: {
   detail: Detail;
   versions: Version[];
@@ -67,12 +77,15 @@ export default function VersionDetail({
   onRevision: () => void;
   activeTab?: string;
   onTabChange?: (key: string) => void;
+  onBack?: () => void;
 }) {
   const canWrite = useCan("curriculum.write");
   const canReadLog = useCan("accounts.manage");
   const client = useQueryClient();
   const v = detail.version;
   const d = detail.document;
+  const isFramework = d.kind === "FRAMEWORK";
+  const isPlan = d.kind === "PLAN";
   const framework = versions.find((version) => version.id === v.framework_id);
   const appliedVersion = versions.find((version) => version.id === v.base_id);
   // A specialized applied curriculum records the common part it was cloned from (SPEC 18).
@@ -160,154 +173,93 @@ export default function VersionDetail({
     ],
     PUBLISHED: [{ action: "archive", label: "Lưu trữ" }],
   };
-  const columns: ColumnsType<Item> = [
-    ...itemColumns,
-    ...(d.kind === "PLAN"
-      ? [
-          "theory_credits",
-          "practice_credits",
-          "exercise_credits",
-          "major_assignment_credits",
-          "continuous_assessment_percent",
-          "final_exam_percent",
-          "exam_format",
-        ].map((field, n) => ({
-          title: [
-            "TC LT",
-            "TC TH",
-            "TC BT",
-            "TC BTL",
-            "% Quá trình",
-            "% Thi",
-            "Hình thức thi",
-          ][n],
-          ...(field === "exam_format" ? {} : numberColumn),
-          render: (_: unknown, row: Item) =>
-            row[field as keyof Item] == null
-              ? "—"
-              : String(row[field as keyof Item]),
-        }))
-      : d.kind === "APPLIED"
-        ? ["LT", "TH"].map((field) => ({
-            ...wideNumberColumn, title: `Số tiết ${field}`,
-            render: (_: unknown, row: Item) =>
-              row[field as keyof Item] == null
-                ? "—"
-                : String(row[field as keyof Item]),
-          }))
-        : []),
-    ...(d.kind === "APPLIED"
-      ? [
-          {
-            title: "Trạng thái duyệt",
-            filters: Object.entries(mappingStatusLabels)
-              .map(([value, text]) => ({ value, text }))
-              .concat([{ value: "UNREVIEWED", text: "Chưa duyệt" }]),
-            onFilter: (value: React.Key | boolean, item: Item) =>
-              (detail.mappings.find((m) => m.item_index === item.position)
-                ?.status ?? "UNREVIEWED") === value,
-            render: (_: unknown, item: Item) => {
-              const mapping = detail.mappings.find(
-                (m) => m.item_index === item.position,
-              );
-              return (
-                <Space>
-                  <Tag color={mappingStatusColors[mapping?.status ?? ""]}>
-                    {mappingStatusLabels[mapping?.status ?? ""] ?? "Chưa duyệt"}
-                  </Tag>
-                  {canWrite && v.status === "DRAFT" && (
-                    <Button
-                      onClick={() => {
-                        setMapIndex(item.position);
-                        mappingForm.resetFields();
-                        mappingForm.setFieldsValue({
-                          framework_item_id: mapping?.framework_item_id,
-                          framework_selection_code:
-                            mapping?.framework_selection_code,
-                          mapping_type: mapping?.mapping_type ?? "SAME",
-                          mapping_status:
-                            mapping?.status ?? "CONFIRMED_EQUIVALENT",
-                          evidence: mapping?.evidence,
-                        });
-                      }}
-                    >
-                      Đối chiếu
-                    </Button>
-                  )}
-                </Space>
-              );
-            },
-          },
-          {
-            title: "Loại duyệt",
-            filters: Object.entries(mappingTypeLabels).map(([value, text]) => ({
-              value,
-              text,
-            })),
-            onFilter: (value: React.Key | boolean, item: Item) =>
-              detail.mappings.some(
-                (m) =>
-                  m.item_index === item.position && m.mapping_type === value,
-              ),
-            render: (_: unknown, item: Item) => {
-              const mapping = detail.mappings.find(
-                (m) => m.item_index === item.position,
-              );
-              return mapping
-                ? (mappingTypeLabels[mapping.mapping_type] ?? "—")
-                : "—";
-            },
-          },
-          {
-            title: "Học phần khung",
-            render: (_: unknown, item: Item) => {
-              const mapping = detail.mappings.find(
-                (m) => m.item_index === item.position,
-              );
-              if (mapping?.framework_selection_code)
-                return `Nhóm tự chọn ${selectionLabel(
-                  mapping.framework_selection_code,
-                )}`;
-              const target = targets.data?.find(
-                (t) => t.id === mapping?.framework_item_id,
-              );
-              return target
-                ? `${target.course_code} — ${target.course_name}`
-                : "—";
-            },
-          },
-        ]
-      : []),
+  const mappingOf = (item: Item) => detail.mappings.find((m) => m.item_index === item.position);
+  const targetName = (mapping: ReturnType<typeof mappingOf>) => {
+    if (mapping?.framework_selection_code) return `Nhóm tự chọn ${selectionLabel(mapping.framework_selection_code)}`;
+    const target = targets.data?.find((t) => t.id === mapping?.framework_item_id);
+    return target && `${target.course_code} — ${target.course_name}`;
+  };
+  const unreconciled = (detail.plan_matches ?? []).filter((m) => m.status !== "CONFIRMED").length;
+  const appliedColumns: ColumnsType<Item> = [
+    ...["LT", "TH"]
+      .filter((field) => d.items.some((item) => item[field as keyof Item] != null))
+      .map((field) => ({
+        ...wideNumberColumn, title: `Số tiết ${field}`,
+        render: (_: unknown, row: Item) => (row[field as keyof Item] == null ? "—" : String(row[field as keyof Item])),
+      })),
+    {
+      title: "Đối chiếu với khung",
+      filters: [
+        ...Object.entries(mappingStatusLabels).map(([value, text]) => ({ value, text })),
+        { value: "UNREVIEWED", text: "Chưa duyệt" },
+        ...Object.entries(mappingTypeLabels).map(([value, text]) => ({ value, text })),
+      ],
+      onFilter: (value: React.Key | boolean, item: Item) =>
+        (mappingOf(item)?.status ?? "UNREVIEWED") === value || mappingOf(item)?.mapping_type === value,
+      render: (_: unknown, item: Item) => {
+        const mapping = mappingOf(item);
+        return (
+          <Space orientation="vertical" size={2}>
+            {targetName(mapping) && <span>{targetName(mapping)}</span>}
+            <Space size={4} wrap>
+              <Tag color={mappingStatusColors[mapping?.status ?? ""]}>{mappingStatusLabels[mapping?.status ?? ""] ?? "Chưa duyệt"}</Tag>
+              {mapping && <Typography.Text type="secondary">{mappingTypeLabels[mapping.mapping_type] ?? ""}</Typography.Text>}
+              {canWrite && v.status === "DRAFT" && (
+                <Button
+                  onClick={() => {
+                    setMapIndex(item.position);
+                    mappingForm.resetFields();
+                    mappingForm.setFieldsValue({
+                      framework_item_id: mapping?.framework_item_id,
+                      framework_selection_code: mapping?.framework_selection_code,
+                      mapping_type: mapping?.mapping_type ?? "SAME",
+                      mapping_status: mapping?.status ?? "CONFIRMED_EQUIVALENT",
+                      evidence: mapping?.evidence,
+                    });
+                  }}
+                >
+                  Đối chiếu
+                </Button>
+              )}
+            </Space>
+          </Space>
+        );
+      },
+    },
   ];
+  const exportPath = `/api/v1/curriculum/versions/${v.id}/export`;
+  // "HK1" in a plan's name is the semester number of the programme, not the school term HK01.
+  const title = `${d.kind === "PLAN" ? v.name.replace(/\bHK([1-9])\b/, "kỳ $1") : v.name} — phiên bản ${v.version}`;
   return (
     <Card
       className="catalog-card"
-      // "HK1" in a plan's name is the semester number of the programme, not the school term HK01.
-      title={`${d.kind === "PLAN" ? v.name.replace(/\bHK([1-9])\b/, "kỳ $1") : v.name} — phiên bản ${v.version}`}
-      extra={<StatusTag status={v.status} />}
+      title={
+        <Space wrap>
+          {onBack && <Button type="text" icon={<ArrowLeftOutlined />} aria-label="Quay lại danh sách" onClick={onBack} />}
+          {title}
+          <StatusTag status={v.status} />
+        </Space>
+      }
     >
       <Space direction="vertical" style={{ width: "100%" }}>
         <Descriptions
           size="small"
           items={[
-            {
-              key: "duration",
-              label: "Thời lượng",
-              children: `${d.duration_years} năm / ${d.semester_count} kỳ`,
-            },
-            {
-              key: "framework",
-              label:
-                d.kind === "FRAMEWORK"
-                  ? "Văn bản phê duyệt khung"
-                  : "Khung tham chiếu",
-              children:
-                d.kind !== "FRAMEWORK"
-                  ? framework
-                    ? `${framework.name} — v${framework.version}`
-                    : "Chưa chọn khung"
-                  : d.framework_evidence || "Chưa có",
-            },
+            ...(!isPlan
+              ? [
+                  { key: "graduation", label: "Tín chỉ tốt nghiệp", children: d.graduation_credits == null ? "Chưa xác định" : `${d.graduation_credits} TC` },
+                  { key: "duration", label: "Thời lượng", children: `${d.duration_years} năm / ${d.semester_count} kỳ` },
+                  {
+                    key: "framework",
+                    label: isFramework ? "Văn bản phê duyệt khung" : "Khung tham chiếu",
+                    children: isFramework
+                      ? d.framework_evidence || "Chưa có"
+                      : framework
+                        ? `${framework.name} — v${framework.version}`
+                        : "Chưa chọn khung",
+                  },
+                ]
+              : []),
             ...(d.kind === "APPLIED" && v.specialization_id != null
               ? [
                   {
@@ -315,9 +267,9 @@ export default function VersionDetail({
                     label: "Phần chung dùng lại",
                     children: commonBase ? (
                       <Space size={4} wrap>
-                        <span>
+                        <Link to={appliedDetailPath(commonBase.id)}>
                           {commonBase.code} v{commonBase.version}
-                        </span>
+                        </Link>
                         <StatusTag status={commonBase.status} />
                         <Button size="small" onClick={() => compareWith(commonBase.id)}>
                           So sánh
@@ -337,27 +289,19 @@ export default function VersionDetail({
                   },
                 ]
               : []),
-            ...(d.kind === "PLAN"
+            ...(isPlan
               ? [
-                  {
-                    key: "plan-term",
-                    label: "Học kỳ",
-                    children: d.semester
-                      ? `Kỳ ${d.semester} — ${d.term_code} ${d.academic_year}`
-                      : "Mô hình cũ, cần nhập lại",
-                  },
-                  {
-                    key: "plan-part",
-                    label: "Phần kế hoạch",
-                    children:
-                      planTrackLabels[d.plan_track ?? ""] ?? "Chưa xác định",
-                  },
+                  ...(d.semester ? [] : [{ key: "plan-term", label: "Học kỳ", children: "Mô hình cũ, cần nhập lại" }]),
                   {
                     key: "applied",
                     label: "CTĐT áp dụng",
-                    children: appliedVersion
-                      ? `${appliedVersion.name} — v${appliedVersion.version}`
-                      : "Chưa chọn",
+                    children: appliedVersion ? (
+                      <Link to={appliedDetailPath(appliedVersion.id)}>
+                        {appliedVersion.name} — v{appliedVersion.version}
+                      </Link>
+                    ) : (
+                      "Chưa chọn"
+                    ),
                   },
                   ...(d.cloned_from
                     ? [
@@ -398,32 +342,18 @@ export default function VersionDetail({
               {w.label}
             </Button>
           ))}
-          <a href={`/api/v1/curriculum/versions/${v.id}/export`}>Xuất JSON</a>
-          <a href={`/api/v1/curriculum/versions/${v.id}/export?format=csv`}>
-            Xuất CSV
-          </a>
+          <Dropdown
+            trigger={["click"]}
+            menu={{ items: [
+              { key: "csv", label: <a href={`${exportPath}?format=csv`}>Tệp CSV</a> },
+              { key: "json", label: <a href={exportPath}>Tệp JSON</a> },
+            ] }}
+          >
+            <Button icon={<DownOutlined />} iconPlacement="end">Xuất</Button>
+          </Dropdown>
         </Space>
         {mutation.error && (
           <Alert type="error" title={errorMessage(mutation.error)} />
-        )}
-        {/* A term plan shows its figures in its own Tổng quan tab (SPEC 20). */}
-        {(d.kind === "FRAMEWORK" || d.kind === "APPLIED") && (
-          <CurriculumSummary
-            document={d}
-            approvedCount={
-              d.items.filter(
-                (item) =>
-                  detail.mappings.some(
-                    (m) =>
-                      m.item_index === item.position &&
-                      m.status === "CONFIRMED_EQUIVALENT",
-                  ) &&
-                  !detail.issues.some(
-                    (issue) => issue.key === `mapping:${item.position}`,
-                  ),
-              ).length
-            }
-          />
         )}
         <Tabs
           activeKey={activeTab}
@@ -442,7 +372,7 @@ export default function VersionDetail({
             },
             {
               key: "summary",
-              label: planTabs.summary,
+              label: `${planTabs.summary} (${d.items.length})`,
               children: (
                 <PlanTermOverview
                   detail={detail}
@@ -453,45 +383,33 @@ export default function VersionDetail({
             },
             {
               key: "items",
-              label:
-                d.kind === "PLAN"
-                  ? `${planTabs.items} (${d.items.length})`
-                  : `Học phần (${d.items.length})`,
-              children:
-                d.kind === "PLAN" ? (
-                  <PlanRegistration document={d} totals={detail.totals} />
-                ) : (
-                  <>
-                    {d.kind === "APPLIED" && v.status === "DRAFT" && (
-                      <Space direction="vertical" style={{ marginBottom: 16 }}>
-                        <QuickMapping
-                          detail={detail}
-                          targets={targets.data ?? []}
-                          loading={mutation.isPending}
-                          error={
-                            mutation.error
-                              ? errorMessage(mutation.error)
-                              : undefined
-                          }
-                          onConfirm={(body) => mutation.mutateAsync(body)}
+              label: `Học phần (${d.items.length})`,
+              children: (
+                <>
+                  {d.kind === "APPLIED" && v.status === "DRAFT" && (
+                    <Space direction="vertical" style={{ marginBottom: 16 }}>
+                      <QuickMapping
+                        detail={detail}
+                        targets={targets.data ?? []}
+                        loading={mutation.isPending}
+                        error={
+                          mutation.error
+                            ? errorMessage(mutation.error)
+                            : undefined
+                        }
+                        onConfirm={(body) => mutation.mutateAsync(body)}
+                      />
+                      {targets.error && (
+                        <Alert
+                          type="error"
+                          title={errorMessage(targets.error)}
                         />
-                        {targets.error && (
-                          <Alert
-                            type="error"
-                            title={errorMessage(targets.error)}
-                          />
-                        )}
-                      </Space>
-                    )}
-                    <Table
-                      rowKey="position"
-                      dataSource={d.items}
-                      columns={columns}
-                      scroll={{ x: 900 }}
-                      pagination={{ pageSize: 15 }}
-                    />
-                  </>
-                ),
+                      )}
+                    </Space>
+                  )}
+                  <CourseList items={d.items} extraColumns={d.kind === "APPLIED" ? appliedColumns : undefined} />
+                </>
+              ),
             },
             {
               key: "blocks",
@@ -499,71 +417,15 @@ export default function VersionDetail({
                 d.kind === "APPLIED"
                   ? appliedTabs.blocks
                   : frameworkTabs.blocks,
-              children: (
-                <>
-                  {rulesDocument && (
-                    <Table
-                      rowKey="code"
-                      dataSource={rulesDocument?.blocks ?? []}
-                      columns={[
-                        { ...centerColumn, title: "Khối", dataIndex: "code" },
-                        { ...centerColumn, title: "Khối cha", dataIndex: "parent" },
-                        { title: "Tên", dataIndex: "name" },
-                        { ...numberColumn, title: "TC yêu cầu", dataIndex: "required_credits" },
-                      ]}
-                    />
-                  )}
-                  <Table
-                    rowKey="code"
-                    dataSource={rulesDocument?.selection_groups ?? []}
-                    columns={[
-                      { ...centerColumn, title: "Nhóm", dataIndex: "code" },
-                      { ...centerColumn, title: "Chuyên ngành", dataIndex: "track", render: (value: string | null) => value ? trackLabel[value] ?? value : "" },
-                      {
-                        ...numberColumn, title: "TC tối thiểu",
-                        dataIndex: "minimum_credits",
-                        render: (n: number | null) => n ?? "Chưa xác minh",
-                      },
-                      {
-                        title: "Học phần được chọn",
-                        dataIndex: "eligible_course_codes",
-                        render: (codes: string[] | null, group) => (
-                          <Space orientation="vertical" size={4}>
-                            {(codes ?? []).map((code, index) => {
-                              const names = [
-                                ...new Set(
-                                  (rulesDocument?.items ?? [])
-                                    .filter(
-                                      (item) =>
-                                        item.course_code === code &&
-                                        (!group.track ||
-                                          !item.track ||
-                                          item.track === group.track),
-                                    )
-                                    .map((item) => item.course_name),
-                                ),
-                              ];
-                              return (
-                                <span key={`${code}-${index}`}>
-                                  <Typography.Text code>{code}</Typography.Text>{" "}
-                                  —{" "}
-                                  {names.length
-                                    ? names.join(" / ")
-                                    : "Chưa có tên học phần"}
-                                </span>
-                              );
-                            })}
-                          </Space>
-                        ),
-                      },
-                    ]}
-                  />
-                </>
+              children: rulesDocument ? (
+                <FrameworkRules document={rulesDocument} />
+              ) : (
+                <Empty description="Chưa chọn khung tham chiếu" />
               ),
             },
             {
               key: "reconcile",
-              label: `${planTabs.reconcile} (${(detail.plan_matches ?? []).filter((m) => m.status !== "CONFIRMED").length})`,
+              label: unreconciled ? `${planTabs.reconcile} (${unreconciled})` : planTabs.reconcile,
               children: (
                 <PlanCourses
                   document={d}
@@ -610,7 +472,9 @@ export default function VersionDetail({
                   : d.kind === "APPLIED"
                     ? appliedTabs.plans
                     : frameworkTabs.plans,
-              children: (
+              children: isFramework ? (
+                <FrameworkTerms document={d} />
+              ) : (
                 <Table
                   rowKey={(r) => `${r.semester}-${r.specialization}`}
                   dataSource={d.semester_summaries ?? []}
@@ -713,9 +577,9 @@ export default function VersionDetail({
                   rowKey="id"
                   dataSource={history.data}
                   columns={[
-                    { ...centerColumn, title: "Thao tác", dataIndex: "action" },
-                    { title: "Người thực hiện", dataIndex: "admin_id" },
-                    { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at" },
+                    { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (action: string) => historyActions[action] ?? action },
+                    { title: "Người thực hiện", dataIndex: "actor_name" },
+                    { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) },
                   ]}
                 />
               ),
@@ -723,11 +587,14 @@ export default function VersionDetail({
           ].filter(
             (tab) =>
               (canReadLog || tab.key !== "history") &&
+              // A tab with nothing in it is left out.
+              (tab.key !== "issues" || detail.issues.length > 0 || activeTab === "issues") &&
+              (isFramework || tab.key !== "plans" || (d.semester_summaries?.length ?? 0) > 0 || activeTab === "plans") &&
               (d.kind === "APPLIED" ||
                 (tab.key !== "dashboard" && tab.key !== "term-plans")) &&
-              // Term plans: their own overview replaces the source summary tab (SPEC 20).
+              // Term plans: their own course tab replaces the course list and the source summary (SPEC 20).
               (d.kind === "PLAN"
-                ? tab.key !== "plans"
+                ? tab.key !== "plans" && tab.key !== "items"
                 : tab.key !== "summary" && tab.key !== "reconcile") &&
               (d.kind === "PLAN" ? tab.key !== "blocks" : tab.key !== "overview"),
           )}

@@ -301,7 +301,7 @@ func (s *Service) Items(ctx context.Context, versionID int64) (any, error) {
 }
 
 func (s *Service) History(ctx context.Context, versionID int64) ([]json.RawMessage, error) {
-	rows, err := s.pool.Query(ctx, "SELECT jsonb_build_object('id',id,'action',action,'admin_id',admin_id,'occurred_at',occurred_at,'before_data',before_data,'after_data',after_data) FROM audit_events WHERE entity_type='curriculum' AND entity_id=$1 ORDER BY id DESC", versionID)
+	rows, err := s.pool.Query(ctx, "SELECT jsonb_build_object('id',e.id,'action',e.action,'admin_id',e.admin_id,'actor_name',coalesce(nullif(a.full_name,''),a.username),'occurred_at',e.occurred_at,'before_data',e.before_data,'after_data',e.after_data) FROM audit_events e LEFT JOIN admin_accounts a ON a.id=e.admin_id WHERE e.entity_type='curriculum' AND e.entity_id=$1 ORDER BY e.id DESC", versionID)
 	if err != nil {
 		return nil, err
 	}

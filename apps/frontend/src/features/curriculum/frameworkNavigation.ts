@@ -3,7 +3,7 @@ export const frameworkTabs: Record<string, string> = {
   items: "Học phần",
   blocks: "Khối & tự chọn",
   issues: "Đối chiếu",
-  plans: "Tổng hợp kế hoạch",
+  plans: "Kế hoạch theo kỳ",
   diff: "So sánh phiên bản",
   history: "Lịch sử",
 };
@@ -16,6 +16,7 @@ export const appliedTabs: Record<string, string> = {
   dashboard: "Tổng quan",
   ...frameworkTabs,
   blocks: "Khung tham chiếu",
+  plans: "Tổng hợp kế hoạch",
   // The curriculum's own term plans (SPEC 19); "plans" stays the semester summary of the document.
   "term-plans": "Kế hoạch học kỳ",
 };
@@ -30,8 +31,7 @@ export const planTrackLabels: Record<string, string> = {
   NETWORK: "Mạng máy tính",
 };
 export const planTabs: Record<string, string> = {
-  summary: "Tổng quan",
-  items: "Học phần & nghĩa vụ",
+  summary: "Học phần",
   reconcile: "Đối chiếu CTĐT",
   issues: "Lỗi & cảnh báo",
   overview: "Toàn khóa",

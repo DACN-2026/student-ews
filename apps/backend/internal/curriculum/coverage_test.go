@@ -1,9 +1,11 @@
 package curriculum
 
 import (
+	"fmt"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5/pgtype"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -163,6 +165,24 @@ func TestBuildCoverage(t *testing.T) {
 	}
 	if !blocks["A2"].NonAccumulating || blocks["A2"].Covered != 1 {
 		t.Fatalf("block A2: %+v", blocks["A2"])
+	}
+	// A block lists its own courses: what the framework requires of it and the electives counted in it.
+	listed := func(code string) string {
+		out := []string{}
+		for _, c := range blocks[code].Courses {
+			out = append(out, fmt.Sprintf("%s elective=%t covered=%t proposed=%t addition=%t", c.Code, c.Elective, c.Covered, c.Proposed, c.Addition))
+		}
+		return strings.Join(out, "; ")
+	}
+	for code, want := range map[string]string{
+		"A":  "",
+		"A1": "R1 elective=false covered=true proposed=false addition=false; R2 elective=false covered=false proposed=true addition=false",
+		"A6": "E1 elective=true covered=true proposed=false addition=false",
+		"B2": "N1 elective=false covered=true proposed=false addition=false; NEW elective=true covered=true proposed=false addition=true",
+	} {
+		if got := listed(code); got != want {
+			t.Fatalf("courses of %s: %q", code, got)
+		}
 	}
 	missing := map[string]MissingCourse{}
 	for _, m := range r.Missing {

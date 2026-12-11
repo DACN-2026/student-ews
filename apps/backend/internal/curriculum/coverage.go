@@ -3,6 +3,7 @@ package curriculum
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -138,6 +139,19 @@ type BlockProgress struct {
 	Potential       float64 `json:"potential_credits"`
 	RequiredCourses int     `json:"required_courses"`
 	RequiredCovered int     `json:"required_covered"`
+	// Courses are the block's own: not those of its sub-blocks.
+	Courses []BlockCourse `json:"courses"`
+}
+
+// BlockCourse is a required framework course of a block, or an elective the curriculum counts in it.
+type BlockCourse struct {
+	Code     string  `json:"course_code"`
+	Name     string  `json:"course_name"`
+	Credits  float64 `json:"credits"`
+	Elective bool    `json:"is_elective"`
+	Covered  bool    `json:"is_covered"`
+	Proposed bool    `json:"is_proposed"`
+	Addition bool    `json:"is_addition"`
 }
 
 type SelectionCourse struct {
@@ -391,6 +405,7 @@ func BuildCoverage(framework Document, targets []db.CurriculumItem, track string
 		l.courses++
 		l.required += credits
 		covered := approved.framework[code]
+		l.list = append(l.list, BlockCourse{Code: target.CourseCode, Name: target.CourseName, Credits: credits, Covered: covered, Proposed: !covered && potential.framework[code]})
 		if covered {
 			l.coveredCourses++
 			l.covered += credits
@@ -451,6 +466,12 @@ func BuildCoverage(framework Document, targets []db.CurriculumItem, track string
 			}
 		}
 		l := leafOf(block)
+		// An elective already listed as a required course of the block is not repeated.
+		for _, course := range progress.Courses {
+			if !slices.ContainsFunc(l.list, func(c BlockCourse) bool { return courseBaseCode(c.Code) == courseBaseCode(course.Code) }) {
+				l.list = append(l.list, BlockCourse{Code: course.Code, Name: course.Name, Credits: course.Credits, Elective: true, Covered: true, Addition: course.Addition})
+			}
+		}
 		l.covered += capped(progress.Covered, selection.Minimum)
 		l.potential += capped(progress.Potential, selection.Minimum)
 		if selection.Minimum != nil {
@@ -502,6 +523,7 @@ func BuildCoverage(framework Document, targets []db.CurriculumItem, track string
 type blockTally struct {
 	required, covered, potential float64
 	courses, coveredCourses      int
+	list                         []BlockCourse
 }
 
 // blockProgress rolls block tallies up the tree. A block's target is its required credits, else the
@@ -526,7 +548,7 @@ func blockProgress(blocks []Block, tallies map[string]*blockTally, branchOnly ma
 			return done
 		}
 		block := byCode[code]
-		progress := BlockProgress{Code: code, Parent: block.Parent, Name: block.Name, NonAccumulating: nonAccumulating(code), OutOfScope: branchOnly[code]}
+		progress := BlockProgress{Code: code, Parent: block.Parent, Name: block.Name, NonAccumulating: nonAccumulating(code), OutOfScope: branchOnly[code], Courses: []BlockCourse{}}
 		if progress.OutOfScope {
 			result[code] = progress
 			return progress
@@ -537,6 +559,7 @@ func blockProgress(blocks []Block, tallies map[string]*blockTally, branchOnly ma
 			target = own.required
 			progress.Covered, progress.Potential = own.covered, own.potential
 			progress.RequiredCourses, progress.RequiredCovered = own.courses, own.coveredCourses
+			progress.Courses = append(progress.Courses, own.list...)
 		}
 		path[code] = true
 		for _, child := range children[code] {

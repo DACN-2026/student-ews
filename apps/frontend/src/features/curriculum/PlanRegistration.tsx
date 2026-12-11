@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Card, Segmented, Space, Table, Tag, Typography } from "antd";
+import { Card, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Document, Item, Selection, Totals } from "./api";
 import { numberColumn, wideNumberColumn } from "../../shared/ui/columns";
@@ -110,7 +109,7 @@ const split = (item: Item) =>
     .map((value) => value ?? "–")
     .join(" / ");
 
-function courseColumns(extra: ColumnsType<Item> = []): ColumnsType<Item> {
+function courseColumns(): ColumnsType<Item> {
   return [
     {
       title: "Mã học phần",
@@ -165,7 +164,6 @@ function courseColumns(extra: ColumnsType<Item> = []): ColumnsType<Item> {
       width: 110,
       render: (_, item) => item.exam_format || "—",
     },
-    ...extra,
   ];
 }
 
@@ -185,7 +183,7 @@ function Section({
           size="small"
           rowKey="position"
           pagination={false}
-          scroll={{ x: 800 }}
+          scroll={{ x: 650 }}
           dataSource={items}
           columns={courseColumns()}
         />
@@ -205,11 +203,14 @@ export default function PlanRegistration({
   document: Document;
   totals: Totals;
 }) {
-  const [view, setView] = useState<"obligation" | "list">("obligation");
   const { mandatory, designated, groups, credits } = planObligations(
     document,
     totals,
   );
+  const placed = new Set(
+    [...mandatory, ...designated, ...groups.flatMap((entry) => entry.items)].map((item) => item.position),
+  );
+  const unplaced = document.items.filter((item) => !placed.has(item.position));
   return (
     <Space
       orientation="vertical"
@@ -223,92 +224,56 @@ export default function PlanRegistration({
           {totals.to_register_non_accumulating > 0 &&
             ` và ${totals.to_register_non_accumulating} TC không tích lũy`}
         </Typography.Text>
-        <div>
-          <Typography.Text type="secondary">
-            = Bắt buộc {credits.mandatory} + Tự chọn bắt buộc đăng ký{" "}
-            {credits.designated} + Tối thiểu các nhóm tự chọn {credits.groups}
-          </Typography.Text>
-        </div>
-      </div>
-      <Segmented
-        value={view}
-        onChange={(value) => setView(value as "obligation" | "list")}
-        options={[
-          { value: "obligation", label: "Theo nghĩa vụ" },
-          { value: "list", label: "Danh sách" },
-        ]}
-      />
-      {view === "obligation" ? (
-        <>
-          {mandatory.length > 0 && (
-            <Section
-              title={`Bắt buộc — ${countLabel(mandatory)}`}
-              items={mandatory}
-            />
-          )}
-          {designated.length > 0 && (
-            <Section
-              title={`Tự chọn bắt buộc đăng ký — ${countLabel(designated)}`}
-              caption={[
-                ...new Set(
-                  designated.map((item) => designatedReason(document, item)),
-                ),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              items={designated}
-            />
-          )}
-          {groups.map(({ group, items }) => (
-            <Section
-              key={group.code}
-              title={`Nhóm ${groupTitle(document, group)}`}
-              caption={
-                items.some((item) => item.is_non_accumulating)
-                  ? "Học phần không tích lũy: không tính vào TC tích lũy."
-                  : undefined
-              }
-              items={items}
-            />
-          ))}
-          {!document.items.length && (
+        {(credits.designated > 0 || credits.groups > 0) && (
+          <div>
             <Typography.Text type="secondary">
-              Kế hoạch chưa có học phần.
+              = Bắt buộc {credits.mandatory} + Tự chọn bắt buộc đăng ký{" "}
+              {credits.designated} + Tối thiểu các nhóm tự chọn {credits.groups}
             </Typography.Text>
-          )}
-        </>
-      ) : (
-        <div className="catalog-table-scroll">
-          <Table<Item>
-            size="small"
-            rowKey="position"
-            pagination={false}
-            scroll={{ x: 1100 }}
-            dataSource={document.items}
-            columns={courseColumns([
-              {
-                title: "Phân loại CTĐT",
-                width: 120,
-                render: (_, item) =>
-                  item.requirement === "REQUIRED" ? "Bắt buộc" : "Tự chọn",
-              },
-              {
-                title: "Nghĩa vụ đăng ký",
-                width: 200,
-                render: (_, item) => (
-                  <Space orientation="vertical" size={2}>
-                    <RegistrationTag item={item} />
-                    {item.selection_group && (
-                      <Typography.Text type="secondary">
-                        Nhóm {item.selection_group}
-                      </Typography.Text>
-                    )}
-                  </Space>
-                ),
-              },
-            ])}
-          />
-        </div>
+          </div>
+        )}
+      </div>
+      {mandatory.length > 0 && (
+        <Section
+          title={`Bắt buộc — ${countLabel(mandatory)}`}
+          items={mandatory}
+        />
+      )}
+      {designated.length > 0 && (
+        <Section
+          title={`Tự chọn bắt buộc đăng ký — ${countLabel(designated)}`}
+          caption={[
+            ...new Set(
+              designated.map((item) => designatedReason(document, item)),
+            ),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          items={designated}
+        />
+      )}
+      {groups.map(({ group, items }) => (
+        <Section
+          key={group.code}
+          title={`Nhóm ${groupTitle(document, group)}`}
+          caption={
+            items.some((item) => item.is_non_accumulating)
+              ? "Học phần không tích lũy: không tính vào TC tích lũy."
+              : undefined
+          }
+          items={items}
+        />
+      ))}
+      {unplaced.length > 0 && (
+        <Section
+          title={`Chưa xác định nghĩa vụ — ${countLabel(unplaced)}`}
+          items={unplaced}
+        />
+      )}
+      {!document.items.length && (
+        <Typography.Text type="secondary">
+          Kế hoạch chưa có học phần.
+        </Typography.Text>
       )}
     </Space>
   );

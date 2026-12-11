@@ -305,6 +305,7 @@ it("reads the whole course by specialization without combining plans by hand", a
     await screen.findByRole("link", { name: "K46 · HK02 2024-2025 · Mạng máy tính" }),
   ).toBeInTheDocument();
   expect(screen.getByText("152")).toBeInTheDocument();
+  expect(screen.queryByText("Số dòng của phần kế hoạch")).not.toBeInTheDocument();
   expect(
     screen.getByText("Tổng tín chỉ tích lũy phải đăng ký là 152 TC"),
   ).toBeInTheDocument();
@@ -419,12 +420,56 @@ it("shows how many credits remain when a group contains a designated course", ()
   ).toBeInTheDocument();
 });
 
-it("lists every course flat with its curriculum class and obligation", () => {
-  mount(<PlanRegistration document={term} totals={detail.totals} />);
-  fireEvent.click(screen.getByText("Danh sách"));
-  expect(screen.getByText("Tự chọn · Bắt buộc đăng ký")).toBeInTheDocument();
-  expect(screen.getByText("Bắt buộc đăng ký")).toBeInTheDocument();
-  expect(screen.getAllByText("Chọn trong nhóm")).toHaveLength(2);
+it("keeps a course without a registration rule on screen", () => {
+  mount(
+    <PlanRegistration
+      document={{ ...term, items: [course(9, "LOST", {})] }}
+      totals={detail.totals}
+    />,
+  );
+  expect(screen.getByText("Chưa xác định nghĩa vụ — 1 học phần · 3 TC")).toBeInTheDocument();
+  expect(screen.getByRole("cell", { name: "Môn LOST" })).toBeInTheDocument();
+});
+
+it("writes the credit formula only when more than the required courses count", () => {
+  mount(
+    <PlanRegistration
+      document={{ ...term, items: [term.items[0]], selection_groups: [] }}
+      totals={{ ...detail.totals, to_register: 3 }}
+    />,
+  );
+  expect(screen.getByText("Phải đăng ký: 3 TC tích lũy")).toBeInTheDocument();
+  expect(screen.queryByText(/^= Bắt buộc/)).not.toBeInTheDocument();
+});
+
+const sourceTotals = {
+  offered_credits_total: 12,
+  required_credits_total: 3,
+  elective_credits_offered_total: 9,
+  elective_credits_to_register: 6,
+};
+
+it("says in one line that the term agrees with its source table", () => {
+  mount(
+    <PlanTermOverview
+      detail={{ ...detail, document: { ...term, semester_summaries: [sourceTotals] }, version: { ...detail.version, status: "PUBLISHED" } }}
+      versions={[base as Version]}
+    />,
+  );
+  expect(screen.getByText("Khớp với bảng tổng hợp trong văn bản.")).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "Văn bản" })).not.toBeInTheDocument();
+});
+
+it("asks for no choice between pending and all rows when nothing is pending", () => {
+  mount(
+    <PlanCourses
+      document={document}
+      matches={[{ ...detail.plan_matches![0], status: "CONFIRMED" }]}
+      detail={detail}
+    />,
+  );
+  expect(screen.queryByText("Cần xử lý (0)")).not.toBeInTheDocument();
+  expect(screen.getByText("Tên trong kế hoạch")).toBeInTheDocument();
 });
 
 it("shows a group row as one choice among its member courses", () => {
@@ -497,14 +542,13 @@ it("summarizes the term: credit structure, source check and readiness", () => {
       onOpenTab={onOpenTab}
     />,
   );
-  expect(screen.getByText("Bắt buộc 3 · Tự chọn bắt buộc 3 · Tối thiểu nhóm 3")).toBeInTheDocument();
-  expect(screen.getByText("Bắt buộc:")).toBeInTheDocument();
-  // 4 rows add up to 12 TC; the source says 12 offered but 6 elective where the rows offer 9.
-  expect(screen.getAllByText("Khớp").length).toBeGreaterThan(0);
-  expect(screen.getAllByText("Lệch").length).toBeGreaterThan(0);
+  expect(screen.getByText("= Bắt buộc 3 + Tự chọn bắt buộc đăng ký 3 + Tối thiểu các nhóm tự chọn 3")).toBeInTheDocument();
+  // 4 rows add up to 12 TC; the source says 6 elective where the rows offer 9. Only that line is shown.
+  expect(screen.getByRole("row", { name: "Tự chọn cung cấp 6 9" })).toBeInTheDocument();
+  expect(screen.queryByRole("row", { name: /Tổng TC cung cấp/ })).not.toBeInTheDocument();
   expect(screen.getByText("Ghi chú văn bản: Chọn 3 TC tự chọn")).toBeInTheDocument();
   expect(screen.getByText("1 cảnh báo chưa xác nhận")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "1 dòng cần đối chiếu" }));
+  fireEvent.click(screen.getByRole("button", { name: "1 dòng chưa đối chiếu với CTĐT" }));
   expect(onOpenTab).toHaveBeenCalledWith("reconcile");
 });
 
