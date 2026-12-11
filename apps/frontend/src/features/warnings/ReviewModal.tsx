@@ -31,14 +31,15 @@ export default function ReviewModal({ row, title, onClose, onNext }: { row: Warn
   const [status, setStatus] = useState(row.review_status);
   const [note, setNote] = useState(row.review_note);
   const save = useMutation({
-    // What follows is fixed when the button is pressed: the list reloads, and a saved row may leave it.
-    mutationFn: (_then: () => void) => reviewResult(row.id, { review_status: status, review_note: note }),
+    mutationFn: () => reviewResult(row.id, { review_status: status, review_note: note }),
     // Both the term list and the student's history show the review.
-    onSuccess: async (_saved, then) => { await client.invalidateQueries({ queryKey: ["academic-warnings"] }); then(); },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["academic-warnings"] }),
   });
+  // What follows is fixed when the button is pressed: the list reloads, and a saved row may leave it.
+  const saveThen = (then: () => void) => save.mutate(undefined, { onSuccess: then });
   return (
     <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()}
-      footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && onNext && <Button disabled={save.isPending} onClick={() => save.mutate(onNext)}>Lưu và sang người tiếp</Button>}{canReview && <Button type="primary" loading={save.isPending} onClick={() => save.mutate(onClose)}>Lưu xem xét</Button>}</Space>}>
+      footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && onNext && <Button disabled={save.isPending} onClick={() => saveThen(onNext)}>Lưu và sang người tiếp</Button>}{canReview && <Button type="primary" loading={save.isPending} onClick={() => saveThen(onClose)}>Lưu xem xét</Button>}</Space>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
           { key: "profile", label: "Hồ sơ", children: <Link to={studentProfilePath(row.student_id)}>Mở hồ sơ 360</Link> },
