@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Descriptions, Modal, Popconfirm, Space, Typography } from "antd";
+import { Alert, Button, Checkbox, Descriptions, Modal, Popconfirm, Space, Typography } from "antd";
 import { setTermScoresFinalized, termScoreStatus } from "./api";
 import { useCan } from "../auth/session";
 
@@ -12,6 +12,7 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
   const canFinalize = useCan("scores.import");
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
   const status = useQuery({ queryKey: ["course-scores", "finalization", termId], queryFn: () => termScoreStatus(termId) });
   const change = useMutation({
     mutationFn: (finalize: boolean) => setTermScoresFinalized(termId, finalize),
@@ -45,15 +46,16 @@ export default function TermScoreFinalization({ termId }: { termId: number }) {
         <Typography.Text>Đăng ký học phần của kỳ vẫn được dùng; điểm, TB và xếp loại của kỳ chưa được dùng cho thống kê, trang Tổng quan và cảnh báo học tập.{canFinalize && " Chốt điểm sau khi đã nhập đủ điểm của kỳ."}</Typography.Text>
         {checks}
       </Space>}
-      action={canFinalize && <Button size="small" type="primary" onClick={() => setConfirming(true)}>Chốt điểm kỳ</Button>} />
+      action={canFinalize && <Button size="small" type="primary" onClick={() => { setAcknowledged(false); setConfirming(true); }}>Chốt điểm kỳ</Button>} />
     {change.isError && <Alert type="error" showIcon title={change.error.message} />}
     {confirming && <Modal open title={`Chốt điểm kỳ ${term}`} okText="Chốt điểm" cancelText="Hủy" confirmLoading={change.isPending}
-      okButtonProps={{ danger: incomplete }} onOk={() => change.mutate(true)} onCancel={() => setConfirming(false)}>
+      okButtonProps={{ danger: incomplete, disabled: incomplete && !acknowledged }} onOk={() => change.mutate(true)} onCancel={() => setConfirming(false)}>
       <Space orientation="vertical" size="middle" className="w-full">
         {checks}
         {c && incomplete
           ? <Alert type="warning" showIcon title="Kỳ chưa đủ điểm." description={`${c.pending_students} SV còn học phần chờ điểm, ${c.without_term_result} SV chưa có tổng hợp học kỳ. Sau khi chốt, số liệu hiện có được dùng như kết quả chính thức.`} />
           : <Typography.Text>Mọi sinh viên có đăng ký đã có điểm và tổng hợp học kỳ.</Typography.Text>}
+        {incomplete && <Checkbox checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)}>Vẫn chốt khi chưa đủ điểm</Checkbox>}
         <Typography.Text type="secondary">Sau khi chốt, nhập điểm hoặc đăng ký làm thay đổi kỳ này sẽ bị từ chối cho tới khi mở lại kỳ. Nên chạy lại đánh giá cảnh báo học tập cho kỳ sau khi chốt.</Typography.Text>
       </Space>
     </Modal>}

@@ -172,8 +172,22 @@ it("finalizes the scores of the selected term after confirming what is missing",
   fireEvent.click(screen.getByRole("button", { name: "Chốt điểm kỳ" }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Kỳ chưa đủ điểm.")).toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Chốt điểm" }));
+  // Scores are still missing, so closing the term takes a second, deliberate step.
+  const ok = () => within(dialog).getByRole("button", { name: "Chốt điểm" });
+  expect(ok()).toBeDisabled();
+  fireEvent.click(within(dialog).getByRole("checkbox", { name: "Vẫn chốt khi chưa đủ điểm" }));
+  fireEvent.click(ok());
   await waitFor(() => expect(posts).toEqual(["/api/v1/course-scores/terms/20/finalize"]));
+});
+
+it("closes a term with every score in without an extra tick", async () => {
+  api(() => ({ items: [result()], pagination: { page: 1, page_size: 20, total_count: 1 } }),
+    { check: { registered_students: 714, pending_students: 0, term_results: 714, zero_gpa_students: 0, without_term_result: 0 } });
+  mount("/diem-so");
+  fireEvent.click(await screen.findByRole("button", { name: "Chốt điểm kỳ" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("button", { name: "Chốt điểm" })).toBeEnabled();
+  expect(within(dialog).queryByRole("checkbox")).not.toBeInTheDocument();
 });
 
 it("says what stays and what is hidden before reopening a closed term", async () => {
