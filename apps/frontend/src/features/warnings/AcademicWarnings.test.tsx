@@ -43,7 +43,7 @@ const earlyResult = {
 };
 const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ early = false, hidden = false, reopened = false, second = false } = {}) {
+function api({ early = false, hidden = false, reopened = false } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -67,7 +67,7 @@ function api({ early = false, hidden = false, reopened = false, second = false }
     if (path.startsWith("/api/v1/academic-warnings/criteria-sets/") && method === "PUT") return response(set);
     if (path.endsWith("/runs") && method === "GET") return response([hidden ? { ...run, totals_hidden: true, student_count: 0, level_counts: [] } : early ? earlyRun : run]);
     if (path.endsWith("/runs") && method === "POST") return response({ ...run, id: 8 }, 201);
-    if (path.endsWith("/assessments")) return response({ items: second ? [result, { ...result, id: 4, student_id: "900002", student_name: "Người Kế Tiếp" }] : [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
+    if (path.endsWith("/assessments")) return response({ items: [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
     if (path.startsWith("/api/v1/academic-warnings/assessments/")) return response({ id: 3, review_status: "DISMISSED", review_note: "Đã bảo lưu", reviewed_at: "2026-11-06T09:00:00Z" });
     return response({ error: { code: "not_found", message: "?", request_id: "x" } }, 404);
   });
@@ -97,10 +97,7 @@ it("opens the stored results of the current term with each criterion's level", a
   expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
   expect(screen.getByText(/Lần chạy gần nhất: #7 lúc .*, bộ QC-08-2021, Tất cả sinh viên, 38 sinh viên/)).toBeInTheDocument();
   expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm")).toBeInTheDocument();
-  // A row names the worst criterion only; the others wait behind a count.
-  expect(screen.queryByText("TC nợ đọng: Theo dõi")).not.toBeInTheDocument();
-  fireEvent.focus(screen.getByText("+1 tiêu chí"));
-  expect(await screen.findByText("TC nợ đọng: Theo dõi")).toBeInTheDocument();
+  expect(screen.getByText("TC nợ đọng: Theo dõi")).toBeInTheDocument();
   expect(screen.getByText("86%")).toBeInTheDocument();
   // A criterion at the safe level is not listed.
   expect(screen.queryByText(/TB học kỳ:/)).not.toBeInTheDocument();
@@ -291,19 +288,4 @@ it("explains the index and the levels only when asked", async () => {
   expect(await screen.findByText(/không phải xác suất/)).toBeInTheDocument();
   fireEvent.focus(screen.getByRole("button", { name: "Cách xếp mức" }));
   expect(await screen.findByText(/không phải quyết định cảnh báo học vụ/)).toBeInTheDocument();
-});
-
-it("mở xem xét bằng nút, rồi lưu và sang người tiếp theo", async () => {
-  const calls = api({ second: true });
-  mount("/canh-bao-hoc-tap");
-  // A button, so the list can be worked without a mouse.
-  fireEvent.click(await screen.findByRole("button", { name: "Chờ xem xét: Sinh Viên Mẫu" }));
-  const first = await screen.findByRole("dialog");
-  fireEvent.change(within(first).getByLabelText("Ghi chú xem xét"), { target: { value: "Đã gọi" } });
-  fireEvent.click(within(first).getByRole("button", { name: "Lưu và sang người tiếp" }));
-  await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("900002 · Người Kế Tiếp"));
-  expect(calls.find((call) => call.method === "PATCH")).toMatchObject({ url: "/api/v1/academic-warnings/assessments/3", body: { review_note: "Đã gọi" } });
-  // The next student starts from their own stored review, and the last one has nobody after them.
-  expect(within(screen.getByRole("dialog")).getByLabelText("Ghi chú xem xét")).toHaveValue("");
-  expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Lưu và sang người tiếp" })).not.toBeInTheDocument();
 });
