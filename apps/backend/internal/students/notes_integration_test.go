@@ -53,6 +53,28 @@ func TestStudentNoteBelongsToItsAuthor(t *testing.T) {
 	}
 }
 
+// A note is signed with the author's name, as the other pages sign their actions.
+func TestStudentNoteNamesItsAuthorByFullName(t *testing.T) {
+	ctx := context.Background()
+	pool := studentTestPool(t)
+	service := NewService(pool)
+	if _, err := pool.Exec(ctx, `UPDATE admin_accounts SET full_name = 'Chuyên viên A' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	body := []json.RawMessage{json.RawMessage(`{"StudentID":"N1","ClassStudentID":"CTK47C"}`)}
+	if imported, err := service.Import(ctx, "overview", body, true, "seed", 1); err != nil || !imported.Confirmed {
+		t.Fatalf("seed=%+v %v", imported, err)
+	}
+	note, err := service.SaveNote(ctx, "N1", 0, "Ghi chú", "create", 1)
+	if err != nil || note.CreatedByName != "Chuyên viên A" {
+		t.Fatalf("saved note signed %q: %v", note.CreatedByName, err)
+	}
+	page, err := service.ListNotes(ctx, "N1", 1, 20)
+	if err != nil || len(page.Items) != 1 || page.Items[0].CreatedByName != "Chuyên viên A" {
+		t.Fatalf("listed notes: %+v %v", page, err)
+	}
+}
+
 func TestStudentNotesAreScopedAuditedAndPreservedByImports(t *testing.T) {
 	ctx := context.Background()
 	pool := studentTestPool(t)

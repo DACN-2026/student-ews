@@ -67,7 +67,7 @@ func (q *Queries) DeleteStudentNote(ctx context.Context, id int64) (StudentNote,
 }
 
 const listStudentNotes = `-- name: ListStudentNotes :many
-SELECT student_notes.id, student_notes.student_id, student_notes.content, student_notes.created_by, student_notes.created_at, student_notes.updated_at, student_notes.deleted_at, admin_accounts.username AS created_by_name
+SELECT student_notes.id, student_notes.student_id, student_notes.content, student_notes.created_by, student_notes.created_at, student_notes.updated_at, student_notes.deleted_at, coalesce(nullif(admin_accounts.full_name, ''), admin_accounts.username)::text AS created_by_name
 FROM student_notes
 JOIN admin_accounts ON admin_accounts.id = student_notes.created_by
 WHERE student_notes.student_id = $1 AND student_notes.deleted_at IS NULL
@@ -166,14 +166,14 @@ func (q *Queries) RecordStudentNoteAudit(ctx context.Context, arg RecordStudentN
 }
 
 const studentNoteAuthor = `-- name: StudentNoteAuthor :one
-SELECT username FROM admin_accounts WHERE id = $1
+SELECT coalesce(nullif(full_name, ''), username)::text AS name FROM admin_accounts WHERE id = $1
 `
 
 func (q *Queries) StudentNoteAuthor(ctx context.Context, id int16) (string, error) {
 	row := q.db.QueryRow(ctx, studentNoteAuthor, id)
-	var username string
-	err := row.Scan(&username)
-	return username, err
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const updateStudentNote = `-- name: UpdateStudentNote :one
