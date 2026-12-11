@@ -16,8 +16,8 @@ export const gpaBands: Record<string, { color: string; note: string }> = {
 };
 // Year levels by accumulated credits, light to dark on the reference blue ramp (validated --ordinal).
 export const creditColors: Record<string, string> = { Y1: "#86b6ef", Y2: "#5598e7", Y3: "#256abf", Y4: "#104281" };
-// Level 0 (An toàn) is neutral so the orange ramp keeps meaning "a warning level".
-const safeColor = "#c9cdd3";
+// Level 0 (An toàn) is green, before the levels 1–4 of levelColors.
+const safeColor = "#4ADE80";
 
 const planStatuses = [
   { key: "ON_TRACK", label: "Đúng kế hoạch", color: "#2a78d6" }, { key: "NEEDS_ATTENTION", label: "Cần xem (thiếu so với kế hoạch)", color: "#e2733f" },
