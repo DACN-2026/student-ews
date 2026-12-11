@@ -156,7 +156,7 @@ export default function FacultyDashboard() {
         <Tile title="Điểm rèn luyện trung bình" value={results?.conduct.average_score ?? "Chưa có dữ liệu"} onClick={results && resultTerm ? () => openAverage(drillTerm(resultTerm), "conduct") : undefined}
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
         <Tile title="SV cảnh báo (từ mức Nguy cơ)" value={warningTerm ? flagged : "Chưa có dữ liệu"}
-          caption={!warningTerm ? `Kỳ ${termName(snap)} chưa được đánh giá cảnh báo` : <>{percent(rate(flagged, evaluated))} SV được đánh giá · {levelCount("4")} SV mức Vi phạm<br />Đợt đánh giá {termName(warningTerm)}{early ? " (đầu kỳ)" : ""}</>}
+          caption={!warningTerm ? `Kỳ ${termName(snap)} chưa được đánh giá cảnh báo` : <>Trong đó {levelCount("4")} SV thuộc mức Vi phạm<br />Đợt đánh giá {termName(warningTerm)}{early ? " (đầu kỳ)" : ""}</>}
           onClick={warningTerm ? () => setDrill(warnedDrill(drillTerm(warningTerm), levels, warningsPage(warningTerm))) : undefined} />
       </div>
 

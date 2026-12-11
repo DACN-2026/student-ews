@@ -180,7 +180,7 @@ it("names the result term of a term not finalized and reads the results there", 
   expect(screen.getByText("HK02 2025-2026 · 599/602 SV có điểm")).toBeInTheDocument();
   // Warnings come from the term being viewed, here its early screening.
   expect(screen.getByText("103")).toBeInTheDocument();
-  expect(caption("13,4% SV được đánh giá · 76 SV mức Vi phạmĐợt đánh giá HK01 2026-2027 (đầu kỳ)")).toBeInTheDocument();
+  expect(caption("Trong đó 76 SV thuộc mức Vi phạmĐợt đánh giá HK01 2026-2027 (đầu kỳ)")).toBeInTheDocument();
 });
 
 it("opens a GPA band beside the dashboard with the count it was clicked on", async () => {
