@@ -1,5 +1,5 @@
 -- name: ListStudentNotes :many
-SELECT sqlc.embed(student_notes), admin_accounts.username AS created_by_name
+SELECT sqlc.embed(student_notes), coalesce(nullif(admin_accounts.full_name, ''), admin_accounts.username)::text AS created_by_name
 FROM student_notes
 JOIN admin_accounts ON admin_accounts.id = student_notes.created_by
 WHERE student_notes.student_id = $1 AND student_notes.deleted_at IS NULL
@@ -10,7 +10,7 @@ LIMIT $2 OFFSET $3;
 SELECT count(*) FROM student_notes WHERE student_id = $1 AND deleted_at IS NULL;
 
 -- name: StudentNoteAuthor :one
-SELECT username FROM admin_accounts WHERE id = $1;
+SELECT coalesce(nullif(full_name, ''), username)::text AS name FROM admin_accounts WHERE id = $1;
 
 -- name: LockStudentNote :one
 SELECT * FROM student_notes WHERE id = $1 AND student_id = $2 AND deleted_at IS NULL FOR UPDATE;
