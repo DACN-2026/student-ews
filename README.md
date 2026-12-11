@@ -1,4 +1,4 @@
-# Academic 360
+# Student EWS
 
 Hệ thống theo dõi kết quả học tập và cảnh báo học tập sinh viên của Khoa.
 

@@ -2,9 +2,9 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import type { DashboardTrendPoint } from "./api";
 import { termLabel } from "./TrendChart";
 
-// Levels 1–4 in ascending severity: Theo dõi, Chú ý, Nguy cơ, Vi phạm. Level 0 (An toàn)
-// is the unfilled rest of each bar and is named in the tooltip.
-export const levelColors = ["#8B5CF6", "#EAB308", "#F97316", "#B91C1C"];
+// Levels 1–4 in ascending severity: Theo dõi (blue), Chú ý, Nguy cơ, Vi phạm (bright red); An toàn is
+// green (safeColor in DashboardBlocks). Level 0 is the unfilled rest of each bar and is named in the tooltip.
+export const levelColors = ["#3B82F6", "#FFD60A", "#FF8C00", "#FF2A2A"];
 export const levelLabels = ["An toàn", "Theo dõi", "Chú ý", "Nguy cơ", "Vi phạm"];
 const inkSecondary = "#475569";
 

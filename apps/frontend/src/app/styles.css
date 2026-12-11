@@ -1063,22 +1063,22 @@ body {
 }
 
 .warning-level-1 {
-  background: #8B5CF6;
+  background: #3B82F6;
   color: #fff;
 }
 
 .warning-level-2 {
-  background: #EAB308;
+  background: #FFD60A;
   color: #0b0b0b;
 }
 
 .warning-level-3 {
-  background: #F97316;
+  background: #FF8C00;
   color: #0b0b0b;
 }
 
 .warning-level-4 {
-  background: #B91C1C;
+  background: #FF2A2A;
   color: #fff;
 }
 

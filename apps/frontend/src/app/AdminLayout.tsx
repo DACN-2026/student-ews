@@ -142,7 +142,7 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
         <Drawer
           className="admin-drawer"
           closable={false}
-          title={<span className="admin-brand-title"><BrandLogos size={28} /><Typography.Text strong>Academic 360</Typography.Text></span>}
+          title={<span className="admin-brand-title"><BrandLogos size={28} /><Typography.Text strong>Student EWS</Typography.Text></span>}
           extra={
             <Button
               type="text"
@@ -174,7 +174,7 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
             ) : (
               <>
                 <BrandLogos size={32} />
-                <Typography.Text strong>Academic 360</Typography.Text>
+                <Typography.Text strong>Student EWS</Typography.Text>
               </>
             )}
           </div>

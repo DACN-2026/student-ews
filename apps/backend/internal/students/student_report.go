@@ -563,6 +563,6 @@ func (r studentReport) footer() []docx.Block {
 			sign(),
 			sign(center("NGƯỜI LẬP", true, false), center("(Ký và ghi rõ họ tên)", false, true), docx.Paragraph{After: 48}, center(maker, true, false)),
 		}}}},
-		docx.Paragraph{Runs: []docx.Run{{Text: "Ghi chú: ", Bold: true, Italic: true, Size: 10}, {Text: "Báo cáo lập từ Academic 360 lúc " + exportTime(r.now) + " (giờ Việt Nam). Điểm, tín chỉ và xếp loại lấy nguyên từ dữ liệu của trường, hệ thống không tính lại; nhận xét chỉ gồm các quy tắc cố định của hồ sơ 360, không phải kết luận chính thức.", Italic: true, Size: 10}}},
+		docx.Paragraph{Runs: []docx.Run{{Text: "Ghi chú: ", Bold: true, Italic: true, Size: 10}, {Text: "Báo cáo lập từ Student EWS lúc " + exportTime(r.now) + " (giờ Việt Nam). Điểm, tín chỉ và xếp loại lấy nguyên từ dữ liệu của trường, hệ thống không tính lại; nhận xét chỉ gồm các quy tắc cố định của hồ sơ 360, không phải kết luận chính thức.", Italic: true, Size: 10}}},
 	}
 }
