@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Tag } from "antd";
+import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Tag, Typography } from "antd";
 import { Link } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
-import { criterionNames, debtStatuses, evidenceStatuses, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
+import { criterionNames, debtStatuses, evidenceStatuses, levels, needsReview, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import LevelTag from "./LevelTag";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
@@ -30,6 +30,8 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
   const client = useQueryClient();
   const [status, setStatus] = useState(row.review_status);
   const [note, setNote] = useState(row.review_note);
+  // A review recorded earlier stays readable even when the level no longer asks for one.
+  const reviewable = needsReview(row.level) || row.review_status !== "PENDING" || row.review_note !== "";
   const save = useMutation({
     mutationFn: () => reviewResult(row.id, { review_status: status, review_note: note }),
     // Both the term list and the student's history show the review.
@@ -37,7 +39,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
   });
   return (
     <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()}
-      footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>Lưu xem xét</Button>}</Space>}>
+      footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && reviewable && <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>Lưu xem xét</Button>}</Space>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
           { key: "profile", label: "Hồ sơ", children: <Link to={studentProfilePath(row.student_id)}>Mở hồ sơ 360</Link> },
@@ -62,9 +64,11 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
               : "Kỳ hiện tại" },
           ]}
         />
-        <Radio.Group disabled={!canReview} value={status} onChange={(event) => setStatus(event.target.value as string)}
-          options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} />
-        <Input.TextArea disabled={!canReview} aria-label="Ghi chú xem xét" placeholder="Ghi chú: lý do bỏ qua, đã liên hệ, …" maxLength={2000} autoSize={{ minRows: 2, maxRows: 6 }} value={note} onChange={(event) => setNote(event.target.value)} />
+        {reviewable ? <>
+          <Radio.Group disabled={!canReview} value={status} onChange={(event) => setStatus(event.target.value as string)}
+            options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} />
+          <Input.TextArea disabled={!canReview} aria-label="Ghi chú xem xét" placeholder="Ghi chú: lý do bỏ qua, đã liên hệ, …" maxLength={2000} autoSize={{ minRows: 2, maxRows: 6 }} value={note} onChange={(event) => setNote(event.target.value)} />
+        </> : <Typography.Text type="secondary">Mức {levels[row.level!].label} không cần xem xét.</Typography.Text>}
         {save.isError && <Alert type="error" showIcon title={save.error.message} />}
       </Space>
     </Modal>

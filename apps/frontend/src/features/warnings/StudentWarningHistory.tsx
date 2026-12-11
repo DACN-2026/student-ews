@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Collapse, Space, Switch, Table, Tag, Typography } from "antd";
 import { Tile } from "../students/StudentDashboard";
 import { termLabel } from "../dashboard/TrendChart";
-import { atRiskLevel, criterionNames, levels, reviewStatuses, scoreHelp, scorePercent, studentWarningHistory, type HistoryTerm, type WarningResult } from "./api";
+import { atRiskLevel, criterionNames, levels, scoreHelp, scorePercent, studentWarningHistory, type HistoryTerm, type WarningResult } from "./api";
 import LevelTag, { CriterionTags } from "./LevelTag";
+import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
 import ScoreTrend, { ScoreLegend } from "./ScoreTrend";
 import ThresholdTrend from "./ThresholdTrend";
@@ -133,7 +134,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
             { title: "Tiêu chí theo mức", key: "criteria", render: (_, term) => <CriterionTags evidence={term.evidence} /> },
             { ...centerColumn, title: "QĐ của Trường", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
             { ...centerColumn, title: "Xem xét", key: "review", render: (_, term) => <Space orientation="vertical" size={0}>
-              <Tag color={reviewStatuses[term.review_status]?.color}>{reviewStatuses[term.review_status]?.label ?? term.review_status}</Tag>
+              <ReviewTag status={term.review_status} level={term.level} />
               {term.review_note && <Typography.Text type="secondary" ellipsis={{ tooltip: term.review_note }} style={{ maxWidth: 220 }}>{term.review_note}</Typography.Text>}
             </Space> },
             { ...centerColumn, title: "Đánh giá lúc", key: "run", render: (_, term) => <Typography.Text type="secondary">{dateTime(term.run_created_at)} · {term.criteria_set_code}</Typography.Text> },

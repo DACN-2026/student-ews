@@ -12,6 +12,7 @@ import {
   type CopySource, type Run, type RunScope, type WarningResult,
 } from "./api";
 import LevelTag, { CriterionTags } from "./LevelTag";
+import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
@@ -290,7 +291,7 @@ export default function AcademicWarningsPage() {
                   { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
                   { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
                   { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-                  { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string) => <Tag color={reviewStatuses[value]?.color}>{reviewStatuses[value]?.label ?? value}</Tag> },
+                  { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string, row) => <ReviewTag status={value} level={row.level} /> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

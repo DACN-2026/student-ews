@@ -394,6 +394,9 @@ func (r studentReport) warnings() []docx.Block {
 			official = "Có"
 		}
 		review := orDash(reviewLabels[t.ReviewStatus])
+		if t.ReviewStatus == "PENDING" && t.Level != nil && *t.Level < academicwarning.ReviewLevel {
+			review = "—"
+		}
 		if t.ReviewNote != "" {
 			review += ": " + t.ReviewNote
 		}
