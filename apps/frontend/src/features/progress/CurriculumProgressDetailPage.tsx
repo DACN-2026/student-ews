@@ -25,7 +25,7 @@ const groupStatus: Record<string, { label: string; color?: string }> = {
 };
 
 const attempts = (row: { attempts: CurriculumRequirement["attempts"] }) => row.attempts.length === 0 ? "—" : row.attempts.map((attempt) =>
-  `${attempt.course_code} ${attemptTerm(attempt)}: ${resultStatus[attempt.result_status]?.label ?? attempt.result_status}`).join(" → ");
+  `${attemptTerm(attempt)}: ${resultStatus[attempt.result_status]?.label ?? attempt.result_status}`).join(" → ");
 
 function StatusTag({ row }: { row: CurriculumRequirement }) {
   return <Tag color={requirementStatus[row.status]?.color}>{requirementStatus[row.status]?.label ?? row.status}</Tag>;

@@ -223,7 +223,7 @@ it("opens the blocks that still miss something and lists only what is missing", 
   api();
   mount("/doi-chieu-tien-do/900002?term=11");
   fireEvent.click(await screen.findByRole("switch", { name: "Chỉ hiện chưa hoàn thành" }));
-  expect(await screen.findByText("20CT2101D 2024-2025/HK02: Rớt")).toBeInTheDocument();
+  expect(await screen.findByText("2024-2025/HK02: Rớt")).toBeInTheDocument();
   expect(screen.getByText(/3 \(\+3 đang học\) \/ 9 TC tối thiểu/)).toBeInTheDocument();
   expect(screen.queryByText("Nhập môn")).not.toBeInTheDocument();
   expect(screen.queryByText("Thể chất 2")).not.toBeInTheDocument();
@@ -233,7 +233,7 @@ it("lines up the columns of the course tables inside the blocks", async () => {
   api();
   mount("/doi-chieu-tien-do/900002?term=11");
   fireEvent.click(await screen.findByRole("switch", { name: "Chỉ hiện chưa hoàn thành" }));
-  await screen.findByText("20CT2101D 2024-2025/HK02: Rớt");
+  await screen.findByText("2024-2025/HK02: Rớt");
   const tables = [...document.querySelectorAll<HTMLTableElement>(".ant-table-expanded-row table")];
   expect(tables.length).toBeGreaterThan(1);
   // Each table sizes itself by its text unless every column but the course name has its own width.
