@@ -109,62 +109,57 @@ function mount(path: string | { pathname: string; state: unknown }, session: typ
     </QueryClientProvider></SessionContext.Provider>,
   );
 }
+const header = () => within(screen.getByText("001 · Y-ba").closest<HTMLElement>(".student-profile-header")!);
 const tile = (scope: HTMLElement, title: string) => within(scope).getByText(title).closest<HTMLElement>(".framework-summary-card")!;
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-it("opens the overview with source figures and links each reason to its tab", async () => {
-  const mock = api();
-  vi.stubGlobal("fetch", mock);
+it("opens the overview with the figures of the whole course and no term section", async () => {
+  vi.stubGlobal("fetch", api());
   mount("/sinh-vien/001?term=21");
-  expect(await screen.findByText("001 · Y-ba")).toBeInTheDocument();
-  expect(await screen.findByText("Cần quan tâm trong kỳ (2)")).toBeInTheDocument();
-  expect(mock.mock.calls.some(([url]) => String(url) === "/api/v1/students/001/dashboard?academic_term_id=21")).toBe(true);
-  // The whole course comes first and reads the cumulative figures at the latest finalized term.
-  const course = screen.getByRole("region", { name: "Toàn khoá" });
+  const course = await screen.findByRole("region", { name: "Toàn khoá" });
   expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("2.50Kỳ HK02 25-26 · Xếp loại: Khá");
   expect(tile(course, "Số học kỳ đã học")).toHaveTextContent("2Kỳ chính có đăng ký");
   expect(tile(course, "TC đã đăng ký")).toHaveTextContent("33");
   expect(tile(course, "Học phần chưa đạt")).toHaveTextContent("13 TC chưa đạt");
   expect(tile(course, "Học phần học nhiều lần")).toHaveTextContent("1");
   expect(tile(course, "Kỳ cảnh báo từ Nguy cơ")).toHaveTextContent("1Trên 2 kỳ chính đã chốt được đánh giá");
-  const term = screen.getByRole("region", { name: "Chi tiết học kỳ 2025-2026 / HK02" });
-  expect(tile(term, "TB học kỳ (hệ 4)")).toHaveTextContent("2.00TB tích lũy 2.50 · Xếp loại: Khá");
-  expect(within(term).getByText("Đang thực hiện")).toBeInTheDocument();
-  expect(within(term).getByText("Xếp loại: Yếu")).toBeInTheDocument();
-  expect(tile(term, "Mức cảnh báo của kỳ")).toHaveTextContent("Vi phạmTừ mức Nguy cơ, chờ xem xét");
-  // WARNING has no tab of its own; UNFINISHED opens the registrations tab at the same term.
-  const reasons = screen.getByText("Có học phần chưa đạt trong kỳ").closest("li")!;
-  expect(within(reasons).getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", "/sinh-vien/001/dang-ky?term=21");
-  expect(within(screen.getByText("Mức cảnh báo học tập từ Nguy cơ").closest("li")!).queryByRole("link")).not.toBeInTheDocument();
-  expect(screen.getByText("20 / 40 TC")).toBeInTheDocument();
   expect(screen.getByText("Cấu trúc dữ liệu")).toBeInTheDocument();
   expect(screen.getByText("Đã gọi phụ huynh")).toBeInTheDocument();
+  expect(screen.queryByText(/Chi tiết học kỳ \d/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Cần quan tâm trong kỳ/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Hoàn thành khung CTĐT")).not.toBeInTheDocument();
+  expect(screen.queryByText("Tiến độ theo khối kiến thức")).not.toBeInTheDocument();
+  // With no term section there is nothing for a term in the table to open.
+  expect(screen.queryByRole("button", { name: "HK01 25-26" })).not.toBeInTheDocument();
   expect(getAdminPage("/sinh-vien/001/diem")).toMatchObject({ key: "/sinh-vien", title: "Điểm học phần" });
 });
 
-it("keeps the whole course when another term is chosen and never reads an open term's cumulative figures", async () => {
-  const terms = [dashboard.terms[0], term(21, "HK02", { scores_finalized: false, registered_credits: 18 })];
-  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
-    ? response({ ...dashboard, terms, academic_term_id: Number(new URL(path, "http://x").searchParams.get("academic_term_id")), term_code: path.endsWith("=20") ? "HK01" : "HK02" })
+it("shows the warning level of the current term beside the name on every tab", async () => {
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard?academic_term_id=")
+    ? response({ ...dashboard, attention: { ...dashboard.attention, warning_level: 1 } })
     : undefined));
-  mount("/sinh-vien/001?term=21");
-  const course = await screen.findByRole("region", { name: "Toàn khoá" });
-  expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26 · Xếp loại: —");
-  fireEvent.click(within(course).getByRole("button", { name: "HK01 25-26" }));
-  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001?term=20");
-  expect(await screen.findByRole("region", { name: "Chi tiết học kỳ 2025-2026 / HK01" })).toBeInTheDocument();
-  expect(tile(screen.getByRole("region", { name: "Toàn khoá" }), "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26");
+  mount("/sinh-vien/001/ho-so?term=20");
+  // Level 4 comes from the current term; a term picked on a tab does not change the header.
+  expect(await screen.findByText("Vi phạm")).toBeInTheDocument();
+  expect(header().getByText("Vi phạm")).toBeInTheDocument();
 });
 
-it("explains why reasons and curriculum are not evaluated", async () => {
+it("never reads an open term's cumulative figures", async () => {
+  const terms = [dashboard.terms[0], term(21, "HK02", { scores_finalized: false, registered_credits: 18 })];
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard") ? response({ ...dashboard, terms }) : undefined));
+  mount("/sinh-vien/001");
+  const course = await screen.findByRole("region", { name: "Toàn khoá" });
+  expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26 · Xếp loại: —");
+});
+
+it("leaves the header without a level when the student is not assessed", async () => {
   vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
-    ? response({ ...dashboard, terms: [], attention: null, attention_note: "Sinh viên không còn trong lớp.", curriculum: null, curriculum_note: "Chọn học kỳ đánh giá.", not_passed: [], notes: { total: 0, latest: null } })
+    ? response({ ...dashboard, terms: [], attention: null, not_passed: [], notes: { total: 0, latest: null } })
     : undefined));
   mount("/sinh-vien/001");
-  expect(await screen.findByText("Không đánh giá lý do cần quan tâm: Sinh viên không còn trong lớp.")).toBeInTheDocument();
-  expect(screen.getAllByText("Chọn học kỳ đánh giá.").length).toBeGreaterThan(0);
-  expect(screen.getByText("Không có học phần chưa đạt.")).toBeInTheDocument();
+  expect(await screen.findByText("Không có học phần chưa đạt.")).toBeInTheDocument();
+  expect(header().queryByText("Vi phạm")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Thêm ghi chú" })).toHaveAttribute("href", "/sinh-vien/001/ghi-chu");
 });
 
@@ -267,7 +262,7 @@ it("still offers the term choice when there is no current term", async () => {
   fireEvent.mouseDown(screen.getByRole("combobox", { name: "Học kỳ" }));
   fireEvent.click(await screen.findByText("2025-2026 / HK02", { selector: ".ant-select-item-option-content" }));
   expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001?term=21");
-  expect(await screen.findByText("Cần quan tâm trong kỳ (2)")).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Toàn khoá" })).toBeInTheDocument();
 });
 
 it("shows the warning level of each term on the overview and its score in its own tab", async () => {

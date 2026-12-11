@@ -93,6 +93,8 @@ const listed = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 const studentsOf: Record<string, unknown[]> = {
   "term_gpa:GOOD": [listed("900001"), listed("900002")],
+  "term_gpa:NONE": [listed("900003", { term_gpa_4: null })],
+  "warning:NONE": [listed("900014")],
   "warning:4": [listed("900011", { warning_level: 4, warning_criteria: ["TERM_GPA:4", "NO_REGISTRATION:2"] }), listed("900012", { warning_level: 4 })],
   "warning:3": [listed("900013", { warning_level: 3, warning_criteria: ["TERM_GPA:3"] })],
   "enrollment:active": [listed("900021", { term_gpa_4: 3, cumulative_gpa_4: 2 }), listed("900022", { term_gpa_4: 2, cumulative_gpa_4: 2 }), listed("900023", { term_gpa_4: null, cumulative_gpa_4: 2 })],
@@ -181,6 +183,25 @@ it("names the result term of a term not finalized and reads the results there", 
   // Warnings come from the term being viewed, here its early screening.
   expect(screen.getByText("103")).toBeInTheDocument();
   expect(caption("Trong đó 76 SV thuộc mức Vi phạmĐợt đánh giá HK01 2026-2027 (đầu kỳ)")).toBeInTheDocument();
+});
+
+it("opens the students left out of a ring, with no share and no empty column", async () => {
+  api({ ...dashboard, warnings: results });
+  mount();
+  await click("NONE: 22 SV, mở danh sách");
+  let panel = await drawer();
+  expect(within(panel).getByText("NONE", { selector: ".ant-drawer-title" })).toBeInTheDocument();
+  expect(await within(panel).findByRole("link", { name: "900003" })).toBeInTheDocument();
+  expect(within(panel).getByText("1 SV")).toBeInTheDocument();
+  expect(columns(panel)).toEqual(who);
+  fireEvent.click(within(panel).getByRole("button", { name: /close/i }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  await click("Chưa đủ dữ liệu: 1 SV, mở danh sách");
+  panel = await drawer();
+  expect(await within(panel).findByRole("link", { name: "900014" })).toBeInTheDocument();
+  expect(within(panel).getByText("1 SV")).toBeInTheDocument();
+  expect(columns(panel)).toEqual(who);
 });
 
 it("opens a GPA band beside the dashboard with the count it was clicked on", async () => {

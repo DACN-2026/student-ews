@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AdminLayout from "./AdminLayout";
 import { nonAdminSession } from "../features/auth/testSession";
+import { roleLabels } from "../shared/api/client";
 
 const admin = { ...nonAdminSession, roles: ["ADMIN"], permissions: ["accounts.manage"] } as typeof nonAdminSession;
 const sections = ["Đào tạo", "Sinh viên", "Đăng ký & kết quả", "Theo dõi & báo cáo", "Danh mục", "Hệ thống"];
@@ -34,7 +35,8 @@ function expectEveryPageWithItsIcon() {
 it("lists every page with an icon under plain section headings, with nothing to unfold", () => {
   mount();
   expect([...document.querySelectorAll(".ant-menu-item-group-title")].map((title) => title.textContent)).toEqual(sections);
-  for (const name of sections) expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+  // A page may share its heading's name, so unfolding is ruled out by the menu having no submenu.
+  expect(document.querySelector(".ant-menu-submenu")).toBeNull();
   expectEveryPageWithItsIcon();
 });
 
@@ -42,4 +44,16 @@ it("keeps every page reachable when the sidebar is narrowed to icons", () => {
   mount();
   fireEvent.click(screen.getByRole("button", { name: "Thu gọn điều hướng" }));
   expectEveryPageWithItsIcon();
+});
+
+it("shows who is signed in and their role between the product name and the pages", () => {
+  mount();
+  const who = screen.getByRole("group", { name: "Người đang đăng nhập" });
+  expect(who).toHaveTextContent(`${admin.full_name}${roleLabels.ADMIN}`);
+  const pages = screen.getByRole("navigation", { name: "Điều hướng chính" });
+  expect(screen.getByText("Student EWS").compareDocumentPosition(who) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(who.compareDocumentPosition(pages) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // Narrowed to icons, the name and role are still told on hover.
+  fireEvent.click(screen.getByRole("button", { name: "Thu gọn điều hướng" }));
+  expect(screen.getByRole("group", { name: "Người đang đăng nhập" })).toHaveAttribute("title", `${admin.full_name} · ${roleLabels.ADMIN}`);
 });

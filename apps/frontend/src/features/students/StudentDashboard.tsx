@@ -1,28 +1,17 @@
 import type { ReactNode } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Progress, Select, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
+import { useQuery } from "@tanstack/react-query";
+import { Alert, Button, Card, Select, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
 import { Link, useLocation } from "react-router";
 import { conductCatalogOptions } from "../conduct/api";
-import { reasonColor } from "../dashboard/ClassDashboard";
 import TrendChart, { termLabel } from "../dashboard/TrendChart";
-import { CreditProgress, curriculumStatus, statusLabel } from "../progress/CurriculumProgressPage";
 import { amount, gpa } from "../scores/api";
 import { studentDashboard, type StudentDashboard as Dashboard } from "./api";
 import { atRiskLevel, debtStatuses, studentWarningHistory } from "../warnings/api";
 import LevelTag from "../warnings/LevelTag";
-import ScoresPendingAlert from "../scores/ScoresPendingAlert";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
-import InfoHint from "../../shared/ui/InfoHint";
 
 type Term = Dashboard["terms"][number];
 
-// Tab of the profile that holds the evidence of each reason (SPEC 21 §4.2); WARNING has none.
-const reasonTab: Record<string, string> = {
-  OFFICIAL_WARNING: "quyet-dinh", NOT_REGISTERED: "dang-ky", MISSING_MANDATORY: "dang-ky", SHORT_GROUP: "dang-ky",
-  OUTSTANDING_DEBT: "dang-ky", UNFINISHED: "dang-ky", WEAK_ACADEMIC: "diem", WEAK_CONDUCT: "ren-luyen",
-};
-const conductRanks: Record<string, string> = { EXCELLENT: "Xuất sắc", GOOD: "Tốt", FAIR: "Khá", AVERAGE: "Trung bình", WEAK: "Yếu", POOR: "Kém" };
-const reviewLabels: Record<string, string> = { PENDING: "chờ xem xét", CONFIRMED: "đã xác nhận", DISMISSED: "đã bỏ qua" };
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 export function Tile({ title, value, caption }: { title: string; value: ReactNode; caption?: ReactNode }) {
@@ -32,9 +21,8 @@ export function Tile({ title, value, caption }: { title: string; value: ReactNod
   </div>;
 }
 
-// Overview tab of the 360 profile: the whole course first, independent of the term (figures, series
-// per term, debts and recent activity), then the details of the selected term with the reasons for
-// attention shared with the advisor dashboard (SPEC 21 §4).
+// Overview tab of the 360 profile: the whole course, independent of the term (figures, series per
+// term, debts and recent activity). The term choice only appears when there is no current term.
 export default function StudentDashboard({ studentId, termId, onTermChange, tabPath }: {
   studentId: string;
   termId?: number;
@@ -43,25 +31,22 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
 }) {
   // Tab links keep where the profile was opened from, for the way back.
   const { state } = useLocation();
-  // The whole-course part stays on screen while another term loads.
-  const dashboard = useQuery({ queryKey: ["student-dashboard", studentId, termId], queryFn: () => studentDashboard(studentId, termId), placeholderData: keepPreviousData });
+  const dashboard = useQuery({ queryKey: ["student-dashboard", studentId, termId], queryFn: () => studentDashboard(studentId, termId) });
   const warnings = useQuery({ queryKey: ["academic-warnings", "student-history", studentId], queryFn: () => studentWarningHistory(studentId) });
-  const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
-  const terms = useQuery({ queryKey: ["catalog", "academic-terms", "curriculum-progress"], queryFn: () => conductCatalogOptions("academic-terms") });
+  const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years"), enabled: dashboard.isError });
+  const terms = useQuery({ queryKey: ["catalog", "academic-terms", "curriculum-progress"], queryFn: () => conductCatalogOptions("academic-terms"), enabled: dashboard.isError });
   const yearCodes = new Map((years.data ?? []).map((year) => [year.id, year.code]));
   const termOptions = (terms.data ?? []).map((term) => ({ value: term.id, label: `${yearCodes.get(term.academic_year_id ?? 0) ?? ""} / ${term.code}` })).sort((a, b) => b.label.localeCompare(a.label));
 
-  // The term choice stays available when the default (current) term is missing or fails.
+  // The term choice is offered when the default (current) term is missing or fails.
   const termSelect = <Select className="catalog-filter" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" showSearch optionFilterProp="label" loading={terms.isPending}
-    value={dashboard.data?.academic_term_id ?? termId} options={termOptions} onChange={onTermChange} />;
+    value={termId} options={termOptions} onChange={onTermChange} />;
   if (dashboard.isPending) return <Typography.Text>Đang tổng hợp hồ sơ…</Typography.Text>;
   if (dashboard.isError) return <Space orientation="vertical" size="middle" className="w-full">
     <div className="catalog-toolbar"><span />{termSelect}</div>
     <Alert type="error" showIcon title={dashboard.error.message} action={<Button onClick={() => void dashboard.refetch()}>Thử lại</Button>} />
   </Space>;
   const data = dashboard.data;
-  const current = data.terms.find((term) => term.academic_term_id === data.academic_term_id);
-  const curriculum = data.curriculum;
   const debtCredits = data.not_passed.reduce((sum, course) => sum + course.credits, 0);
   const retaking = data.not_passed.filter((course) => course.retaking).length;
   // Where each failed course stands in the latest debt check, so the profile owes what the warning says.
@@ -73,7 +58,6 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const debtStatus = (course: Dashboard["not_passed"][number]) => debts.get(course.course_code)?.status
     ?? (debtCheck && course.attempts.every((a) => `${a.year_study}/${a.term_code}` <= checkedTo) ? "NOT_COUNTED" : undefined);
   const owed = debtCheck?.value != null && debtCheck.value !== debtCredits ? debtCheck.value : undefined;
-  const rootBlocks = (curriculum?.blocks ?? []).filter((block) => !block.parent && block.required_credits);
   // Cumulative figures of the whole course come from the latest finalized term with a source result, never an open one.
   const latest = [...data.terms].reverse().find((term) => term.scores_finalized && term.cumulative_gpa_4 != null);
   const studied = data.terms.filter((term) => term.registered_credits != null);
@@ -81,7 +65,6 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const registered = studied.reduce((sum, term) => sum + term.registered_credits!, 0);
   const assessed = (warnings.data?.terms ?? []).filter((term) => term.term_code !== "HK03" && term.scores_finalized && typeof term.level === "number");
   const atRisk = assessed.filter((term) => term.level! >= atRiskLevel).length;
-  const warningLevel = data.attention?.warning_level;
 
   return <Space orientation="vertical" size="large" className="w-full">
     <section aria-labelledby="student-overview-course" className="w-full">
@@ -103,15 +86,15 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
 
         <div className="report-grid">
           <Card className="catalog-card" size="small" title="Điểm trung bình hệ 4 theo kỳ">
-            <TrendChart<Term> title="Điểm trung bình hệ 4 theo kỳ" kind="line" domain={[0, 4]} points={data.terms} onSelect={(term) => onTermChange(term.academic_term_id)}
+            <TrendChart<Term> title="Điểm trung bình hệ 4 theo kỳ" kind="line" domain={[0, 4]} points={data.terms}
               series={[{ key: "term", label: "TB học kỳ", value: (term) => term.term_gpa_4 }, { key: "cumulative", label: "TB tích lũy", value: (term) => term.cumulative_gpa_4 }]} />
           </Card>
           <Card className="catalog-card" size="small" title="Tín chỉ theo kỳ">
-            <TrendChart<Term> title="Tín chỉ theo kỳ" kind="bar" points={data.terms} onSelect={(term) => onTermChange(term.academic_term_id)}
+            <TrendChart<Term> title="Tín chỉ theo kỳ" kind="bar" points={data.terms}
               series={[{ key: "registered", label: "TC đăng ký", value: (term) => term.registered_credits }, { key: "passed", label: "TC đạt trong kỳ", value: (term) => term.term_passed_credits }]} />
           </Card>
           <Card className="catalog-card" size="small" title="Điểm rèn luyện theo kỳ">
-            <TrendChart<Term> title="Điểm rèn luyện theo kỳ" kind="bar" points={data.terms} onSelect={(term) => onTermChange(term.academic_term_id)}
+            <TrendChart<Term> title="Điểm rèn luyện theo kỳ" kind="bar" points={data.terms}
               series={[{ key: "conduct", label: "Điểm rèn luyện", value: (term) => term.conduct_score }]} />
           </Card>
           <Card className="catalog-card" size="small" title="Mức cảnh báo qua các kỳ" extra={<Link state={state} to={tabPath("canh-bao")}>Xem chi tiết</Link>}>
@@ -132,7 +115,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
         <Card className="catalog-card" size="small" title="Số liệu theo học kỳ">
           <div className="catalog-table-scroll"><Table<Term> size="small" rowKey="academic_term_id" dataSource={data.terms} pagination={false} scroll={{ x: 760 }}
             locale={{ emptyText: "Chưa có dữ liệu theo học kỳ." }} columns={[
-              { ...centerColumn, title: "Học kỳ", key: "term", render: (_, term) => <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onTermChange(term.academic_term_id)}>{termLabel(term)}</Button> },
+              { ...centerColumn, title: "Học kỳ", key: "term", render: (_, term) => termLabel(term) },
               { ...numberColumn, title: "TB HK", key: "gpa", render: (_, term) => gpa(term.term_gpa_4) },
               { ...numberColumn, title: "TB tích lũy", key: "cumulative", render: (_, term) => gpa(term.cumulative_gpa_4) },
               { ...centerColumn, title: "Xếp loại", key: "classification", render: (_, term) => term.classification || "—" },
@@ -186,58 +169,6 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
               </div>
               <Typography.Text>Miễn giảm học phí: {data.tuition_exemptions.total} bản ghi · <Link state={state} to={tabPath("mien-giam")}>Xem</Link></Typography.Text>
             </Space>
-          </Card>
-        </div>
-      </Space>
-    </section>
-
-    <section aria-labelledby="student-overview-term" className="w-full">
-      <Space orientation="vertical" size="middle" className="w-full">
-        <div className="catalog-toolbar">
-          <Typography.Title level={5} id="student-overview-term" style={{ margin: 0 }}>Chi tiết học kỳ {data.year_study} / {data.term_code} <InfoHint text="Điểm, tín chỉ và xếp loại (theo TB tích lũy) lấy từ dữ liệu của trường, hệ thống không tính lại; TB và TC tích lũy toàn khoá lấy ở kỳ đã chốt điểm gần nhất có kết quả. Xếp loại rèn luyện theo ngưỡng quy chế. Lý do cần quan tâm trùng với trang Tổng quan của giáo viên chủ nhiệm trong cùng kỳ. Mốc ghi chú là thời điểm lưu, không phải lần liên lạc gần nhất. Bấm một kỳ trên biểu đồ hoặc bảng để xem chi tiết kỳ đó." /></Typography.Title>
-          {termSelect}
-        </div>
-
-        {!data.scores_finalized && <ScoresPendingAlert term={`${data.term_code} ${data.year_study}`} latest={data.latest_finalized_term} onOpen={(latest) => onTermChange(latest.academic_term_id)} />}
-
-        <div className="framework-summary dashboard-tiles dashboard-tiles-3">
-          <Tile title="TB học kỳ (hệ 4)" value={current?.term_gpa_4 != null ? gpa(current.term_gpa_4) : "—"}
-            caption={current?.cumulative_gpa_4 != null ? `TB tích lũy ${gpa(current.cumulative_gpa_4)} · Xếp loại: ${current.classification || "—"}` : data.scores_finalized ? "Chưa có kết quả kỳ này" : "Kỳ chưa chốt điểm"} />
-          <Tile title="TC tính vào khung / tốt nghiệp" value={curriculum ? <CreditProgress counted={curriculum.counted_credits} graduation={curriculum.graduation_credits} /> : "—"}
-            caption={curriculum ? `TC đạt (tích lũy) ${curriculum.passed_credits}, đang học ${curriculum.in_progress_credits}` : data.curriculum_note || "Chưa đối chiếu được CTĐT"} />
-          <Tile title="Hoàn thành khung CTĐT" value={curriculum ? <Tag color={curriculumStatus[curriculum.status]?.color}>{statusLabel(curriculum)}</Tag> : "—"}
-            caption={curriculum ? `Phần chung ${curriculum.common_counted_credits}/${curriculum.common_required_credits} TC · ${curriculum.scope === "COMMON" ? "chưa chọn chuyên ngành" : `chuyên ngành ${curriculum.track_counted_credits}/${curriculum.track_required_credits} TC`} · kiểm tra ${curriculum.term_code} ${curriculum.year_study}` : undefined} />
-          <Tile title="TC đăng ký trong kỳ" value={amount(current?.registered_credits ?? null)}
-            caption={current?.registered_credits == null ? "Không có đăng ký kỳ này" : current.not_passed != null ? `${current.not_passed} học phần chưa đạt trong kỳ` : "Kỳ chưa chốt điểm"} />
-          <Tile title="Điểm rèn luyện" value={current?.conduct_score ?? "—"}
-            caption={current?.conduct_score != null ? `Xếp loại: ${conductRanks[current.conduct_rank] ?? "—"}` : "Chưa có điểm kỳ này"} />
-          <Tile title="Mức cảnh báo của kỳ" value={typeof warningLevel === "number" ? <LevelTag level={warningLevel} /> : "—"}
-            caption={typeof warningLevel === "number" ? warningLevel >= atRiskLevel && reviewLabels[data.attention!.warning_review_status] ? `Từ mức Nguy cơ, ${reviewLabels[data.attention!.warning_review_status]}` : undefined : "Kỳ này chưa được xếp mức cảnh báo"} />
-        </div>
-
-        <div className="report-grid">
-          <Card className="catalog-card" size="small" title={`Cần quan tâm trong kỳ (${data.attention?.reasons.length ?? 0})`}>
-            {!data.attention
-              ? <Alert type="info" showIcon title={`Không đánh giá lý do cần quan tâm: ${data.attention_note}`} />
-              : data.attention.reasons.length === 0
-                ? <Typography.Text>Không có lý do cần quan tâm trong kỳ theo dữ liệu hiện có.</Typography.Text>
-                : <ul className="student-attention-list">
-                  {data.attention.reasons.map((reason) => <li key={reason.key}>
-                    <Tag color={reasonColor[reason.key]}>{reason.label}</Tag>
-                    {reason.detail && <Typography.Text>{reason.detail}</Typography.Text>}
-                    {reasonTab[reason.key] && <Link state={state} to={tabPath(reasonTab[reason.key])}>Xem chi tiết</Link>}
-                  </li>)}
-                </ul>}
-          </Card>
-          <Card className="catalog-card" size="small" title="Tiến độ theo khối kiến thức">
-            {rootBlocks.length === 0
-              ? <div className="dashboard-empty">{curriculum ? "Chưa có khối kiến thức để đối chiếu" : data.curriculum_note || "Chưa đối chiếu được CTĐT"}</div>
-              : <ul className="student-block-progress" aria-label="Tiến độ theo khối kiến thức">
-                {rootBlocks.map((block) => <li key={block.code}>
-                  <div className="dashboard-readiness-label"><span>{block.name || block.code}</span><span>{block.counted_credits} / {block.required_credits} TC</span></div>
-                  <Progress percent={Math.min(100, Math.round((block.counted_credits / block.required_credits!) * 100))} size="small" showInfo={false} aria-hidden="true" />
-                </li>)}
-              </ul>}
           </Card>
         </div>
       </Space>

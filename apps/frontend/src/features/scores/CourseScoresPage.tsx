@@ -5,7 +5,7 @@ import { Alert, Button, Card, Select, Space, Table } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
-import { amount, gpa, listTermResults, type TermResult } from "./api";
+import { amount, gpa, listTermResults, termScoreStatus, type TermResult } from "./api";
 import CourseScoreImport from "./CourseScoreImport";
 import TermScoreFinalization from "./TermScoreFinalization";
 import { useCan } from "../auth/session";
@@ -17,7 +17,8 @@ import InfoHint from "../../shared/ui/InfoHint";
 export const scoreDetailPath = (row: Pick<TermResult, "student_id" | "academic_term_id">) =>
   `/diem-so/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
 
-// Same filter rules as the registration list: without a year the page opens on the current term.
+// Without a year the page opens on the latest finalized term, the last one whose scores count; the
+// current term when none is finalized.
 export default function CourseScoresPage() {
   const canImport = useCan("scores.import");
   const navigate = useNavigate();
@@ -26,10 +27,18 @@ export default function CourseScoresPage() {
   const [importOpen, setImportOpen] = useState(false);
   const yearParam = params.get("year");
   const current = useQuery({ queryKey: ["course-scores", "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
+  const currentId = current.data?.id;
+  const status = useQuery({ queryKey: ["course-scores", "finalization", currentId], queryFn: () => termScoreStatus(currentId as number), enabled: yearParam === null && currentId !== undefined });
+  const resolving = current.isPending || (currentId !== undefined && status.isPending);
+  // Kept once chosen, so reopening the shown term does not move the page to another one.
+  const [opened, setOpened] = useState<{ year: number; term: number }>();
   const currentYear = current.data?.academic_year_id;
-  const usesCurrent = yearParam === null && typeof currentYear === "number";
-  const yearId = usesCurrent ? currentYear as number : yearParam && yearParam !== "all" ? Number(yearParam) : undefined;
-  const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
+  if (yearParam === null && !opened && !resolving && currentId !== undefined && typeof currentYear === "number") {
+    const latest = status.data?.latest_finalized;
+    setOpened(latest ? { year: latest.academic_year_id, term: latest.academic_term_id } : { year: currentYear, term: currentId });
+  }
+  const yearId = yearParam === null ? opened?.year : yearParam !== "all" ? Number(yearParam) : undefined;
+  const termId = yearParam === null ? opened?.term : params.get("term") ? Number(params.get("term")) : undefined;
   const page = Number(params.get("page")) || 1;
   const search = params.get("search") ?? "";
   const classCode = params.get("class") ?? "";
@@ -52,7 +61,7 @@ export default function CourseScoresPage() {
   const results = useQuery({
     queryKey: ["course-scores", "term-results", query.toString()],
     queryFn: () => listTermResults(query),
-    enabled: yearParam !== null || !current.isPending,
+    enabled: yearParam !== null || (!resolving && (opened !== undefined || !current.data)),
   });
   return (
     <div className="admin-page catalog-page">

@@ -13,8 +13,9 @@ import StudentWarningHistory from "../warnings/StudentWarningHistory";
 import { useCan } from "../auth/session";
 import { listAccounts } from "../access/api";
 import { actionLabels, label } from "../access/auditLabels";
-import { getStudent, saveContacts, studentHistory, type Contacts } from "./api";
+import { getStudent, saveContacts, studentHistory, type Contacts, studentDashboard } from "./api";
 import StudentDashboard from "./StudentDashboard";
+import LevelTag from "../warnings/LevelTag";
 import StudentNotes from "./StudentNotes";
 import { StudentProfileInfo, contactFields } from "./StudentProfileInfo";
 import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from "./studentNavigation";
@@ -82,6 +83,9 @@ export default function StudentDetailPage() {
   const [form] = Form.useForm<Contacts>();
   const termId = params.get("term") ? Number(params.get("term")) : undefined;
   const detail = useQuery({ queryKey: ["student", studentId], queryFn: () => getStudent(studentId) });
+  // The warning level of the current term, whatever term a tab is showing.
+  const overview = useQuery({ queryKey: ["student-dashboard", studentId, undefined], queryFn: () => studentDashboard(studentId) });
+  const warningLevel = overview.data?.attention?.warning_level;
   const save = useMutation({
     mutationFn: (values: Contacts) => saveContacts(studentId, values),
     onSuccess: async () => {
@@ -117,6 +121,7 @@ export default function StudentDetailPage() {
                 <Space wrap>
                   <Typography.Title level={4} style={{ margin: 0 }}>{student.student_id} · {student.name || "Chưa có họ tên"}</Typography.Title>
                   <Tag color={student.status_code === "not_in_class" ? "orange" : undefined}>{student.status}</Tag>
+                  {typeof warningLevel === "number" && <LevelTag level={warningLevel} />}
                   <ExportButton path={`/students/${encodeURIComponent(student.student_id)}/report`} params={new URLSearchParams(termId ? { academic_term_id: String(termId) } : {})}
                     label="Xuất báo cáo (Word)" fallbackName="bao-cao-sinh-vien.docx" />
                 </Space>

@@ -1,59 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Alert, Button, Card, Descriptions, Select, Space, Tag, Tooltip, Typography } from "antd";
+import { useNavigate, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { myAssignments } from "../access/api";
 import { conductCatalogOptions } from "../conduct/api";
 import type { StatisticsBucket } from "../reports/api";
 import ExportButton from "../reports/ExportButton";
-import { studentProfilePath } from "../students/studentNavigation";
-import LevelTag from "../warnings/LevelTag";
-import { classDashboard, rate, type ClassDashboardStudent } from "./api";
+import { classDashboard, rate } from "./api";
 import CriteriaLevelChart from "./CriteriaLevelChart";
 import { GpaDonut, RegistrationProgress, Tile, WarningDonut, bucketOf } from "./DashboardBlocks";
 import DrillDrawer, { bandDrill, drillTerm, evaluatedCount, levelDrill, useDrill, warnedDrill, warningDrill, type Drill } from "./DrillDrawer";
 import TrendChart from "./TrendChart";
 import WarningLevelChart from "./WarningLevelChart";
-import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
-import { gpa } from "../scores/api";
 import InfoHint from "../../shared/ui/InfoHint";
 
 const percent = (part: number, whole: number) => { const value = rate(part, whole); return value === null ? "—" : `${value.toLocaleString("vi-VN")}%`; };
 const termName = (term: { term_code: string; year_study: string }) => `${term.term_code} ${term.year_study}`;
 const coverage = (count: number, total: number, what: string) => total > 0 ? `${count}/${total} SV ${what}` : `0 SV ${what}`;
 
-// Priority groups of SPEC 15 §4.2: red needs action now, orange a reminder, gold watching. Every tag
-// also names its reason, so the colour never carries it alone.
-export const tiers: Record<string, { label: string; color: string }> = {
-  URGENT: { label: "Cần xử lý ngay", color: "red" }, REMIND: { label: "Cần nhắc nhở", color: "orange" }, WATCH: { label: "Theo dõi", color: "gold" },
-};
-const reasonTier: Record<string, string> = {
-  OFFICIAL_WARNING: "URGENT", WARNING: "URGENT", NOT_REGISTERED: "URGENT",
-  MISSING_MANDATORY: "REMIND", SHORT_GROUP: "REMIND", OUTSTANDING_DEBT: "REMIND", WEAK_ACADEMIC: "REMIND", WEAK_CONDUCT: "REMIND",
-  WARNING_ATTENTION: "WATCH", UNFINISHED: "WATCH",
-};
-export const reasonColor: Record<string, string> = Object.fromEntries(Object.entries(reasonTier).map(([key, tier]) => [key, tiers[tier].color]));
-const reasonFilters = [
-  ["OFFICIAL_WARNING", "Có quyết định cảnh báo học vụ"], ["WARNING", "Mức cảnh báo từ Nguy cơ"], ["NOT_REGISTERED", "Chưa đăng ký học phần"],
-  ["MISSING_MANDATORY", "Thiếu học phần bắt buộc"], ["SHORT_GROUP", "Thiếu tín chỉ tự chọn"], ["OUTSTANDING_DEBT", "Nợ bắt buộc chưa đăng ký lại"],
-  ["WEAK_ACADEMIC", "GPA tích lũy dưới 2,0"], ["WEAK_CONDUCT", "Rèn luyện Yếu/Kém"], ["WARNING_ATTENTION", "Mức cảnh báo Chú ý"],
-  ["UNFINISHED", "Có học phần chưa đạt"],
-].map(([value, text]) => ({ value, text }));
-const groups = ["URGENT", "REMIND", "WATCH", "attention", "all"] as const;
-type Group = typeof groups[number];
-const yearLevel = (credits: number | null) => credits === null ? "—" : `${credits} (năm ${credits >= 105 ? 4 : credits >= 70 ? 3 : credits >= 35 ? 2 : 1})`;
-
-function ReasonTag({ reason }: { reason: ClassDashboardStudent["reasons"][number] }) {
-  // Short details read in the tag; long course lists wait in the tooltip.
-  const inline = reason.detail !== "" && reason.detail.length <= 28;
-  return <Tooltip title={reason.detail && !inline ? reason.detail : undefined}>
-    <Tag color={reasonColor[reason.key]} tabIndex={reason.detail && !inline ? 0 : undefined}>{reason.label}{inline ? `: ${reason.detail}` : ""}</Tag>
-  </Tooltip>;
-}
-
-// The advisor's home page: one assigned class at a term, the students to act on by priority, then
-// the class overview and its trends (SPEC 15 v2.0). Results come from the result term and warnings
-// from the warning term, as on the faculty dashboard; year, term, class and group live in the URL.
+// The advisor's home page: one assigned class at a term, its figures by priority group, overview and
+// trends (SPEC 15 v2.0). Results come from the result term and warnings from the warning term, as on
+// the faculty dashboard; year, term and class live in the URL.
 export default function ClassDashboard() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -83,8 +50,6 @@ export default function ClassDashboard() {
     }
     setParams(next, { replace: true });
   };
-  const groupParam = params.get("group") as Group | null;
-  const group: Group = groupParam && groups.includes(groupParam) ? groupParam : "attention";
   const data = dashboard.data;
   const snap = data?.snapshot;
   const classCode = classes.find((item) => item.student_class_id === classId)?.class_code ?? "";
@@ -107,7 +72,6 @@ export default function ClassDashboard() {
   const students = data?.students ?? [];
   const count = (tier: string) => students.filter((st) => st.tier === tier).length;
   const attention = students.filter((st) => st.tier !== "");
-  const rows = group === "all" ? students : group === "attention" ? attention : students.filter((st) => st.tier === group);
   const levels = warnings?.warning.levels ?? [];
   const levelCount = (key: string) => bucketOf(levels, key)?.students ?? 0;
   const flagged = levelCount("3") + levelCount("4");
@@ -168,29 +132,6 @@ export default function ClassDashboard() {
         <Tile title="Điểm rèn luyện trung bình" value={results?.conduct.average_score ?? "Chưa có dữ liệu"} onClick={results && resultTerm ? () => setDrill({ kind: "average", term: drillTerm(resultTerm), field: "conduct" }) : undefined}
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
       </div>
-
-      <Card className="catalog-card" title={<>{`Sinh viên ${group === "all" ? "hiện còn học" : "cần quan tâm"} (${rows.length})`} <InfoHint text={`Cảnh báo và quyết định theo đợt đánh giá của ${termName(snap)}; GPA, TC, rèn luyện, học phần chưa đạt theo ${resultTerm ? termName(resultTerm) : "kỳ đã chốt gần nhất"}; đăng ký và tiến độ CTĐT theo ${termName(snap)}. Sinh viên thiếu loại dữ liệu nào thì không bị nêu lý do từ loại dữ liệu đó.`} /></>}>
-        <Space orientation="vertical" size="middle" className="w-full">
-          <Segmented<Group> value={group} onChange={(value) => update({ group: value === "attention" ? undefined : value })} options={[
-            { value: "URGENT", label: `Cần xử lý ngay (${count("URGENT")})` }, { value: "REMIND", label: `Cần nhắc nhở (${count("REMIND")})` },
-            { value: "WATCH", label: `Theo dõi (${count("WATCH")})` }, { value: "attention", label: `Tất cả cần quan tâm (${attention.length})` }, { value: "all", label: `Tất cả SV (${students.length})` },
-          ]} />
-          <div className="catalog-table-scroll">
-            <Table<ClassDashboardStudent> size="small" rowKey="student_id" dataSource={rows} scroll={{ x: 1000 }} pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
-              locale={{ emptyText: group === "all" ? "Lớp không có sinh viên hiện còn học." : "Không có sinh viên nào trong nhóm này theo dữ liệu hiện có." }} columns={[
-                { title: "MSSV", key: "student", render: (_, row) => <Link to={studentProfilePath(row.student_id, "tong-quan", termId)}>{row.student_id}</Link> },
-                { ...nowrapColumn, title: "Họ tên", dataIndex: "name", width: 170 },
-                { ...centerColumn, title: "Nhóm", key: "tier", render: (_, row) => tiers[row.tier] ? <Tag color={tiers[row.tier].color}>{tiers[row.tier].label}</Tag> : "—" },
-                { title: "Lý do", key: "reasons", filters: reasonFilters, onFilter: (value, row) => row.reasons.some((r) => r.key === value),
-                  render: (_, row) => <div className="attention-reasons">{row.reasons.map((r) => <ReasonTag key={r.key} reason={r} />)}</div> },
-                { ...numberColumn, title: "GPA TL", key: "gpa", render: (_, row) => gpa(row.cumulative_gpa_4) },
-                { ...numberColumn, title: "TC tích lũy", key: "credits", render: (_, row) => yearLevel(row.cumulative_credits) },
-                { ...centerColumn, title: "Mức cảnh báo", key: "level", render: (_, row) => <LevelTag level={row.warning_level} empty="—" /> },
-                { ...numberColumn, title: "Điểm RL", key: "conduct", render: (_, row) => row.conduct_score ?? "—" },
-              ]} />
-          </div>
-        </Space>
-      </Card>
 
       <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text="Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường." /></>}>
         {!results ? <Typography.Text type="secondary">Chưa có học kỳ nào chốt điểm.</Typography.Text> : <div className="report-grid">

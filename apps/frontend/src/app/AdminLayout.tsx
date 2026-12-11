@@ -1,11 +1,12 @@
-import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from "@ant-design/icons";
-import { Badge, Breadcrumb, Button, Drawer, Layout, Menu, Popover, Typography } from "antd";
+import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, UserOutlined } from "@ant-design/icons";
+import { Avatar, Badge, Breadcrumb, Button, Drawer, Layout, Menu, Popover, Typography } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import {
   getCatalogRecords,
   getCurrentAcademicTerm,
+  roleLabels,
   type AdminSession,
 } from "../shared/api/client";
 import AccountMenu from "./AccountMenu";
@@ -107,6 +108,21 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
         title: <span aria-current={index === breadcrumbTitles.length - 1 ? "page" : undefined}>{title}</span>,
       }));
 
+  const userName = session.full_name || session.username;
+  const userRoles = session.roles.map((role) => roleLabels[role]).join(", ") || "Chưa có vai trò";
+  // Who is signed in, above the pages. Narrowed to icons only the picture fits; hover tells the rest.
+  const user = (compact: boolean) => (
+    <div className="admin-user" role="group" aria-label="Người đang đăng nhập" title={`${userName} · ${userRoles}`}>
+      <Avatar size={compact ? 32 : 40} icon={<UserOutlined aria-hidden="true" />} />
+      {!compact && (
+        <div className="admin-user-text">
+          <Typography.Text strong>{userName}</Typography.Text>
+          <Typography.Text type="secondary">{userRoles}</Typography.Text>
+        </div>
+      )}
+    </div>
+  );
+
   const navigation = (
     <nav id="admin-navigation" aria-label="Điều hướng chính" className="admin-nav">
       <Menu
@@ -157,6 +173,7 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
         >
+          {user(false)}
           {navigation}
         </Drawer>
       ) : (
@@ -178,6 +195,7 @@ export default function AdminLayout({ session }: { session: AdminSession }) {
               </>
             )}
           </div>
+          {user(collapsed)}
           {navigation}
           <div className="admin-sidebar-footer">
             <Button
