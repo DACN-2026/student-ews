@@ -175,14 +175,18 @@ it("đánh dấu môn đã được thay thế để số nợ khớp với tran
     { course_code: "CT2", course_name: "Cấu trúc dữ liệu", credits: 3, status: "OUTSTANDING" },
   ] }] });
   vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
-    ? response({ ...dashboard, not_passed: [course("CT1", "Thiết kế giao diện"), course("CT2", "Cấu trúc dữ liệu")] })
+    // The physical education course never counts as debt, so the check does not list it.
+    ? response({ ...dashboard, not_passed: [course("CT1", "Thiết kế giao diện"), course("CT2", "Cấu trúc dữ liệu"), { ...course("TC1", "Bóng chuyền"), credits: 1, attempts: [{ year_study: "2024-2025", term_code: "HK01", result_status: "FAILED" }] }] })
     : path.endsWith("/academic-warnings") ? response({ terms: [debt], observations: [] }) : undefined));
   mount("/sinh-vien/001?term=21");
   const region = await screen.findByRole("region", { name: "Toàn khoá" });
-  await waitFor(() => expect(tile(region, "Học phần chưa đạt")).toHaveTextContent("6 TC chưa đạt, còn nợ 3 TC"));
+  await waitFor(() => expect(tile(region, "Học phần chưa đạt")).toHaveTextContent("7 TC chưa đạt, còn nợ 3 TC"));
+  expect(within(screen.getByRole("row", { name: /Bóng chuyền/ })).getByText("Không tính nợ")).toBeInTheDocument();
   const replaced = screen.getByRole("row", { name: /Thiết kế giao diện/ });
-  expect(within(replaced).getByText("Đã thay thế")).toBeInTheDocument();
-  expect(within(replaced).getByText(/Thay bằng CT9/)).toBeInTheDocument();
+  // Which course replaced it is told when asked, so rows stay one line high.
+  expect(screen.queryByText(/Thay bằng CT9/)).not.toBeInTheDocument();
+  fireEvent.focus(within(replaced).getByText("Đã thay thế"));
+  expect(await screen.findByText(/Thay bằng CT9/)).toBeInTheDocument();
   expect(within(screen.getByRole("row", { name: /Cấu trúc dữ liệu/ })).getByText("Còn nợ")).toBeInTheDocument();
 });
 

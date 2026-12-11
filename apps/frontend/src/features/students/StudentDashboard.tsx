@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Progress, Select, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Progress, Select, Space, Statistic, Table, Tag, Tooltip, Typography } from "antd";
 import { Link, useLocation } from "react-router";
 import { conductCatalogOptions } from "../conduct/api";
 import { reasonColor } from "../dashboard/ClassDashboard";
@@ -64,10 +64,15 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const curriculum = data.curriculum;
   const debtCredits = data.not_passed.reduce((sum, course) => sum + course.credits, 0);
   const retaking = data.not_passed.filter((course) => course.retaking).length;
-  // Where each failed course stands in the latest debt check: a replaced or recognized one is no longer owed.
-  const debtCheck = [...(warnings.data?.terms ?? [])].reverse().flatMap((term) => term.evidence).find((e) => e.courses?.length);
+  // Where each failed course stands in the latest debt check, so the profile owes what the warning says.
+  const checked = [...(warnings.data?.terms ?? [])].reverse().find((term) => term.evidence.some((e) => e.courses?.length));
+  const debtCheck = checked?.evidence.find((e) => e.courses?.length);
   const debts = new Map((debtCheck?.courses ?? []).map((course) => [course.course_code, course]));
-  const clearedCredits = data.not_passed.reduce((sum, course) => sum + (["REPLACED", "RECOGNIZED"].includes(debts.get(course.course_code)?.status ?? "") ? course.credits : 0), 0);
+  const checkedTo = debtCheck?.copied_from ? `${debtCheck.copied_from.year_code}/${debtCheck.copied_from.term_code}` : `${checked?.year_study}/${checked?.term_code}`;
+  // A course failed within the checked terms yet not listed never counts as debt (defence, physical education, …).
+  const debtStatus = (course: Dashboard["not_passed"][number]) => debts.get(course.course_code)?.status
+    ?? (debtCheck && course.attempts.every((a) => `${a.year_study}/${a.term_code}` <= checkedTo) ? "NOT_COUNTED" : undefined);
+  const owed = debtCheck?.value != null && debtCheck.value !== debtCredits ? debtCheck.value : undefined;
   const rootBlocks = (curriculum?.blocks ?? []).filter((block) => !block.parent && block.required_credits);
   // Cumulative figures of the whole course come from the latest finalized term with a source result, never an open one.
   const latest = [...data.terms].reverse().find((term) => term.scores_finalized && term.cumulative_gpa_4 != null);
@@ -89,7 +94,7 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
           <Tile title="Số học kỳ đã học" value={mainTerms} caption={`Kỳ chính có đăng ký${studied.length > mainTerms ? `, thêm ${studied.length - mainTerms} kỳ hè` : ""}`} />
           <Tile title="TC đã đăng ký" value={registered} caption="Cộng các kỳ, gồm kỳ hè và kỳ đang học" />
           <Tile title="Học phần chưa đạt" value={data.not_passed.length}
-            caption={data.not_passed.length ? `${debtCredits} TC chưa đạt${clearedCredits ? `, còn nợ ${debtCredits - clearedCredits} TC` : ""}${retaking ? `, ${retaking} đang học lại` : ""}` : "Không có học phần nợ"} />
+            caption={data.not_passed.length ? `${debtCredits} TC chưa đạt${owed !== undefined ? `, còn nợ ${owed} TC` : ""}${retaking ? `, ${retaking} đang học lại` : ""}` : "Không có học phần nợ"} />
           <Tile title="Học phần học nhiều lần" value={data.repeated_courses} caption="Học lại hoặc học cải thiện" />
           <Tile title="Kỳ cảnh báo từ Nguy cơ" value={warnings.isSuccess ? atRisk : "—"}
             caption={warnings.isError ? "Không tải được kết quả cảnh báo" : warnings.isPending ? "Đang tải…" : `Trên ${assessed.length} kỳ chính đã chốt được đánh giá`} />
@@ -143,16 +148,17 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
             <div className="catalog-table-scroll"><Table size="small" rowKey="course_code" dataSource={data.not_passed} pagination={false} scroll={{ x: 480 }}
               locale={{ emptyText: "Không có học phần chưa đạt." }} columns={[
                 { title: "Mã", dataIndex: "course_code" },
-                { title: "Học phần", key: "course_name", render: (_, course) => {
-                  const note = debts.get(course.course_code)?.note;
-                  return <>{course.course_name}{note && <><br /><Typography.Text type="secondary">{note}</Typography.Text></>}</>;
-                } },
+                { title: "Học phần", dataIndex: "course_name" },
                 { ...numberColumn, title: "TC", dataIndex: "credits" },
                 { ...numberColumn, title: "Số lần học", key: "attempts", render: (_, course) => course.attempts.length },
                 { ...centerColumn, title: "Đang học lại", key: "retaking", render: (_, course) => course.retaking ? "Có" : "Không" },
                 ...(debts.size ? [{ ...centerColumn, title: "Tình trạng", key: "debt", render: (_: unknown, course: Dashboard["not_passed"][number]) => {
-                  const status = debts.get(course.course_code)?.status;
-                  return status ? <Tag color={debtStatuses[status]?.color}>{debtStatuses[status]?.label ?? status}</Tag> : "—";
+                  const status = debtStatus(course);
+                  if (status === "NOT_COUNTED") return <Tag>Không tính nợ</Tag>;
+                  if (!status) return "—";
+                  const note = debts.get(course.course_code)?.note;
+                  const tag = <Tag color={debtStatuses[status]?.color} tabIndex={note ? 0 : undefined}>{debtStatuses[status]?.label ?? status}</Tag>;
+                  return note ? <Tooltip trigger={["hover", "focus"]} title={note}>{tag}</Tooltip> : tag;
                 } }] : []),
               ]} /></div>
           </Card>
