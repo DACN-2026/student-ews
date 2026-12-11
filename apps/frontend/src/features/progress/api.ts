@@ -87,16 +87,6 @@ export const createProgressRun = (termId: number, scope: RunScope) => fetchJSON(
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ academic_term_id: termId, ...scope }),
 });
 export const cohortComparison = () => fetchJSON(base + "/cohort-comparison", cohortComparisonSchema);
-const cohortStudentSchema = z.object({
-  student_id: z.string(), name: z.string(), class_code: z.string(), cohort_code: z.string(), year_study: z.string(), term_code: z.string(),
-  counted_credits: z.number(), graduation_credits: z.number().nullable(), common_counted_credits: z.number(), common_required_credits: z.number(), status: z.string(),
-});
-export type CohortSemesterStudent = z.infer<typeof cohortStudentSchema>;
-// Who the comparison counts for one cohort at semester N.
-export const cohortComparisonStudents = (semester: number, cohort: string) => fetchJSON(
-  base + "/cohort-comparison/students?" + new URLSearchParams({ semester: String(semester), cohort_code: cohort }),
-  z.object({ semester: z.number(), items: z.array(cohortStudentSchema) }),
-);
 export const studentCurriculumProgress = (studentId: string, termId?: number) => fetchJSON(
   "/api/v1/students/" + encodeURIComponent(studentId) + "/curriculum-progress" + (termId === undefined ? "" : "?academic_term_id=" + termId),
   studentResultSchema,

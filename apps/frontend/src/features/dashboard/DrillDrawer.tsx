@@ -1,13 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { Alert, Button, Drawer, Segmented, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Drawer, Segmented, Space, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Link, useLocation, useNavigate } from "react-router";
-import { cohortComparisonStudents, type CohortSemesterStudent } from "../progress/api";
 import { gpaBands, bucketOf } from "./DashboardBlocks";
-import { CreditProgress, progressDetailPath } from "../progress/CurriculumProgressPage";
 import { registrationProgress, type StudentRegistrationProgress } from "../registrations/api";
-import { curriculumStatisticsStudents, statisticsStudents, type CurriculumStatisticsStudent, type StatisticsBucket, type StatisticsReport, type StatisticsStudent } from "../reports/api";
+import { statisticsStudents, type StatisticsBucket, type StatisticsReport, type StatisticsStudent } from "../reports/api";
 import ExportButton from "../reports/ExportButton";
 import { gpa } from "../scores/api";
 import { studentProfilePath } from "../students/studentNavigation";
@@ -28,9 +26,7 @@ export type DrillTotal = [number, string];
 export type Drill =
   | { kind: "students"; term: DrillTerm; title: string; parts: DrillPart[]; total?: DrillTotal; page?: { label: string; path: string } }
   | { kind: "average"; term: DrillTerm; field: "gpa" | "conduct" }
-  | { kind: "framework"; term: DrillTerm; title: string; parts: DrillPart[]; cohort?: number; total?: DrillTotal; note?: string }
-  | { kind: "registration"; term: DrillTerm; title: string; statuses?: string[]; reason?: RegistrationReason; total: DrillTotal }
-  | { kind: "cohort"; semester: number; cohort: string };
+  | { kind: "registration"; term: DrillTerm; title: string; statuses?: string[]; reason?: RegistrationReason; total: DrillTotal };
 
 // The class and program filters of the dashboard, which every list repeats.
 export type DrillScope = { classId?: number; classCode?: string; program?: string };
@@ -227,43 +223,6 @@ function Average({ drill, scope, subtitle }: { drill: Extract<Drill, { kind: "av
   </Shell>;
 }
 
-type Checked = CurriculumStatisticsStudent & { part: string };
-
-function Framework({ drill, scope, subtitle }: { drill: Extract<Drill, { kind: "framework" }>; scope: DrillScope; subtitle: string }) {
-  const [part, setPart] = useState("");
-  const base = termQuery(drill.term, scope);
-  const filter: Record<string, string | number> = {};
-  if (drill.cohort !== undefined) filter.cohort_id = drill.cohort;
-  const query = withEntries(base, filter);
-  const list = useParts<CurriculumStatisticsStudent>(drill.parts, ["reports", "curriculum", "students", query.toString()],
-    (metric) => curriculumStatisticsStudents(withEntries(query, { metric })));
-  const rows = list.rows.filter((row) => part === "" || row.part === part);
-  const only = drill.parts.length === 1 ? drill.parts[0] : drill.parts.find((item) => item.label === part);
-  const link: Record<string, string | number> = { tab: "framework" };
-  if (only) link.metric = only.metric;
-  if (drill.cohort !== undefined) link.cohort = drill.cohort;
-  const [kind] = drill.parts[0]!.metric.split(":");
-  const credits: ColumnsType<Checked>[number] = { ...centerColumn, title: "TC tính vào khung", key: "credits", sorter: sortBy((row: Checked) => row.counted_credits), render: (_, row) => <CreditProgress counted={row.counted_credits} graduation={row.graduation_credits} /> };
-  const detail: ColumnsType<Checked>[number] = { title: kind === "block" ? "TC của khối" : "Đã học ở kỳ", key: "detail", render: (_, row) => row.detail || "—" };
-  const group: ColumnsType<Checked>[number] = { ...centerColumn, title: "Nhóm", key: "part", render: (_, row) => <Tag color={row.part === drill.parts[0]!.label ? "gold" : "green"}>{row.part}</Tag> };
-  return <Shell subtitle={subtitle}
-    summary={<>
-      {drill.note && <div><Typography.Text strong>{drill.note}</Typography.Text></div>}
-      {!drill.note && list.ready && <Typography.Text strong>{drill.total ? share(list.rows.length, drill.total) : `${list.rows.length} SV`}</Typography.Text>}
-    </>}
-    extra={<>
-      <PartFilter parts={drill.parts} rows={list.rows} value={part} onChange={setPart} />
-      {only && rows.length > 0 && <ExportButton path="/reports/curriculum/students/export" params={withEntries(query, { metric: only.metric })} label="Xuất danh sách" />}
-      <Link to={reportPath(drill.term, scope, link)}>Mở trong Báo cáo</Link>
-    </>}>
-    <List<Checked> state={list} rows={rows} columns={[
-      ...identity<Checked>((id) => progressDetailPath(id, drill.term.id)),
-      ...(new Set(rows.map((row) => row.part)).size > 1 ? [group] : []),
-      kind === "credits" || kind === "scope" ? credits : detail,
-    ]} />
-  </Shell>;
-}
-
 const registeredStatuses = ["NEEDS_ATTENTION", "ON_TRACK", "UNDETERMINED"];
 const names = (courses: { course_code: string; course_name: string }[]) => courses.map((course) => `${course.course_code} ${course.course_name}`).join(", ");
 const shortGroups = (row: StudentRegistrationProgress) => row.short_groups.map((group) => `${group.name || group.code} (${group.registered_credits}/${group.minimum_credits} TC)`).join(", ");
@@ -330,32 +289,13 @@ function Registration({ drill, scope, subtitle }: { drill: Extract<Drill, { kind
   </Shell>;
 }
 
-function Cohort({ drill }: { drill: Extract<Drill, { kind: "cohort" }> }) {
-  const list = useParts<CohortSemesterStudent>([{ metric: drill.cohort, label: "" }], ["curriculum-progress", "cohort-comparison", "students", String(drill.semester)],
-    (cohort) => cohortComparisonStudents(drill.semester, cohort));
-  const mean = (values: number[]) => values.length ? Math.round((values.reduce((sum, v) => sum + v, 0) / values.length) * 10) / 10 : 0;
-  const counted = mean(list.rows.map((row) => row.counted_credits));
-  const common = mean(list.rows.map((row) => row.common_required_credits > 0 ? (row.common_counted_credits / row.common_required_credits) * 100 : 0));
-  return <Shell subtitle="Mỗi SV đọc ở học kỳ sớm nhất đạt kỳ thứ này; không theo bộ lọc học kỳ và lớp."
-    summary={list.ready && <Typography.Text strong>TC tính vào khung trung bình {counted} · phần chung {common}% · {list.rows.length} SV</Typography.Text>}
-    extra={<Link to="/doi-chieu-tien-do?view=so-sanh">Mở trang So sánh khóa</Link>}>
-    <List<CohortSemesterStudent> state={list} rows={list.rows} columns={[
-      ...identity<CohortSemesterStudent>((id) => progressDetailPath(id)),
-      { ...centerColumn, title: "Đọc ở kỳ", key: "term", render: (_, row) => `${row.term_code} ${row.year_study}` },
-      { ...centerColumn, title: "TC tính vào khung", key: "credits", sorter: sortBy((row: CohortSemesterStudent) => row.counted_credits), render: (_, row) => <CreditProgress counted={row.counted_credits} graduation={row.graduation_credits} /> },
-      { ...numberColumn, title: "TC phần chung", key: "common", render: (_, row) => `${row.common_counted_credits} / ${row.common_required_credits}` },
-    ]} />
-  </Shell>;
-}
-
 function heading(drill: Drill) {
   if (drill.kind === "average") return drill.field === "gpa" ? "Cách tính GPA trung bình (hệ 4)" : "Cách tính điểm rèn luyện trung bình";
-  if (drill.kind === "cohort") return `Khóa ${drill.cohort || "chưa rõ"} tại kỳ thứ ${drill.semester}`;
   return drill.title;
 }
 
 export default function DrillDrawer({ drill, scope, onClose }: { drill?: Drill; scope: DrillScope; onClose: () => void }) {
-  const subtitle = drill && drill.kind !== "cohort"
+  const subtitle = drill
     ? `${drill.term.name} · ${[scope.program && `CTĐT ${scope.program}`, scope.classCode && `Lớp ${scope.classCode}`].filter(Boolean).join(" · ") || "Toàn Khoa"}`
     : "";
   // A new list starts with its own filter and page.
@@ -363,8 +303,6 @@ export default function DrillDrawer({ drill, scope, onClose }: { drill?: Drill; 
   return <Drawer open={drill !== undefined} size={960} onClose={onClose} title={drill && heading(drill)} destroyOnHidden>
     {drill?.kind === "students" && <Students key={key} drill={drill} scope={scope} subtitle={subtitle} />}
     {drill?.kind === "average" && <Average key={key} drill={drill} scope={scope} subtitle={subtitle} />}
-    {drill?.kind === "framework" && <Framework key={key} drill={drill} scope={scope} subtitle={subtitle} />}
     {drill?.kind === "registration" && <Registration key={key} drill={drill} scope={scope} subtitle={subtitle} />}
-    {drill?.kind === "cohort" && <Cohort key={key} drill={drill} />}
   </Drawer>;
 }

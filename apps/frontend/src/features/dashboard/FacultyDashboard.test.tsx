@@ -293,12 +293,13 @@ it("opens the students behind an average of the trend table", async () => {
   api();
   mount();
   fireEvent.click(await screen.findByText("Bảng số liệu theo học kỳ"));
+  await screen.findByRole("columnheader", { name: "Điểm RL TB" });
+  // The warning levels per term are read from the chart below, not repeated in this table.
+  expect(screen.queryByRole("columnheader", { name: /Vi phạm · Nguy cơ/ })).not.toBeInTheDocument();
   await click("GPA học kỳ HK02 25-26: 2.18, mở danh sách");
   expect(await within(await drawer()).findByText("GPA học kỳ trung bình 2.5, tính trên 2 SV có số liệu")).toBeInTheDocument();
   stayed();
 });
-
-
 
 it("opens the students of a criterion level of the warning term", async () => {
   api();
@@ -358,99 +359,13 @@ it("keeps the selected term and window in the request and opens a term from the 
   expect(screen.getByTestId("location")).toHaveTextContent("/bao-cao?year=4&term=11");
 });
 
-it("shows the framework completion of the latest checked term and opens its lists", async () => {
-  const calls = api();
-  mount("/?program=CQ23CT-PM");
-  expect(await screen.findByText(/Kết quả kiểm tra HK02 2025-2026 · 196\/200 SV hiện còn học đã đối chiếu được/)).toBeInTheDocument();
-  expect(calls).toContain("/api/v1/dashboard/curriculum?program_code=CQ23CT-PM&academic_term_id=13");
-  expect(screen.getByText("4 SV chưa kiểm tra")).toBeInTheDocument();
-  // One bar a cohort: the students without a specialization are added to the rest.
-  expect(screen.queryByText(/chung \+ chuyên ngành/)).not.toBeInTheDocument();
-  expect(screen.getByText(/57,8% khung · 168 SV/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "DHCQ2023, 0–<30 TC: 2 SV, mở danh sách" })).toBeInTheDocument();
-  const band = screen.getByRole("button", { name: "DHCQ2023, 90–<120 TC: 119 SV, mở danh sách" });
-  fireEvent.mouseEnter(band);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent("90–<120 TC: 119 SV (70,8%)");
-  fireEvent.click(band);
-  const panel = await drawer();
-  expect(await within(panel).findByText("1 / 168 SV của nhóm = 0,6%")).toBeInTheDocument();
-  expect(calls).toContain("/api/v1/reports/curriculum/students?academic_term_id=11&program_code=CQ23CT-PM&cohort_id=3&metric=credits%3A90");
-  expect(columns(panel)).toEqual([...who, "TC tính vào khung"]);
-  stayed();
-});
-
-it("names the students of a cohort without a specialization and lists them", async () => {
+it("leaves the framework completion and cohort comparison to their own pages", async () => {
   const calls = api();
   mount();
-  // A cohort that has not split into specializations yet has nobody to single out.
-  expect((await screen.findAllByLabelText(/chưa có chuyên ngành, mở danh sách/)).map((link) => link.textContent)).toEqual(["6 chưa có chuyên ngành"]);
-  fireEvent.click(screen.getByLabelText("DHCQ2023: 6 SV chưa có chuyên ngành, mở danh sách"));
-  const panel = await drawer();
-  expect(await within(panel).findByRole("link", { name: "900043" })).toBeInTheDocument();
-  expect(within(panel).getByText("DHCQ2023 · chưa có chuyên ngành")).toBeInTheDocument();
-  expect(columns(panel)).toEqual([...who, "TC tính vào khung"]);
-  expect(calls).toContain("/api/v1/reports/curriculum/students?academic_term_id=11&cohort_id=3&metric=scope%3ACOMMON");
-});
-
-it("opens a heatmap cell with the students who completed the block and who did not", async () => {
-  api();
-  mount();
-  await click(/^Khối A6 .* 106\/168 SV hoàn thành/);
-  const panel = await drawer();
-  expect(await within(panel).findByText("106/168 SV hoàn thành · tiến độ TB 89% · TC trung bình 17,7/20")).toBeInTheDocument();
-  expect(within(panel).getByText("Tất cả (3)")).toBeInTheDocument();
-  expect(within(panel).getByText("Chưa hoàn thành (2)")).toBeInTheDocument();
-  expect(within(panel).getByText("Hoàn thành (1)")).toBeInTheDocument();
-  expect(columns(panel)).toEqual([...who, "Nhóm", "TC của khối"]);
-  fireEvent.click(within(panel).getByText("Hoàn thành (1)"));
-  await waitFor(() => expect(columns(panel)).toEqual([...who, "TC của khối"]));
-});
-
-it("lists the students behind a number of the cohort comparison", async () => {
-  const calls = api();
-  mount();
-  await click("DHCQ2023, kỳ 4: 55.6 TC, 168 SV, mở danh sách");
-  const panel = await drawer();
-  expect(await within(panel).findByText("TC tính vào khung trung bình 55.5 · phần chung 62.5% · 2 SV")).toBeInTheDocument();
-  expect(calls).toContain("/api/v1/curriculum-progress/cohort-comparison/students?semester=4&cohort_code=DHCQ2023");
-  expect(columns(panel)).toEqual([...who, "Đọc ở kỳ", "TC tính vào khung", "TC phần chung"]);
-});
-
-it("compares cohorts by the average common-part completion and names the credits it requires", async () => {
-  api();
-  mount("/?program=CQ23CT-PM");
-  fireEvent.click(await screen.findByText("% hoàn thành phần chung TB"));
-  fireEvent.focus(within(screen.getByText("So sánh khóa tại cùng kỳ thứ N").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
-  expect(await screen.findByText(/Phần chung của khung gồm 81 TC; % là TC phần chung đã tích lũy trung bình trên 81 TC\./)).toBeInTheDocument();
-  expect(screen.getByRole("cell", { name: /68 %/ })).toBeInTheDocument();
-});
-
-it("links the coverage line to the framework report of the checked term", async () => {
-  api();
-  mount("/?program=CQ23CT-PM");
-  fireEvent.click(await screen.findByLabelText("Xem chi tiết báo cáo theo khung CTĐT"));
-  expect(screen.getByTestId("location")).toHaveTextContent("/bao-cao?year=4&term=11&program=CQ23CT-PM&tab=framework");
-});
-
-it("maps the blocks by cohort and ranks the courses failed by most students", async () => {
-  api();
-  mount("/");
-  await screen.findByText("Mức hoàn thành từng khối kiến thức");
-  const table = screen.getAllByRole("table").find((item) => item.classList.contains("framework-heatmap"))!;
-  // A row a cohort; a block of the specializations counts only the students it applies to.
-  expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(["DHCQ2023", "DHCQ2024"]);
-  expect(within(table).getByText("89%")).toBeInTheDocument();
-  expect(within(table).getByRole("button", { name: /Khối A6 .* 106\/168 SV hoàn thành · tiến độ TB 89%/ })).toBeInTheDocument();
-  expect(within(table).getByRole("button", { name: /Khối B2 .* 0\/162 SV hoàn thành · tiến độ TB 21%/ })).toBeInTheDocument();
-  fireEvent.click(screen.getByText("% SV hoàn thành"));
-  expect(within(table).getByText("63%")).toBeInTheDocument();
-  expect(within(table).queryByText("89%")).not.toBeInTheDocument();
-  expect(within(table).getAllByText("—").length).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: /20TN0002 — Toán rời rạc · kỳ 2 · 19 chưa học: 113 SV/ }));
-  const panel = await drawer();
-  expect(await within(panel).findByRole("link", { name: "900043" })).toBeInTheDocument();
-  expect(within(panel).getByText("Chưa đạt 20TN0002 — Toán rời rạc")).toBeInTheDocument();
-  expect(columns(panel)).toEqual([...who, "Đã học ở kỳ"]);
+  await screen.findByText("Bảng số liệu theo học kỳ");
+  expect(screen.queryByText("Hoàn thành khung CTĐT CDIO", { exact: false })).not.toBeInTheDocument();
+  expect(screen.queryByText("So sánh khóa tại cùng kỳ thứ N")).not.toBeInTheDocument();
+  expect(calls.some((url) => url.includes("/dashboard/curriculum"))).toBe(false);
 });
 
 it("opens the warning results of the filtered class by its code", async () => {
@@ -495,15 +410,3 @@ it("keeps only who is on a headcount list, with the status where it differs", as
   expect(columns(panel)).toEqual([...who, "Trạng thái"]);
 });
 
-it("leaves out the group column when everyone on the list is in the same group", async () => {
-  api();
-  const load = globalThis.fetch;
-  vi.stubGlobal("fetch", (input: RequestInfo | URL) => String(input).includes("COMPLETED") && !String(input).includes("INCOMPLETE")
-    ? Promise.resolve(response({ metric: "block:A6:COMPLETED", items: [] }))
-    : load(input));
-  mount();
-  await click(/^Khối A6 .* 106\/168 SV hoàn thành/);
-  const panel = await drawer();
-  expect(await within(panel).findByText("Hoàn thành (0)")).toBeInTheDocument();
-  expect(columns(panel)).toEqual([...who, "TC của khối"]);
-});

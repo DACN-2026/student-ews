@@ -4,12 +4,11 @@ import { FilterBar } from "../../shared/ui/FilterBar";
 import { useNavigate, useSearchParams } from "react-router";
 import { conductCatalogOptions } from "../conduct/api";
 import { statisticsPrograms, type StatisticsBucket } from "../reports/api";
-import { facultyDashboard, facultyDashboardFramework, facultyDashboardProgress, rate, type DashboardTrendPoint } from "./api";
+import { facultyDashboard, facultyDashboardProgress, rate, type DashboardTrendPoint } from "./api";
 import CriteriaLevelChart from "./CriteriaLevelChart";
 import { bucketOf, GpaDonut, RegistrationProgress, Tile, WarningDonut } from "./DashboardBlocks";
-import DrillDrawer, { bandDrill, drillTerm, evaluatedCount, levelDrill, listDrill, useDrill, warnedDrill, warningDrill, type Drill, type DrillTerm, type DrillTotal } from "./DrillDrawer";
-import WarningLevelChart, { levelLabels } from "./WarningLevelChart";
-import FrameworkProgress from "./FrameworkProgress";
+import DrillDrawer, { bandDrill, drillTerm, evaluatedCount, levelDrill, listDrill, useDrill, warnedDrill, warningDrill, type DrillTerm, type DrillTotal } from "./DrillDrawer";
+import WarningLevelChart from "./WarningLevelChart";
 import TrendChart, { termLabel } from "./TrendChart";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import { gpa } from "../scores/api";
@@ -48,8 +47,7 @@ export default function FacultyDashboard() {
   if (snap) progressQuery.set("academic_term_id", String(snap.academic_term_id));
   const progress = useQuery({ queryKey: ["dashboard", "progress", progressQuery.toString()], queryFn: () => facultyDashboardProgress(progressQuery), enabled: snap !== undefined });
   const prog = progress.data;
-  // Stored framework completion results (SPEC 14 §10), loaded beside the registration check.
-  const framework = useQuery({ queryKey: ["dashboard", "curriculum", progressQuery.toString()], queryFn: () => facultyDashboardFramework(progressQuery), enabled: snap !== undefined });
+
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
   const programs = useQuery({ queryKey: ["reports", "programs"], queryFn: statisticsPrograms });
@@ -99,11 +97,6 @@ export default function FacultyDashboard() {
     `/canh-bao-hoc-tap?year=${term.academic_year_id}&term=${term.academic_term_id}${classCode ? `&class=${encodeURIComponent(classCode)}` : ""}`;
   const cellButton = (label: string, text: string | number, onClick: () => void) =>
     <Button type="link" size="small" aria-label={`${label}: ${text}, mở danh sách`} onClick={onClick}>{text}</Button>;
-  const levelsCell = (p: DashboardTrendPoint) => p.warning_run ? <span className="whitespace-nowrap">
-    {[4, 3, 2, 1].map((level, i) => <span key={level}>{i > 0 && " · "}{p.warning_levels[level]
-      ? cellButton(`${levelLabels[level]} ${termLabel(p)}`, p.warning_levels[level]!, () => openLevel(p, level)) : 0}</span>)}
-    {p.warning_scores_finalized ? "" : " (đầu kỳ)"}
-  </span> : "—";
   const averageCell = (p: DashboardTrendPoint, name: string, value: number | null, field: "gpa" | "conduct") =>
     value === null ? gpa(value) : cellButton(`${name} ${termLabel(p)}`, gpa(value), () => openAverage(drillTerm(p), field));
 
@@ -177,12 +170,6 @@ export default function FacultyDashboard() {
                 total: [["ON_TRACK", "NEEDS_ATTENTION", "UNDETERMINED"].reduce((sum, key) => sum + (prog.plan.counts[key] ?? 0), 0), "đã đăng ký"] })} />}
       </Card>
 
-      <Card className="catalog-card" title={`Hoàn thành khung CTĐT CDIO${framework.data?.framework_term ? ` · ${termName(framework.data.framework_term)}` : ""}`}>
-        {framework.isError ? <Alert type="error" showIcon title={`Không tải được kết quả kiểm tra hoàn thành khung: ${framework.error.message}`} action={<Button onClick={() => void framework.refetch()}>Thử lại</Button>} />
-          : !framework.data ? <Typography.Text type="secondary">Đang tải kết quả kiểm tra hoàn thành khung…</Typography.Text>
-            : <FrameworkProgress data={framework.data} programCode={programParam} open={(term, extra) => report(term, extra)} drill={(next: Drill) => setDrill(next)} />}
-      </Card>
-
       <Card className="catalog-card" title={<>{`Xu hướng ${trends.length} học kỳ`} <InfoHint text="Chọn một học kỳ để xem số trung bình được tính trên những ai. Tính trên SV hiện còn học; SV đã thôi học không được tính vào các kỳ trước." /></>}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
@@ -205,7 +192,6 @@ export default function FacultyDashboard() {
             { ...numberColumn, title: "GPA HK TB", key: "term_gpa", render: (_, p) => averageCell(p, "GPA học kỳ", p.average_term_gpa_4, "gpa") },
             { ...numberColumn, title: "GPA TL TB", key: "cumulative_gpa", render: (_, p) => averageCell(p, "GPA tích lũy", p.average_cumulative_gpa_4, "gpa") },
             { ...numberColumn, title: "Điểm RL TB", key: "conduct", render: (_, p) => averageCell(p, "Điểm rèn luyện", p.average_conduct_score, "conduct") },
-            { ...wideNumberColumn, title: "Vi phạm · Nguy cơ · Chú ý · Theo dõi", key: "levels", render: (_, p) => levelsCell(p) },
           ]} /> }]} />
       </Card>
 
