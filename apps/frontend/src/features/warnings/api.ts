@@ -90,6 +90,8 @@ export const termName = (term: { term_code: string; year_code: string }) => `${t
 // Their colours are one ordinal ramp, the warning-level-N classes of styles.css.
 export const levels = [{ label: "An toàn" }, { label: "Theo dõi" }, { label: "Chú ý" }, { label: "Nguy cơ" }, { label: "Vi phạm" }];
 export const atRiskLevel = 3;
+// An toàn and Theo dõi wait for no review; a student without a level still does.
+export const needsReview = (level: number | null) => level === null || level >= 2;
 // A score on 0–1 shown as a percentage; 80% is the regulation threshold (SPEC 09 §3.3).
 export const scorePercent = (score: number | null | undefined) => typeof score === "number" ? `${Math.round(score * 100)}%` : "—";
 export const reviewStatuses: Record<string, { label: string; color?: string }> = {

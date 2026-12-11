@@ -148,6 +148,11 @@ func TestRunEvaluatesTermAndKeepsSnapshot(t *testing.T) {
 	if _, err = service.ListResults(ctx, hk02, ResultFilter{Level: "5", Page: 1, PageSize: 20}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("level 5: %v", err)
 	}
+	// E is at the safe level, so no review is waiting for that student.
+	pending, err := service.ListResults(ctx, hk02, ResultFilter{ReviewStatus: "PENDING", Page: 1, PageSize: 20})
+	if err != nil || pending.Pagination.TotalCount != 3 || len(pending.Items) != 3 {
+		t.Fatalf("pending: %+v %v", pending, err)
+	}
 	// The list can be narrowed to one criterion, at any level or at one. The level asked for is the
 	// criterion's own: A is at Vi phạm overall, and at Nguy cơ by the cumulative GPA.
 	for criterion, want := range map[string][]string{

@@ -515,6 +515,8 @@ LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
 AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
 AND ($3::text = '' OR a.review_status = $3)
+-- No review waits for a student below Chú ý (level 2).
+AND ($3::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
 AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
     AND ($5::int = 0 OR (e->>'level')::int = $5)))
@@ -735,6 +737,8 @@ LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
 AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
 AND ($3::text = '' OR a.review_status = $3)
+-- No review waits for a student below Chú ý (level 2).
+AND ($3::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
 AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
     AND ($5::int = 0 OR (e->>'level')::int = $5)))

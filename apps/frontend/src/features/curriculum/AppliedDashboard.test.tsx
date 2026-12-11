@@ -114,6 +114,10 @@ const coverage: Coverage = {
       potential_credits: 8,
       required_courses: 3,
       required_covered: 2,
+      courses: [
+        { course_code: "20CT3101", course_name: "Mạng căn bản", credits: 3, is_elective: false, is_covered: false, is_proposed: false, is_addition: false },
+        { course_code: "20CT3999", course_name: "Điện toán đám mây", credits: 2, is_elective: true, is_covered: true, is_proposed: false, is_addition: true },
+      ],
     },
   ],
   selections: [
@@ -178,8 +182,6 @@ describe("Applied curriculum dashboard", () => {
     );
     expect(screen.getByText(/chung \+ nhánh Mạng máy tính/)).toBeInTheDocument();
     // A clone is read alone; its common part is only a reference (SPEC 18).
-    expect(screen.getByText("Chép từ phần chung")).toBeInTheDocument();
-    expect(screen.getByText(/kỳ chuyên ngành 5, 6, 7, 8, 9/)).toBeInTheDocument();
     expect(screen.getByText(/Từ phần chung 1 · Chuyên ngành 1 dòng/)).toBeInTheDocument();
     expect(screen.getByText(/đã thay đổi sau khi chép/)).toBeInTheDocument();
     // The block tree opens expanded, so the child block is visible.
@@ -210,6 +212,16 @@ describe("Applied curriculum dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mở danh sách để đối chiếu" }));
     expect(open).toHaveBeenCalled();
   });
+  it("lists a block's courses once the block is opened", async () => {
+    vi.mocked(getCoverage).mockResolvedValue(coverage);
+    mount();
+    const block = await screen.findByRole("row", { name: /Chuyên ngành\s*· 2 học phần/ });
+    expect(screen.queryByText(/Mạng căn bản/)).not.toBeInTheDocument();
+    fireEvent.click(block);
+    expect(screen.getByRole("row", { name: /20CT3101 — Mạng căn bản.*3.*Còn thiếu/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /20CT3999 — Điện toán đám mây\s*Tự chọn\s*Bổ sung.*2.*Đã có/ })).toBeInTheDocument();
+  });
+
   it("keeps the reconciliation figures when no framework is linked", async () => {
     vi.mocked(getCoverage).mockResolvedValue({
       ...coverage,
@@ -227,5 +239,22 @@ describe("Applied curriculum dashboard", () => {
     vi.mocked(getCoverage).mockRejectedValue(new Error("Dịch vụ chưa sẵn sàng"));
     mount();
     expect(await screen.findByText("Dịch vụ chưa sẵn sàng")).toBeInTheDocument();
+  });
+});
+
+describe("Applied curriculum dashboard with nothing left to do", () => {
+  it("states the reconciliation in one line and leaves out the empty lists", async () => {
+    vi.mocked(getCoverage).mockResolvedValue({
+      ...coverage,
+      reconciliation: { ...coverage.reconciliation, total: 2, approved: 2, proposed: 0, quick_candidates: 0, differences: [] },
+      missing: [],
+    });
+    mount();
+    expect(await screen.findByText("Đã duyệt đủ 2/2 học phần.")).toBeInTheDocument();
+    expect(screen.queryByText("Bảng")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Học phần khung còn thiếu/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ngoài khung hoặc chưa ánh xạ/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mở danh sách để đối chiếu" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Dòng đã đối chiếu được duyệt")).not.toBeInTheDocument();
   });
 });

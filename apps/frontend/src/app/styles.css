@@ -72,6 +72,32 @@ body {
   padding: 0;
 }
 
+.admin-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 12px;
+  padding: 12px 4px;
+  border-block: 1px solid #f0f0f0;
+}
+
+.admin-shell .ant-layout-sider-collapsed .admin-user {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.admin-user .ant-avatar {
+  flex-shrink: 0;
+}
+
+.admin-user-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+}
+
 .brand-logos {
   display: inline-flex;
   flex-shrink: 0;
@@ -931,63 +957,12 @@ body {
   border-radius: 4px;
 }
 
-/* Plan credit structure: one stacked bar with a 2px surface gap between segments (SPEC 20). */
-.admin-shell .plan-obligation {
-  margin: 0;
-}
-
-.admin-shell .plan-obligation-bar {
-  display: flex;
-  height: 16px;
-  gap: 2px;
-}
-
-.admin-shell .plan-obligation-segment {
-  min-width: 4px;
-  flex-basis: 0;
-}
-
-.admin-shell .plan-obligation-segment:first-child {
-  border-radius: 4px 0 0 4px;
-}
-
-.admin-shell .plan-obligation-segment:last-child {
-  border-radius: 0 4px 4px 0;
-}
-
-.admin-shell .plan-obligation-segment:only-child {
-  border-radius: 4px;
-}
-
-.admin-shell .plan-obligation-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 8px;
-  color: #475569;
-  font-size: 13px;
-}
-
-.admin-shell .plan-obligation-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  border-radius: 2px;
-}
-
 .admin-shell .plan-matrix-cell {
   display: flex;
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
   line-height: 1.4;
-}
-
-.admin-shell .attention-reasons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 
 /* Student 360 profile (SPEC 21). */
@@ -1011,8 +986,6 @@ body {
   }
 }
 
-.admin-shell .student-attention-list,
-.admin-shell .student-block-progress,
 .admin-shell .student-recent-list {
   display: flex;
   flex-direction: column;
@@ -1020,13 +993,6 @@ body {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.admin-shell .student-attention-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
 }
 
 .admin-shell .student-recent-list {

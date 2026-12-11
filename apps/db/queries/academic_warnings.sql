@@ -217,6 +217,8 @@ WHERE a.academic_term_id = sqlc.arg(academic_term_id)
 -- A level filter of -1 keeps the students without a level.
 AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
 AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
+-- No review waits for a student below Chú ý (level 2).
+AND (sqlc.arg(review_status)::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
 -- One criterion above the safe level; level 0 means any level.
 AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = sqlc.arg(criterion_type) AND (e->>'level')::int > 0
@@ -237,6 +239,8 @@ WHERE a.academic_term_id = sqlc.arg(academic_term_id)
 -- A level filter of -1 keeps the students without a level.
 AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
 AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
+-- No review waits for a student below Chú ý (level 2).
+AND (sqlc.arg(review_status)::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
 -- One criterion above the safe level; level 0 means any level.
 AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = sqlc.arg(criterion_type) AND (e->>'level')::int > 0

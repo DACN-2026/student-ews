@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import {
   MemoryRouter,
   Route,
@@ -12,7 +12,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { SessionContext } from "../auth/session";
 import { nonAdminSession } from "../auth/testSession";
 import CurriculumPage from "./CurriculumPage";
-import { allVersions, getVersion, getTargets } from "./api";
+import { allVersions, getVersion, getTargets, getHistory } from "./api";
 import { getCatalogRecords } from "../../shared/api/client";
 vi.mock("./api", () => ({
   allVersions: vi.fn(),
@@ -296,7 +296,7 @@ describe("Curriculum management", () => {
       ]);
       mount(kind);
       fireEvent.click(await screen.findByRole("link", { name: "Chi tiết" }));
-      // An applied curriculum opens on its dashboard (SPEC 17), a term plan on its overview (SPEC 20).
+      // An applied curriculum opens on its dashboard (SPEC 17), a term plan on its courses.
       await waitFor(() =>
         expect(screen.getByLabelText("Đường dẫn")).toHaveTextContent(
           `${path}/1/${kind === "APPLIED" ? "dashboard" : kind === "PLAN" ? "summary" : "items"}`,
@@ -343,10 +343,7 @@ describe("Curriculum management", () => {
       await waitFor(() =>
         expect(
           screen.getByRole("tab", {
-            name:
-              kind === "PLAN"
-                ? "Tổng quan"
-                : `Học phần (${document.items.length})`,
+            name: `Học phần (${document.items.length})`,
           }),
         ).toHaveAttribute("aria-selected", "true"),
       );
@@ -477,5 +474,170 @@ describe("Curriculum management", () => {
       ),
     );
     expect(getVersion).not.toHaveBeenCalled();
+  });
+});
+
+describe("Framework detail layout", () => {
+  const course = (position: number, course_code: string, course_name: string, extra: Record<string, unknown> = {}) => ({
+    position, course_code, course_name, credits: 3, semester: 1, requirement: "REQUIRED", block_code: "A1", origin: "DIRECT", is_non_accumulating: false, ...extra,
+  });
+  const open = (tab = "items", issues: unknown[] = []) => {
+    const document = {
+      schema_version: "curriculum.v1", kind: "FRAMEWORK", code: "CDIO", name: "Khung CDIO", semester_count: 8, duration_years: 4, graduation_credits: 150,
+      framework_evidence: "CDIO K44",
+      items: [
+        course(0, "CT1101", "Nhập môn ngành"),
+        course(1, "TC1002", "Cầu lông", { semester: 2, is_non_accumulating: true }),
+      ],
+      blocks: [{ code: "A", name: "Đại cương", required_credits: 46 }, { code: "A1", parent: "A", name: "Chính trị", required_credits: 11 }, { code: "A6", parent: "A", name: "Toán và Tin", required_credits: 20 }],
+      selection_groups: [{ code: "A6", block_code: "A6", minimum_credits: 9, eligible_course_codes: ["CT1101"] }],
+      semester_summaries: [{ semester: 5, specialization: "NETWORK", offered_credits_total: 33, elective_credits_to_register: 10, total_credits_to_register_excluding_non_accumulating: 22 }],
+    };
+    const version = { id: 1, kind: "FRAMEWORK", code: "CDIO", name: "Khung CDIO", version: 1, revision: 4, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document };
+    vi.mocked(allVersions).mockResolvedValue([version] as never);
+    vi.mocked(getVersion).mockResolvedValue({
+      version, document, issues, mappings: [],
+      totals: { offered: 0, required: 0, elective_offered: 0, non_accumulating: 0, required_to_select: null, to_register: 0, to_register_non_accumulating: 0, mandatory_elective: 0 },
+    } as never);
+    mount("FRAMEWORK", `/khung-chuong-trinh/1/${tab}`);
+  };
+
+  it("states the framework facts in one line instead of count tiles", async () => {
+    open();
+    expect(await screen.findByText("150 TC")).toBeInTheDocument();
+    expect(screen.getByText("CDIO K44")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Thống kê khung chương trình" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Đối chiếu (0)" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the reconcile tab while there is something to look at", async () => {
+    open("items", [{ key: "k", severity: "WARNING", status: "OPEN", message: "Thiếu mã" }]);
+    expect(await screen.findByRole("tab", { name: "Đối chiếu (1)" })).toBeInTheDocument();
+  });
+
+  it("offers both exports behind one button", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Xuất/ }));
+    expect(await screen.findByRole("link", { name: "Tệp CSV" })).toHaveAttribute("href", "/api/v1/curriculum/versions/1/export?format=csv");
+    expect(screen.getByRole("link", { name: "Tệp JSON" })).toHaveAttribute("href", "/api/v1/curriculum/versions/1/export");
+  });
+
+  it("searches the courses and marks the non-accumulating ones by their name", async () => {
+    open();
+    expect(await screen.findByRole("cell", { name: "Cầu lông Không tích lũy" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Cách thêm" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Tìm mã hoặc tên môn"), { target: { value: "ct11" } });
+    expect(screen.getByRole("cell", { name: "Nhập môn ngành" })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: /Cầu lông/ })).not.toBeInTheDocument();
+  });
+
+  it("nests the blocks and opens a group to show its courses", async () => {
+    open("blocks");
+    expect(await screen.findByRole("heading", { name: "Khối kiến thức" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nhóm tự chọn" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Khối cha" })).not.toBeInTheDocument();
+    const group = screen.getByRole("row", { name: /A6 — Toán và Tin.*1 học phần/ });
+    expect(screen.queryByText("CT1101")).not.toBeInTheDocument();
+    fireEvent.click(within(group).getByRole("button"));
+    expect(screen.getByText("CT1101")).toBeInTheDocument();
+  });
+
+  it("lists a block's courses once the block is opened", async () => {
+    open("blocks");
+    const block = await screen.findByRole("row", { name: /Chính trị\s*· 2 học phần/ });
+    expect(screen.queryByRole("cell", { name: /Cầu lông/ })).not.toBeInTheDocument();
+    fireEvent.click(block);
+    expect(screen.getByRole("cell", { name: "CT1101" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Cầu lông Không tích lũy" })).toBeInTheDocument();
+  });
+
+  it("names the specialization in the per-term plan and drops the empty year column", async () => {
+    open("plans");
+    expect(await screen.findByRole("tab", { name: "Kế hoạch theo kỳ", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Mạng máy tính" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Năm học" })).not.toBeInTheDocument();
+  });
+
+  it("says who changed the framework and what they did", async () => {
+    vi.mocked(getHistory).mockResolvedValueOnce([{ id: 7, action: "publish", admin_id: 3, actor_name: "Nguyễn A", occurred_at: "2026-11-15T08:00:00+07:00" }]);
+    open("history");
+    expect(await screen.findByRole("cell", { name: "Nguyễn A" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Công bố" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: /15\/11\/2026/ })).toBeInTheDocument();
+  });
+});
+
+describe("Applied curriculum detail layout", () => {
+  const open = (tab: string) => {
+    const course = (position: number, semester: number, course_code: string) => ({
+      position, semester, course_code, course_name: `Môn ${course_code}`, credits: 3, requirement: "REQUIRED", origin: "DIRECT",
+    });
+    const document = {
+      schema_version: "curriculum.v1", kind: "APPLIED", code: "CQ", name: "CQ", semester_count: 9, duration_years: 4.5, graduation_credits: 150,
+      items: [course(0, 3, "CT300"), course(1, 1, "CT100")], blocks: [], selection_groups: [], semester_summaries: [],
+    };
+    const version = { id: 1, kind: "APPLIED", code: "CQ", name: "CQ", version: 1, revision: 4, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document };
+    vi.mocked(allVersions).mockResolvedValue([version] as never);
+    vi.mocked(getVersion).mockResolvedValue({
+      version, document, issues: [], mappings: [],
+      totals: { offered: 0, required: 0, elective_offered: 0, non_accumulating: 0, required_to_select: null, to_register: 0, to_register_non_accumulating: 0, mandatory_elective: 0 },
+    } as never);
+    mount("APPLIED", `/chuong-trinh-thuc-te/1/${tab}`);
+  };
+
+  it("drops the count tiles and the tabs that have nothing in them", async () => {
+    open("items");
+    expect(await screen.findByText("150 TC")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Thống kê CTĐT áp dụng" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Đối chiếu (0)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Tổng hợp kế hoạch" })).not.toBeInTheDocument();
+  });
+
+  it("lists courses by semester, without the columns nobody filled in", async () => {
+    open("items");
+    await screen.findByRole("cell", { name: "CT100" });
+    expect(screen.getAllByRole("cell", { name: /^CT[0-9]+$/ }).map((cell) => cell.textContent)).toEqual(["CT100", "CT300"]);
+    for (const title of ["Khối", "Chuyên ngành", "Cách thêm", "Không tích lũy", "Số tiết LT"])
+      expect(screen.queryByRole("columnheader", { name: title })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Đối chiếu với khung/ })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Tìm mã hoặc tên môn")).toBeInTheDocument();
+  });
+});
+
+describe("Term plan detail layout", () => {
+  const open = (tab = "summary") => {
+    const document = {
+      schema_version: "curriculum.v1", kind: "PLAN", plan_track: "COMMON", semester: 1, term_code: "HK01", academic_year: "2022-2023", code: "P1", name: "Kế hoạch K46 HK1",
+      semester_count: 9, duration_years: 4.5, graduation_credits: 150, blocks: [], selection_groups: [], semester_summaries: [],
+      items: [{ position: 0, semester: 1, course_code: "CT100", course_name: "Môn CT100", credits: 3, requirement: "REQUIRED", registration_rule: "MANDATORY", origin: "DIRECT" }],
+    };
+    const base = { id: 2, kind: "APPLIED", code: "CQ", name: "CTĐT K46", version: 1, revision: 1, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document: {} };
+    const version = { id: 1, kind: "PLAN", code: "P1", name: document.name, version: 1, revision: 1, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: 2, document };
+    vi.mocked(allVersions).mockResolvedValue([version, base] as never);
+    vi.mocked(getVersion).mockResolvedValue({
+      version, document, issues: [], mappings: [], plan_matches: [],
+      totals: { offered: 3, required: 3, elective_offered: 0, non_accumulating: 0, required_to_select: 0, to_register: 3, to_register_non_accumulating: 0, mandatory_elective: 0 },
+    } as never);
+    mount("PLAN", `/ke-hoach-dang-ky/1/${tab}`);
+  };
+
+  it("keeps one tab for the courses and leaves out the empty ones", async () => {
+    open("items");
+    expect(await screen.findByRole("tab", { name: "Học phần (1)", selected: true })).toBeInTheDocument();
+    expect(screen.getByLabelText("Đường dẫn")).toHaveTextContent("/ke-hoach-dang-ky/1/summary");
+    expect(screen.getByRole("tab", { name: "Đối chiếu CTĐT" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Tổng quan" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Lỗi & cảnh báo/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Môn CT100" })).toBeInTheDocument();
+  });
+
+  it("states only what the title does not", async () => {
+    open();
+    expect(await screen.findByRole("link", { name: "CTĐT K46 — v1" })).toHaveAttribute("href", "/chuong-trinh-thuc-te/2/dashboard");
+    for (const label of ["Thời lượng", "Khung tham chiếu", "Phần kế hoạch", "Học kỳ"])
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Quay lại danh sách" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Xuất/ }));
+    expect(await screen.findByRole("link", { name: "Tệp CSV" })).toBeInTheDocument();
   });
 });

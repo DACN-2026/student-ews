@@ -521,7 +521,8 @@ export default function CurriculumPage({ kind }: { kind: string }) {
         size="large"
         className="catalog-page-content"
       >
-        {detailPage && (
+        {/* A loaded version carries its own back button in its heading. */}
+        {detailPage && detail.data?.version.kind !== currentKind && (
           <div>
             <Button onClick={() => void navigate(pagePath)}>
               Quay lại danh sách
@@ -571,6 +572,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               detail={detail.data}
               versions={versions.data ?? []}
               onEdit={() => begin(detail.data)}
+              onBack={detailPage ? () => void navigate(pagePath) : undefined}
               onRevision={() => begin(detail.data, true)}
               activeTab={detailPage ? activeTab : undefined}
               onTabChange={

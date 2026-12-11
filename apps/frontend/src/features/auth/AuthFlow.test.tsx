@@ -46,6 +46,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const accountMenu = async () =>
+  within((await screen.findByRole("menuitem", { name: "Đăng xuất" })).closest<HTMLElement>(".admin-account-popup")!);
+
 describe("admin authentication flow", () => {
   it("says an unknown address does not exist instead of switching to the overview", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -108,7 +111,7 @@ describe("admin authentication flow", () => {
     )).toHaveLength(adminChecksBeforeNavigation);
 
     fireEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
-    expect(await screen.findByText("admin")).toBeInTheDocument();
+    expect((await accountMenu()).getByText("admin")).toBeInTheDocument();
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
 
@@ -245,8 +248,9 @@ describe("admin authentication flow", () => {
     expect(await screen.findByRole("link", { name: "Báo cáo thống kê" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Nhập dữ liệu/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
-    expect(await screen.findByText("Nguyễn Văn A")).toBeInTheDocument();
-    expect(screen.getByText("GVCN")).toBeInTheDocument();
+    const account = await accountMenu();
+    expect(account.getByText("Nguyễn Văn A")).toBeInTheDocument();
+    expect(account.getByText("GVCN")).toBeInTheDocument();
   });
 
   it("requires a new password before opening the application", async () => {

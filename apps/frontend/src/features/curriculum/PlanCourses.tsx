@@ -51,40 +51,19 @@ export function PlanSummary({
   totals?: Totals;
 }) {
   const approved = matches.filter((m) => m.status === "CONFIRMED").length;
+  const pending = document.items.length - approved;
   return (
-    <section
-      className="framework-summary"
-      aria-label="Thống kê kế hoạch học kỳ"
-    >
-      {[
-        [
-          "Học phần kế hoạch",
-          document.items.length,
-          "Số dòng của phần kế hoạch",
-        ],
-        ["Đã đối chiếu", approved, "Theo CTĐT áp dụng hoặc đã xác nhận"],
-        [
-          "Cần xử lý",
-          document.items.length - approved,
-          "Học phần còn khác biệt",
-        ],
-        [
-          "TC phải đăng ký",
-          totals?.to_register ?? "—",
-          "Bắt buộc và tối thiểu các nhóm, chỉ tính TC tích lũy",
-        ],
-        [
-          "TC tốt nghiệp",
-          document.graduation_credits ?? "Chưa xác định",
-          "Theo khung chương trình",
-        ],
-      ].map(([title, value, caption]) => (
-        <div className="framework-summary-card" key={title}>
-          <Typography.Text type="secondary">{title}</Typography.Text>
-          <div style={{ fontSize: 28, fontWeight: 600 }}>{value}</div>
-          <span className="framework-summary-caption">{caption}</span>
-        </div>
-      ))}
+    <section aria-label="Thống kê kế hoạch học kỳ">
+      <Typography.Text>
+        <strong>{document.items.length}</strong> học phần · Phải đăng ký{" "}
+        <strong>{totals?.to_register ?? "—"}</strong> TC tích lũy · TC tốt nghiệp{" "}
+        <strong>{document.graduation_credits ?? "Chưa xác định"}</strong>
+        {pending > 0 && (
+          <>
+            {" "}· <strong>{pending}</strong> học phần cần xử lý
+          </>
+        )}
+      </Typography.Text>
     </section>
   );
 }
@@ -108,9 +87,9 @@ export default function PlanCourses({
       matches.find((m) => m.item_index === item.position)?.status !==
       "CONFIRMED",
   );
-  const [scope, setScope] = useState<"pending" | "all">(
-    pending.length && matches.length ? "pending" : "all",
-  );
+  const [chosen, setScope] = useState<"pending" | "all">("pending");
+  // With nothing pending (or no matches at all) there is nothing to choose: every row is shown.
+  const scope = matches.length && pending.length ? chosen : "all";
   const [selected, setSelected] = useState<number>();
   const [form] = Form.useForm();
   const client = useQueryClient();
@@ -161,7 +140,7 @@ export default function PlanCourses({
   return (
     <Space orientation="vertical" size="middle" className="w-full">
       <Space wrap>
-        {matches.length > 0 && (
+        {matches.length > 0 && pending.length > 0 && (
           <Segmented
             value={scope}
             onChange={(value) => setScope(value as "pending" | "all")}
@@ -186,11 +165,6 @@ export default function PlanCourses({
           />
         )}
       </Space>
-      {scope === "pending" && !pending.length && (
-        <Typography.Text type="secondary">
-          Mọi dòng đã đối chiếu với CTĐT áp dụng.
-        </Typography.Text>
-      )}
       <Table<Item>
         rowKey="position"
         dataSource={(scope === "pending" ? pending : document.items)

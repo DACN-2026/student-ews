@@ -97,42 +97,21 @@ afterEach(() => vi.unstubAllGlobals());
 it("opens the first class assigned in the year and names the result and warning terms of a term not finalized", async () => {
   const calls = api();
   mount();
-  expect(await screen.findByText("Cần Gặp")).toBeInTheDocument();
+  expect(await screen.findByText("Kỳ chốt gần nhất")).toBeInTheDocument();
   expect(calls).toContain("/api/v1/dashboard/class?student_class_id=31&academic_term_id=13");
-  expect(screen.getByText("Kỳ chốt gần nhất")).toBeInTheDocument();
   expect(screen.getByText("Đầu kỳ")).toBeInTheDocument();
   expect(screen.queryByText("Theo số TC tích lũy · HK02 2025-2026")).not.toBeInTheDocument();
-  expect(screen.getByText("Sinh viên cần quan tâm (2)")).toBeInTheDocument();
   expect(screen.getByText("66,7% SV hiện còn học · 1 cần xử lý ngay · 1 cần nhắc nhở · 0 theo dõi")).toBeInTheDocument();
-  // Short details read in the tag; a long course list waits in the tooltip.
-  expect(screen.getByText("Mức cảnh báo học tập từ Nguy cơ: mức vi phạm, chờ xem xét")).toBeInTheDocument();
-  expect(screen.getByText("Nợ học phần bắt buộc chưa đăng ký lại")).toBeInTheDocument();
-  expect(screen.getByText("GPA tích lũy dưới 2,0: GPA TL 1,9")).toBeInTheDocument();
-  expect(screen.queryByText("Ổn Định")).not.toBeInTheDocument();
+  // The figures stay; the page no longer lists the students one by one.
+  expect(screen.queryByText(/^Sinh viên cần quan tâm/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Cần Gặp")).not.toBeInTheDocument();
 });
 
-it("centres short values and keeps names and reasons on the left", async () => {
-  api();
-  mount();
-  const row = (await screen.findByText("Cần Gặp")).closest("tr")!;
-  const cells = within(row).getAllByRole("cell");
-  // MSSV, name, group, reasons, GPA, credits, warning level, conduct score.
-  expect(cells[4]).toHaveTextContent("1.90");
-  for (const index of [2, 4, 5, 6, 7]) expect(cells[index]).toHaveStyle({ textAlign: "center" });
-  for (const index of [0, 1, 3]) expect(cells[index]).not.toHaveStyle({ textAlign: "center" });
-  expect(cells[5]).toHaveClass("col-nowrap");
-});
-
-it("filters a priority group and every student, keeping the choice in the URL", async () => {
+it("loads the class and term kept in the URL", async () => {
   const calls = api();
-  mount("/?year=5&term=13&class=32&group=URGENT");
-  expect(await screen.findByText("Sinh viên cần quan tâm (1)")).toBeInTheDocument();
+  mount("/?year=5&term=13&class=32");
+  expect(await screen.findByRole("button", { name: "Sinh viên hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/);
   expect(calls).toContain("/api/v1/dashboard/class?student_class_id=32&academic_term_id=13");
-  expect(screen.queryByText("Cần Nhắc")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText("Tất cả SV (3)"));
-  expect(await screen.findByText("Ổn Định")).toBeInTheDocument();
-  expect(screen.getByText("Sinh viên hiện còn học (3)")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Sinh viên hiện còn học: mở danh sách" })).not.toHaveTextContent(/trạng thái mới nhất/);
 });
 
 it("opens a GPA band of the class beside the dashboard, at the result term", async () => {

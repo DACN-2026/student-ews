@@ -43,7 +43,7 @@ const earlyResult = {
 };
 const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ early = false, hidden = false, reopened = false, runs, sets = [set] }: { early?: boolean; hidden?: boolean; reopened?: boolean; runs?: object[]; sets?: object[] } = {}) {
+function api({ early = false, hidden = false, reopened = false, runs, sets = [set], items }: { early?: boolean; hidden?: boolean; reopened?: boolean; runs?: object[]; sets?: object[]; items?: object[] } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -67,7 +67,7 @@ function api({ early = false, hidden = false, reopened = false, runs, sets = [se
     if (path.startsWith("/api/v1/academic-warnings/criteria-sets/") && method === "PUT") return response(set);
     if (path.endsWith("/runs") && method === "GET") return response(runs ?? [hidden ? { ...run, totals_hidden: true, student_count: 0, level_counts: [] } : early ? earlyRun : run]);
     if (path.endsWith("/runs") && method === "POST") return response({ ...run, id: 8 }, 201);
-    if (path.endsWith("/assessments")) return response({ items: [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
+    if (path.endsWith("/assessments")) return response({ items: items ?? [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
     if (path.startsWith("/api/v1/academic-warnings/assessments/")) return response({ id: 3, review_status: "DISMISSED", review_note: "Đã bảo lưu", reviewed_at: "2026-11-06T09:00:00Z" });
     return response({ error: { code: "not_found", message: "?", request_id: "x" } }, 404);
   });
@@ -126,6 +126,25 @@ it("leaves the faculty total out of the last run for an advisor and asks only fo
   mount("/canh-bao-hoc-tap");
   expect(await screen.findByText(/Lần chạy gần nhất/)).toHaveTextContent(/Tất cả sinh viên$/);
   await waitFor(() => expect(calls.some((call) => call.url.includes("/catalog/student-classes?") && call.url.includes("assigned=1"))).toBe(true));
+});
+
+it("asks for a review only from Chú ý upwards", async () => {
+  api({ items: [
+    { ...result, id: 4, level: 1, student_name: "Sinh Viên Theo Dõi" },
+    { ...result, id: 5, level: 0, student_name: "Sinh Viên An Toàn" },
+    { ...result, id: 6, level: 2, student_name: "Sinh Viên Chú Ý" },
+  ] });
+  mount("/canh-bao-hoc-tap");
+  const row = (name: string) => within(screen.getByText(name).closest("tr")!);
+  await screen.findByText("Sinh Viên Chú Ý");
+  expect(row("Sinh Viên Chú Ý").getByText("Chờ xem xét")).toBeInTheDocument();
+  expect(row("Sinh Viên Theo Dõi").queryByText("Chờ xem xét")).not.toBeInTheDocument();
+  expect(row("Sinh Viên An Toàn").queryByText("Chờ xem xét")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("Sinh Viên Theo Dõi"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Mức Theo dõi không cần xem xét.")).toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "Lưu xem xét" })).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText("Ghi chú xem xét")).not.toBeInTheDocument();
 });
 
 it("records a review and runs the term again with the default set", async () => {

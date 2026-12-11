@@ -322,6 +322,7 @@ export const getHistory = (id: number) =>
           id: z.number(),
           action: z.string(),
           admin_id: z.number(),
+          actor_name: z.string().nullish(),
           occurred_at: z.string(),
         })
         .passthrough(),
@@ -598,6 +599,16 @@ export type BlockProgress = {
   potential_credits: number;
   required_courses: number;
   required_covered: number;
+  courses?: BlockCourse[];
+};
+export type BlockCourse = {
+  course_code: string;
+  course_name: string;
+  credits: number;
+  is_elective: boolean;
+  is_covered: boolean;
+  is_proposed: boolean;
+  is_addition: boolean;
 };
 export type SelectionProgress = {
   code: string;

@@ -46,6 +46,8 @@ const (
 	MaxLevel = 4
 	// AtRiskLevel and above need the advisor's attention.
 	AtRiskLevel = 3
+	// ReviewLevel and above wait for a review; An toàn and Theo dõi do not.
+	ReviewLevel = 2
 )
 
 // LevelLabels names each level, indexed by level.

@@ -52,18 +52,22 @@ export const drillTerm = (point: { academic_year_id: number; academic_term_id: n
 export const listDrill = (term: DrillTerm, bucket: StatisticsBucket, title = bucket.label, total?: DrillTotal): Drill =>
   ({ kind: "students", term, title, parts: [{ metric: bucket.metric, label: bucket.label }], total });
 
+// Students without a value are left out of the ring, so their number is a share of nothing.
+const unmeasured = (key: string) => key === "NONE" || key === "NOT_EVALUATED";
+
 // A GPA band is a share of the students who have that GPA.
 export function bandDrill(term: DrillTerm, results: StatisticsReport, bucket: StatisticsBucket): Drill {
   const cumulative = bucket.metric.startsWith("cumulative_gpa:");
   const name = cumulative ? "GPA tích lũy" : "GPA học kỳ";
   const bands = cumulative ? results.academic.cumulative_gpa_bands : results.academic.term_gpa_bands;
   const note = gpaBands[bucket.key]?.note;
-  return listDrill(term, bucket, `${bucket.label} · ${name}${note ? ` ${note}` : ""}`,
+  return listDrill(term, bucket, unmeasured(bucket.key) ? bucket.label : `${bucket.label} · ${name}${note ? ` ${note}` : ""}`,
     note ? [bands.filter((item) => gpaBands[item.key]).reduce((sum, item) => sum + item.students, 0), `có ${name}`] : undefined);
 }
 
 export const warningDrill = (term: DrillTerm, bucket: StatisticsBucket, evaluated: number): Drill =>
-  listDrill(term, bucket, bucket.metric.startsWith("warning:") ? `Mức ${bucket.label}` : bucket.label, [evaluated, "được đánh giá"]);
+  unmeasured(bucket.key) ? listDrill(term, bucket)
+    : listDrill(term, bucket, bucket.metric.startsWith("warning:") ? `Mức ${bucket.label}` : bucket.label, [evaluated, "được đánh giá"]);
 
 // One level of one term of the warning trend.
 export function levelDrill(point: { academic_year_id: number; academic_term_id: number; term_code: string; year_study: string; warning_levels: number[] }, level: number): Drill {
@@ -161,6 +165,8 @@ const statusColumn: ColumnsType<Student>[number] = { ...centerColumn, title: "Tr
 // level, and a list of a criterion shows the criterion as the reason.
 function proofColumns(parts: DrillPart[], rows: Student[]): ColumnsType<Student> {
   const [kind, value, level] = parts[0]!.metric.split(":");
+  // The title already says what these students lack.
+  if (unmeasured(value!)) return [];
   if (kind === "enrollment") return value === "active" ? [] : [statusColumn];
   if (kind === "conduct") return [conductScore];
   if (kind === "term_gpa") return [termGpa];
