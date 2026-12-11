@@ -10,6 +10,7 @@ import { DetailList } from "../../shared/ui/DetailList";
 import { conductValue, labels, scoreKeys } from "./ConductScoresPage";
 import DetailNav from "../../shared/ui/DetailNav";
 import InfoHint from "../../shared/ui/InfoHint";
+import LoadError from "../../shared/ui/LoadError";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const termLabel = (score: ConductScore) => `${score.year_study} / ${score.term_id}`;
@@ -54,11 +55,11 @@ export default function ConductScoreDetailPage() {
           <Space orientation="vertical" size="middle" className="w-full">
             <DetailNav back={{ to: `/ren-luyen${from}`, label: "Danh sách điểm rèn luyện" }} profile={studentProfilePath(studentId, "ren-luyen")} />
             {scores.isPending && <Typography.Text>Đang tải điểm rèn luyện…</Typography.Text>}
-            {scores.isError && <Alert type="error" showIcon title={scores.error.message} action={<Button onClick={() => void scores.refetch()}>Thử lại</Button>} />}
+            {scores.isError && <LoadError error={scores.error} onRetry={() => void scores.refetch()} />}
             {scores.data && <>
               <Typography.Title level={4} style={{ margin: 0 }}>{studentId}{terms[0] ? ` · ${terms[0].name || "Chưa có họ tên"}` : ""}</Typography.Title>
               {terms.length === 0
-                ? <Alert type="info" showIcon title="Sinh viên chưa có điểm rèn luyện. Nhập file S9 của lớp tại trang Điểm rèn luyện." />
+                ? <Alert type="info" showIcon title="Sinh viên chưa có điểm rèn luyện. Nhập file điểm rèn luyện của lớp tại trang Điểm rèn luyện." />
                 : <div className="registration-detail">
                     <nav className="registration-terms" aria-label="Các học kỳ">
                       {terms.map((term) => <Link

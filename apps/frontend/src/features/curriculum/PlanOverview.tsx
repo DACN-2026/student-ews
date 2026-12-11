@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { Alert, Select, Space, Table, Typography } from "antd";
 import { getPlanOverview, type Version } from "./api";
 import { errorMessage, IssueTable, StatusTag } from "./CurriculumTables";
-import { planDetailPath, planTrackLabels } from "./frameworkNavigation";
+import { planDetailPath, planTrackLabels, planCodeLabel } from "./frameworkNavigation";
 import PlanCourses, { PlanSummary } from "./PlanCourses";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
@@ -97,7 +97,7 @@ export default function PlanOverview({
               {
                 title: "Kế hoạch",
                 render: (_, term) => (
-                  <Link to={planDetailPath(term.version_id)}>{term.code}</Link>
+                  <Link to={planDetailPath(term.version_id)}>{planCodeLabel(term.code)}</Link>
                 ),
               },
               {

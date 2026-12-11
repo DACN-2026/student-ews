@@ -219,7 +219,7 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
           <Space orientation="vertical" size="middle" className="w-full">
             <div className="catalog-toolbar">
               {canWrite && <Button type="primary" onClick={openCreate}>Thêm {resource.label.toLocaleLowerCase("vi-VN")}</Button>}
-              {canWrite && <Button onClick={() => { setImportContents(""); setImportPreview(null); setImportError(null); setImportOpen(true); }}>Nhập JSON</Button>}
+              {canWrite && <Button onClick={() => { setImportContents(""); setImportPreview(null); setImportError(null); setImportOpen(true); }}>Nhập dữ liệu</Button>}
             </div>
             <FilterBar onClear={Boolean(codeFilter || nameFilter) && (() => { setCodeFilter(""); setNameFilter(""); })}>
               <Input
@@ -304,7 +304,7 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
       </Modal>
 
       <Modal
-        title={"Nhập JSON — " + resource.label}
+        title={"Nhập dữ liệu — " + resource.label}
         open={importOpen}
         onCancel={() => setImportOpen(false)}
         onOk={() => confirmMutation.mutate({ resource: activeResource, contents: importContents })}
@@ -353,7 +353,6 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
               { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", key: "occurred_at", render: (value: string) => new Date(value).toLocaleString("vi-VN") },
               { ...centerColumn, title: "Thao tác", dataIndex: "action", key: "action" },
               { title: "Admin", dataIndex: "admin_id", key: "admin_id" },
-              { title: "Request", dataIndex: "request_id", key: "request_id", render: displayValue },
               {
                 title: "Trước / sau",
                 key: "before_after",

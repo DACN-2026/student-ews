@@ -59,8 +59,8 @@ describe("AuditLogPage", () => {
     expect(await screen.findByText("Nguyễn Văn A")).toBeInTheDocument();
     expect(screen.getByText("full_name")).toBeInTheDocument();
     expect(screen.queryByText("email")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Xem các thay đổi cùng yêu cầu req-7" }));
-    expect(await screen.findByText("Đang xem các thay đổi của yêu cầu req-7")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xem cả lần thao tác này" }));
+    expect(await screen.findByText("Đang xem các thay đổi của cùng một lần thao tác")).toBeInTheDocument();
     expect(calls.some((url) => url.includes("/audit-events?") && url.includes("request_id=req-7"))).toBe(true);
   });
 

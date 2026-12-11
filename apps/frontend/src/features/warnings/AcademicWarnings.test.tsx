@@ -95,7 +95,7 @@ it("opens the stored results of the current term with each criterion's level", a
   const calls = api();
   mount("/canh-bao-hoc-tap");
   expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
-  expect(screen.getByText(/Lần chạy gần nhất: #7 lúc .*, bộ QC-08-2021, Tất cả sinh viên, 38 sinh viên/)).toBeInTheDocument();
+  expect(screen.getByText(/Lần chạy gần nhất lúc .*, bộ QC-08-2021, Tất cả sinh viên, 38 sinh viên/)).toBeInTheDocument();
   expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm")).toBeInTheDocument();
   expect(screen.getByText("TC nợ đọng: Theo dõi")).toBeInTheDocument();
   expect(screen.getByText("86%")).toBeInTheDocument();
@@ -124,7 +124,7 @@ it("narrows the results to one criterion at one level, and clears it", async () 
 it("leaves the faculty total out of the last run for an advisor and asks only for the assigned classes", async () => {
   const calls = api({ hidden: true });
   mount("/canh-bao-hoc-tap");
-  expect(await screen.findByText(/Lần chạy gần nhất: #7/)).toHaveTextContent(/Tất cả sinh viên$/);
+  expect(await screen.findByText(/Lần chạy gần nhất/)).toHaveTextContent(/Tất cả sinh viên$/);
   await waitFor(() => expect(calls.some((call) => call.url.includes("/catalog/student-classes?") && call.url.includes("assigned=1"))).toBe(true));
 });
 
@@ -234,7 +234,7 @@ it("copies the score criteria of an early run from the latest finalized main ter
   expect(screen.queryByText(/Kỳ đã được mở lại/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("Sinh Viên Mẫu"));
   const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByText("Chép từ kỳ HK02 2025-2026 (đợt #6)")).toBeInTheDocument();
+  expect(within(dialog).getByText("Chép từ kỳ HK02 2025-2026")).toBeInTheDocument();
   expect(within(dialog).getByText("Kỳ hiện tại")).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

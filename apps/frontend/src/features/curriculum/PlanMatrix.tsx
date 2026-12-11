@@ -4,7 +4,7 @@ import { Select, Space, Table, Tag, Typography } from "antd";
 import type { CatalogRecord } from "../../shared/api/client";
 import type { PlanCurriculum, PlanStatus, PlanSummaryReport } from "./api";
 import { StatusTag, statusLabels } from "./CurriculumTables";
-import { planDetailPath, planTrackLabels } from "./frameworkNavigation";
+import { planDetailPath, planTrackLabels, planCodeLabel } from "./frameworkNavigation";
 
 const preferred = (current: PlanStatus | undefined, next: PlanStatus) => {
   if (!current) return next;
@@ -99,7 +99,7 @@ function Cell({ plan }: { plan: PlanStatus }) {
     <div className="plan-matrix-cell">
       <Link
         to={planDetailPath(plan.version_id)}
-        aria-label={`${plan.code}: ${statusLabels[plan.status]}`}
+        aria-label={`${planCodeLabel(plan.code)}: ${statusLabels[plan.status]}`}
       >
         <StatusTag status={plan.status} />
       </Link>

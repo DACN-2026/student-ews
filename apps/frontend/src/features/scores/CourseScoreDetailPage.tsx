@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
+import { Alert, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { resultStatus } from "../registrations/CourseRegistrationDetailPage";
 import { amount, attemptTerm, gpa, studentCourseScores, type CourseRecognition, type CourseScore, type StudentScoreTerm } from "./api";
@@ -8,6 +8,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 import DetailNav from "../../shared/ui/DetailNav";
 import InfoHint from "../../shared/ui/InfoHint";
+import LoadError from "../../shared/ui/LoadError";
 
 const score = (value: number | null) => value === null ? "—" : value.toFixed(1);
 
@@ -100,7 +101,7 @@ export function StudentCourseScoreTerms({ studentId, termId, termLink, onTermSel
   const terms = (student.data?.terms ?? []).filter((term) => term.courses.some((course) => !course.is_civic_activity));
   const selected = terms.find((term) => term.academic_term_id === termId) ?? terms[0];
   if (student.isPending) return <Typography.Text>Đang tải điểm…</Typography.Text>;
-  if (student.isError) return <Alert type="error" showIcon title={student.error.message} action={<Button onClick={() => void student.refetch()}>Thử lại</Button>} />;
+  if (student.isError) return <LoadError error={student.error} onRetry={() => void student.refetch()} />;
   const recognitions = student.data?.recognitions ?? [];
   if (terms.length === 0) return <Space orientation="vertical" size="middle" className="w-full">
     <Alert type="info" showIcon title={student.data.terms.length === 0

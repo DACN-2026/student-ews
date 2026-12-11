@@ -88,7 +88,7 @@ it("opens a student's term detail from the row without the school's internal col
  expect(await screen.findByText("import_create")).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"Đóng"}));
  fireEvent.click(screen.getByRole("link",{name:/^Danh sách/}));
- expect(await screen.findByRole("button",{name:"Nhập JSON"})).toBeInTheDocument();
+ expect(await screen.findByRole("button",{name:"Nhập dữ liệu"})).toBeInTheDocument();
 });
 it("offers the change history to the administrator only",async()=>{
  vi.stubGlobal("fetch",catalogFetch(vi.fn(async()=>response(page([{...score(),imported_by:undefined}])))));mount("/ren-luyen/001",nonAdminSession);
@@ -102,7 +102,7 @@ it("lists a student's terms in the profile tab without mixing students",async()=
  const tab=(id:string)=><QueryClientProvider client={client}><MemoryRouter><StudentConductScores key={id} studentId={id}/></MemoryRouter></QueryClientProvider>;
  const {rerender}=render(tab("001"));
  expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toHaveAttribute("href","/ren-luyen/001/20");
- expect(screen.queryByRole("button",{name:"Nhập JSON"})).not.toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Nhập dữ liệu"})).not.toBeInTheDocument();
  rerender(tab("002"));expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toHaveAttribute("href","/ren-luyen/002/20");
  expect(mock.mock.calls.some(([url])=>String(url)==="/api/v1/students/002/conduct-scores?page=1&page_size=100")).toBe(true);
 });
@@ -115,7 +115,7 @@ it("selects catalog metadata with S9, shows summary only, rejects stale confirma
   if(url.includes("/preview"))return response({...result,preview_token:stale?"first":"fresh"});
   if(url.includes("/confirm")){if(stale){stale=false;return response({...result,needs_confirmation:true})}return response({...result,confirmed:true})}
   return response(page([]));
- });vi.stubGlobal("fetch",catalogFetch(mock));mount();fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ });vi.stubGlobal("fetch",catalogFetch(mock));mount();fireEvent.click(screen.getByRole("button",{name:"Nhập dữ liệu"}));
  for(const [label,value] of [["Năm học nhập","2024-2025"],["Học kỳ nhập","HK02"],["Lớp nhập","CTK48A"]])await choose(label,value);
  const sourceRow:Record<string,unknown>={...score().source_data};
  for(const key of ["YearStudy","TermId","Id"])delete sourceRow[key];
@@ -142,14 +142,14 @@ it("reports row errors without enabling confirmation and retries list failures",
   if(String(input).includes("/imports/"))return response({...result,preview_token:"",changes:[],errors:[{row:1,message:"MSSV chưa có hồ sơ"}]});
   if(failed){failed=false;return response({error:{code:"service_unavailable",message:"Thử lại sau",request_id:"test"}},503)}return response(page([]));
  })));mount();expect(await screen.findByText("Thử lại sau")).toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"Thử lại"}));expect(await screen.findByText("Chưa có điểm rèn luyện phù hợp.")).toBeInTheDocument();
- fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ fireEvent.click(screen.getByRole("button",{name:"Nhập dữ liệu"}));
  for(const [label,value] of [["Năm học nhập","2024-2025"],["Học kỳ nhập","HK02"],["Lớp nhập","A"]])await choose(label,value);
  const file=new File(["[]"],"s9.json");Object.defineProperty(file,"text",{value:async()=>"[]"});fireEvent.change(screen.getByLabelText("File JSON điểm rèn luyện"),{target:{files:[file]}});
  await waitFor(()=>expect(screen.getByRole("button",{name:"Xem trước"})).toBeEnabled());fireEvent.click(screen.getByRole("button",{name:"Xem trước"}));expect(await screen.findByText(/1 dòng lỗi/)).toBeInTheDocument();expect(screen.getByText("Dòng 1: MSSV chưa có hồ sơ")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Xác nhận nhập"})).toBeDisabled();
 });
 it("resets the selected term and preview when changing academic year",async()=>{
  vi.stubGlobal("fetch",catalogFetch(async(input)=>String(input).includes("/imports/")?response(result):response(page([]))));
- mount();fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ mount();fireEvent.click(screen.getByRole("button",{name:"Nhập dữ liệu"}));
  expect(screen.getByRole("combobox",{name:"Học kỳ nhập"})).toBeDisabled();
  await choose("Năm học nhập","2024-2025");await choose("Học kỳ nhập","HK02");await choose("Lớp nhập","CTK48A");
  const file=new File(["[]"],"empty.json");Object.defineProperty(file,"text",{value:async()=>"[]"});fireEvent.change(screen.getByLabelText("File JSON điểm rèn luyện"),{target:{files:[file]}});
@@ -165,7 +165,7 @@ it("blocks preview when catalog loading fails and allows retry",async()=>{
  vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   if(fail && String(input).includes("/catalog/academic-years"))return response({error:{code:"service_unavailable",message:"Lỗi danh mục",request_id:"test"}},503);
   return handler(input,init);
- }));mount();fireEvent.click(screen.getByRole("button",{name:"Nhập JSON"}));
+ }));mount();fireEvent.click(screen.getByRole("button",{name:"Nhập dữ liệu"}));
  expect(await within(screen.getByRole("dialog")).findByText("Không tải được danh mục năm học, học kỳ hoặc lớp.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Xem trước"})).toBeDisabled();
  fail=false;fireEvent.click(screen.getByRole("button",{name:"Thử tải lại"}));await waitFor(()=>expect(screen.getByRole("combobox",{name:"Năm học nhập"})).toBeEnabled());
  await choose("Năm học nhập","2024-2025");

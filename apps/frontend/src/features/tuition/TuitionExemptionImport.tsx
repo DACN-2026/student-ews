@@ -23,7 +23,7 @@ export default function TuitionExemptionImport({ onClose }: { onClose: () => voi
   const busy = reading || importing.isPending;
   return <Modal
     open
-    title="Nhập JSON — Miễn giảm học phí"
+    title="Nhập dữ liệu — Miễn giảm học phí"
     onCancel={() => { if (!busy) onClose(); }}
     onOk={() => importing.mutate(true)}
     okText="Xác nhận nhập"
@@ -35,7 +35,7 @@ export default function TuitionExemptionImport({ onClose }: { onClose: () => voi
     mask={{ closable: !busy }}
   >
     <Space orientation="vertical" className="w-full" size="middle">
-      <Typography.Paragraph>Chọn mảng JSON theo mẫu S8. Hồ sơ sinh viên phải có trước; các bản ghi vắng trong file vẫn được giữ.</Typography.Paragraph>
+      <Typography.Paragraph>Chọn file miễn giảm học phí (.json). Hồ sơ sinh viên phải có trước; các bản ghi vắng trong file vẫn được giữ.</Typography.Paragraph>
       <Space orientation="vertical" size="small" className="w-full">
         <Button
           icon={<UploadOutlined aria-hidden="true" />}

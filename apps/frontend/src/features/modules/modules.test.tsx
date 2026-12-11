@@ -57,3 +57,9 @@ describe("Academic module navigation", () => {
     expect(screen.getByText("Chưa có dữ liệu — chức năng đang được xây dựng")).toBeInTheDocument();
   });
 });
+
+// The header must not claim an address that does not exist is the overview.
+it("names an unknown address as not found", () => {
+  expect(getAdminPage("/khong-co-trang-nay")).toEqual({ key: "", title: "Không tìm thấy" });
+  expect(getAdminPage("/").title).toBe("Tổng quan");
+});

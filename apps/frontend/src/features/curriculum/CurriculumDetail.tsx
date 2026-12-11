@@ -30,8 +30,7 @@ import {
   appliedTabs,
   frameworkTabs,
   planTabs,
-  planTrackLabels,
-} from "./frameworkNavigation";
+  planTrackLabels, planCodeLabel } from "./frameworkNavigation";
 import type { ColumnsType } from "antd/es/table";
 import {
   act,
@@ -291,7 +290,6 @@ export default function VersionDetail({
         <Descriptions
           size="small"
           items={[
-            { key: "revision", label: "Lần cập nhật", children: v.revision },
             {
               key: "duration",
               label: "Thời lượng",
@@ -318,8 +316,7 @@ export default function VersionDetail({
                     children: commonBase ? (
                       <Space size={4} wrap>
                         <span>
-                          {commonBase.code} v{commonBase.version} — chép ở lần
-                          cập nhật {d.base_revision ?? "?"}
+                          {commonBase.code} v{commonBase.version}
                         </span>
                         <StatusTag status={commonBase.status} />
                         <Button size="small" onClick={() => compareWith(commonBase.id)}>
@@ -367,7 +364,7 @@ export default function VersionDetail({
                         {
                           key: "cloned-from",
                           label: "Chép từ",
-                          children: `${d.cloned_from.code} v${d.cloned_from.version} — lần cập nhật ${d.cloned_from.revision}`,
+                          children: `${planCodeLabel(d.cloned_from.code)} v${d.cloned_from.version}`,
                         },
                       ]
                     : []),
@@ -678,7 +675,7 @@ export default function VersionDetail({
                       )
                       .map((r) => ({
                         value: r.id,
-                        label: `${r.code} — v${r.version}`,
+                        label: `${planCodeLabel(r.code)} — v${r.version}`,
                       }))}
                   />
                   {diff.error && (

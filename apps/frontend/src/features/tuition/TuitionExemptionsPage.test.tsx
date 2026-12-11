@@ -80,7 +80,7 @@ it("sends filters and pagination and resets them when moving to another student"
   });
   vi.stubGlobal("fetch", mock);const { rerender, view } = mount("001");
   expect(await screen.findByText("QD-001")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Nhập JSON" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Nhập dữ liệu" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByTitle("2"));
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(true));
   fireEvent.change(screen.getByLabelText("Tìm miễn giảm học phí"), { target: { value: "SYS_" } });
@@ -105,7 +105,7 @@ it("previews, handles stale confirmation, confirms with a fresh token and invali
     if (url.endsWith("/categories")) return response([{code:"TT",name:"Tàn tật"}]);
     return response(page([]));
   });
-  vi.stubGlobal("fetch", mock);mount();fireEvent.click(screen.getByRole("button", { name: "Nhập JSON" }));
+  vi.stubGlobal("fetch", mock);mount();fireEvent.click(screen.getByRole("button", { name: "Nhập dữ liệu" }));
   expect(screen.getByRole("button", { name: "Chọn file JSON" })).toBeInTheDocument();
   expect(screen.getByText("Chưa chọn file")).toBeInTheDocument();
   expect(screen.getByText("Định dạng .json · Tối đa 10 MiB")).toBeInTheDocument();
@@ -139,7 +139,7 @@ it("keeps confirmation disabled on row errors and supports retry after a read fa
     return response(page([]));
   }));mount();
   expect(await screen.findByText("Thử lại sau")).toBeInTheDocument();fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-  expect(await screen.findByText("Chưa có miễn giảm học phí phù hợp.")).toBeInTheDocument();fireEvent.click(screen.getByRole("button", { name: "Nhập JSON" }));
+  expect(await screen.findByText("Chưa có miễn giảm học phí phù hợp.")).toBeInTheDocument();fireEvent.click(screen.getByRole("button", { name: "Nhập dữ liệu" }));
   const file = new File(["[{}]"], "invalid.json");Object.defineProperty(file, "text", { value: async () => "[{}]" });
   fireEvent.change(screen.getByLabelText("File JSON miễn giảm học phí"), { target: { files: [file] } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Xem trước" })).toBeEnabled());fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));

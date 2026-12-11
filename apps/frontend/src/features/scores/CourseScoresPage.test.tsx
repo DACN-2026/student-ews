@@ -3,6 +3,9 @@ import { ConfigProvider } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { SessionContext } from "../auth/session";
+import { nonAdminSession } from "../auth/testSession";
+import type { AdminSession } from "../../shared/api/client";
 import { getAdminPage } from "../../app/navigation";
 import CourseScoreDetailPage from "./CourseScoreDetailPage";
 import CourseScoreImport from "./CourseScoreImport";
@@ -36,13 +39,13 @@ function api(handler: (url: string, init?: RequestInit) => unknown, finalization
   });
   return calls;
 }
-function mount(path: string) {
+function mount(path: string, session: AdminSession | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+  return render(<SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/diem-so" element={<CourseScoresPage />} />
     <Route path="/diem-so/:studentId/:termId?" element={<CourseScoreDetailPage />} />
     <Route path="/import" element={<CourseScoreImport onClose={() => {}} />} />
-  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider></SessionContext.Provider>);
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
@@ -177,5 +180,23 @@ it("says what stays and what is hidden before reopening a closed term", async ()
   api(() => ({ items: [result({})], pagination: { page: 1, page_size: 20, total_count: 1 } }), { finalized: true, finalized_at: "2026-11-06T08:00:00Z" });
   mount("/diem-so");
   fireEvent.click(await screen.findByRole("button", { name: "Mở lại kỳ" }));
-  expect(await screen.findByText("Cho tới khi chốt lại, điểm của kỳ không được dùng cho thống kê, dashboard và kết quả kiểm tra CTĐT của kỳ được ẩn. Kết quả cảnh báo học tập đã chạy vẫn được giữ và hiển thị.")).toBeInTheDocument();
+  expect(await screen.findByText("Cho tới khi chốt lại, điểm của kỳ không được dùng cho thống kê, trang Tổng quan và kết quả kiểm tra CTĐT của kỳ được ẩn. Kết quả cảnh báo học tập đã chạy vẫn được giữ và hiển thị.")).toBeInTheDocument();
+});
+
+// A dean or an advisor cannot finalize: no instruction to do it and none of the administrator's checks.
+it("tells a reader who cannot finalize only what is not counted yet", async () => {
+  api(() => ({ items: [result({})], pagination: { page: 1, page_size: 20, total_count: 1 } }));
+  mount("/diem-so", nonAdminSession);
+  expect(await screen.findByText(/chưa chốt điểm\./)).toBeInTheDocument();
+  expect(screen.getByText(/chưa được dùng cho thống kê/)).toBeInTheDocument();
+  expect(screen.queryByText(/Chốt điểm sau khi/)).not.toBeInTheDocument();
+  expect(screen.queryByText("SV có đăng ký")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Chốt điểm kỳ" })).not.toBeInTheDocument();
+});
+
+it("does not tell a reader who cannot reopen a term to reopen it", async () => {
+  api(() => ({ items: [result({})], pagination: { page: 1, page_size: 20, total_count: 1 } }), { finalized: true, finalized_at: "2026-11-06T08:00:00Z" });
+  mount("/diem-so", nonAdminSession);
+  expect(await screen.findByText(/đã chốt điểm/)).toBeInTheDocument();
+  expect(screen.queryByText(/cần mở lại kỳ trước/)).not.toBeInTheDocument();
 });

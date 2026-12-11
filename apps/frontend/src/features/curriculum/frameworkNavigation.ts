@@ -41,3 +41,10 @@ export const planTabs: Record<string, string> = {
 export function planDetailPath(id: number, tab = "summary") {
   return `${planPath}/${id}/${tab}`;
 }
+
+// A semester plan's code is built by the system (cohort-year-term-part); screens say it in words.
+export function planCodeLabel(code: string) {
+  const [, cohort, year, term, track] = /^(.+)-(\d{4}-\d{4})-(HK\d{2})-([A-Z_]+)$/.exec(code) ?? [];
+  const part = track === "COMMON" ? "Phần chung" : track && planTrackLabels[track];
+  return part ? `${cohort} · ${term} ${year} · ${part}` : code;
+}

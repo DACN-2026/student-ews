@@ -108,7 +108,7 @@ export default function FacultyDashboard() {
     value === null ? gpa(value) : cellButton(`${name} ${termLabel(p)}`, gpa(value), () => openAverage(drillTerm(p), field));
 
   return <Space orientation="vertical" size="large" className="catalog-page-content">
-    <Card className="catalog-card" title="Dashboard điều hành Khoa">
+    <Card className="catalog-card" title="Tổng quan Khoa">
       <Space orientation="vertical" size="middle" className="w-full">
         <FilterBar onClear={Boolean(programParam || classParam || span !== 6) && (() => update({ program: undefined, class: undefined, terms: undefined }))}>
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}

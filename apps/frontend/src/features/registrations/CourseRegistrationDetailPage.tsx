@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { planCodeLabel } from "../curriculum/frameworkNavigation";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -9,6 +10,7 @@ import { courseRegistrationHistory, registrationComparison, studentRegistrationT
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 import DetailNav, { useBack } from "../../shared/ui/DetailNav";
 import InfoHint from "../../shared/ui/InfoHint";
+import LoadError from "../../shared/ui/LoadError";
 
 const planStatus: Record<string, { label: string; color?: string }> = {
   IN_PLAN: { label: "Trong kế hoạch", color: "green" },
@@ -69,7 +71,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
   });
   const data = comparison.data;
   if (comparison.isPending) return <Typography.Text>Đang tải học kỳ…</Typography.Text>;
-  if (comparison.isError) return <Alert type="error" showIcon title={comparison.error.message} action={<Button onClick={() => void comparison.refetch()}>Thử lại</Button>} />;
+  if (comparison.isError) return <LoadError error={comparison.error} onRetry={() => void comparison.refetch()} />;
   if (!data) return null;
   const compared = data.status === "OK";
   const civicCount = data.items.filter((row) => row.is_civic_activity).length;
@@ -80,7 +82,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
     ["Môn ngoài kế hoạch", compared ? data.items.filter((row) => row.plan_status === "OUT_OF_PLAN").length : "—"],
   ];
   return <Space orientation="vertical" size="middle" className="w-full">
-    <Typography.Text>{data.term ? `${data.term.year_study} / ${data.term.term_code}` : ""} · Kế hoạch: {data.plan_code || "Chưa xác định"}</Typography.Text>
+    <Typography.Text>{data.term ? `${data.term.year_study} / ${data.term.term_code}` : ""} · Kế hoạch: {data.plan_code ? planCodeLabel(data.plan_code) : "Chưa xác định"}</Typography.Text>
     <div className="framework-summary">
       {metrics.map(([title, value]) => <div className="framework-summary-card" key={title}><Statistic title={title} value={value} /></div>)}
     </div>
@@ -158,7 +160,7 @@ export default function CourseRegistrationDetailPage() {
           <Space orientation="vertical" size="middle" className="w-full">
             <DetailNav back={back} profile={studentProfilePath(studentId, "dang-ky")} />
             {student.isPending && <Typography.Text>Đang tải sinh viên…</Typography.Text>}
-            {student.isError && <Alert type="error" showIcon title={student.error.message} action={<Button onClick={() => void student.refetch()}>Thử lại</Button>} />}
+            {student.isError && <LoadError error={student.error} onRetry={() => void student.refetch()} />}
             {student.data && <>
               <Typography.Title level={4} style={{ margin: 0 }}>{student.data.student_id} · {student.data.name || "Chưa có họ tên"}</Typography.Title>
               <Typography.Text type="secondary">Lớp hiện tại: {student.data.class_code || "—"} · CTĐT trong hồ sơ: {student.data.program_code || "—"}</Typography.Text>

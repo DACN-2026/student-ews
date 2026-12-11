@@ -21,6 +21,7 @@ import { defaultStudentTab, studentProfilePath, studentTabs, studentsPath } from
 import { centerColumn } from "../../shared/ui/columns";
 import DetailNav, { useBack } from "../../shared/ui/DetailNav";
 import InfoHint from "../../shared/ui/InfoHint";
+import LoadError from "../../shared/ui/LoadError";
 
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Không thực hiện được thao tác.";
@@ -110,7 +111,7 @@ export default function StudentDetailPage() {
           <Space orientation="vertical" size="middle" className="w-full">
             <DetailNav back={back} />
             {detail.isPending && <Typography.Text>Đang tải hồ sơ…</Typography.Text>}
-            {detail.isError && <Alert type="error" showIcon title={errorText(detail.error)} action={<Button onClick={() => void detail.refetch()}>Thử lại</Button>} />}
+            {detail.isError && <LoadError error={detail.error} onRetry={() => void detail.refetch()} />}
             {student && <div className="student-profile-header">
               <Space orientation="vertical" size={4}>
                 <Space wrap>

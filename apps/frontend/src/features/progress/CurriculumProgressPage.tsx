@@ -159,7 +159,7 @@ function TermResults() {
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
         {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy kiểm tra</Button>}
-        {run && <Typography.Text type="secondary">Lần chạy gần nhất: #{run.id} lúc {dateTime(run.created_at)}{run.created_by && ` bởi ${run.created_by}`}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
+        {run && <Typography.Text type="secondary">Lần chạy gần nhất lúc {dateTime(run.created_at)}{run.created_by && ` bởi ${run.created_by}`}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
       </div>
       <FilterBar hint={<InfoHint text="Kết quả đã lưu của lần kiểm tra gần nhất trên học kỳ, đối chiếu với khung CTĐT qua ánh xạ học phần đã duyệt của CTĐT áp dụng. TC tính vào khung gồm học phần bắt buộc đã đạt và tín chỉ tự chọn trong giới hạn tối thiểu của từng nhóm; không gồm GDTC, GDQP–AN. “Hoàn thành khung” không phải kết luận đủ điều kiện tốt nghiệp." />} onClear={(cohortId !== undefined || classId !== undefined || status !== "" || search !== "") && (() => update({ cohort: undefined, class: undefined, status: undefined, search: undefined }))} total={data && run ? rows.length : undefined}>
         <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />

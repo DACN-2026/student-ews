@@ -254,6 +254,8 @@ it("reports a student outside the scope as not found", async () => {
   expect(await screen.findByText("Không tìm thấy sinh viên.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Danh sách sinh viên" })).toHaveAttribute("href", "/sinh-vien");
   expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  // Asking again cannot make a missing student appear.
+  expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
 });
 
 it("still offers the term choice when there is no current term", async () => {

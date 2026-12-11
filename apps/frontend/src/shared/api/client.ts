@@ -119,6 +119,10 @@ export class ApiClientError extends Error {
   }
 }
 
+// A request the server refused (4xx) gets the same answer the next time; the rest may pass on retry.
+export const retryQuery = (failures: number, error: Error) =>
+  !(error instanceof ApiClientError && error.status !== undefined && error.status < 500) && failures < 3;
+
 export async function fetchJSON<T>(
   path: string,
   schema: z.ZodType<T>,

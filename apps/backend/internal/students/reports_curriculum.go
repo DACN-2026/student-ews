@@ -234,7 +234,7 @@ func classifyCurriculum(e *curriculumEntry) {
 func attemptsDetail(attempts []RequirementAttempt) string {
 	parts := []string{}
 	for _, a := range attempts {
-		parts = append(parts, a.CourseCode+" "+attemptTermLabel(CourseRegistration{YearStudy: a.YearStudy, TermCode: a.TermCode, RecognitionKind: a.RecognitionKind}))
+		parts = append(parts, attemptTermLabel(CourseRegistration{YearStudy: a.YearStudy, TermCode: a.TermCode, RecognitionKind: a.RecognitionKind}))
 	}
 	return strings.Join(parts, "; ")
 }

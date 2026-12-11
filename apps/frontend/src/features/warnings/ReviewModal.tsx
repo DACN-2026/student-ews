@@ -45,7 +45,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
           { key: "level", label: "Mức cảnh báo", children: <LevelTag level={row.level} /> },
           { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
           { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
-          { key: "updated", label: "Đánh giá lúc", children: `${dateTime(row.updated_at)} (đợt #${row.run_id})` },
+          { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />
         <Table<Evidence>
           rowKey="criterion_type" size="small" pagination={false} dataSource={row.evidence}
@@ -58,7 +58,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
             { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null, e) => value === null ? <Tag color={evidenceStatuses[e.status]?.color}>{evidenceStatuses[e.status]?.label ?? e.status}</Tag> : <LevelTag level={value} /> },
             { title: "Căn cứ", dataIndex: "detail" },
             { title: "Lấy từ", key: "source", render: (_, e) => e.copied_from
-              ? `Chép từ kỳ ${termName(e.copied_from)}${e.copied_from.run_id ? ` (đợt #${e.copied_from.run_id})` : ""}`
+              ? `Chép từ kỳ ${termName(e.copied_from)}`
               : "Kỳ hiện tại" },
           ]}
         />
