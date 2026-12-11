@@ -52,15 +52,19 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const selected = sets.data?.find((set) => set.id === setId) ?? sets.data?.find((set) => set.is_default);
   const targetRuns = useQuery({ queryKey: ["academic-warnings", "runs", target.termId], queryFn: () => listRuns(target.termId as number), enabled: target.termId !== undefined });
   // On a term not finalized, the score criteria may be copied from a finalized term (SPEC 09 §5.1).
-  // Copying is on by default with the latest main term and every enabled score criterion;
+  // The dialog starts from what the term's last early run copied, so running again keeps the same
+  // criteria. Without one, copying is on with the latest main term and every enabled score criterion;
   // outstanding credits are evaluated on the term unless ticked.
-  const [copyOn, setCopyOn] = useState(true);
+  const latest = targetRuns.data?.[0];
+  const last = latest && !latest.scores_finalized ? latest : undefined;
+  const [copyChoice, setCopyOn] = useState<boolean>();
+  const copyOn = copyChoice ?? (last === undefined || last.copy_source !== null);
   const [sourceId, setSourceId] = useState<number>();
   const [copied, setCopied] = useState<string[]>();
   const sources = preview.data && !preview.data.scores_finalized ? preview.data.copy_sources : [];
-  const source = sources.find((item) => item.academic_term_id === sourceId) ?? defaultSource(sources);
+  const source = sources.find((item) => item.academic_term_id === (sourceId ?? last?.copy_source?.academic_term_id)) ?? defaultSource(sources);
   const copyable = copyCriteria.filter((type) => selected?.criteria.some((c) => c.criterion_type === type && c.is_enabled));
-  const copiedCriteria = (copied ?? copyable.filter(copiedByDefault)).filter((type) => copyable.includes(type));
+  const copiedCriteria = (copied ?? last?.copy_source?.criteria ?? copyable.filter(copiedByDefault)).filter((type) => copyable.includes(type));
   const copying = copyOn && source !== undefined;
   const sourcePreview = useQuery({
     queryKey: ["academic-warnings", "run-preview", target.termId, scope, source?.academic_term_id],

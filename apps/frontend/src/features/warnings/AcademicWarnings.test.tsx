@@ -43,7 +43,7 @@ const earlyResult = {
 };
 const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function api({ early = false, hidden = false, reopened = false } = {}) {
+function api({ early = false, hidden = false, reopened = false, runs, sets = [set] }: { early?: boolean; hidden?: boolean; reopened?: boolean; runs?: object[]; sets?: object[] } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -62,10 +62,10 @@ function api({ early = false, hidden = false, reopened = false } = {}) {
       ? { scores_finalized: false, student_count: 38, registered_students: 38, pending_students: 38, term_result_students: 0, copy_sources: copySources, copy_source_students: url.includes("copy_source_term_id=19") ? 35 : 0 }
       : { scores_finalized: true, student_count: 38, registered_students: 38, pending_students: 5, term_result_students: 30, copy_sources: [], copy_source_students: 0 });
     if (path.endsWith("/criteria-types")) return response(types);
-    if (path.endsWith("/criteria-sets") && method === "GET") return response([set]);
+    if (path.endsWith("/criteria-sets") && method === "GET") return response(sets);
     if (path.endsWith("/criteria-sets") && method === "POST") return response({ ...set, id: 2, is_default: false }, 201);
     if (path.startsWith("/api/v1/academic-warnings/criteria-sets/") && method === "PUT") return response(set);
-    if (path.endsWith("/runs") && method === "GET") return response([hidden ? { ...run, totals_hidden: true, student_count: 0, level_counts: [] } : early ? earlyRun : run]);
+    if (path.endsWith("/runs") && method === "GET") return response(runs ?? [hidden ? { ...run, totals_hidden: true, student_count: 0, level_counts: [] } : early ? earlyRun : run]);
     if (path.endsWith("/runs") && method === "POST") return response({ ...run, id: 8 }, 201);
     if (path.endsWith("/assessments")) return response({ items: [early ? earlyResult : result], level_counts: [30, 5, 1, 1, 1], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: 1 } });
     if (path.startsWith("/api/v1/academic-warnings/assessments/")) return response({ id: 3, review_status: "DISMISSED", review_note: "Đã bảo lưu", reviewed_at: "2026-11-06T09:00:00Z" });
@@ -245,14 +245,47 @@ it("copies the score criteria of an early run from the latest finalized main ter
   expect(await within(runDialog).findByText("HK02 2025-2026 — 700 kết quả")).toBeInTheDocument();
   expect(await within(runDialog).findByText(/^35\/38 sinh viên trong phạm vi có kết quả ở kỳ HK02 2025-2026/)).toBeInTheDocument();
   await within(runDialog).findByText("QC-08-2021 — Theo quy chế (mặc định)");
-  // Only the enabled score criteria of the set can be copied; TB học kỳ is left to wait for the scores.
+  // Only the enabled score criteria of the set can be copied; the last run left TB học kỳ to wait for the scores.
   expect(within(runDialog).getByRole("checkbox", { name: "TC không đạt trong kỳ" })).toBeDisabled();
   expect(within(runDialog).getByRole("checkbox", { name: "TC nợ đọng" })).not.toBeChecked();
-  fireEvent.click(within(runDialog).getByRole("checkbox", { name: "TB học kỳ" }));
+  expect(within(runDialog).getByRole("checkbox", { name: "TB học kỳ" })).not.toBeChecked();
   fireEvent.click(within(runDialog).getByRole("button", { name: "Chạy đánh giá" }));
   await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({
     academic_term_id: 20, criteria_set_id: 1, cohort_ids: [], student_class_ids: [], copy_source_term_id: 19, copied_criteria: ["CUMULATIVE_GPA_BY_YEAR"],
   }));
+});
+
+const withOutstanding = { ...set, criteria: [...criteria, { criterion_type: "OUTSTANDING_FAILED_CREDITS", params: { max_credits: 24, level_cuts: [0, 8, 16] }, is_enabled: true, sort_order: 3 }] };
+const openRunDialog = async () => {
+  mount("/canh-bao-hoc-tap");
+  fireEvent.click(await screen.findByRole("button", { name: "Chạy đánh giá" }));
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByText("QC-08-2021 — Theo quy chế (mặc định)");
+  return dialog;
+};
+
+it("starts the run dialog with what the term's last early run copied", async () => {
+  api({ early: true, sets: [withOutstanding], runs: [{ ...earlyRun, copy_source: { ...earlyRun.copy_source, academic_term_id: 18, term_code: "HK03", criteria: ["TERM_GPA", "OUTSTANDING_FAILED_CREDITS"] } }] });
+  const dialog = await openRunDialog();
+  expect(await within(dialog).findByText("HK03 2025-2026 — 12 kết quả")).toBeInTheDocument();
+  expect(within(dialog).getByRole("checkbox", { name: "TB học kỳ" })).toBeChecked();
+  expect(within(dialog).getByRole("checkbox", { name: "TC nợ đọng" })).toBeChecked();
+  expect(within(dialog).getByRole("checkbox", { name: "TB tích lũy theo trình độ năm" })).not.toBeChecked();
+});
+
+it("leaves copying off when the term's last early run copied nothing", async () => {
+  api({ early: true, runs: [{ ...earlyRun, copy_source: null }] });
+  const dialog = await openRunDialog();
+  expect(await within(dialog).findByRole("checkbox", { name: "Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt" })).not.toBeChecked();
+});
+
+it("copies every score criterion but outstanding credits when the term has not been run", async () => {
+  api({ early: true, sets: [withOutstanding], runs: [] });
+  const dialog = await openRunDialog();
+  expect(await within(dialog).findByText("HK02 2025-2026 — 700 kết quả")).toBeInTheDocument();
+  expect(within(dialog).getByRole("checkbox", { name: "TB học kỳ" })).toBeChecked();
+  expect(within(dialog).getByRole("checkbox", { name: "TB tích lũy theo trình độ năm" })).toBeChecked();
+  expect(within(dialog).getByRole("checkbox", { name: "TC nợ đọng" })).not.toBeChecked();
 });
 
 it("says the results are from before the term was reopened and asks before overwriting them", async () => {
