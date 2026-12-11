@@ -208,6 +208,7 @@ LIMIT 100;
 -- name: ListAcademicWarningAssessments :many
 SELECT sqlc.embed(a), s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
     (SELECT r.scores_finalized FROM academic_warning_runs r WHERE r.id = a.run_id)::boolean AS scores_finalized,
+    (SELECT r.criteria_snapshot FROM academic_warning_runs r WHERE r.id = a.run_id)::jsonb AS criteria_snapshot,
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id

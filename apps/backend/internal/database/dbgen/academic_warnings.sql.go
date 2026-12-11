@@ -727,6 +727,7 @@ func (q *Queries) InsertAcademicWarningCriterion(ctx context.Context, arg Insert
 const listAcademicWarningAssessments = `-- name: ListAcademicWarningAssessments :many
 SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.student_class_id, a.level, a.at_risk_count, a.evidence, a.has_official_warning, a.review_status, a.review_note, a.reviewed_at, a.updated_at, a.score, s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
     (SELECT r.scores_finalized FROM academic_warning_runs r WHERE r.id = a.run_id)::boolean AS scores_finalized,
+    (SELECT r.criteria_snapshot FROM academic_warning_runs r WHERE r.id = a.run_id)::jsonb AS criteria_snapshot,
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
@@ -763,6 +764,7 @@ type ListAcademicWarningAssessmentsRow struct {
 	StudentCode               string                    `json:"student_code"`
 	ClassCode                 string                    `json:"class_code"`
 	ScoresFinalized           bool                      `json:"scores_finalized"`
+	CriteriaSnapshot          []byte                    `json:"criteria_snapshot"`
 	StudentName               string                    `json:"student_name"`
 }
 
@@ -807,6 +809,7 @@ func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAc
 			&i.StudentCode,
 			&i.ClassCode,
 			&i.ScoresFinalized,
+			&i.CriteriaSnapshot,
 			&i.StudentName,
 		); err != nil {
 			return nil, err

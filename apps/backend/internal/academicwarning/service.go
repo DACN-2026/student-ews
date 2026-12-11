@@ -688,7 +688,11 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 		}
 	}
 	for _, row := range rows {
-		page.Items = append(page.Items, resultItem(row.AcademicWarningAssessment, row.StudentCode, row.StudentName, row.ClassCode, row.ScoresFinalized))
+		item := resultItem(row.AcademicWarningAssessment, row.StudentCode, row.StudentName, row.ClassCode, row.ScoresFinalized)
+		if item.Evidence, err = explainedEvidence(item.Evidence, row.CriteriaSnapshot); err != nil {
+			return page, err
+		}
+		page.Items = append(page.Items, item)
 	}
 	page.Pagination.Page, page.Pagination.PageSize, page.Pagination.TotalCount = f.Page, f.PageSize, total
 	return page, tx.Commit(ctx)
