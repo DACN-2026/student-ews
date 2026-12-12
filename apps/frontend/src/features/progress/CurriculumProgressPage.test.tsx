@@ -53,10 +53,6 @@ const term = (id: number, code: string, counted: number) => ({
   counted_credits: counted, graduation_credits: 150, common_counted_credits: counted, common_required_credits: 81, track_counted_credits: 0, track_required_credits: 0,
   status: "IN_PROGRESS", updated_at: "2026-11-16T02:00:00Z",
 });
-const comparison = { rows: [
-  { cohort_code: "DHCQ2022", semester: 1, students: 101, average_counted_credits: 12.2, average_framework_ratio: 0.081, average_common_ratio: 0.151, common_required_credits: 81, common_completed: 0, track_students: 101, blocks_completed: {}, framework_completed: 0, graduation_credits: 150 },
-  { cohort_code: "DHCQ2024", semester: 1, students: 94, average_counted_credits: 12.6, average_framework_ratio: 0.084, average_common_ratio: 0.156, common_required_credits: 81, common_completed: 0, track_students: 0, blocks_completed: {}, framework_completed: 0, graduation_credits: 150 },
-] };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 function api({ finalized = true, hidden = false, studying = 18 } = {}) {
@@ -74,7 +70,6 @@ function api({ finalized = true, hidden = false, studying = 18 } = {}) {
     if (path.endsWith("/finalization")) return response({ academic_term_id: 11, academic_year_id: 4, year_study: "2025-2026", term_code: "HK02", is_current: false, finalized, finalized_at: null, finalized_by: "",
       check: { registered_students: 0, pending_students: 0, term_results: 0, zero_gpa_students: 0, without_term_result: 0 }, latest_finalized: null });
     if (path.endsWith("/curriculum-progress/runs")) return response(run, 201);
-    if (path.endsWith("/curriculum-progress/cohort-comparison")) return response(comparison);
     if (path.endsWith("/curriculum-progress") && path.startsWith("/api/v1/students/")) return response({ assessed: true, progress: { ...detail, in_progress_credits: studying }, updated_at: "2026-11-16T02:00:00Z", terms: [term(10, "HK01", 40), term(11, "HK02", 54)] });
     return response(hidden ? { ...report, latest_run: { ...run, totals_hidden: true, student_count: 0, status_counts: {} } } : report);
   });
@@ -146,16 +141,6 @@ it("jumps from a term that was never checked to the latest one that was", async 
   expect(await screen.findByText("Phần Chung")).toBeInTheDocument();
   expect(calls.some((url) => url.endsWith("/api/v1/curriculum-progress?academic_term_id=11"))).toBe(true);
   expect(screen.queryByRole("button", { name: /kỳ gần nhất đã kiểm tra/ })).not.toBeInTheDocument();
-});
-
-it("compares the cohorts at the same semester", async () => {
-  const calls = api();
-  mount("/doi-chieu-tien-do?view=so-sanh");
-  expect(await screen.findByText("12.6 TC")).toBeInTheDocument();
-  expect(calls.some(({ url }) => url.endsWith("/api/v1/curriculum-progress/cohort-comparison"))).toBe(true);
-  expect(screen.getByText("DHCQ2022")).toBeInTheDocument();
-  fireEvent.click(screen.getByText("% hoàn thành khung TB"));
-  expect(await screen.findByText("8.4 %")).toBeInTheDocument();
 });
 
 it("shows the latest checked term when the term carried over has no result", async () => {

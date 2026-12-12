@@ -688,16 +688,6 @@ body {
 }
 
 /* A number of a table that opens its students. */
-.admin-shell .dashboard-cell-button {
-  border-radius: 4px;
-  text-align: right;
-}
-
-.admin-shell .dashboard-cell-button:hover,
-.admin-shell .dashboard-cell-button:focus-visible {
-  background: #e6f4ff;
-}
-
 .admin-shell .report-card-footer {
   margin-top: 12px;
 }

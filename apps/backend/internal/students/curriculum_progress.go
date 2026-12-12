@@ -404,7 +404,7 @@ func evaluateCurriculumProgress(item *CurriculumProgressDetail, program curricul
 	}
 	item.Blocks = curriculumBlocks(framework.Blocks, counted, notCompleted)
 	if item.EvaluationSemester == nil {
-		item.Issues = append(item.Issues, CurriculumIssue{"NO_SCHEDULE", "Chưa có kế hoạch học kỳ đã công bố cho phạm vi CTĐT; không xác định được kỳ thứ N nên kết quả không đưa vào so sánh khóa."})
+		item.Issues = append(item.Issues, CurriculumIssue{"NO_SCHEDULE", "Chưa có kế hoạch học kỳ đã công bố cho phạm vi CTĐT; không xác định được kỳ thứ N."})
 	}
 }
 
