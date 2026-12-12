@@ -1,13 +1,12 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Form, Modal, Progress, Select, Space, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Form, Modal, Progress, Select, Space, Table, Tag, Typography } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { useCan } from "../auth/session";
 import { conductCatalogOptions } from "../conduct/api";
 import { termScoreStatus } from "../scores/api";
-import CohortComparison from "./CohortComparison";
 import { createProgressRun, curriculumProgress, type CurriculumProgressRun, type CurriculumProgressSummary, type RunScope } from "./api";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import FallbackTermTag from "../../shared/ui/FallbackTermTag";
@@ -221,17 +220,12 @@ function TermResults() {
 }
 
 export default function CurriculumProgressPage() {
-  const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "so-sanh" ? "so-sanh" : "ket-qua";
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Kiểm tra hoàn thành khung CTĐT</h1>
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
-          <Tabs activeKey={view} onChange={(key) => setParams(key === "so-sanh" ? { view: key } : {}, { replace: true })} items={[
-            { key: "ket-qua", label: "Kết quả theo học kỳ", children: view === "ket-qua" && <TermResults /> },
-            { key: "so-sanh", label: "So sánh khóa", children: view === "so-sanh" && <CohortComparison /> },
-          ]} />
+          <TermResults />
         </Card>
       </Space>
     </div>

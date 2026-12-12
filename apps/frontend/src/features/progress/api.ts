@@ -71,22 +71,12 @@ const termSchema = z.object({
 export type CurriculumProgressTerm = z.infer<typeof termSchema>;
 const studentResultSchema = z.object({ assessed: z.boolean(), progress: detailSchema.nullable(), updated_at: z.string().nullable(), terms: z.array(termSchema) });
 
-export const cohortComparisonSchema = z.object({
-  rows: z.array(z.object({
-    cohort_code: z.string(), semester: z.number(), students: z.number(), average_counted_credits: z.number(), average_framework_ratio: z.number(),
-    average_common_ratio: z.number(), common_required_credits: z.number(), common_completed: z.number(), track_students: z.number(), blocks_completed: z.record(z.string(), z.number()),
-    framework_completed: z.number(), graduation_credits: z.number(),
-  })),
-});
-export type CohortSemesterRow = z.infer<typeof cohortComparisonSchema>["rows"][number];
-
 const base = "/api/v1/curriculum-progress";
 export const curriculumProgress = (params: URLSearchParams) => fetchJSON(base + "?" + params, reportSchema);
 export const listProgressRuns = (termId: number) => fetchJSON(base + "/runs?academic_term_id=" + termId, z.array(runSchema));
 export const createProgressRun = (termId: number, scope: RunScope) => fetchJSON(base + "/runs", runSchema, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ academic_term_id: termId, ...scope }),
 });
-export const cohortComparison = () => fetchJSON(base + "/cohort-comparison", cohortComparisonSchema);
 export const studentCurriculumProgress = (studentId: string, termId?: number) => fetchJSON(
   "/api/v1/students/" + encodeURIComponent(studentId) + "/curriculum-progress" + (termId === undefined ? "" : "?academic_term_id=" + termId),
   studentResultSchema,
