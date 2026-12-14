@@ -197,7 +197,7 @@ export const academicModules = [
     "features": [
       "CTĐT chuyên ngành đối chiếu phần chung và chuyên ngành của khung; CTĐT chung đối chiếu phần chung",
       "% hoàn thành khung (TC tính vào khung / TC tốt nghiệp), TC phần chung và phần chuyên ngành; lịch sử theo học kỳ",
-      "So sánh các khóa tại cùng kỳ thứ N; báo cáo theo khung đọc kết quả đã lưu"
+      "Báo cáo theo khung đọc kết quả đã lưu"
     ],
     "columns": [
       "MSSV",
