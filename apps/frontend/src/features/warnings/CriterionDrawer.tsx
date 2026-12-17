@@ -36,7 +36,7 @@ export function LevelScale({ row }: { row: Pick<Row, "criterion_type" | "params"
   const ranges = levelRanges(row);
   return (
     <ul className="warning-level-legend criteria-level-scale">
-      {ranges.map((range, i) => <li key={i}><span className={`warning-level-chip warning-level-${i + 1}`}>{levels[i + 1].label}</span>{range}</li>)}
+      {ranges.map((range, i) => range && <li key={i}><span className={`warning-level-chip warning-level-${i + 1}`}>{levels[i + 1].label}</span>{range}</li>)}
       <li><span className="warning-level-chip warning-level-4">{levels[4].label}</span>{criterionRule(row)}</li>
     </ul>
   );
@@ -54,7 +54,7 @@ function ParamsEditor({ row, onChange }: { row: Row; onChange: (params: Record<s
       </Space>
     );
   };
-  const min = num("min", "Ngưỡng yếu, kém dưới", { min: 0, max: 100 });
+  const min = num("min", "Ngưỡng yếu, kém dưới", { min: 1, max: 100 });
   const round = (
     <Space size={4}>
       <Typography.Text type="secondary">Làm tròn đến số nguyên</Typography.Text>

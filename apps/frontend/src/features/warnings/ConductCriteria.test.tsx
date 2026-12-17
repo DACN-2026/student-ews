@@ -114,7 +114,10 @@ it("states the fixed levels of consecutive weak terms", async () => {
   await screen.findByText("Điểm học kỳ dưới 50");
   fireEvent.click(screen.getByRole("button", { name: "Cấu hình Yếu, kém liên tiếp" }));
   const drawer = await screen.findByRole("dialog");
-  expect(within(drawer).getByLabelText("Ngưỡng yếu, kém dưới")).toBeInTheDocument();
+  // The server takes no threshold of 0.
+  expect(within(drawer).getByLabelText("Ngưỡng yếu, kém dưới")).toHaveAttribute("aria-valuemin", "1");
+  // Its two levels are previewed: Nguy cơ after one term, Loại yếu from two.
+  expect(within(drawer).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Nguy cơ1 học kỳ dưới 50", "Loại yếuTừ 2 học kỳ chính liên tiếp dưới 50"]);
   expect(within(drawer).getByText("1 học kỳ: Nguy cơ; từ 2 học kỳ: Loại yếu.")).toBeInTheDocument();
   expect(within(drawer).queryByRole("button", { name: "Giải thích" })).not.toBeInTheDocument();
 });

@@ -41,9 +41,10 @@ const set = (id: number, code: string, name: string, is_default: boolean) => ({
   created_at: "2026-12-17T00:00:00Z", updated_at: "2026-12-17T00:00:00Z",
 });
 const sets = [set(1, "TT-40-2026", "Theo Thông tư 40", true), set(2, "QD-99-2016", "Theo Quyết định 99", false)];
+sets[1]!.criteria.push({ ...criterion("CONSECUTIVE_WEAK_CONDUCT", { min: 50 }), sort_order: 2 });
 const complete = { student_count: 38, scored_students: 38, excluded_students: 3 };
 
-function stubApi({ runs = [run], preview = complete }: { runs?: object[]; preview?: typeof complete } = {}) {
+function stubApi({ runs = [run], preview = complete, currentCode = "HK01" }: { runs?: object[]; preview?: typeof complete; currentCode?: string } = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -53,9 +54,9 @@ function stubApi({ runs = [run], preview = complete }: { runs?: object[]; previe
     const reply = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
     const catalog = (items: unknown[]) => reply({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
     if (method === "PATCH") return reply({ id: 3, review_status: "CONFIRMED", review_note: "", reviewed_at: "2026-12-17T09:00:00Z" });
-    if (path.endsWith("/academic-terms/current")) return reply({ item: { id: 20, academic_year_id: 10, code: "HK01" } });
+    if (path.endsWith("/academic-terms/current")) return reply({ item: { id: 20, academic_year_id: 10, code: currentCode } });
     if (path.endsWith("/academic-years")) return catalog([{ id: 10, code: "2025-2026" }, { id: 11, code: "2026-2027" }]);
-    if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }, { id: 30, academic_year_id: 11, code: "HK01" }]);
+    if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }, { id: 21, academic_year_id: 10, code: "HK03" }, { id: 30, academic_year_id: 11, code: "HK01" }]);
     if (path.endsWith("/student-classes")) return catalog([{ id: 5, code: "CTK48A", cohort_id: 1 }]);
     if (path.endsWith("/cohorts")) return catalog([{ id: 1, code: "K48" }]);
     if (path.endsWith("/criteria-sets")) return reply(sets);
@@ -169,6 +170,48 @@ it("filters by level and by one conduct criterion, and clears them", async () =>
   await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("criterion=YEAR_CONDUCT_SCORE%3A3"));
   fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
   await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("level=&review_status=&criterion=&"));
+});
+
+it("offers only the levels the consecutive criterion can give", async () => {
+  stubApi();
+  mountPage();
+  await screen.findByText("Sinh Viên Mẫu");
+  const box = screen.getByRole("combobox", { name: "Tiêu chí" });
+  fireEvent.mouseDown(box);
+  fireEvent.change(box, { target: { value: "liên tiếp" } });
+  expect(await screen.findByTitle("Yếu, kém liên tiếp: Nguy cơ")).toBeInTheDocument();
+  expect(screen.getByTitle("Yếu, kém liên tiếp: Loại yếu")).toBeInTheDocument();
+  expect(screen.queryByTitle("Yếu, kém liên tiếp: Chú ý")).not.toBeInTheDocument();
+  expect(screen.queryByTitle("Yếu, kém liên tiếp: Theo dõi")).not.toBeInTheDocument();
+});
+
+it("offers no summer term, on the page or in the run dialog", async () => {
+  stubApi();
+  mountPage();
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Học kỳ" }));
+  await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="HK01"]')).not.toBeNull());
+  expect(document.querySelector('.ant-select-item-option[title="HK03"]')).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Chạy đánh giá" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.mouseDown(within(dialog).getByRole("combobox", { name: "Học kỳ đánh giá" }));
+  await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="HK01"]')).not.toBeNull());
+  expect(document.querySelector('.ant-select-item-option[title="HK03"]')).toBeNull();
+});
+
+it("opens without a term when the current one is the summer term", async () => {
+  const calls = stubApi({ currentCode: "HK03" });
+  mountPage();
+  expect(await screen.findByText("Chọn năm học và học kỳ để xem hoặc chạy đánh giá.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getAllByTitle("2025-2026").length).toBeGreaterThan(0));
+  expect(assessmentCalls(calls)).toEqual([]);
+});
+
+it("shows the only level below Loại yếu of consecutive weak terms in the run dialog", async () => {
+  stubApi();
+  mountPage();
+  const dialog = await openRunDialog();
+  expect(await within(dialog).findByText("— · — · 1 học kỳ dưới 50")).toBeInTheDocument();
 });
 
 it("says when the term has not been evaluated", async () => {

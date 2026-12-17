@@ -7,7 +7,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
 import { reviewStatuses, scorePercent, type Run, type WarningResult } from "./api";
-import { conductKind, WarningKindContext } from "./kind";
+import { conductCriterionLevels, conductKind, isConductTerm, WarningKindContext } from "./kind";
 import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
@@ -24,7 +24,7 @@ const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].jo
 // One criterion at any level or at one, worded as the chips of the list are.
 const criterionOptions = Object.entries(criterionNames).map(([type, name]) => ({
   label: name,
-  options: [{ value: type, label: `${name}: mọi mức` }, ...[4, 3, 2, 1].map((l) => ({ value: `${type}:${l}`, label: `${name}: ${levels[l]!.label}` }))],
+  options: [{ value: type, label: `${name}: mọi mức` }, ...conductCriterionLevels(type).map((l) => ({ value: `${type}:${l}`, label: `${name}: ${levels[l]!.label}` }))],
 }));
 
 // The academic warnings page for conduct scores: same toolbar, filters, columns and review. Without
@@ -41,7 +41,8 @@ export default function ConductWarningsPage() {
   const currentYear = current.data?.academic_year_id;
   const usesCurrent = yearParam === null && typeof currentYear === "number";
   const yearId = usesCurrent ? currentYear as number : yearParam && yearParam !== "all" ? Number(yearParam) : undefined;
-  const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
+  const currentTermId = current.data && isConductTerm(current.data) ? current.data.id : undefined;
+  const termId = usesCurrent ? currentTermId : params.get("term") ? Number(params.get("term")) : undefined;
   const page = Number(params.get("page")) || 1;
   const level = params.get("level") ?? "";
   const update = (changes: Record<string, string | number | undefined>, resetPage = true) => {
@@ -85,7 +86,7 @@ export default function ConductWarningsPage() {
                   options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
                   onChange={(value) => update({ year: value ?? "all", term: undefined })} />
                 <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                  options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+                  options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId && isConductTerm(item)).map((item) => ({ value: item.id, label: String(item.code) }))}
                   onChange={(value) => update({ term: value })} />
                 <Select className="catalog-filter catalog-filter-wide" aria-label="Tiêu chí" prefix="Tiêu chí" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} value={params.get("criterion") ?? undefined}
                   options={criterionOptions} onChange={(value) => update({ criterion: value })} />

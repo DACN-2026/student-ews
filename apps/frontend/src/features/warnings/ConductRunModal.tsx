@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Form, Modal, Select, Space, Spin, Table, Typography } from "antd";
 import { conductCatalogOptions } from "../conduct/api";
 import { createConductRun, previewConductRun, type Run, type RunScope } from "./api";
-import { conductKind } from "./kind";
+import { conductKind, isConductTerm } from "./kind";
 import InfoHint from "../../shared/ui/InfoHint";
 
 const { api, criterionNames, criterionRule, levelRanges, levels, queryKey } = conductKind;
@@ -65,7 +65,7 @@ export default function ConductRunModal({ initial, onClose, onCreated }: { initi
           </Form.Item>
           <Form.Item label="Học kỳ" required>
             <Select aria-label="Học kỳ đánh giá" className="w-full" placeholder="Chọn học kỳ" disabled={target.yearId === undefined} loading={target.yearId !== undefined && terms.isPending} value={target.termId}
-              options={(terms.data ?? []).filter((item) => item.academic_year_id === target.yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+              options={(terms.data ?? []).filter((item) => item.academic_year_id === target.yearId && isConductTerm(item)).map((item) => ({ value: item.id, label: String(item.code) }))}
               onChange={(value: number) => setTarget({ ...target, termId: value })} />
           </Form.Item>
           <Form.Item label="Bộ tiêu chí" required className="sm:col-span-2">
@@ -95,7 +95,7 @@ export default function ConductRunModal({ initial, onClose, onCreated }: { initi
               columns={[
                 { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
                 { title: `${levels[4]!.label} khi`, key: "rule", render: (_, c) => c.is_enabled ? criterionRule(c) : "Không dùng trong bộ này" },
-                { title: `${levels[1]!.label} / ${levels[2]!.label} / ${levels[3]!.label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
+                { title: `${levels[1]!.label} / ${levels[2]!.label} / ${levels[3]!.label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).map((range) => range || "—").join(" · ") || "—" : "—" },
               ]}
             />
           </Card>
