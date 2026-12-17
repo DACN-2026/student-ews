@@ -137,13 +137,14 @@ func consecutiveWeak(terms []ConductTerm, min float64) Evidence {
 		}
 		count++
 	}
-	// A streak of two that a passing term has since ended was a first time (Điều 13.5).
+	// A streak of two that a passing term or a missing score has since ended was a first time (Điều 13.5).
 	run, pending, earlier := 0, false, false
 	for _, t := range terms {
 		switch {
 		case t.Score == nil:
 			if !t.OnLeave {
-				run = 0
+				earlier = earlier || pending
+				run, pending = 0, false
 			}
 		case *t.Score < min:
 			run++
