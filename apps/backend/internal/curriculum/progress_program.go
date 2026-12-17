@@ -57,6 +57,8 @@ type ProgressProgram struct {
 	FrameworkName string
 	Track         string
 	Framework     Document
+	// SemesterCount is the length of the program; its courses may not be listed that far yet.
+	SemesterCount int
 	// Courses is keyed by the applied course code without its D suffix.
 	Courses  map[string]ProgramCourse
 	Schedule []ScheduledTerm
@@ -96,6 +98,7 @@ func LoadProgressProgram(ctx context.Context, q *db.Queries, programCode string)
 	if err != nil {
 		return result, err
 	}
+	result.SemesterCount = appliedDocument.SemesterCount
 	mappings, err := q.ListCurriculumMappings(ctx, applied.ID)
 	if err != nil {
 		return result, err

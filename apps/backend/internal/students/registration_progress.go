@@ -3,8 +3,10 @@ package students
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/curriculum"
@@ -60,23 +62,39 @@ type StudentRegistrationProgress struct {
 	CompletedEarlier []MissingPlanCourse   `json:"completed_earlier"`
 	ShortGroups      []ShortSelectionGroup `json:"short_groups"`
 	OutstandingDebts []NotPassedCourse     `json:"outstanding_debts"`
-	Status           string                `json:"status"`
+	// ProgramEnded: the term is past the last semester of the student program. CurriculumShortGroups
+	// is then what the framework elective groups still ask for, running courses counted as passed.
+	ProgramEnded          bool              `json:"program_ended"`
+	CurriculumShortGroups []CurriculumShort `json:"curriculum_short_groups"`
+	Status                string            `json:"status"`
+}
+
+// CurriculumShort is an elective group the student has not chosen enough credits of.
+type CurriculumShort struct {
+	Code           string  `json:"code"`
+	Name           string  `json:"name"`
+	Credits        float64 `json:"credits"`
+	MinimumCredits float64 `json:"minimum_credits"`
 }
 
 type RegistrationProgressReport struct {
-	StudentClassID int64                         `json:"student_class_id"`
-	ClassCode      string                        `json:"class_code"`
-	AcademicTermID int64                         `json:"academic_term_id"`
-	YearStudy      string                        `json:"year_study"`
-	TermCode       string                        `json:"term_code"`
-	TermHasData    bool                          `json:"term_has_data"`
-	Counts         map[string]int                `json:"counts"`
-	Items          []StudentRegistrationProgress `json:"items"`
+	StudentClassID int64  `json:"student_class_id"`
+	ClassCode      string `json:"class_code"`
+	AcademicTermID int64  `json:"academic_term_id"`
+	YearStudy      string `json:"year_study"`
+	TermCode       string `json:"term_code"`
+	TermHasData    bool   `json:"term_has_data"`
+	// Completed counts the students left out: nothing registered and nothing left to take.
+	Completed int                           `json:"completed"`
+	Counts    map[string]int                `json:"counts"`
+	Items     []StudentRegistrationProgress `json:"items"`
 }
 
 type progressRules struct {
 	TermCode    string
 	TermHasData bool
+	// FirstTerm: the student's first semester, which the school registers for them.
+	FirstTerm bool
 }
 
 // evaluateRegistrationProgress reads one student's term. earlier holds attempts before the term
@@ -149,6 +167,12 @@ func evaluateRegistrationProgress(item *StudentRegistrationProgress, plan curric
 	if plan.Status == curriculum.TermPlanFound {
 		plans = append(append([]curriculum.Document{}, earlierPlans...), plan.Document)
 	}
+	// A course registered again in a later term is not left to register.
+	for _, row := range later {
+		if row.ResultStatus == ResultPending {
+			registered[curriculum.CourseBaseCode(row.CourseCode)] = true
+		}
+	}
 	// A course still awaiting a result from an earlier term is being retaken, not owed.
 	for _, course := range NotPassedCourses(earlier, plans) {
 		if course.PlanRule == curriculum.RuleMandatory && !course.Retaking && !registered[curriculum.CourseBaseCode(course.CourseCode)] {
@@ -158,7 +182,7 @@ func evaluateRegistrationProgress(item *StudentRegistrationProgress, plan curric
 	switch {
 	case !item.Active:
 		item.Status = ProgressInactive
-	case len(term) == 0 && rules.TermCode == summerTermCode:
+	case len(term) == 0 && (rules.TermCode == summerTermCode || rules.FirstTerm):
 		item.Status = ProgressNotRequired
 	case len(term) == 0:
 		item.Status = ProgressNotRegistered
@@ -173,6 +197,50 @@ func evaluateRegistrationProgress(item *StudentRegistrationProgress, plan curric
 
 func termBefore(year, term, targetYear, targetTerm string) bool {
 	return year < targetYear || year == targetYear && term < targetTerm
+}
+
+// stillToTake is what the framework still asks of a student when the running courses are counted as
+// passed. compared is false when there is no framework or no attempt to compare.
+func (item CurriculumProgressDetail) stillToTake() (courses []MissingPlanCourse, groups []CurriculumShort, compared bool) {
+	courses, groups = []MissingPlanCourse{}, []CurriculumShort{}
+	for _, r := range item.Requirements {
+		if r.Status != RequirementCompleted && r.Status != RequirementInProgress {
+			courses = append(courses, MissingPlanCourse{CourseCode: r.CourseCode, CourseName: r.CourseName, Credits: r.Credits, RegisteredIn: []string{}})
+		}
+	}
+	for _, group := range item.Groups {
+		chosen, minimum := group.EarnedCredits+group.InProgressCredits, 0.0
+		if group.MinimumCredits != nil {
+			minimum = *group.MinimumCredits
+		}
+		// A group without a minimum cannot be judged, so it stays open.
+		if group.MinimumCredits == nil || chosen+creditTolerance < minimum {
+			groups = append(groups, CurriculumShort{group.Code, group.Name, chosen, minimum})
+		}
+	}
+	return courses, groups, item.Status == CurriculumCompleted || item.Status == CurriculumInProgress
+}
+
+// withLaterRegistrations copies the attempts, counting a course registered in a later term and still
+// awaited as registered at the term: it is not left to register.
+func withLaterRegistrations(rows []CourseRegistration, year, term string) []CourseRegistration {
+	result := slices.Clone(rows)
+	for i, row := range result {
+		if row.ResultStatus == ResultPending && termBefore(year, term, row.YearStudy, row.TermCode) {
+			result[i].YearStudy, result[i].TermCode = year, term
+		}
+	}
+	return result
+}
+
+// programEnded reports a term after the planned term of the last semester of the program.
+func programEnded(program curriculum.ProgressProgram, year, term string) bool {
+	for _, planned := range program.Schedule {
+		if program.SemesterCount > 0 && planned.Semester >= program.SemesterCount && termBefore(planned.YearCode, planned.TermCode, year, term) {
+			return true
+		}
+	}
+	return false
 }
 
 // RegistrationProgress checks every student currently in a class against one term; computed on read.
@@ -217,6 +285,10 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 	if err != nil {
 		return result, err
 	}
+	finalized, err := finalizedTerms(ctx, q)
+	if err != nil {
+		return result, err
+	}
 	recognitions, err := q.CourseRecognitionsForCurriculumProgress(ctx, db.CourseRecognitionsForCurriculumProgressParams{ScopeAccountID: auth.ScopeAccountID(ctx), CohortIds: []int64{}, StudentClassIds: classIDs})
 	if err != nil {
 		return result, err
@@ -224,6 +296,7 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 	byStudent := recognitionAttemptsByStudent(recognitions)
 	for _, row := range rows {
 		r := row.StudentCourseRegistration
+		awaitOpenResult(&r, finalized)
 		byStudent[r.StudentID] = append(byStudent[r.StudentID], courseRegistrationView(r, row.YearStudy, row.TermCode, row.ClassCode))
 	}
 	plans := map[string]curriculum.TermPlan{}
@@ -237,7 +310,10 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 		return plan, err
 	}
 	rules := progressRules{TermCode: term.TermCode, TermHasData: result.TermHasData}
+	programs := &programCache{ctx, q, map[string]curriculum.ProgressProgram{}}
 	classCodes := map[int64]string{}
+	// The year code an enrolling class starts in, "2025-" for the class of 2025.
+	firstYears := map[int64]string{}
 	for _, student := range students {
 		p := profile(student, false)
 		code, cached := classCodes[student.StudentClassID.Int64]
@@ -246,6 +322,13 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 				return result, err
 			}
 			classCodes[student.StudentClassID.Int64] = code
+			enrolled, err := q.StudentClassEnrollYear(ctx, student.StudentClassID.Int64)
+			if err != nil {
+				return result, err
+			}
+			if enrolled.Valid {
+				firstYears[student.StudentClassID.Int64] = strconv.Itoa(int(enrolled.Int32)) + "-"
+			}
 		}
 		item := StudentRegistrationProgress{StudentID: p.StudentID, ClassCode: code, Name: p.Name, StudyStatus: p.Status, Active: p.IsInClass && p.StatusCode == "1"}
 		var current, earlier, later []CourseRegistration
@@ -272,6 +355,24 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 		default:
 			item.StudyProgramCode = p.ProgramCode
 		}
+		progress, err := curriculumProgressFor(programs, student, withLaterRegistrations(byStudent[student.ID], term.YearCode, term.TermCode), term.YearCode, term.TermCode)
+		if err != nil {
+			return result, err
+		}
+		missing, short, compared := progress.stillToTake()
+		if len(current) == 0 && compared && len(missing) == 0 && len(short) == 0 {
+			result.Completed++
+			continue
+		}
+		program, err := programs.get(progress.StudyProgramCode)
+		if err != nil {
+			return result, err
+		}
+		item.ProgramEnded = programEnded(program, term.YearCode, term.TermCode)
+		item.CurriculumShortGroups = []CurriculumShort{}
+		if item.ProgramEnded {
+			item.CurriculumShortGroups = short
+		}
 		plan := curriculum.TermPlan{Status: curriculum.TermPlanNoProgram}
 		if item.StudyProgramCode != "" {
 			if plan, err = planFor(item.StudyProgramCode, params.AcademicTermID); err != nil {
@@ -288,7 +389,17 @@ func (s *Service) RegistrationProgress(ctx context.Context, params RegistrationP
 				earlierPlans = append(earlierPlans, previous.Document)
 			}
 		}
-		evaluateRegistrationProgress(&item, plan, current, earlier, later, earlierPlans, rules)
+		own := rules
+		first := firstYears[student.StudentClassID.Int64]
+		own.FirstTerm = first != "" && term.TermCode == "HK01" && strings.HasPrefix(term.YearCode, first)
+		evaluateRegistrationProgress(&item, plan, current, earlier, later, earlierPlans, own)
+		// There is no term plan past the program: debts, judged above, and elective credits decide.
+		if item.ProgramEnded && compared && item.Status == ProgressUndetermined {
+			item.Status = ProgressOnTrack
+			if len(short) > 0 {
+				item.Status = ProgressNeedsAttention
+			}
+		}
 		result.Counts[item.Status]++
 		result.Items = append(result.Items, item)
 	}

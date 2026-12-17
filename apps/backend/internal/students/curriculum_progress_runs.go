@@ -148,6 +148,10 @@ func (s *Service) CreateCurriculumProgressRun(ctx context.Context, termID int64,
 	if err != nil {
 		return CurriculumProgressRun{}, err
 	}
+	finalized, err := finalizedTerms(ctx, q)
+	if err != nil {
+		return CurriculumProgressRun{}, err
+	}
 	recognitions, err := q.CourseRecognitionsForCurriculumProgress(ctx, db.CourseRecognitionsForCurriculumProgressParams{ScopeAccountID: auth.ScopeAccountID(ctx), CohortIds: scope.CohortIDs, StudentClassIds: scope.StudentClassIDs})
 	if err != nil {
 		return CurriculumProgressRun{}, err
@@ -155,6 +159,7 @@ func (s *Service) CreateCurriculumProgressRun(ctx context.Context, termID int64,
 	byStudent := recognitionAttemptsByStudent(recognitions)
 	for _, row := range registrations {
 		r := row.StudentCourseRegistration
+		awaitOpenResult(&r, finalized)
 		byStudent[r.StudentID] = append(byStudent[r.StudentID], courseRegistrationView(r, row.YearStudy, row.TermCode, row.ClassCode))
 	}
 	cache := &programCache{ctx, q, map[string]curriculum.ProgressProgram{}}

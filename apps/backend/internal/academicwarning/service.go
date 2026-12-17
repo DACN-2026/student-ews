@@ -407,7 +407,7 @@ func debtFacts(ctx context.Context, q *db.Queries, termID int64) (map[int64][]De
 	}
 	recognitions := map[int64][]Recognition{}
 	for _, r := range recognitionRows {
-		recognitions[r.StudentID] = append(recognitions[r.StudentID], Recognition{r.Kind, r.CourseCode, r.CourseName})
+		recognitions[r.StudentID] = append(recognitions[r.StudentID], Recognition{r.Kind, r.CourseCode, r.CourseName, r.Credits})
 	}
 	byStudent := map[int64][]DebtAttempt{}
 	// The program is the one of the latest attempt with a program code.

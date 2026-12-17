@@ -82,7 +82,7 @@ export const registrationComparison = (studentId: string, termId?: number) => fe
 const missingCourseSchema = z.object({ course_code: z.string(), course_name: z.string(), credits: z.number(), registered_in: z.array(z.string()) });
 const progressSchema = z.object({
   student_class_id: z.number(), class_code: z.string(), academic_term_id: z.number(), year_study: z.string(), term_code: z.string(),
-  term_has_data: z.boolean(),
+  term_has_data: z.boolean(), completed: z.number(),
   counts: z.record(z.string(), z.number()),
   items: z.array(z.object({
     student_id: z.string(), class_code: z.string(), name: z.string(), study_status: z.string(), active: z.boolean(), study_program_code: z.string(),
@@ -90,6 +90,8 @@ const progressSchema = z.object({
     missing_mandatory: z.array(missingCourseSchema), completed_earlier: z.array(missingCourseSchema),
     short_groups: z.array(comparisonSchema.shape.groups.element.extend({ passed_earlier: z.array(missingCourseSchema) })),
     outstanding_debts: studentTermsSchema.shape.not_passed,
+    program_ended: z.boolean(),
+    curriculum_short_groups: z.array(z.object({ code: z.string(), name: z.string(), credits: z.number(), minimum_credits: z.number() })),
     status: z.string(),
   })),
 });

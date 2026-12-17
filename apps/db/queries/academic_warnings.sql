@@ -61,7 +61,8 @@ WITH target AS (
     FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
     WHERE t.id = sqlc.arg(academic_term_id)
 ), regs AS (
-    SELECT r.id, r.student_id, r.academic_term_id, r.course_code, r.credits, r.result_status,
+    SELECT r.id, r.student_id, r.academic_term_id, r.course_code, r.credits,
+        CASE WHEN r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NULL THEN 'PENDING' ELSE r.result_status END AS result_status,
         r.is_non_accumulating OR r.is_civic_activity AS excluded, y.code || '/' || t.code AS term_key
     FROM student_course_registrations r
     JOIN academic_terms t ON t.id = r.academic_term_id
@@ -77,9 +78,21 @@ WITH target AS (
 ), history AS (
     SELECT student_id, min(term_key) AS first_term_key, bool_or(term_key < (SELECT term_key FROM target)) AS has_earlier
     FROM regs GROUP BY student_id
+), status_decision AS (
+    -- The latest leave (3), return (4), dismissal (5) or withdrawal (7) up to the evaluated term.
+    SELECT DISTINCT ON (d.student_id) d.student_id, d.decision_type_id
+    FROM student_decisions d
+    JOIN academic_terms t ON t.id = d.academic_term_id
+    JOIN academic_years y ON y.id = t.academic_year_id
+    WHERE d.decision_type_id IN (3, 4, 5, 7) AND y.code || '/' || t.code <= (SELECT term_key FROM target)
+    ORDER BY d.student_id, y.code DESC, t.code DESC, d.sign_date DESC, d.id DESC
 ), active AS (
     SELECT s.id FROM students s
-    WHERE s.is_in_class AND coalesce(nullif(btrim(s.detail_data->>'StudyStatusID'), ''), nullif(btrim(s.overview_data->>'StudyStatusID'), ''), '1') = '1'
+    LEFT JOIN status_decision d ON d.student_id = s.id
+    -- Without one, the stored status; a status taken from a later decision does not reach back.
+    WHERE s.is_in_class AND coalesce(d.decision_type_id = 4,
+        s.detail_data->>'StudyStatusSource' = 'decision'
+        OR coalesce(nullif(btrim(s.detail_data->>'StudyStatusID'), ''), nullif(btrim(s.overview_data->>'StudyStatusID'), ''), '1') = '1')
 ), population AS (
     SELECT student_id FROM current_term
     UNION SELECT student_id FROM student_term_results WHERE academic_term_id = (SELECT id FROM target)
@@ -138,7 +151,7 @@ ORDER BY student_id, term_key, id;
 -- Transfers and exemptions have no term and always count; a recognition inside a term counts up
 -- to the evaluated term.
 -- name: AcademicWarningRecognitions :many
-SELECT r.student_id, r.kind, r.course_code, r.course_name
+SELECT r.student_id, r.kind, r.course_code, r.course_name, r.credits::float8 AS credits
 FROM student_course_recognitions r
 LEFT JOIN academic_terms t ON t.id = r.academic_term_id
 LEFT JOIN academic_years y ON y.id = r.academic_year_id

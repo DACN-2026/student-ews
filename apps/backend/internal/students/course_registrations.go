@@ -81,6 +81,15 @@ const (
 	ResultUnrecorded = "UNRECORDED"
 )
 
+// awaitOpenResult reads a blank result of a term whose scores are not finalized as awaited: the
+// school marks some courses of the running term (thesis, internship) as graded before any grade
+// exists. For display and evaluation only; imports compare the stored value.
+func awaitOpenResult(row *db.StudentCourseRegistration, finalized map[int64]bool) {
+	if row.ResultStatus == ResultNoResult && !finalized[row.AcademicTermID] {
+		row.ResultStatus = ResultPending
+	}
+}
+
 // courseRegistrationResult maps the source flags to an outcome. A graded row without a recognized
 // letter stays NO_RESULT: the meaning of NotScore=0 with an empty grade is unconfirmed (spec 07).
 func courseRegistrationResult(source courseRegistrationSource) (status string, recognized bool) {

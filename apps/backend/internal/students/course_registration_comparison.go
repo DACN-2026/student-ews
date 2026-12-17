@@ -348,6 +348,13 @@ func (s *Service) CourseRegistrationComparison(ctx context.Context, studentCode 
 	if err != nil {
 		return result, err
 	}
+	finalized, err := finalizedTerms(ctx, q)
+	if err != nil {
+		return result, err
+	}
+	for n := range rows {
+		awaitOpenResult(&rows[n].StudentCourseRegistration, finalized)
+	}
 	scope, err := loadRecordScope(ctx, q)
 	if err != nil {
 		return result, err
@@ -481,6 +488,13 @@ func (s *Service) ListCourseRegistrationTermSummaries(ctx context.Context, param
 	if err != nil {
 		return result, err
 	}
+	finalized, err := finalizedTerms(ctx, q)
+	if err != nil {
+		return result, err
+	}
+	for n := range all {
+		awaitOpenResult(&all[n].StudentCourseRegistration, finalized)
+	}
 	registrations := map[int64][]db.StudentCourseRegistrationsRow{}
 	for _, row := range all {
 		studentID := row.StudentCourseRegistration.StudentID
@@ -546,6 +560,13 @@ func (s *Service) CourseRegistrationTerms(ctx context.Context, studentCode strin
 	rows, err := q.StudentCourseRegistrations(ctx, student.ID)
 	if err != nil {
 		return result, err
+	}
+	finalized, err := finalizedTerms(ctx, q)
+	if err != nil {
+		return result, err
+	}
+	for n := range rows {
+		awaitOpenResult(&rows[n].StudentCourseRegistration, finalized)
 	}
 	scope, err := loadRecordScope(ctx, q)
 	if err != nil {

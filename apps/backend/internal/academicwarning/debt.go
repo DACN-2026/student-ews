@@ -35,13 +35,16 @@ type DebtAttempt struct {
 
 type Recognition struct {
 	Kind, Code, Name string
+	Credits          float64
 }
 
 // ElectiveGroups lists, by course code without its D suffix, the elective groups a course may be
-// chosen in, with the groups' names. Of is nil when the student's program is not known.
+// chosen in, with the groups' names and required credits. Of is nil when the student's program is
+// not known.
 type ElectiveGroups struct {
-	Of    map[string][]string
-	Names map[string]string
+	Of      map[string][]string
+	Names   map[string]string
+	Minimum map[string]float64
 }
 
 // ProgramElectiveGroups reads the elective groups of a student's track from the applied curriculum:
@@ -56,7 +59,7 @@ func ProgramElectiveGroups(program curriculum.ProgressProgram) ElectiveGroups {
 	for _, block := range program.Framework.Blocks {
 		blockNames[block.Code] = block.Name
 	}
-	groups := ElectiveGroups{Of: map[string][]string{}, Names: map[string]string{}}
+	groups := ElectiveGroups{Of: map[string][]string{}, Names: map[string]string{}, Minimum: map[string]float64{}}
 	requirement := map[string]string{}
 	for _, row := range program.Framework.Items {
 		if row.Track != "" && row.Track != program.Track {
@@ -72,6 +75,9 @@ func ProgramElectiveGroups(program curriculum.ProgressProgram) ElectiveGroups {
 			selections = append(selections, selection)
 			// An unnamed group is named after its block, as on the curriculum progress page.
 			groups.Names[selection.Code] = cmp.Or(selection.Name, blockNames[selection.Block], selection.Code)
+			if selection.Minimum != nil {
+				groups.Minimum[selection.Code] = *selection.Minimum
+			}
 		}
 	}
 	for base, course := range program.Courses {
@@ -88,15 +94,19 @@ func ProgramElectiveGroups(program curriculum.ProgressProgram) ElectiveGroups {
 }
 
 // debtCourses lists the failed courses not passed again. A recognized course is cleared, and so is
-// an elective whose group has another course passed or recognized.
+// an elective whose group has another course passed or recognized and has its required credits; as
+// long as the group is short of them, failed courses stay owed up to what is short.
 func debtCourses(attempts []DebtAttempt, recognitions []Recognition, groups ElectiveGroups) []DebtCourse {
-	type done struct{ code, name, how string }
+	type done struct {
+		code, name, how string
+		credits         float64
+	}
 	passed := map[string]done{}
 	recognized := map[string]Recognition{}
 	for _, r := range recognitions {
 		base := curriculum.CourseBaseCode(r.Code)
 		recognized[base] = r
-		passed[base] = done{r.Code, r.Name, recognitionLabels[r.Kind]}
+		passed[base] = done{r.Code, r.Name, recognitionLabels[r.Kind], r.Credits}
 	}
 	retaken := map[string]bool{}
 	failed := map[string]*DebtCourse{}
@@ -106,7 +116,7 @@ func debtCourses(attempts []DebtAttempt, recognitions []Recognition, groups Elec
 		switch a.ResultStatus {
 		case "PASSED":
 			retaken[base] = true
-			passed[base] = done{a.Code, a.Name, "đạt"}
+			passed[base] = done{a.Code, a.Name, "đạt", a.Credits}
 		case "FAILED", "ABSENT":
 			if failed[base] == nil {
 				failed[base] = &DebtCourse{}
@@ -119,6 +129,14 @@ func debtCourses(attempts []DebtAttempt, recognitions []Recognition, groups Elec
 		}
 	}
 	candidates := slices.Sorted(maps.Keys(passed))
+	short := maps.Clone(groups.Minimum)
+	for base, p := range passed {
+		for _, group := range groups.Of[base] {
+			if _, required := short[group]; required {
+				short[group] -= p.credits
+			}
+		}
+	}
 	result := []DebtCourse{}
 	for _, base := range order {
 		if retaken[base] {
@@ -129,16 +147,25 @@ func debtCourses(attempts []DebtAttempt, recognitions []Recognition, groups Elec
 		if r, ok := recognized[base]; ok {
 			course.Status, course.Note = DebtRecognized, fmt.Sprintf("%s %s.", recognitionLabels[r.Kind], r.Code)
 		} else {
+			owedTo := ""
 		replace:
 			for _, group := range groups.Of[base] {
 				for _, other := range candidates {
 					if other != base && slices.Contains(groups.Of[other], group) {
+						if short[group] > 0 {
+							owedTo = cmp.Or(owedTo, group)
+							continue replace
+						}
 						p := passed[other]
 						course.Status = DebtReplaced
 						course.Note = fmt.Sprintf("Thay bằng %s %s (%s), cùng nhóm tự chọn %s.", p.code, p.name, p.how, groups.Names[group])
+						owedTo = ""
 						break replace
 					}
 				}
+			}
+			if owedTo != "" {
+				short[owedTo] -= course.Credits
 			}
 		}
 		result = append(result, course)

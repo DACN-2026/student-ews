@@ -102,3 +102,16 @@ ORDER BY students.student_id;
 
 -- name: MarkStudentAbsent :one
 UPDATE students SET is_in_class = false, imported_at = now() WHERE student_id = $1 RETURNING *;
+
+-- Kind of the latest decision that changes the study status: leave (3), return (4), dismissal (5)
+-- or withdrawal (7). Any other kind, a cancelled decision included, says nothing about it.
+-- name: LatestStatusDecisionKind :one
+SELECT d.decision_type_id FROM student_decisions d
+JOIN academic_terms t ON t.id = d.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE d.student_id = $1 AND d.decision_type_id IN (3, 4, 5, 7)
+ORDER BY y.code DESC, t.code DESC, d.sign_date DESC, d.id DESC
+LIMIT 1;
+
+-- name: SetStudentDetail :one
+UPDATE students SET detail_data = $2 WHERE id = $1 RETURNING *;

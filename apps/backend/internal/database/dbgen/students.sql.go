@@ -155,6 +155,24 @@ func (q *Queries) ImportStudent(ctx context.Context, arg ImportStudentParams) (S
 	return i, err
 }
 
+const latestStatusDecisionKind = `-- name: LatestStatusDecisionKind :one
+SELECT d.decision_type_id FROM student_decisions d
+JOIN academic_terms t ON t.id = d.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE d.student_id = $1 AND d.decision_type_id IN (3, 4, 5, 7)
+ORDER BY y.code DESC, t.code DESC, d.sign_date DESC, d.id DESC
+LIMIT 1
+`
+
+// Kind of the latest decision that changes the study status: leave (3), return (4), dismissal (5)
+// or withdrawal (7). Any other kind, a cancelled decision included, says nothing about it.
+func (q *Queries) LatestStatusDecisionKind(ctx context.Context, studentID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, latestStatusDecisionKind, studentID)
+	var decision_type_id int32
+	err := row.Scan(&decision_type_id)
+	return decision_type_id, err
+}
+
 const listStudentStatuses = `-- name: ListStudentStatuses :many
 SELECT status_code::text AS code, min(status_name)::text AS name, count(*) AS student_count FROM (
     SELECT CASE WHEN NOT is_in_class THEN 'not_in_class' ELSE coalesce(nullif(btrim(detail_data->>'StudyStatusID'), ''), nullif(btrim(overview_data->>'StudyStatusID'), ''), '1') END AS status_code,
@@ -406,6 +424,35 @@ func (q *Queries) RecordStudentAudit(ctx context.Context, arg RecordStudentAudit
 		arg.RequestID,
 	)
 	return err
+}
+
+const setStudentDetail = `-- name: SetStudentDetail :one
+UPDATE students SET detail_data = $2 WHERE id = $1 RETURNING id, student_id, is_in_class, student_class_id, cohort_id, overview_data, detail_data, custom_student_phone, custom_temporary_address, custom_parent_phone, imported_at, custom_updated_at
+`
+
+type SetStudentDetailParams struct {
+	ID         int64  `json:"id"`
+	DetailData []byte `json:"detail_data"`
+}
+
+func (q *Queries) SetStudentDetail(ctx context.Context, arg SetStudentDetailParams) (Student, error) {
+	row := q.db.QueryRow(ctx, setStudentDetail, arg.ID, arg.DetailData)
+	var i Student
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.IsInClass,
+		&i.StudentClassID,
+		&i.CohortID,
+		&i.OverviewData,
+		&i.DetailData,
+		&i.CustomStudentPhone,
+		&i.CustomTemporaryAddress,
+		&i.CustomParentPhone,
+		&i.ImportedAt,
+		&i.CustomUpdatedAt,
+	)
+	return i, err
 }
 
 const studentClassByCode = `-- name: StudentClassByCode :one

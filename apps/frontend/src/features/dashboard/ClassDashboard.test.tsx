@@ -54,10 +54,10 @@ const listed = (id: string) => ({
   student_id: id, name: "Cần Gặp", class_code: "CTK47A", specialization_code: "PM", active: true, status: "Đang học", classification: "Yếu",
   term_gpa_4: 1.5, cumulative_gpa_4: 1.9, conduct_score: 70, registered_credits: 15, unfinished_credits: 0, warning_level: 4, detail: "", warning_criteria: ["TERM_GPA:4"],
 });
-const planned = (id: string, status: string) => ({
+const planned = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
   student_id: id, class_code: "CTK47A", name: `SV ${id}`, study_status: "Đang học", active: true, study_program_code: "CQ22CT-PM",
   plan_status: "FOUND", plan_code: "KH", registered: true, course_count: 0, credits: 0, plan_credits: 15, out_of_plan: 0, out_of_plan_courses: [],
-  missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], status,
+  missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], program_ended: false, curriculum_short_groups: [], status, ...extra,
 });
 function api(assigned = [assignment(32, "CTK47B", 5), assignment(31, "CTK47A", 5), assignment(20, "CTK46A", 4)]) {
   const calls: string[] = [];
@@ -73,8 +73,8 @@ function api(assigned = [assignment(32, "CTK47B", 5), assignment(31, "CTK47A", 5
     const metric = new URL(url, "http://localhost").searchParams.get("metric");
     if (path.endsWith("/reports/statistics/students")) return response({ metric, items: metric === "warning:3" ? [] : [listed("2312001")] });
     if (path.endsWith("/course-registrations/progress")) return response({
-      student_class_id: 31, class_code: "CTK47A", academic_term_id: 13, year_study: "2026-2027", term_code: "HK01", term_has_data: true, counts: {},
-      items: [planned("2312001", "NEEDS_ATTENTION"), planned("2312002", "NOT_REGISTERED"), planned("2312003", "ON_TRACK")],
+      student_class_id: 31, class_code: "CTK47A", academic_term_id: 13, year_study: "2026-2027", term_code: "HK01", term_has_data: true, completed: 0, counts: {},
+      items: [planned("2312001", "NEEDS_ATTENTION", { program_ended: true, outstanding_debts: [{ course_code: "CT900D", course_name: "Đồ án", credits: 3, plan_rule: "", retaking: false, attempts: [] }] }), planned("2312002", "NOT_REGISTERED"), planned("2312003", "ON_TRACK")],
     });
     return response(dashboard);
   });
@@ -132,6 +132,7 @@ it("lists the students behind the registration shortfall of the class", async ()
   const panel = await screen.findByRole("dialog");
   expect(await within(panel).findByText("2 / 3 SV đã có dữ liệu đăng ký = 66,7%")).toBeInTheDocument();
   expect(within(panel).queryByRole("link", { name: "2312003" })).not.toBeInTheDocument();
+  expect(within(panel).getByText("Nợ chưa đăng ký lại: CT900D Đồ án")).toBeInTheDocument();
 });
 
 it("opens the pending warning reviews of the term being viewed", async () => {
