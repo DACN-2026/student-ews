@@ -933,6 +933,13 @@ paths:
         description: MSSV or student name.
         schema:
           type: string
+      - name: priority
+        in: query
+        required: false
+        description: "1 for only the students labelled Ưu tiên rà soát."
+        schema:
+          type: string
+          enum: ['1']
       responses:
         '200':
           description: Successful operation
@@ -8758,7 +8765,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, academic_term_id, academic_year_id, year_study, term_code, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, run_id, run_created_at, criteria_set_code, scores_finalized, term_gpa_4, cumulative_gpa_4, cumulative_passed_credits, year_level]
+            required: [id, academic_term_id, academic_year_id, year_study, term_code, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, run_id, run_created_at, criteria_set_code, scores_finalized, term_gpa_4, cumulative_gpa_4, cumulative_passed_credits, year_level, conduct_score, conduct_term, review_priority]
             properties:
               scores_finalized:
                 type: boolean
@@ -8822,6 +8829,21 @@ components:
               year_level:
                 type: [integer, 'null']
                 description: Study year of the accumulated credits under the term's criteria set.
+              conduct_score:
+                type: [number, 'null']
+                description: Conduct score of conduct_term; it never changes the level.
+              conduct_term:
+                type: [object, 'null']
+                required: [term_code, year_code]
+                description: The assessed term, or the latest earlier one with any conduct score; null when there is none.
+                properties:
+                  term_code:
+                    type: string
+                  year_code:
+                    type: string
+              review_priority:
+                type: boolean
+                description: Level 1 or 2 with a conduct score below 65.
         observations:
           type: array
           items:
@@ -8880,7 +8902,7 @@ components:
           description: Students with a term GPA from the source.
     AcademicWarningResult:
       type: object
-      required: [id, student_id, student_name, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, run_id, scores_finalized, updated_at]
+      required: [id, student_id, student_name, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, run_id, scores_finalized, updated_at, conduct_score, conduct_term, review_priority]
       properties:
         scores_finalized:
           type: boolean
@@ -8929,6 +8951,21 @@ components:
         updated_at:
           type: string
           format: date-time
+        conduct_score:
+          type: [number, 'null']
+          description: Conduct score of conduct_term; it never changes the level.
+        conduct_term:
+          type: [object, 'null']
+          required: [term_code, year_code]
+          description: The assessed term, or the latest earlier one with any conduct score; null when there is none.
+          properties:
+            term_code:
+              type: string
+            year_code:
+              type: string
+        review_priority:
+          type: boolean
+          description: Level 1 or 2 with a conduct score below 65.
     AcademicWarningResultPage:
       type: object
       required: [items, level_counts, unleveled, pagination]

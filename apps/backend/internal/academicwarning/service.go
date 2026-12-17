@@ -579,8 +579,24 @@ type ResultFilter struct {
 	Level, ReviewStatus, ClassCode, Search string
 	// Criterion is "" for any, "<type>" for the students it raises above the safe level, or
 	// "<type>:<level>" for those it puts at that level.
-	Criterion      string
+	Criterion string
+	// Priority is "1" for only the students labelled Ưu tiên rà soát, or "".
+	Priority       string
 	Page, PageSize int32
+}
+
+// ConductTerm is the term a shown conduct score comes from.
+type ConductTerm struct {
+	TermCode string `json:"term_code"`
+	YearCode string `json:"year_code"`
+}
+
+// ConductSupport is what the conduct score adds to a result: it never changes the level.
+type ConductSupport struct {
+	ConductScore *float64 `json:"conduct_score"`
+	// ConductTerm is the assessed term, or the latest earlier one with any conduct score.
+	ConductTerm    *ConductTerm `json:"conduct_term"`
+	ReviewPriority bool         `json:"review_priority"`
 }
 
 type ResultItem struct {
@@ -600,6 +616,7 @@ type ResultItem struct {
 	// ScoresFinalized is false when the run evaluated a term whose scores were not finalized.
 	ScoresFinalized bool               `json:"scores_finalized"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ConductSupport
 }
 
 type ResultPage struct {
@@ -624,6 +641,14 @@ func resultItem(r db.AcademicWarningAssessment, studentID, name, classCode strin
 		item.Score = &r.Score.Float64
 	}
 	return item
+}
+
+func conductSupport(score pgtype.Numeric, termCode, yearCode string, priority bool) ConductSupport {
+	c := ConductSupport{ConductScore: optionalFloat(score), ReviewPriority: priority}
+	if termCode != "" {
+		c.ConductTerm = &ConductTerm{TermCode: termCode, YearCode: yearCode}
+	}
+	return c
 }
 
 // ListResults lists the stored results of a term (SPEC 09 §5).
@@ -660,6 +685,8 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 		return page, invalid("Phân trang không hợp lệ.")
 	case f.ReviewStatus != "" && !validReviewStatus(f.ReviewStatus):
 		return page, invalid("Trạng thái xem xét không hợp lệ.")
+	case f.Priority != "" && f.Priority != "1":
+		return page, invalid("Bộ lọc ưu tiên rà soát không hợp lệ.")
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -668,11 +695,11 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
 	scope, search, classCode := auth.ScopeAccountID(ctx), strings.TrimSpace(f.Search), strings.TrimSpace(f.ClassCode)
-	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PageLimit: f.PageSize, PageOffset: int32(offset)})
+	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PriorityOnly: f.Priority == "1", PageLimit: f.PageSize, PageOffset: int32(offset)})
 	if err != nil {
 		return page, err
 	}
-	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search})
+	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PriorityOnly: f.Priority == "1"})
 	if err != nil {
 		return page, err
 	}
@@ -689,6 +716,7 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	}
 	for _, row := range rows {
 		item := resultItem(row.AcademicWarningAssessment, row.StudentCode, row.StudentName, row.ClassCode, row.ScoresFinalized)
+		item.ConductSupport = conductSupport(row.ConductScore, row.ConductTermCode, row.ConductYearCode, row.ReviewPriority)
 		if item.Evidence, err = explainedEvidence(item.Evidence, row.CriteriaSnapshot); err != nil {
 			return page, err
 		}

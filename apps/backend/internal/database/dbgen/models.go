@@ -37,6 +37,13 @@ type AcademicWarningAssessment struct {
 	Score              pgtype.Float8      `json:"score"`
 }
 
+type AcademicWarningConduct struct {
+	AssessmentID   int64          `json:"assessment_id"`
+	ConductTermID  int64          `json:"conduct_term_id"`
+	Score          pgtype.Numeric `json:"score"`
+	ReviewPriority interface{}    `json:"review_priority"`
+}
+
 type AcademicWarningCriteriaSet struct {
 	ID          int64              `json:"id"`
 	Code        string             `json:"code"`
