@@ -18,7 +18,7 @@ export default function ScoreTrend({ title, points, compact = false, markOfficia
 }) {
   const data = points.map((point) => ({ ...point, label: termLabel(point.term), percent: point.score === null ? null : Math.round(point.score * 1000) / 10 }));
   if (!points.some((point) => point.score !== null)) {
-    return <div className={`dashboard-empty${compact ? " dashboard-empty-short" : ""}`}>Chưa có chỉ số trong {points.length} học kỳ</div>;
+    return <div className={`dashboard-empty${compact ? " dashboard-empty-short" : ""}`}>Chưa có mức rủi ro trong {points.length} học kỳ</div>;
   }
   return <figure className="dashboard-trend" aria-label={title}>
     <div className={compact ? "warning-score-plot-compact" : "dashboard-trend-plot"} aria-hidden="true">
@@ -37,7 +37,7 @@ export default function ScoreTrend({ title, points, compact = false, markOfficia
             if (!active || !point) return null;
             return <div className="dashboard-tooltip">
               <strong>{point.term.term_code} · {point.term.year_study}</strong>
-              <div>{point.score === null ? "Chưa có chỉ số" : `Chỉ số ${scorePercent(point.score)} · ${point.level === null ? "chưa đủ dữ liệu" : levels[point.level].label}`}</div>
+              <div>{point.score === null ? "Chưa có mức rủi ro" : `Mức rủi ro ${scorePercent(point.score)} · ${point.level === null ? "chưa đủ dữ liệu" : levels[point.level].label}`}</div>
               {point.detail && <div className="dashboard-tooltip-muted">{point.detail}</div>}
               {markOfficial && point.term.has_official_warning && <div>Có quyết định cảnh báo của Trường</div>}
             </div>;

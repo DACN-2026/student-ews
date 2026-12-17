@@ -11,14 +11,14 @@ import {
   atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, scoreHelp, termName,
   type CopySource, type Run, type RunScope, type WarningResult,
 } from "./api";
-import LevelTag, { CriterionTags } from "./LevelTag";
+import LevelTag, { ActionTag, CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
 import ConductScore from "./ConductScore";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
+import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
@@ -165,7 +165,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
             {sources.length === 0 ? <Alert type="info" showIcon title="Chưa có kỳ nào trước kỳ này đã chốt điểm và có kết quả đánh giá trên điểm đã chốt; các tiêu chí theo điểm sẽ ghi “Kỳ chưa chốt điểm”." /> : (
               <Space orientation="vertical" size="small" className="w-full">
                 <Checkbox checked={copyOn} onChange={(event) => setCopyOn(event.target.checked)}>Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt</Checkbox>
-                <InfoHint text="Mức, chỉ số và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này." />
+                <InfoHint text="Mức cảnh báo, mức rủi ro và căn cứ được chép nguyên từ kết quả của kỳ được chép (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào và tham gia tính mức của sinh viên. Tiêu chí không tick được đánh giá trên kỳ này (TC nợ đọng tính từ các kỳ đã có kết quả; tiêu chí theo điểm ghi “Kỳ chưa chốt điểm”). Không đăng ký học phần luôn đánh giá trên kỳ này." />
                 {copyOn && <>
                   <Form layout="vertical" component="div">
                     <Form.Item label="Chép từ kỳ" required className="mb-2">
@@ -286,19 +286,20 @@ export default function AcademicWarningsPage() {
                 rowKey="id"
                 loading={results.isFetching && !results.data}
                 dataSource={typeof termId === "number" ? results.data?.items ?? [] : []}
-                scroll={{ x: 1100 }}
+                scroll={{ x: 1086 }}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
-                  { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `/canh-bao-hoc-tap${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
-                  { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
-                  { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
-                  { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-                  { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
-                  { ...centerColumn, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text="Điểm rèn luyện không làm đổi mức cảnh báo. Sinh viên Theo dõi, Chú ý có điểm dưới 65 được gắn nhãn Ưu tiên rà soát và xếp trước trong cùng mức. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột." /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
-                  { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
-                  { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-                  { ...centerColumn, title: "Xem xét", key: "review", render: (_, row) => <ReviewTag row={row} /> },
+                  { ...nowrapColumn, width: 90, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `/canh-bao-hoc-tap${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
+                  { title: "Họ tên", width: 100, dataIndex: "student_name" },
+                  { ...centerColumn, width: 66, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
+                  { ...wideNumberColumn, width: 92, title: "Mức cảnh báo", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
+                  { ...wideNumberColumn, width: 90, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...wideNumberColumn, width: 100, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text="Điểm rèn luyện không làm đổi mức cảnh báo. Điểm dưới 65: sinh viên Theo dõi, Chú ý được gắn nhãn Ưu tiên rà soát và xếp ngay sau sinh viên Nguy cơ, Vi phạm. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột." /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
+                  { ...centerColumn, width: 118, title: "Việc cần làm", key: "action", render: (_, row) => <ActionTag row={row} /> },
+                  { title: "Tiêu chí theo mức", width: 248, key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
+                  { ...wideNumberColumn, width: 84, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
+                  { ...centerColumn, width: 98, title: "Xem xét", key: "review", fixed: "right", render: (_, row) => <ReviewTag row={row} /> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

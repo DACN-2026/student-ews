@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Tag, Typography } from "antd";
 import { Link } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { criterionNames, debtStatuses, evidenceStatuses, levels, needsReview, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import ConductScore from "./ConductScore";
-import LevelTag from "./LevelTag";
+import LevelTag, { ActionTag } from "./LevelTag";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
@@ -26,11 +26,12 @@ function DebtCourses({ courses }: { courses: DebtCourse[] }) {
 }
 
 // ReviewModal shows the evidence of one student's term and records the review (SPEC 09 §5).
-export default function ReviewModal({ row, title, onClose }: { row: WarningResult; title?: string; onClose: () => void }) {
+export default function ReviewModal({ row, title, onClose, focusNote }: { row: WarningResult; title?: string; onClose: () => void; focusNote?: boolean }) {
   const canReview = useCan("warnings.review");
   const client = useQueryClient();
   const [status, setStatus] = useState(row.review_status);
   const [note, setNote] = useState(row.review_note);
+  const noteBox = useRef<ComponentRef<typeof Input.TextArea>>(null);
   // A review recorded earlier stays readable even when the level no longer asks for one.
   const reviewable = needsReview(row) || row.review_status !== "PENDING" || row.review_note !== "";
   const save = useMutation({
@@ -38,17 +39,21 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
     // Both the term list and the student's history show the review.
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["academic-warnings"] }); onClose(); },
   });
+  // A click beside the window closes it only while nothing would be lost.
+  const changed = status !== row.review_status || note !== row.review_note;
   return (
-    <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()}
+    <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()} mask={{ closable: !changed }}
+      afterOpenChange={(opened) => opened && focusNote && noteBox.current?.focus({ cursor: "end" })}
       footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && reviewable && <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>Lưu xem xét</Button>}</Space>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
           { key: "profile", label: "Hồ sơ", children: <Link to={studentProfilePath(row.student_id)}>Mở hồ sơ 360</Link> },
           { key: "class", label: "Lớp", children: row.class_code || "—" },
           { key: "level", label: "Mức cảnh báo", children: <LevelTag level={row.level} /> },
+          { key: "action", label: "Việc cần làm", children: <ActionTag row={row} /> },
           { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
           { key: "conduct", label: "Điểm rèn luyện", children: <Space size={6} wrap><ConductScore row={row} />
-            {row.conduct_term && <Typography.Text type="secondary">{termName(row.conduct_term)}</Typography.Text>}</Space> },
+            {row.conduct_score !== null && row.conduct_term && <Typography.Text type="secondary">{termName(row.conduct_term)}</Typography.Text>}</Space> },
           { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
           { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />
@@ -70,7 +75,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
         {reviewable ? <>
           <Radio.Group disabled={!canReview} value={status} onChange={(event) => setStatus(event.target.value as string)}
             options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} />
-          <Input.TextArea disabled={!canReview} aria-label="Ghi chú xem xét" placeholder="Ghi chú: lý do bỏ qua, đã liên hệ, …" maxLength={2000} autoSize={{ minRows: 2, maxRows: 6 }} value={note} onChange={(event) => setNote(event.target.value)} />
+          <Input.TextArea disabled={!canReview} aria-label="Ghi chú xem xét" ref={noteBox} placeholder="Ghi chú: lý do bỏ qua, đã liên hệ, …" maxLength={2000} autoSize={{ minRows: 2, maxRows: 6 }} value={note} onChange={(event) => setNote(event.target.value)} />
         </> : <Typography.Text type="secondary">Mức {levels[row.level!].label} không cần xem xét.</Typography.Text>}
         {save.isError && <Alert type="error" showIcon title={save.error.message} />}
       </Space>

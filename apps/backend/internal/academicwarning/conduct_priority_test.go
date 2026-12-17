@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// The level comes from academic data alone; a conduct score below 65 only puts Theo dõi and Chú ý
-// students first in line for review.
+// The level comes from academic data alone; a conduct score below 65 only moves Theo dõi and Chú ý
+// students up the review order, ahead of every other student below Nguy cơ.
 func TestConductPriority(t *testing.T) {
 	ctx := context.Background()
 	pool := warningTestPool(t)
@@ -78,8 +78,9 @@ func TestConductPriority(t *testing.T) {
 		// The term has scores, so a student without one does not borrow an older term's.
 		"C": "- HK02 2024-2025 false",
 	})
-	// Within a level the labelled students come first, whatever their chỉ số.
-	if want := []string{"F", "B", "C", "A", "D", "E", "G"}; !slices.Equal(ids, want) {
+	// From Nguy cơ upwards the level alone orders. Below it the labelled students come first as one
+	// group, so the labelled Theo dõi A passes the unlabelled Chú ý C.
+	if want := []string{"F", "B", "A", "C", "D", "E", "G"}; !slices.Equal(ids, want) {
 		t.Fatalf("order: %v, want %v", ids, want)
 	}
 	// A labelled Theo dõi student waits for review; an unlabelled one does not.

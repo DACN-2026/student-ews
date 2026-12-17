@@ -281,7 +281,7 @@ it("shows the warning level of each term on the overview and its score in its ow
   expect(screen.getByText("Tăng 40 điểm %")).toBeInTheDocument();
   expect(screen.getByText("30% (Theo dõi) → 70% (Nguy cơ)")).toBeInTheDocument();
   expect(screen.getByText("1/2")).toBeInTheDocument();
-  expect(screen.getByRole("figure", { name: "Chỉ số TB học kỳ theo học kỳ" })).toBeInTheDocument();
+  expect(screen.getByRole("figure", { name: "Mức rủi ro TB học kỳ theo học kỳ" })).toBeInTheDocument();
   const details = screen.getByText("Chi tiết theo học kỳ").closest(".ant-card") as HTMLElement;
   expect(within(details).queryByText("HK03 24-25")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("switch", { name: "Hiện kỳ hè" }));
@@ -336,7 +336,7 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
   expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
   fireEvent.focus(tag);
   expect(await screen.findByText(/không vào biểu đồ/)).toBeInTheDocument();
-  fireEvent.focus(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
+  fireEvent.focus(screen.getAllByRole("button", { name: "Mức rủi ro là gì" })[0]);
   expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
 });
 
@@ -346,8 +346,47 @@ it("lets a Theo dõi term labelled for review be reviewed from the profile", asy
     : undefined));
   mount("/sinh-vien/001/canh-bao");
   const row = (await screen.findByText("Ưu tiên rà soát")).closest("tr")!;
-  expect(within(row).getByText("58")).toBeInTheDocument();
+  expect(within(row).getByText("58")).toHaveClass("conduct-priority");
+  fireEvent.focus(within(row).getByText("Ưu tiên rà soát"));
+  expect(await screen.findByText("Điểm rèn luyện 58, dưới 65")).toBeInTheDocument();
   expect(within(row).getByText("Chờ xem xét")).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Việc cần làm" })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Mức cảnh báo" })).toBeInTheDocument();
+  expect(within(row).queryByRole("button", { name: "Ghi nhận" })).not.toBeInTheDocument();
   fireEvent.click(within(row).getByText("58"));
   expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lưu xem xét" })).toBeInTheDocument();
+});
+
+it("names no borrowed term on the profile when the term has no conduct score for the student", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: null, conduct_term: { term_code: "HK02", year_code: "2023-2024" } })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const row = (await screen.findByText("Chưa có điểm rèn luyện")).closest("tr")!;
+  expect(within(row).queryByText("Điểm HK02 2023-2024")).not.toBeInTheDocument();
+});
+
+it("marks the Nguy cơ and Vi phạm terms of the profile to be handled now, even with a good conduct score", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/canh-bao");
+  expect(await screen.findAllByText("Cần xử lý ngay")).toHaveLength(1);
+  // The summer term, at Vi phạm, is hidden until asked for.
+  fireEvent.click(screen.getByRole("switch", { name: "Hiện kỳ hè" }));
+  expect(screen.getAllByText("Cần xử lý ngay")).toHaveLength(2);
+});
+
+it("opens the review of the term a note link asks for, at the note, and lets go of it on close", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3),
+      // A summer term: hidden from the table until asked for, still reachable by its link.
+      warningTerm(32, "HK03", 2, 0.5, { academic_term_id: 77, review_status: "CONFIRMED", review_note: "Đã gặp sinh viên" })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao?review=77");
+  const dialog = await screen.findByRole("dialog");
+  const box = within(dialog).getByLabelText("Ghi chú xem xét");
+  expect(box).toHaveValue("Đã gặp sinh viên");
+  await waitFor(() => expect(box).toHaveFocus());
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001\/canh-bao$/);
 });

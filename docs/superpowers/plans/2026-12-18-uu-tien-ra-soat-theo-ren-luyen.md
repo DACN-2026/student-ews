@@ -15,7 +15,7 @@ Mức cảnh báo chỉ do dữ liệu học tập quyết định. Ngưỡng r�
 | Mức học tập | Điểm rèn luyện | Hệ thống làm gì |
 |---|---|---|
 | An toàn | Dưới 65 | Chỉ hiện điểm |
-| Theo dõi, Chú ý | Dưới 65 | Nhãn "Ưu tiên rà soát", xếp lên trước trong cùng mức |
+| Theo dõi, Chú ý | Dưới 65 | Nhãn "Ưu tiên rà soát", xếp lên đầu nhóm chưa tới mức Nguy cơ (đổi ngày 18/12 theo yêu cầu người dùng) |
 | Nguy cơ, Vi phạm | Dưới 65 | Hiện điểm, mức và trạng thái giữ nguyên |
 | Bất kỳ | Chưa có | Ghi "Chưa có điểm rèn luyện", không có nhãn |
 
@@ -23,7 +23,7 @@ Mức cảnh báo chỉ do dữ liệu học tập quyết định. Ngưỡng r�
 
 1. **Kỳ chưa có điểm rèn luyện thì lấy kỳ gần nhất trước đó.** Ví dụ đợt đầu kỳ HK01 2026-2027 dùng điểm HK02 2025-2026, và giao diện ghi rõ kỳ lấy điểm. Nếu chỉ lấy đúng kỳ thì cả 599 sinh viên của HK01 2026-2027 đều "Chưa có điểm".
 2. **Sinh viên "Theo dõi" có nhãn được tính là "Chờ xem xét"** (hiện nay mức này không cần xem xét). HK02 2025-2026 có 12 sinh viên như vậy.
-3. **"Chưa đủ dữ liệu"** (chưa có mức): chỉ hiện điểm, không gắn nhãn. Với Nguy cơ, Vi phạm không thêm chữ "Cần xử lý ngay" vì trang này không có trạng thái đó.
+3. **"Chưa đủ dữ liệu"** (chưa có mức): chỉ hiện điểm, không gắn nhãn. Mọi sinh viên Nguy cơ, Vi phạm ghi nhãn "Cần xử lý ngay" ở cột "Việc cần làm" (người dùng yêu cầu ngày 18/12; chỉ hiển thị, không đổi thứ tự).
 
 ## Ràng buộc chung
 
@@ -33,7 +33,7 @@ Mức cảnh báo chỉ do dữ liệu học tập quyết định. Ngưỡng r�
 - Chạy migration lên `academic360_api` phải được người dùng đồng ý trước.
 - Không sửa, xóa điểm rèn luyện. Mức, chỉ số và trạng thái xem xét đã lưu không đổi.
 - Điểm xét là `source_data.LastScore` khi là số.
-- Không đổi trang Tổng quan, trang lớp, báo cáo và file Word. Trang lớp vẫn xếp rèn luyện dưới 50 vào "cần nhắc nhở".
+- Không đổi trang Tổng quan, trang lớp, báo cáo và file Word (ngoại lệ, người dùng yêu cầu ngày 18/12: cột "Xem xét" trong file Word của sinh viên ghi giống trên web). Trang lớp vẫn xếp rèn luyện dưới 50 vào "cần nhắc nhở".
 - Repo công khai: không đưa dữ liệu sinh viên thật vào mã, kiểm thử, commit hay mô tả PR.
 
 ## Review Focus
@@ -133,3 +133,13 @@ LEFT JOIN student_conduct_scores c ON c.student_id = a.student_id AND c.academic
 - [ ] **Bước 3:** Khởi động lại API và web, người dùng xem. Expected ở HK02 2025-2026: lọc "Ưu tiên rà soát" ra 28 sinh viên; menu không còn "Cảnh báo rèn luyện".
 - [ ] **Bước 4:** Một lượt rà soát cả nhánh bằng agent riêng, sửa lỗi nghiêm trọng nếu có.
 - [ ] **Bước 5:** Khi người dùng đồng ý: đẩy nhánh, mở PR, chờ đồng ý gộp.
+
+## Chỉnh sau khi xem trên trang (18/12)
+
+Người dùng yêu cầu thêm sau khi dùng thử; phần này thay cho mô tả giao diện ở Task 3 khi hai bên khác nhau.
+
+- Hai nhãn "Cần xử lý ngay", "Ưu tiên rà soát" nằm chung cột "Việc cần làm"; cột "Rèn luyện" chỉ hiện điểm.
+- Điểm của dòng được ưu tiên tô đậm cùng màu nhãn; rê chuột vào nhãn thấy điểm và ngưỡng.
+- Đổi tên cột "Chỉ số" thành "Mức rủi ro", "Mức" thành "Mức cảnh báo" (cả hồ sơ và file Word).
+- Ghi chú khi xem xét hiện cùng "Ghi chú nội bộ", có liên kết mở đúng cửa sổ xem xét của học kỳ đó.
+- Ghi chú sửa ngay tại chỗ; bấm ra ngoài cửa sổ không làm mất chữ đang gõ.

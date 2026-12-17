@@ -246,7 +246,7 @@ AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
 AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
 search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id)
-ORDER BY a.level DESC NULLS LAST, w.review_priority DESC, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
+ORDER BY (a.level >= 3) DESC NULLS LAST, w.review_priority DESC, a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: CountAcademicWarningAssessments :one

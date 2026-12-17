@@ -770,7 +770,7 @@ AND ($7::text = '' OR c.code = $7)
 AND ($8::text = '' OR search_text(s.student_id) LIKE '%' || search_text($8) || '%' OR
 search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($8) || '%')
 AND access_record_visible($9::smallint, a.student_class_id, a.academic_year_id)
-ORDER BY a.level DESC NULLS LAST, w.review_priority DESC, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
+ORDER BY (a.level >= 3) DESC NULLS LAST, w.review_priority DESC, a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
 LIMIT $11 OFFSET $10
 `
 

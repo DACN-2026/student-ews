@@ -286,8 +286,8 @@ func (r studentReport) charts() []docx.Block {
 			warningTerms, index = append(warningTerms, shortTerm(t.YearStudy, t.TermCode)), append(index, t.Score)
 		}
 	}
-	add("Chỉ số cảnh báo học tập theo học kỳ chính", "Chưa có kết quả đánh giá cảnh báo học tập.", docx.Chart{Kind: docx.ChartLine, Categories: warningTerms, Max: 1, Percent: true, Labels: true,
-		Series: []docx.Series{{Name: "Chỉ số cảnh báo", Color: seriesBlue, Values: index}}})
+	add("Mức rủi ro học tập theo học kỳ chính", "Chưa có kết quả đánh giá cảnh báo học tập.", docx.Chart{Kind: docx.ChartLine, Categories: warningTerms, Max: 1, Percent: true, Labels: true,
+		Series: []docx.Series{{Name: "Mức rủi ro", Color: seriesBlue, Values: index}}})
 
 	// Each graded attempt of a finalized term counts once; a count, not a recomputed score.
 	counts, order := map[string]float64{}, append([]string{}, letterGrades...)
@@ -378,7 +378,7 @@ func (r studentReport) warnings() []docx.Block {
 	if len(r.history.Terms) == 0 {
 		return append(blocks, note("Chưa có kết quả đánh giá cảnh báo học tập."))
 	}
-	table := docx.Table{Widths: []float64{20, 16, 12, 18, 34}, Rows: []docx.TableRow{docx.HeaderRow("Học kỳ", "Mức", "Chỉ số", "QĐ của Trường", "Xem xét")}}
+	table := docx.Table{Widths: []float64{20, 16, 12, 18, 34}, Rows: []docx.TableRow{docx.HeaderRow("Học kỳ", "Mức cảnh báo", "Mức rủi ro", "QĐ của Trường", "Xem xét")}}
 	for _, t := range r.history.Terms {
 		level, score, official := "—", "—", ""
 		if t.Level != nil {
@@ -394,7 +394,7 @@ func (r studentReport) warnings() []docx.Block {
 			official = "Có"
 		}
 		review := orDash(reviewLabels[t.ReviewStatus])
-		if t.ReviewStatus == "PENDING" && t.Level != nil && *t.Level < academicwarning.ReviewLevel {
+		if t.ReviewStatus == "PENDING" && t.Level != nil && *t.Level < academicwarning.ReviewLevel && !t.ReviewPriority {
 			review = "—"
 		}
 		if t.ReviewNote != "" {
