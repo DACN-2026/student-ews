@@ -139,3 +139,67 @@ JOIN conduct_warning_criteria_sets cs ON cs.id = r.criteria_set_id
 WHERE sqlc.arg(academic_term_id)::bigint = 0 OR r.academic_term_id = sqlc.arg(academic_term_id)
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 100;
+
+-- name: ListConductWarningAssessments :many
+SELECT sqlc.embed(a), s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
+coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
+FROM conduct_warning_assessments a
+JOIN students s ON s.id = a.student_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE a.academic_term_id = sqlc.arg(academic_term_id)
+-- A level filter of -1 keeps the students without a level.
+AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
+AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
+-- No review waits for a student below Chú ý (level 2).
+AND (sqlc.arg(review_status)::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
+-- One criterion above the safe level; level 0 means any level.
+AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = sqlc.arg(criterion_type) AND (e->>'level')::int > 0
+    AND (sqlc.arg(criterion_level)::int = 0 OR (e->>'level')::int = sqlc.arg(criterion_level))))
+AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
+AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
+AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id)
+ORDER BY a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: CountConductWarningAssessments :one
+SELECT count(*)
+FROM conduct_warning_assessments a
+JOIN students s ON s.id = a.student_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE a.academic_term_id = sqlc.arg(academic_term_id)
+-- A level filter of -1 keeps the students without a level.
+AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
+AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
+-- No review waits for a student below Chú ý (level 2).
+AND (sqlc.arg(review_status)::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
+-- One criterion above the safe level; level 0 means any level.
+AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = sqlc.arg(criterion_type) AND (e->>'level')::int > 0
+    AND (sqlc.arg(criterion_level)::int = 0 OR (e->>'level')::int = sqlc.arg(criterion_level))))
+AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
+AND (sqlc.arg(search)::text = '' OR search_text(s.student_id) LIKE '%' || search_text(sqlc.arg(search)) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text(sqlc.arg(search)) || '%')
+AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id);
+
+-- Students per level of a term, -1 for those without a level, before the level filter.
+-- name: ConductWarningLevelCounts :many
+SELECT coalesce(a.level, -1)::integer AS level, count(*) AS students
+FROM conduct_warning_assessments a
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE a.academic_term_id = sqlc.arg(academic_term_id)
+AND (sqlc.arg(class_code)::text = '' OR c.code = sqlc.arg(class_code))
+AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id)
+GROUP BY 1;
+
+-- name: LockConductWarningAssessment :one
+SELECT * FROM conduct_warning_assessments a WHERE a.id = sqlc.arg(id)
+AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id)
+FOR UPDATE;
+
+-- name: ReviewConductWarningAssessment :one
+UPDATE conduct_warning_assessments
+SET review_status = $2, review_note = $3, reviewed_at = now()
+WHERE id = $1
+RETURNING *;

@@ -167,6 +167,48 @@ func (q *Queries) ConductWarningLeaves(ctx context.Context, academicTermID int64
 	return items, nil
 }
 
+const conductWarningLevelCounts = `-- name: ConductWarningLevelCounts :many
+SELECT coalesce(a.level, -1)::integer AS level, count(*) AS students
+FROM conduct_warning_assessments a
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE a.academic_term_id = $1
+AND ($2::text = '' OR c.code = $2)
+AND access_record_visible($3::smallint, a.student_class_id, a.academic_year_id)
+GROUP BY 1
+`
+
+type ConductWarningLevelCountsParams struct {
+	AcademicTermID int64       `json:"academic_term_id"`
+	ClassCode      string      `json:"class_code"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+}
+
+type ConductWarningLevelCountsRow struct {
+	Level    int32 `json:"level"`
+	Students int64 `json:"students"`
+}
+
+// Students per level of a term, -1 for those without a level, before the level filter.
+func (q *Queries) ConductWarningLevelCounts(ctx context.Context, arg ConductWarningLevelCountsParams) ([]ConductWarningLevelCountsRow, error) {
+	rows, err := q.db.Query(ctx, conductWarningLevelCounts, arg.AcademicTermID, arg.ClassCode, arg.ScopeAccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConductWarningLevelCountsRow
+	for rows.Next() {
+		var i ConductWarningLevelCountsRow
+		if err := rows.Scan(&i.Level, &i.Students); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const conductWarningScores = `-- name: ConductWarningScores :many
 SELECT c.student_id, (y.code || '/' || t.code)::text AS term_key,
     (CASE WHEN jsonb_typeof(c.source_data->'LastScore') = 'number' THEN (c.source_data->>'LastScore')::numeric END)::numeric AS score
@@ -231,6 +273,54 @@ func (q *Queries) ConductWarningTermKeys(ctx context.Context, academicTermID int
 		return nil, err
 	}
 	return items, nil
+}
+
+const countConductWarningAssessments = `-- name: CountConductWarningAssessments :one
+SELECT count(*)
+FROM conduct_warning_assessments a
+JOIN students s ON s.id = a.student_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE a.academic_term_id = $1
+AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
+AND ($3::text = '' OR a.review_status = $3)
+AND ($3::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
+AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
+    AND ($5::int = 0 OR (e->>'level')::int = $5)))
+AND ($6::text = '' OR c.code = $6)
+AND ($7::text = '' OR search_text(s.student_id) LIKE '%' || search_text($7) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($7) || '%')
+AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
+`
+
+type CountConductWarningAssessmentsParams struct {
+	AcademicTermID int64       `json:"academic_term_id"`
+	Level          pgtype.Int2 `json:"level"`
+	ReviewStatus   string      `json:"review_status"`
+	CriterionType  string      `json:"criterion_type"`
+	CriterionLevel int32       `json:"criterion_level"`
+	ClassCode      string      `json:"class_code"`
+	Search         string      `json:"search"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+}
+
+// A level filter of -1 keeps the students without a level.
+// No review waits for a student below Chú ý (level 2).
+// One criterion above the safe level; level 0 means any level.
+func (q *Queries) CountConductWarningAssessments(ctx context.Context, arg CountConductWarningAssessmentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countConductWarningAssessments,
+		arg.AcademicTermID,
+		arg.Level,
+		arg.ReviewStatus,
+		arg.CriterionType,
+		arg.CriterionLevel,
+		arg.ClassCode,
+		arg.Search,
+		arg.ScopeAccountID,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createConductWarningCriteriaSet = `-- name: CreateConductWarningCriteriaSet :one
@@ -395,6 +485,99 @@ func (q *Queries) InsertConductWarningCriterion(ctx context.Context, arg InsertC
 	return err
 }
 
+const listConductWarningAssessments = `-- name: ListConductWarningAssessments :many
+SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.student_class_id, a.level, a.score, a.at_risk_count, a.evidence, a.review_status, a.review_note, a.reviewed_at, a.updated_at, s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
+coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name
+FROM conduct_warning_assessments a
+JOIN students s ON s.id = a.student_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE a.academic_term_id = $1
+AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
+AND ($3::text = '' OR a.review_status = $3)
+AND ($3::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
+AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
+    AND ($5::int = 0 OR (e->>'level')::int = $5)))
+AND ($6::text = '' OR c.code = $6)
+AND ($7::text = '' OR search_text(s.student_id) LIKE '%' || search_text($7) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($7) || '%')
+AND access_record_visible($8::smallint, a.student_class_id, a.academic_year_id)
+ORDER BY a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
+LIMIT $10 OFFSET $9
+`
+
+type ListConductWarningAssessmentsParams struct {
+	AcademicTermID int64       `json:"academic_term_id"`
+	Level          pgtype.Int2 `json:"level"`
+	ReviewStatus   string      `json:"review_status"`
+	CriterionType  string      `json:"criterion_type"`
+	CriterionLevel int32       `json:"criterion_level"`
+	ClassCode      string      `json:"class_code"`
+	Search         string      `json:"search"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+	PageOffset     int32       `json:"page_offset"`
+	PageLimit      int32       `json:"page_limit"`
+}
+
+type ListConductWarningAssessmentsRow struct {
+	ConductWarningAssessment ConductWarningAssessment `json:"conduct_warning_assessment"`
+	StudentCode              string                   `json:"student_code"`
+	ClassCode                string                   `json:"class_code"`
+	StudentName              string                   `json:"student_name"`
+}
+
+// A level filter of -1 keeps the students without a level.
+// No review waits for a student below Chú ý (level 2).
+// One criterion above the safe level; level 0 means any level.
+func (q *Queries) ListConductWarningAssessments(ctx context.Context, arg ListConductWarningAssessmentsParams) ([]ListConductWarningAssessmentsRow, error) {
+	rows, err := q.db.Query(ctx, listConductWarningAssessments,
+		arg.AcademicTermID,
+		arg.Level,
+		arg.ReviewStatus,
+		arg.CriterionType,
+		arg.CriterionLevel,
+		arg.ClassCode,
+		arg.Search,
+		arg.ScopeAccountID,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListConductWarningAssessmentsRow
+	for rows.Next() {
+		var i ListConductWarningAssessmentsRow
+		if err := rows.Scan(
+			&i.ConductWarningAssessment.ID,
+			&i.ConductWarningAssessment.StudentID,
+			&i.ConductWarningAssessment.AcademicYearID,
+			&i.ConductWarningAssessment.AcademicTermID,
+			&i.ConductWarningAssessment.RunID,
+			&i.ConductWarningAssessment.StudentClassID,
+			&i.ConductWarningAssessment.Level,
+			&i.ConductWarningAssessment.Score,
+			&i.ConductWarningAssessment.AtRiskCount,
+			&i.ConductWarningAssessment.Evidence,
+			&i.ConductWarningAssessment.ReviewStatus,
+			&i.ConductWarningAssessment.ReviewNote,
+			&i.ConductWarningAssessment.ReviewedAt,
+			&i.ConductWarningAssessment.UpdatedAt,
+			&i.StudentCode,
+			&i.ClassCode,
+			&i.StudentName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConductWarningCriteria = `-- name: ListConductWarningCriteria :many
 SELECT id, criteria_set_id, criterion_type, params, is_enabled, sort_order FROM conduct_warning_criteria ORDER BY criteria_set_id, sort_order, id
 `
@@ -519,6 +702,39 @@ func (q *Queries) ListConductWarningRuns(ctx context.Context, academicTermID int
 	return items, nil
 }
 
+const lockConductWarningAssessment = `-- name: LockConductWarningAssessment :one
+SELECT id, student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence, review_status, review_note, reviewed_at, updated_at FROM conduct_warning_assessments a WHERE a.id = $1
+AND access_record_visible($2::smallint, a.student_class_id, a.academic_year_id)
+FOR UPDATE
+`
+
+type LockConductWarningAssessmentParams struct {
+	ID             int64       `json:"id"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+}
+
+func (q *Queries) LockConductWarningAssessment(ctx context.Context, arg LockConductWarningAssessmentParams) (ConductWarningAssessment, error) {
+	row := q.db.QueryRow(ctx, lockConductWarningAssessment, arg.ID, arg.ScopeAccountID)
+	var i ConductWarningAssessment
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.AcademicYearID,
+		&i.AcademicTermID,
+		&i.RunID,
+		&i.StudentClassID,
+		&i.Level,
+		&i.Score,
+		&i.AtRiskCount,
+		&i.Evidence,
+		&i.ReviewStatus,
+		&i.ReviewNote,
+		&i.ReviewedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockConductWarningCriteriaSet = `-- name: LockConductWarningCriteriaSet :one
 SELECT id, code, name, description, is_default, created_at, updated_at FROM conduct_warning_criteria_sets WHERE id = $1 FOR UPDATE
 `
@@ -533,6 +749,41 @@ func (q *Queries) LockConductWarningCriteriaSet(ctx context.Context, id int64) (
 		&i.Description,
 		&i.IsDefault,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const reviewConductWarningAssessment = `-- name: ReviewConductWarningAssessment :one
+UPDATE conduct_warning_assessments
+SET review_status = $2, review_note = $3, reviewed_at = now()
+WHERE id = $1
+RETURNING id, student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence, review_status, review_note, reviewed_at, updated_at
+`
+
+type ReviewConductWarningAssessmentParams struct {
+	ID           int64  `json:"id"`
+	ReviewStatus string `json:"review_status"`
+	ReviewNote   string `json:"review_note"`
+}
+
+func (q *Queries) ReviewConductWarningAssessment(ctx context.Context, arg ReviewConductWarningAssessmentParams) (ConductWarningAssessment, error) {
+	row := q.db.QueryRow(ctx, reviewConductWarningAssessment, arg.ID, arg.ReviewStatus, arg.ReviewNote)
+	var i ConductWarningAssessment
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.AcademicYearID,
+		&i.AcademicTermID,
+		&i.RunID,
+		&i.StudentClassID,
+		&i.Level,
+		&i.Score,
+		&i.AtRiskCount,
+		&i.Evidence,
+		&i.ReviewStatus,
+		&i.ReviewNote,
+		&i.ReviewedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
