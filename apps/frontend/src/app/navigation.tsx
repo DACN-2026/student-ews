@@ -1,7 +1,7 @@
 import {
   ApartmentOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BookOutlined,
   CalendarOutlined, CarryOutOutlined, FieldTimeOutlined, FileProtectOutlined, FormOutlined, HistoryOutlined,
-  IdcardOutlined, PercentageOutlined, ProfileOutlined, ReadOutlined, SafetyOutlined, SlidersOutlined,
+  IdcardOutlined, PercentageOutlined, ProfileOutlined, ReadOutlined, SafetyCertificateOutlined, SafetyOutlined, SlidersOutlined,
   StarOutlined, TagsOutlined, TeamOutlined, UserOutlined, WarningOutlined,
 } from "@ant-design/icons";
 import type { ReactNode } from "react";
@@ -35,6 +35,7 @@ const pageIcons: Record<string, ReactNode> = {
   "/tien-do-dang-ky": <CarryOutOutlined aria-hidden="true" />,
   "/doi-chieu-tien-do": <AuditOutlined aria-hidden="true" />,
   "/canh-bao-hoc-tap": <WarningOutlined aria-hidden="true" />,
+  "/canh-bao-ren-luyen": <SafetyCertificateOutlined aria-hidden="true" />,
   "/bo-tieu-chi-canh-bao": <SlidersOutlined aria-hidden="true" />,
   "/bao-cao": <BarChartOutlined aria-hidden="true" />,
   "/danh-muc/to-chuc": <BankOutlined aria-hidden="true" />,

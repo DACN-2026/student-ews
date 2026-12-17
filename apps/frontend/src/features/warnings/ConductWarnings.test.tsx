@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getAdminPage } from "../../app/navigation";
+import ConductWarningsPage from "./ConductWarningsPage";
 import { conductKind, WarningKindContext } from "./kind";
 import LevelTag from "./LevelTag";
 import StudentWarningHistory from "./StudentWarningHistory";
@@ -21,19 +23,48 @@ const term = {
   ],
 };
 
-function stubApi() {
-  const calls: { method: string; url: string }[] = [];
+const run = {
+  id: 3, academic_year_id: 10, academic_term_id: 20, year_code: "2025-2026", term_code: "HK01", criteria_set_id: 2, criteria_set_code: "QD-99-2016", criteria_set_name: "Theo Quyết định 99",
+  criteria_snapshot: { criteria: [] }, cohort_ids: [], student_class_ids: [], cohort_codes: [], class_codes: [], student_count: 38, scores_finalized: true, level_counts: [30, 5, 1, 1, 1], copy_source: null, created_at: "2026-12-17T08:00:00Z",
+};
+const result = {
+  id: 3, student_id: "900001", student_name: "Sinh Viên Mẫu", class_code: "CTK48A", level: 4, score: 0.85, at_risk_count: 1, evidence: term.evidence,
+  has_official_warning: false, review_status: "PENDING", review_note: "", reviewed_at: null, run_id: 3, scores_finalized: true, updated_at: "2026-12-17T08:00:00Z",
+};
+
+function stubApi({ runs = [run] }: { runs?: object[] } = {}) {
+  const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
-    calls.push({ method, url });
-    const body = method === "PATCH"
-      ? { id: 41, review_status: "DISMISSED", review_note: "", reviewed_at: "2026-12-17T09:00:00Z" }
-      : { terms: [term], observations: [] };
-    return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const path = new URL(url, "http://localhost").pathname;
+    const reply = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    const catalog = (items: unknown[]) => reply({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
+    if (method === "PATCH") return reply({ id: 3, review_status: "CONFIRMED", review_note: "", reviewed_at: "2026-12-17T09:00:00Z" });
+    if (path.endsWith("/academic-terms/current")) return reply({ item: { id: 20, academic_year_id: 10, code: "HK01" } });
+    if (path.endsWith("/academic-years")) return catalog([{ id: 10, code: "2025-2026" }]);
+    if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
+    if (path.endsWith("/student-classes")) return catalog([{ id: 5, code: "CTK48A", cohort_id: 1 }]);
+    if (path.endsWith("/runs")) return reply(runs);
+    if (path.endsWith("/assessments")) return reply({ items: runs.length ? [result] : [], level_counts: [30, 5, 1, 1, runs.length ? 1 : 0], unleveled: 0, pagination: { page: 1, page_size: 20, total_count: runs.length ? 38 : 0 } });
+    return reply({ terms: [term], observations: [] });
   });
   return calls;
 }
+
+function Arrival() {
+  const location = useLocation();
+  return <output data-testid="arrival">{JSON.stringify([location.pathname, location.state])}</output>;
+}
+function mountPage(path = "/canh-bao-ren-luyen") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/canh-bao-ren-luyen" element={<ConductWarningsPage />} />
+    <Route path="/sinh-vien/:studentId/:tab?" element={<Arrival />} />
+  </Routes></MemoryRouter></ConfigProvider></QueryClientProvider>);
+}
+const assessmentCalls = (calls: { url: string }[]) => calls.filter((call) => call.url.includes("/assessments?"));
 
 function mountHistory() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -78,7 +109,60 @@ it("reviews a conduct result through the conduct API", async () => {
   expect(within(dialog).queryByText("Lấy từ")).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByText("Bỏ qua"));
   fireEvent.click(within(dialog).getByRole("button", { name: "Lưu xem xét" }));
-  await waitFor(() => expect(calls).toContainEqual({ method: "PATCH", url: "/api/v1/conduct-warnings/assessments/41" }));
+  await waitFor(() => expect(calls.map(({ method, url }) => ({ method, url }))).toContainEqual({ method: "PATCH", url: "/api/v1/conduct-warnings/assessments/41" }));
   // The history is read again after the review.
   await waitFor(() => expect(calls.filter((call) => call.method === "GET").length).toBe(2));
+});
+
+it("opens the conduct results of the current term, without the decision column", async () => {
+  const calls = stubApi();
+  mountPage();
+  expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
+  expect(screen.getByText(/Lần chạy gần nhất lúc .*, bộ QD-99-2016, Tất cả sinh viên, 38 sinh viên/)).toBeInTheDocument();
+  expect(screen.getByText("Điểm học kỳ: Loại yếu")).toBeInTheDocument();
+  expect(screen.getByText("Loại yếu (1)")).toBeInTheDocument();
+  expect(screen.getByText("Tất cả (38)")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Bộ tiêu chí" })).toHaveAttribute("href", "/bo-tieu-chi-canh-bao?tab=ren-luyen");
+  expect(screen.queryByText("QĐ cảnh báo")).not.toBeInTheDocument();
+  expect(calls.some((call) => call.url.includes("academic-warnings") || call.url.includes("finalization"))).toBe(false);
+  expect(assessmentCalls(calls)[0]!.url).toContain("/api/v1/conduct-warnings/assessments?academic_term_id=20&");
+  expect(getAdminPage("/canh-bao-ren-luyen")).toEqual({ key: "/canh-bao-ren-luyen", title: "Cảnh báo rèn luyện", group: "Theo dõi & báo cáo" });
+});
+
+it("filters by level and by one conduct criterion, and clears them", async () => {
+  const calls = stubApi();
+  mountPage();
+  fireEvent.click(await screen.findByText("Loại yếu (1)"));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("level=4"));
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Tiêu chí" }));
+  fireEvent.click(await screen.findByTitle("Điểm năm học: Nguy cơ"));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("criterion=YEAR_CONDUCT_SCORE%3A3"));
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("level=&review_status=&criterion=&"));
+});
+
+it("says when the term has not been evaluated", async () => {
+  stubApi({ runs: [] });
+  mountPage();
+  expect(await screen.findByText("Học kỳ này chưa được đánh giá.")).toBeInTheDocument();
+});
+
+it("records a review from the list with its note", async () => {
+  const calls = stubApi();
+  mountPage();
+  fireEvent.click(await screen.findByText("Sinh Viên Mẫu"));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByText("Xác nhận"));
+  fireEvent.change(within(dialog).getByLabelText("Ghi chú xem xét"), { target: { value: "Đã nhắc" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Lưu xem xét" }));
+  await waitFor(() => expect(calls).toContainEqual({ method: "PATCH", url: "/api/v1/conduct-warnings/assessments/3", body: { review_status: "CONFIRMED", review_note: "Đã nhắc" } }));
+});
+
+it("opens the student with the way back to this filtered list", async () => {
+  stubApi();
+  mountPage("/canh-bao-ren-luyen?year=10&term=20&level=4");
+  fireEvent.click(await screen.findByRole("link", { name: "900001" }));
+  const [path, state] = JSON.parse((await screen.findByTestId("arrival")).textContent!) as [string, { back: { to: string } }];
+  expect(path).toBe("/sinh-vien/900001/canh-bao");
+  expect(state.back).toEqual({ to: "/canh-bao-ren-luyen?year=10&term=20&level=4", label: "Danh sách cảnh báo" });
 });
