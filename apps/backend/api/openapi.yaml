@@ -1153,6 +1153,227 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /conduct-warnings/runs:
+    get:
+      operationId: listConductWarningRuns
+      tags:
+      - conduct-warnings
+      security:
+      - AdminSessionCookie: []
+      summary: List up to 100 evaluation runs, newest first
+      parameters:
+      - name: academic_term_id
+        in: query
+        required: false
+        description: Academic term catalog ID; omit for all terms.
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConductWarningRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: createConductWarningRun
+      tags:
+      - conduct-warnings
+      security:
+      - AdminSessionCookie: []
+      summary: Evaluate the conduct of every student in scope of a main term and store the results
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - academic_term_id
+              - criteria_set_id
+              properties:
+                academic_term_id:
+                  type: integer
+                  format: int64
+                criteria_set_id:
+                  type: integer
+                  format: int64
+                cohort_ids:
+                  type: array
+                  description: Cohorts to evaluate, read from the student's class of the term; empty for every cohort.
+                  maxItems: 500
+                  items:
+                    type: integer
+                    format: int64
+                student_class_ids:
+                  type: array
+                  description: Classes to evaluate; each must belong to a chosen cohort when cohorts are given. Empty for every class.
+                  maxItems: 500
+                  items:
+                    type: integer
+                    format: int64
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConductWarningRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /conduct-warnings/run-preview:
+    get:
+      operationId: previewConductWarningRun
+      tags:
+      - conduct-warnings
+      security:
+      - AdminSessionCookie: []
+      summary: Count the students a conduct run would judge, those with a score and those excluded
+      parameters:
+      - name: academic_term_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: cohort_ids
+        in: query
+        required: false
+        description: Comma-separated cohort IDs; omit for every cohort.
+        schema:
+          type: string
+      - name: student_class_ids
+        in: query
+        required: false
+        description: Comma-separated class IDs; omit for every class.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConductWarningRunPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /conduct-warnings/assessments:
+    get:
+      operationId: listConductWarningAssessments
+      tags:
+      - conduct-warnings
+      security:
+      - AdminSessionCookie: []
+      summary: Stored results of a term, one per student, highest level first
+      parameters:
+      - name: academic_term_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: level
+        in: query
+        required: false
+        description: Level 0–4, or NONE for students without a level.
+        schema:
+          type: string
+          enum: ['0', '1', '2', '3', '4', NONE]
+      - name: review_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [PENDING, CONFIRMED, DISMISSED]
+      - name: criterion
+        in: query
+        required: false
+        description: "A criterion type for the students it raises above the safe level, or <type>:<level> (1 to 4) for those it puts at that level, whatever their overall level."
+        schema:
+          type: string
+      - name: class_code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        description: MSSV or student name.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConductWarningResultPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /conduct-warnings/assessments/{id}:
+    parameters:
+    - $ref: '#/components/parameters/AcademicWarningID'
+    patch:
+      operationId: reviewConductWarningAssessment
+      tags:
+      - conduct-warnings
+      security:
+      - AdminSessionCookie: []
+      summary: Record the staff review of one student's term result; later runs keep it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - review_status
+              properties:
+                review_status:
+                  type: string
+                  enum: [PENDING, CONFIRMED, DISMISSED]
+                review_note:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicWarningReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /students/{id}/course-scores:
     get:
       operationId: listStudentCourseScores
@@ -8836,6 +9057,197 @@ components:
           updated_at:
             type: string
             format: date-time
+    ConductWarningRun:
+      type: object
+      required: [id, academic_year_id, academic_term_id, year_code, term_code, criteria_set_id, criteria_set_code, criteria_set_name, criteria_snapshot, cohort_ids, student_class_ids, cohort_codes, class_codes, student_count, scores_finalized, level_counts, copy_source, created_at]
+      properties:
+        copy_source:
+          type: 'null'
+          description: Conduct runs copy nothing from other terms.
+        totals_hidden:
+          type: boolean
+          description: True when student_count and level_counts are withheld because they cover the whole faculty.
+        scores_finalized:
+          type: boolean
+          description: Always true; a term without conduct scores is refused.
+        id:
+          type: integer
+          format: int64
+        academic_year_id:
+          type: integer
+          format: int64
+        academic_term_id:
+          type: integer
+          format: int64
+        year_code:
+          type: string
+        term_code:
+          type: string
+        criteria_set_id:
+          type: integer
+          format: int64
+        criteria_set_code:
+          type: string
+        criteria_set_name:
+          type: string
+        cohort_ids:
+          type: array
+          description: Empty when the run covers every cohort.
+          items:
+            type: integer
+            format: int64
+        student_class_ids:
+          type: array
+          description: Empty when the run covers every class.
+          items:
+            type: integer
+            format: int64
+        cohort_codes:
+          type: array
+          items:
+            type: string
+        class_codes:
+          type: array
+          items:
+            type: string
+        criteria_snapshot:
+          type: object
+          required: [criteria]
+          properties:
+            criteria:
+              type: array
+              items:
+                $ref: '#/components/schemas/ConductWarningCriterion'
+        student_count:
+          type: integer
+        level_counts:
+          type: array
+          description: Evaluated students per level, indexed by level 0–4.
+          minItems: 5
+          maxItems: 5
+          items:
+            type: integer
+        created_at:
+          type: string
+          format: date-time
+    ConductWarningEvidence:
+      type: object
+      required: [criterion_type, status, level, score, value, threshold, detail]
+      properties:
+        criterion_type:
+          $ref: '#/components/schemas/ConductWarningCriterionTypeCode'
+        status:
+          type: string
+          enum: [VIOLATED, MET, NO_DATA]
+        level:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 4
+          description: 0 safe … 4 weak conduct; null without a score of the term.
+        score:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Position of the value on 0–1 between the level cuts.
+        value:
+          type: [number, 'null']
+          description: The conduct score judged, or the number of weak terms in a row.
+        threshold:
+          type: [number, 'null']
+        detail:
+          type: string
+    ConductWarningRunPreview:
+      type: object
+      required: [student_count, scored_students, excluded_students]
+      properties:
+        student_count:
+          type: integer
+          description: Students a run would judge.
+        scored_students:
+          type: integer
+          description: Those of them with a conduct score in the term.
+        excluded_students:
+          type: integer
+          description: Students on leave, dismissed or withdrawn, who get no result.
+    ConductWarningResult:
+      type: object
+      required: [id, student_id, student_name, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, run_id, scores_finalized, updated_at]
+      properties:
+        scores_finalized:
+          type: boolean
+          description: Always true for conduct results.
+        id:
+          type: integer
+          format: int64
+        student_id:
+          type: string
+        student_name:
+          type: string
+        class_code:
+          type: string
+        level:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 4
+          description: Highest level of the criteria; null when no criterion had data.
+        score:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Highest score of the criteria; null without a level or for results stored before scores existed.
+        at_risk_count:
+          type: integer
+          description: Criteria at level 3 (at risk) or 4 (violated).
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConductWarningEvidence'
+        has_official_warning:
+          type: boolean
+          description: Always false for conduct results.
+        review_status:
+          type: string
+          enum: [PENDING, CONFIRMED, DISMISSED]
+        review_note:
+          type: string
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+        run_id:
+          type: integer
+          format: int64
+          description: The latest run that evaluated the student in the term.
+        updated_at:
+          type: string
+          format: date-time
+    ConductWarningResultPage:
+      type: object
+      required: [items, level_counts, unleveled, pagination]
+      properties:
+        level_counts:
+          type: array
+          description: Students of the term per level 0–4 within the class filter, before the other filters.
+          minItems: 5
+          maxItems: 5
+          items:
+            type: integer
+        unleveled:
+          type: integer
+          description: Students of the term without a level.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConductWarningResult'
+        pagination:
+          type: object
+          required: [page, page_size, total_count]
+          properties:
+            page:
+              type: integer
+            page_size:
+              type: integer
+            total_count:
+              type: integer
     AcademicWarningRun:
       type: object
       required: [id, academic_year_id, academic_term_id, year_code, term_code, criteria_set_id, criteria_set_code, criteria_set_name, criteria_snapshot, cohort_ids, student_class_ids, cohort_codes, class_codes, student_count, scores_finalized, level_counts, copy_source, created_at]

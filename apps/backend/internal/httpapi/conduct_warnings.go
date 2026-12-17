@@ -72,6 +72,67 @@ func registerConductWarningRoutes(mux *http.ServeMux, options AuthOptions) {
 		result, err := service.MakeDefault(r.Context(), id, requestIDFrom(r.Context()), actor.AdminID)
 		writeConductWarning(w, r, http.StatusOK, result, err)
 	})
+	routes.HandleFunc("GET /conduct-warnings/runs", func(w http.ResponseWriter, r *http.Request) {
+		termID, err := queryInt64(r, "academic_term_id")
+		if err != nil {
+			writeConductWarning(w, r, 0, nil, academicwarning.ErrInvalid)
+			return
+		}
+		result, err := service.ListRuns(r.Context(), termID)
+		writeConductWarning(w, r, http.StatusOK, result, err)
+	})
+	routes.HandleFunc("GET /conduct-warnings/run-preview", func(w http.ResponseWriter, r *http.Request) {
+		termID, err := queryInt64(r, "academic_term_id")
+		cohorts, cohortErr := academicWarningIDs(r, "cohort_ids")
+		classes, classErr := academicWarningIDs(r, "student_class_ids")
+		if err != nil || cohortErr != nil || classErr != nil {
+			writeConductWarning(w, r, 0, nil, academicwarning.ErrInvalid)
+			return
+		}
+		result, err := service.PreviewRun(r.Context(), termID, academicwarning.RunScope{CohortIDs: cohorts, StudentClassIDs: classes})
+		writeConductWarning(w, r, http.StatusOK, result, err)
+	})
+	routes.HandleFunc("POST /conduct-warnings/runs", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			AcademicTermID int64 `json:"academic_term_id"`
+			CriteriaSetID  int64 `json:"criteria_set_id"`
+			academicwarning.RunScope
+		}
+		if !readAcademicWarningBody(w, r, &body) {
+			return
+		}
+		actor, _ := auth.ActorFromContext(r.Context())
+		result, err := service.CreateRun(r.Context(), body.AcademicTermID, body.CriteriaSetID, body.RunScope, requestIDFrom(r.Context()), actor.AdminID)
+		writeConductWarning(w, r, http.StatusCreated, result, err)
+	})
+	routes.HandleFunc("GET /conduct-warnings/assessments", func(w http.ResponseWriter, r *http.Request) {
+		termID, err := queryInt64(r, "academic_term_id")
+		page, pageErr := queryInt32(r, "page", 1)
+		size, sizeErr := queryInt32(r, "page_size", 20)
+		if err != nil || pageErr != nil || sizeErr != nil {
+			writeConductWarning(w, r, 0, nil, academicwarning.ErrInvalid)
+			return
+		}
+		query := r.URL.Query()
+		result, err := service.ListResults(r.Context(), termID, academicwarning.ResultFilter{Level: query.Get("level"), ReviewStatus: query.Get("review_status"), Criterion: query.Get("criterion"), ClassCode: query.Get("class_code"), Search: query.Get("search"), Page: page, PageSize: size})
+		writeConductWarning(w, r, http.StatusOK, result, err)
+	})
+	routes.HandleFunc("PATCH /conduct-warnings/assessments/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := warningID(w, r, writeConductWarning)
+		if !ok {
+			return
+		}
+		var body struct {
+			ReviewStatus string `json:"review_status"`
+			ReviewNote   string `json:"review_note"`
+		}
+		if !readAcademicWarningBody(w, r, &body) {
+			return
+		}
+		actor, _ := auth.ActorFromContext(r.Context())
+		result, err := service.ReviewResult(r.Context(), id, body.ReviewStatus, body.ReviewNote, requestIDFrom(r.Context()), actor.AdminID)
+		writeConductWarning(w, r, http.StatusOK, result, err)
+	})
 	mux.Handle("/conduct-warnings/", requireAuth(options.Service, routes))
 }
 

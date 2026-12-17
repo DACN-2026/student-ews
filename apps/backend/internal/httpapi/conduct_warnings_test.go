@@ -13,7 +13,9 @@ var conductWarningRoutes = []struct{ method, path string }{
 	{"GET", "/api/v1/conduct-warnings/criteria-types"}, {"GET", "/api/v1/conduct-warnings/criteria-sets"},
 	{"POST", "/api/v1/conduct-warnings/criteria-sets"}, {"GET", "/api/v1/conduct-warnings/criteria-sets/1"},
 	{"PUT", "/api/v1/conduct-warnings/criteria-sets/1"}, {"DELETE", "/api/v1/conduct-warnings/criteria-sets/1"},
-	{"POST", "/api/v1/conduct-warnings/criteria-sets/1/make-default"},
+	{"POST", "/api/v1/conduct-warnings/criteria-sets/1/make-default"}, {"GET", "/api/v1/conduct-warnings/runs"},
+	{"GET", "/api/v1/conduct-warnings/run-preview"}, {"POST", "/api/v1/conduct-warnings/runs"}, {"GET", "/api/v1/conduct-warnings/assessments"},
+	{"PATCH", "/api/v1/conduct-warnings/assessments/1"},
 }
 
 func TestConductWarningRoutesRequireAdminAndTrustedOrigin(t *testing.T) {
