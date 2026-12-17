@@ -42,6 +42,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const [target, setTarget] = useState(initial);
   const [scope, setScope] = useState<RunScope>({ cohort_ids: [], student_class_ids: [] });
   const [setId, setSetId] = useState<number>();
+  const [criteriaOpen, setCriteriaOpen] = useState(false);
   const years = useQuery({ queryKey: ["catalog", "academic-years", "academic-warnings"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", target.yearId], queryFn: () => conductCatalogOptions("academic-terms", target.yearId), enabled: target.yearId !== undefined });
   const periods = usePeriods(years.data);
@@ -57,19 +58,17 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const targetRuns = useQuery({ queryKey: ["academic-warnings", "runs", target.termId], queryFn: () => listRuns(target.termId as number), enabled: target.termId !== undefined });
   // On a term not finalized, the score criteria may be copied from a finalized term (SPEC 09 §5.1).
   // The dialog starts from what the term's last early run copied, so running again keeps the same
-  // criteria. Without one, copying is on with the latest main term and every enabled score criterion;
-  // outstanding credits are evaluated on the term unless ticked.
+  // criteria. Without one, every enabled score criterion is ticked, from the latest main term;
+  // outstanding credits are evaluated on the term unless ticked. Nothing ticked copies nothing.
   const latest = targetRuns.data?.[0];
   const last = latest && !latest.scores_finalized ? latest : undefined;
-  const [copyChoice, setCopyOn] = useState<boolean>();
-  const copyOn = copyChoice ?? (last === undefined || last.copy_source !== null);
   const [sourceId, setSourceId] = useState<number>();
   const [copied, setCopied] = useState<string[]>();
   const sources = preview.data && !preview.data.scores_finalized ? preview.data.copy_sources : [];
   const source = sources.find((item) => item.academic_term_id === (sourceId ?? last?.copy_source?.academic_term_id)) ?? defaultSource(sources);
   const copyable = copyCriteria.filter((type) => selected?.criteria.some((c) => c.criterion_type === type && c.is_enabled));
-  const copiedCriteria = (copied ?? last?.copy_source?.criteria ?? copyable.filter(copiedByDefault)).filter((type) => copyable.includes(type));
-  const copying = copyOn && source !== undefined;
+  const copiedCriteria = (copied ?? (last ? last.copy_source?.criteria ?? [] : copyable.filter(copiedByDefault))).filter((type) => copyable.includes(type));
+  const copying = source !== undefined && copiedCriteria.length > 0;
   const sourcePreview = useQuery({
     queryKey: ["academic-warnings", "run-preview", target.termId, scope, source?.academic_term_id],
     queryFn: () => previewRun(target.termId as number, scope, source?.academic_term_id),
@@ -88,7 +87,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const p = preview.data;
   const readiness = () => {
     if (!p) return null;
-    if (!p.scores_finalized) return <Alert type="warning" showIcon title="Kỳ chưa chốt điểm: đây là sàng lọc đầu kỳ." description="TC nợ đọng và không đăng ký học phần được đánh giá trên kỳ này. TC không đạt, TB học kỳ, TB tích lũy (và TC nợ đọng, nếu tick) được chép từ kết quả của kỳ đã chốt nếu chọn bên dưới; tiêu chí theo điểm không chép ghi “Kỳ chưa chốt điểm”. Chốt điểm kỳ ở trang Điểm học phần rồi chạy lại để có đủ các tiêu chí trên dữ liệu của kỳ." />;
+    if (!p.scores_finalized) return <Alert type="warning" showIcon title="Kỳ chưa chốt điểm: đây là sàng lọc đầu kỳ." description="Sau khi chốt điểm ở trang Điểm học phần, hãy chạy lại để có kết quả đầy đủ." />;
     if (p.student_count === 0) return <Alert type="warning" showIcon title="Chưa có dữ liệu đăng ký hoặc kết quả học kỳ trong phạm vi đã chọn; đợt đánh giá sẽ không có sinh viên." />;
     if (p.pending_students > 0) return <Alert type="warning" showIcon title={`${p.pending_students} sinh viên còn học phần chờ điểm trong kỳ.`} description="TB học kỳ, TB tích lũy và TC không đạt có thể chưa chính thức. Nên chạy đánh giá khi học kỳ đã đủ điểm." />;
     if (p.term_result_students < p.registered_students) return <Alert type="info" showIcon title={`${p.registered_students - p.term_result_students} sinh viên có đăng ký nhưng chưa có TB học kỳ; tiêu chí TB học kỳ sẽ ghi “Chưa đủ dữ liệu”.`} />;
@@ -99,7 +98,9 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const waiting = target.termId !== undefined && (preview.isPending || targetRuns.isPending);
   const submit = <Button type="primary" loading={run.isPending} disabled={selected === undefined || target.termId === undefined || waiting} onClick={overwrites ? undefined : () => run.mutate()}>Chạy đánh giá</Button>;
   return (
-    <Modal open width={820} title="Chạy đánh giá cảnh báo học tập" onCancel={() => !run.isPending && onClose()}
+    <Modal open centered width={820} title="Chạy đánh giá cảnh báo học tập" onCancel={() => !run.isPending && onClose()}
+      // The dialog stays within the screen; only its content scrolls, so the run button is always in reach.
+      styles={{ body: { maxHeight: "calc(100dvh - 180px)", overflowY: "auto", overflowX: "hidden", paddingInlineEnd: 12 } }}
       footer={<Space><Button onClick={onClose} disabled={run.isPending}>Hủy</Button>{overwrites
         ? <Popconfirm title="Ghi đè kết quả đã tính lúc chốt điểm?" description="Kỳ đang được mở lại. Chạy bây giờ sẽ thay kết quả của sinh viên trong phạm vi bằng sàng lọc đầu kỳ." okText="Ghi đè" cancelText="Hủy" onConfirm={() => run.mutate()}>{submit}</Popconfirm>
         : submit}</Space>}>
@@ -133,17 +134,21 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
           </Form.Item>
         </Form>
         {selected && (
-          <Card size="small" title={<>{`Tiêu chí của bộ ${selected.code}`} <InfoHint text={[`Mức của sinh viên là mức cao nhất trong các tiêu chí đang dùng.`, `Mức ${levels[4].label} là đúng điều kiện cảnh báo trong quy chế.`]} /></>}>
-            <Table
-              rowKey="criterion_type" size="small" pagination={false}
-              dataSource={[...selected.criteria].sort((a, b) => a.sort_order - b.sort_order)}
-              rowClassName={(c) => c.is_enabled ? "" : "opacity-50"}
-              columns={[
-                { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
-                { title: `${levels[4].label} khi`, key: "rule", render: (_, c) => c.is_enabled ? criterionRule(c) : "Không dùng trong bộ này" },
-                { title: `${levels[1].label} / ${levels[2].label} / ${levels[3].label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
-              ]}
-            />
+          <Card size="small" styles={criteriaOpen ? undefined : { body: { display: "none" } }}
+            extra={<Button size="small" type="link" aria-expanded={criteriaOpen} onClick={() => setCriteriaOpen(!criteriaOpen)}>{criteriaOpen ? "Ẩn chi tiết" : "Xem chi tiết"}</Button>}
+            title={<>{`Bộ ${selected.code}: ${selected.criteria.filter((c) => c.is_enabled).length} tiêu chí`} <InfoHint text={[`Mức của sinh viên là mức cao nhất trong các tiêu chí đang dùng.`, `Mức ${levels[4].label} là đúng điều kiện cảnh báo trong quy chế.`]} /></>}>
+            {criteriaOpen && (
+              <Table
+                rowKey="criterion_type" size="small" pagination={false}
+                dataSource={[...selected.criteria].sort((a, b) => a.sort_order - b.sort_order)}
+                rowClassName={(c) => c.is_enabled ? "" : "opacity-50"}
+                columns={[
+                  { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
+                  { title: `${levels[4].label} khi`, key: "rule", render: (_, c) => c.is_enabled ? criterionRule(c) : "Không dùng trong bộ này" },
+                  { title: `${levels[1].label} / ${levels[2].label} / ${levels[3].label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
+                ]}
+              />
+            )}
           </Card>
         )}
         <Card size="small" title={year && term ? `Dữ liệu đến hết học kỳ ${year.code}/${term.code}` : "Dữ liệu học kỳ"}>
@@ -166,22 +171,18 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
           <Card size="small" title="Chép tiêu chí từ kỳ đã chốt">
             {sources.length === 0 ? <Alert type="info" showIcon title="Chưa có kỳ nào trước kỳ này đã chốt điểm và có kết quả đánh giá trên điểm đã chốt; các tiêu chí theo điểm sẽ ghi “Kỳ chưa chốt điểm”." /> : (
               <Space orientation="vertical" size="small" className="w-full">
-                <Checkbox checked={copyOn} onChange={(event) => setCopyOn(event.target.checked)}>Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt</Checkbox>
-                <InfoHint text={["Tiêu chí được tick: lấy kết quả của học kỳ được chọn và tính vào mức của sinh viên.", "Tiêu chí không tick: đánh giá trên học kỳ này, nên tiêu chí về điểm ghi “Kỳ chưa chốt điểm”.", "Không đăng ký học phần luôn được đánh giá trên học kỳ này."]} />
-                {copyOn && <>
-                  <Form layout="vertical" component="div">
-                    <Form.Item label="Chép từ kỳ" required className="mb-2">
-                      <Select aria-label="Chép từ kỳ" className="w-full" value={source?.academic_term_id} onChange={setSourceId}
-                        options={sources.map((item) => ({ value: item.academic_term_id, label: `${termName(item)} — ${item.student_count} kết quả` }))} />
-                    </Form.Item>
-                    <Form.Item label="Tiêu chí chép" required className="mb-2">
-                      <Checkbox.Group aria-label="Tiêu chí chép" value={copiedCriteria} onChange={(value) => setCopied(value as string[])}
-                        options={copyCriteria.map((type) => ({ value: type, label: criterionNames[type], disabled: !copyable.includes(type) }))} />
-                    </Form.Item>
-                  </Form>
-                  {sourcePreview.data && <Typography.Text>{sourcePreview.data.copy_source_students}/{sourcePreview.data.student_count} sinh viên trong phạm vi có kết quả ở kỳ {source && termName(source)}; sinh viên còn lại được ghi là không có kết quả ở kỳ đó cho các tiêu chí chép.</Typography.Text>}
-                  {sourcePreview.isError && <Alert type="error" showIcon title={sourcePreview.error.message} />}
-                </>}
+                <Form layout="vertical" component="div">
+                  <Form.Item label="Chép từ kỳ" required className="mb-2">
+                    <Select aria-label="Chép từ kỳ" className="w-full" value={source?.academic_term_id} onChange={setSourceId}
+                      options={sources.map((item) => ({ value: item.academic_term_id, label: `${termName(item)} — ${item.student_count} kết quả` }))} />
+                  </Form.Item>
+                  <Form.Item label="Tiêu chí chép" className="mb-2" extra="Tiêu chí không tick được đánh giá trên học kỳ này.">
+                    <Checkbox.Group aria-label="Tiêu chí chép" value={copiedCriteria} onChange={(value) => setCopied(value as string[])}
+                      options={copyCriteria.map((type) => ({ value: type, label: criterionNames[type], disabled: !copyable.includes(type) }))} />
+                  </Form.Item>
+                </Form>
+                {copying && sourcePreview.data && <Typography.Text>{sourcePreview.data.copy_source_students}/{sourcePreview.data.student_count} sinh viên trong phạm vi có kết quả ở kỳ {source && termName(source)}; sinh viên còn lại được ghi là không có kết quả ở kỳ đó cho các tiêu chí chép.</Typography.Text>}
+                {sourcePreview.isError && <Alert type="error" showIcon title={sourcePreview.error.message} />}
               </Space>
             )}
           </Card>
