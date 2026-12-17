@@ -338,35 +338,3 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
   fireEvent.focus(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
   expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
 });
-
-const conductHistory = {
-  terms: [warningTerm(41, "HK01", 4, 0.82, { criteria_set_code: "QD-99-2016", evidence: [{ criterion_type: "TERM_CONDUCT_SCORE", status: "VIOLATED", level: 4, score: 0.82, value: 45, threshold: 50, detail: "Điểm học kỳ 45." }] })],
-  observations: [],
-};
-
-it("switches the warning tab between academic and conduct results and keeps the way back", async () => {
-  const mock = api((path) => path.endsWith("/conduct-warnings") ? response(conductHistory) : undefined);
-  vi.stubGlobal("fetch", mock);
-  mount({ pathname: "/sinh-vien/001/canh-bao", state: { back: { to: "/canh-bao-ren-luyen?level=4", label: "Danh sách cảnh báo" } } });
-  expect(await screen.findByText("Nhận xét")).toBeInTheDocument();
-  expect(mock.mock.calls.some(([url]) => String(url).endsWith("/conduct-warnings"))).toBe(false);
-  fireEvent.click(screen.getByRole("radio", { name: "Rèn luyện" }));
-  expect(await screen.findByRole("figure", { name: "Chỉ số Điểm học kỳ theo học kỳ" })).toBeInTheDocument();
-  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/canh-bao?loai=ren-luyen");
-  expect(screen.getByText("1 kỳ mức Loại yếu")).toBeInTheDocument();
-  expect(screen.queryByText("Nhận xét")).not.toBeInTheDocument();
-  expect(screen.queryByText("QĐ cảnh báo của Trường")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Danh sách cảnh báo" })).toHaveAttribute("href", "/canh-bao-ren-luyen?level=4");
-  fireEvent.click(screen.getByRole("radio", { name: "Học tập" }));
-  expect(await screen.findByText("Nhận xét")).toBeInTheDocument();
-  expect(screen.getByLabelText("URL").textContent).toBe("/sinh-vien/001/canh-bao");
-});
-
-it("opens the conduct results from their link and says when there are none", async () => {
-  vi.stubGlobal("fetch", api((path) => path.endsWith("/conduct-warnings") ? response({ terms: [], observations: [] }) : undefined));
-  mount("/sinh-vien/001/canh-bao?loai=ren-luyen");
-  expect(await screen.findByText("Sinh viên chưa có kết quả đánh giá rèn luyện.")).toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Cảnh báo" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("radio", { name: "Rèn luyện" })).toBeChecked();
-  expect(getAdminPage("/sinh-vien/001/canh-bao")).toMatchObject({ title: "Cảnh báo" });
-});

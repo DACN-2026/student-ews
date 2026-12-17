@@ -53,7 +53,6 @@ type AuthOptions struct {
 	CurriculumService      *curriculum.Service
 	StudentService         *students.Service
 	AcademicWarningService *academicwarning.Service
-	ConductWarningService  *academicwarning.ConductService
 	AccessService          *access.Service
 	GoogleClient           *googleauth.Client
 	Origin                 string
@@ -123,7 +122,6 @@ func registerAuthRoutes(mux *http.ServeMux, logger *slog.Logger, options AuthOpt
 	registerCurriculumRoutes(apiMux, options)
 	registerStudentRoutes(apiMux, options)
 	registerAcademicWarningRoutes(apiMux, options)
-	registerConductWarningRoutes(apiMux, options)
 	registerAccessRoutes(apiMux, options)
 	apiMux.Handle("/", requireAuth(service, http.HandlerFunc(apiNotFoundHandler)))
 

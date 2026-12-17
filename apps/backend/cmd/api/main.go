@@ -67,7 +67,6 @@ func run(logger *slog.Logger) error {
 			CurriculumService:      curriculum.NewService(pool),
 			StudentService:         students.NewService(pool),
 			AcademicWarningService: academicwarning.NewService(pool),
-			ConductWarningService:  academicwarning.NewConductService(pool),
 			AccessService:          access.NewService(pool),
 			GoogleClient:           googleClient,
 			Origin:                 cfg.AppOrigin,

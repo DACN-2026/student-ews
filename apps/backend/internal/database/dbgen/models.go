@@ -154,56 +154,6 @@ type Cohort struct {
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
-type ConductWarningAssessment struct {
-	ID             int64              `json:"id"`
-	StudentID      int64              `json:"student_id"`
-	AcademicYearID int64              `json:"academic_year_id"`
-	AcademicTermID int64              `json:"academic_term_id"`
-	RunID          int64              `json:"run_id"`
-	StudentClassID pgtype.Int8        `json:"student_class_id"`
-	Level          pgtype.Int2        `json:"level"`
-	Score          pgtype.Float8      `json:"score"`
-	AtRiskCount    int32              `json:"at_risk_count"`
-	Evidence       []byte             `json:"evidence"`
-	ReviewStatus   string             `json:"review_status"`
-	ReviewNote     string             `json:"review_note"`
-	ReviewedAt     pgtype.Timestamptz `json:"reviewed_at"`
-	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
-}
-
-type ConductWarningCriteriaSet struct {
-	ID          int64              `json:"id"`
-	Code        string             `json:"code"`
-	Name        string             `json:"name"`
-	Description string             `json:"description"`
-	IsDefault   bool               `json:"is_default"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
-type ConductWarningCriterium struct {
-	ID            int64  `json:"id"`
-	CriteriaSetID int64  `json:"criteria_set_id"`
-	CriterionType string `json:"criterion_type"`
-	Params        []byte `json:"params"`
-	IsEnabled     bool   `json:"is_enabled"`
-	SortOrder     int32  `json:"sort_order"`
-}
-
-type ConductWarningRun struct {
-	ID               int64              `json:"id"`
-	AcademicYearID   int64              `json:"academic_year_id"`
-	AcademicTermID   int64              `json:"academic_term_id"`
-	CriteriaSetID    int64              `json:"criteria_set_id"`
-	CriteriaSnapshot []byte             `json:"criteria_snapshot"`
-	StudentCount     int32              `json:"student_count"`
-	LevelCounts      []int32            `json:"level_counts"`
-	CohortIds        []int64            `json:"cohort_ids"`
-	StudentClassIds  []int64            `json:"student_class_ids"`
-	CreatedBy        int16              `json:"created_by"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
-}
-
 type Course struct {
 	ID            int64              `json:"id"`
 	CanonicalCode string             `json:"canonical_code"`
