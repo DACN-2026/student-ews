@@ -167,7 +167,11 @@ it("records a review and runs the term again with the default set", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Chạy đánh giá" }));
   const runDialog = await screen.findByRole("dialog");
   await within(runDialog).findByText("QC-08-2021 — Theo quy chế (mặc định)");
-  // The dialog states each criterion's rule and level ranges and warns that scores are still pending.
+  // The dialog names the set in one line, gives each criterion's rule and level ranges when asked, and
+  // warns that scores are still pending.
+  expect(within(runDialog).getByText("Bộ QC-08-2021: 2 tiêu chí")).toBeInTheDocument();
+  expect(within(runDialog).queryByText("TB học kỳ dưới 0.8 ở học kỳ đầu, dưới 1 ở các kỳ sau")).not.toBeInTheDocument();
+  fireEvent.click(within(runDialog).getByRole("button", { name: "Xem chi tiết" }));
   expect(within(runDialog).getByText("TB học kỳ dưới 0.8 ở học kỳ đầu, dưới 1 ở các kỳ sau")).toBeInTheDocument();
   expect(within(runDialog).getAllByText("dưới ngưỡng + 1 · dưới ngưỡng + 0.5 · dưới ngưỡng + 0.2")).toHaveLength(2);
   expect(within(runDialog).getByText("Dữ liệu đến hết học kỳ 2026-2027/HK01")).toBeInTheDocument();
@@ -265,6 +269,9 @@ it("copies the score criteria of an early run from the latest finalized main ter
   expect(await within(runDialog).findByText("HK02 2025-2026 — 700 kết quả")).toBeInTheDocument();
   expect(await within(runDialog).findByText(/^35\/38 sinh viên trong phạm vi có kết quả ở kỳ HK02 2025-2026/)).toBeInTheDocument();
   await within(runDialog).findByText("QC-08-2021 — Theo quy chế (mặc định)");
+  expect(within(runDialog).getByText("Kỳ chưa chốt điểm: đây là sàng lọc đầu kỳ.")).toBeInTheDocument();
+  expect(within(runDialog).getByText("Sau khi chốt điểm ở trang Điểm học phần, hãy chạy lại để có kết quả đầy đủ.")).toBeInTheDocument();
+  expect(within(runDialog).getByText("Tiêu chí không tick được đánh giá trên học kỳ này.")).toBeInTheDocument();
   // Only the enabled score criteria of the set can be copied; the last run left TB học kỳ to wait for the scores.
   expect(within(runDialog).getByRole("checkbox", { name: "TC không đạt trong kỳ" })).toBeDisabled();
   expect(within(runDialog).getByRole("checkbox", { name: "TC nợ đọng" })).not.toBeChecked();
@@ -293,10 +300,18 @@ it("starts the run dialog with what the term's last early run copied", async () 
   expect(within(dialog).getByRole("checkbox", { name: "TB tích lũy theo trình độ năm" })).not.toBeChecked();
 });
 
-it("leaves copying off when the term's last early run copied nothing", async () => {
-  api({ early: true, runs: [{ ...earlyRun, copy_source: null }] });
+it("copies nothing when the term's last early run copied nothing", async () => {
+  const calls = api({ early: true, runs: [{ ...earlyRun, copy_source: null }] });
   const dialog = await openRunDialog();
-  expect(await within(dialog).findByRole("checkbox", { name: "Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt" })).not.toBeChecked();
+  await within(dialog).findByText("HK02 2025-2026 — 700 kết quả");
+  // The criteria boxes alone say what is copied.
+  expect(within(dialog).queryByRole("checkbox", { name: /^Chép dữ liệu/ })).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("checkbox", { name: "TB học kỳ" })).not.toBeChecked();
+  expect(within(dialog).getByRole("checkbox", { name: "TB tích lũy theo trình độ năm" })).not.toBeChecked();
+  const submit = within(dialog).getByRole("button", { name: "Chạy đánh giá" });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({ academic_term_id: 20, criteria_set_id: 1, cohort_ids: [], student_class_ids: [] }));
 });
 
 it("copies every score criterion but outstanding credits when the term has not been run", async () => {
