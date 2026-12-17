@@ -1,6 +1,6 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Radio, Select, Space, Table, Typography } from "antd";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
@@ -11,6 +11,8 @@ import { conductKind, WarningKindContext } from "./kind";
 import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
+import ConductRunModal from "./ConductRunModal";
+import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
@@ -28,8 +30,11 @@ const criterionOptions = Object.entries(criterionNames).map(([type, name]) => ({
 // The academic warnings page for conduct scores: same toolbar, filters, columns and review. Without
 // a year it opens on the current term.
 export default function ConductWarningsPage() {
+  const canRun = useCan("warnings.run");
+  const client = useQueryClient();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
+  const [runOpen, setRunOpen] = useState(false);
   const [reviewing, setReviewing] = useState<WarningResult>();
   const yearParam = params.get("year");
   const current = useQuery({ queryKey: [queryKey, "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
@@ -69,6 +74,7 @@ export default function ConductWarningsPage() {
           <Card className="catalog-card">
             <Space orientation="vertical" size="middle" className="w-full">
               <div className="catalog-toolbar">
+                {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy đánh giá</Button>}
                 <Link to={setsPath()}>Bộ tiêu chí</Link>
                 {run && <Typography.Text type="secondary">Lần chạy gần nhất lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
                 <InfoHint label="Cách xếp mức" text="Kết quả dùng để theo dõi và hỗ trợ, không phải quyết định kỷ luật. Mức của sinh viên là mức cao nhất trong các tiêu chí." />
@@ -89,8 +95,8 @@ export default function ConductWarningsPage() {
                   options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
               </FilterBar>
               {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
-              {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem kết quả đánh giá." />}
-              {termId !== undefined && runs.data?.length === 0 && <Alert type="info" showIcon title="Học kỳ này chưa được đánh giá." />}
+              {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem hoặc chạy đánh giá." />}
+              {termId !== undefined && runs.data?.length === 0 && <Alert type="info" showIcon title="Học kỳ này chưa được đánh giá. Bấm “Chạy đánh giá” để xếp mức cho sinh viên." />}
               {(runs.isError || results.isError) && <Alert type="error" showIcon title={(runs.error ?? results.error)?.message} action={<Button onClick={() => void (runs.isError ? runs.refetch() : results.refetch())}>Thử lại</Button>} />}
               {results.data && (
                 <Radio.Group optionType="button" aria-label="Mức cảnh báo" value={level} onChange={(event) => update({ level: event.target.value as string })}
@@ -123,6 +129,15 @@ export default function ConductWarningsPage() {
             </Space>
           </Card>
         </Space>
+        {runOpen && (
+          <ConductRunModal initial={{ yearId, termId }} onClose={() => setRunOpen(false)} onCreated={(created) => {
+            setRunOpen(false);
+            void client.invalidateQueries({ queryKey: [queryKey, "runs"] });
+            void client.invalidateQueries({ queryKey: [queryKey, "results"] });
+            const next = new URLSearchParams({ year: String(created.academic_year_id), term: String(created.academic_term_id) });
+            setParams(next, { replace: true });
+          }} />
+        )}
         {reviewing && <ReviewModal row={reviewing} onClose={() => setReviewing(undefined)} />}
       </div>
     </WarningKindContext.Provider>

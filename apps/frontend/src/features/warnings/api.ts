@@ -187,5 +187,14 @@ export const previewRun = (termId: number, scope: RunScope, sourceTermId?: numbe
     ...(sourceTermId ? { copy_source_term_id: String(sourceTermId) } : {}),
   }), runPreviewSchema);
 
+const conductBase = "/api/v1/conduct-warnings";
+const conductRunPreviewSchema = z.object({ student_count: z.number(), scored_students: z.number(), excluded_students: z.number() });
+export const createConductRun = (termId: number, setId: number, scope: RunScope) =>
+  fetchJSON(conductBase + "/runs", runSchema, json("POST", { academic_term_id: termId, criteria_set_id: setId, ...scope }));
+export const previewConductRun = (termId: number, scope: RunScope) =>
+  fetchJSON(conductBase + "/run-preview?" + new URLSearchParams({
+    academic_term_id: String(termId), cohort_ids: scope.cohort_ids.join(","), student_class_ids: scope.student_class_ids.join(","),
+  }), conductRunPreviewSchema);
+
 // What the 0-100% index of a result means, shown beside it.
 export const scoreHelp = "Vị trí của sinh viên giữa các mốc mức, không phải xác suất bị cảnh báo: 80% là ngưỡng quy chế, mỗi mức rộng 20 điểm. Chỉ số chung là chỉ số cao nhất trong các tiêu chí.";
