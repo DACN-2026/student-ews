@@ -321,6 +321,8 @@ it("opens notes from a zero-count badge and refreshes the count after adding a n
   const notes: unknown[] = [];
   const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
+    if (url.pathname === "/api/v1/students/001/academic-warnings")
+      return response({ observations: [], terms: [] });
     if (url.pathname === "/api/v1/students/001/notes") {
       if (init?.method === "POST") {
         const note = {
@@ -379,6 +381,12 @@ it("opens notes from a zero-count badge and refreshes the count after adding a n
   fireEvent.change(within(dialog).getByLabelText("Nội dung ghi chú"), {
     target: { value: "Bản nháp chưa lưu" },
   });
+  // A click beside the window must not throw away what is being typed.
+  const beside = dialog.closest<HTMLElement>(".ant-modal-wrap")!;
+  fireEvent.mouseDown(beside);
+  fireEvent.mouseUp(beside);
+  fireEvent.click(beside);
+  expect(screen.getByText("Ghi chú nội bộ · 001 · Y-ba")).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
