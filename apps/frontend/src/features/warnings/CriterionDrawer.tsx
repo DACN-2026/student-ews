@@ -67,7 +67,7 @@ function ParamsEditor({ row, onChange }: { row: Row; onChange: (params: Record<s
     case "CUMULATIVE_GPA_BY_YEAR":
       return (
         <Space orientation="vertical" size={4}>
-          <Space size={4}><Typography.Text type="secondary">Mốc TC tích lũy</Typography.Text><InfoHint text="Nhập các số cách nhau bởi dấu phẩy; số ngưỡng nhiều hơn số mốc một." />
+          <Space size={4}><Typography.Text type="secondary">Mốc TC tích lũy</Typography.Text><InfoHint text={["Nhập các số, cách nhau bằng dấu phẩy.", "Số ngưỡng phải nhiều hơn số mốc đúng một số."]} />
             <Input aria-label="Mốc TC tích lũy" size="small" defaultValue={list(p.credit_milestones)} onChange={(event) => onChange({ ...p, credit_milestones: numbers(event.target.value) })} /></Space>
           <Space size={4}><Typography.Text type="secondary">Ngưỡng TB theo năm</Typography.Text>
             <Input aria-label="Ngưỡng TB theo năm" size="small" defaultValue={list(p.min_by_year)} onChange={(event) => onChange({ ...p, min_by_year: numbers(event.target.value) })} /></Space>
@@ -130,7 +130,7 @@ export default function CriterionDrawer({ row, onClose, onSave }: Props) {
         </section>
         <section>
           <Typography.Title level={5}>Mốc các mức {levels[1].label} / {levels[2].label} / {levels[3].label}
-            {row.criterion_type !== "NO_REGISTRATION" && <> <InfoHint text={gpa ? "Biên cộng thêm vào ngưỡng quy chế; TB dưới ngưỡng + biên thì vào mức đó." : row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? "Tỷ lệ (%) vượt mốc thì vào mức đó." : "Số TC vượt mốc thì vào mức đó."} /></>}
+            {row.criterion_type !== "NO_REGISTRATION" && <> <InfoHint text={gpa ? ["Biên là phần cộng thêm vào ngưỡng quy chế.", "Điểm trung bình dưới ngưỡng cộng biên thì sinh viên vào mức đó."] : row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? "Tỷ lệ (%) vượt quá mốc thì sinh viên vào mức đó." : "Số tín chỉ vượt quá mốc thì sinh viên vào mức đó."} /></>}
           </Typography.Title>
           <LevelsEditor row={draft} onChange={setParams} />
         </section>

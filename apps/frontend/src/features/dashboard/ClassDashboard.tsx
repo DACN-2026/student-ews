@@ -104,12 +104,12 @@ export default function ClassDashboard() {
           { key: "class", label: "Lớp", children: classCode },
           { key: "results", label: "Kết quả học tập theo", children: !resultTerm ? "Chưa có kỳ chốt điểm" : !borrowed ? termName(resultTerm) : <Space size={4} wrap>
             {termName(resultTerm)}
-            <Tooltip title={`Kỳ ${termName(snap)} chưa chốt điểm: học lực và rèn luyện lấy theo kỳ chính gần nhất đã chốt điểm; đăng ký và tiến độ tính theo kỳ đang xem.`}><Tag color="blue">Kỳ chốt gần nhất</Tag></Tooltip>
+            <Tooltip title={`Học kỳ ${termName(snap)} chưa chốt điểm nên học lực và rèn luyện lấy theo học kỳ chính đã chốt gần nhất. Đăng ký và tiến độ vẫn tính theo học kỳ đang xem.`}><Tag color="blue">Kỳ chốt gần nhất</Tag></Tooltip>
             {newcomers > 0 && <Typography.Text type="secondary">{newcomers} SV mới nhập học chưa có kết quả</Typography.Text>}
           </Space> },
           { key: "warnings", label: "Cảnh báo theo", children: !warningTerm ? "Kỳ này chưa được đánh giá" : <Space size={4} wrap>
             {`Đợt đánh giá ${termName(warningTerm)}`}
-            {early && <Tooltip title="Đợt đánh giá chạy khi kỳ chưa chốt điểm: các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá."><Tag color="gold">Đầu kỳ</Tag></Tooltip>}
+            {early && <Tooltip title="Đánh giá chạy khi học kỳ chưa chốt điểm: tiêu chí về điểm được chép từ kỳ đã chốt, hoặc chưa được đánh giá."><Tag color="gold">Đầu kỳ</Tag></Tooltip>}
           </Space> },
         ]} />}
         {data && <ExportButton path="/reports/statistics/export" params={new URLSearchParams({ academic_term_id: String(termId), student_class_id: String(classId) })} label="Xuất báo cáo lớp" />}
@@ -133,7 +133,7 @@ export default function ClassDashboard() {
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
       </div>
 
-      <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text="Xếp theo ngưỡng GPA hệ 4 trên SV hiện còn học có GPA; khác xếp loại ghi trong kết quả học kỳ của trường." /></>}>
+      <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text={["Chỉ tính sinh viên còn đang học và đã có điểm trung bình (GPA).", "Học lực xếp theo GPA thang 4, nên có thể khác xếp loại của trường trong kết quả học kỳ."]} /></>}>
         {!results ? <Typography.Text type="secondary">Chưa có học kỳ nào chốt điểm.</Typography.Text> : <div className="report-grid">
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
@@ -147,7 +147,7 @@ export default function ClassDashboard() {
           onReason={(reason, label) => registrationDrill(label, { reason }, [planned("ON_TRACK", "NEEDS_ATTENTION", "UNDETERMINED"), "đã đăng ký"])} />
       </Card>
 
-      <Card className="catalog-card" title={<>{`Xu hướng của lớp · ${data.trends.length} học kỳ`} <InfoHint text="Tính trên SV hiện còn học của lớp; chọn một học kỳ để xem số trung bình được tính trên những ai." /></>}>
+      <Card className="catalog-card" title={<>{`Xu hướng của lớp · ${data.trends.length} học kỳ`} <InfoHint text={["Chỉ tính sinh viên của lớp còn đang học.", "Chọn một học kỳ để xem số trung bình được tính từ những sinh viên nào."]} /></>}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
             <TrendChart title="Xu hướng GPA trung bình của lớp" kind="line" domain={[0, 4]} points={data.trends} onSelect={(p) => setDrill({ kind: "average", term: drillTerm(p), field: "gpa" })}
@@ -165,12 +165,12 @@ export default function ClassDashboard() {
       <Card className="catalog-card" title={`Cảnh báo học tập${warningTerm ? ` · ${termName(warningTerm)}` : ""}`}
         extra={warningTerm && <Button size="small" type="link" onClick={() => go("/canh-bao-hoc-tap", warningTerm, { class: classCode })}>Mở kết quả đánh giá</Button>}>
         {!warnings || !warningTerm ? <Typography.Paragraph type="secondary">Kỳ {termName(snap)} chưa được đánh giá cảnh báo.</Typography.Paragraph> : <>
-          {early && <div><InfoHint text={`Kỳ ${termName(snap)} chưa chốt điểm khi chạy đánh giá; các tiêu chí theo điểm được chép từ kỳ đã chốt hoặc chưa đánh giá.`}>Đánh giá đầu kỳ</InfoHint></div>}
+          {early && <div><InfoHint text={[`Khi chạy đánh giá, học kỳ ${termName(snap)} chưa chốt điểm.`, `Các tiêu chí về điểm được chép từ học kỳ đã chốt, hoặc chưa được đánh giá.`]}>Đánh giá đầu kỳ</InfoHint></div>}
           <div className="report-grid">
             <Card size="small" title="Phân bố 5 mức">
               <WarningDonut levels={levels} onSelect={openWarning} />
             </Card>
-            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text="Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí." /></>}>
+            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text={["Đếm theo mức của từng tiêu chí, không phải mức chung của sinh viên.", "Một sinh viên có thể được đếm ở nhiều tiêu chí."]} /></>}>
               <CriteriaLevelChart criteria={warnings.warning.criteria} onSelect={openWarning} />
             </Card>
           </div>

@@ -68,7 +68,7 @@ export default function CriteriaSetDetailPage() {
           </Card>
           {canWrite && <Alert type="info" showIcon title="Mỗi thay đổi được lưu ngay và áp dụng từ lần chạy đánh giá sau; kết quả đã lưu của các học kỳ giữ nguyên cho tới khi chạy lại." />}
           {actionError && <Alert type="error" showIcon closable title={actionError.message} />}
-          <Card className="catalog-card" title={<>{`Tiêu chí (${rows.filter((row) => row.is_enabled).length}/${rows.length} đang bật)`} <InfoHint text={`Mỗi tiêu chí xếp sinh viên vào 5 mức; mức ${levels[4].label} là đúng điều kiện cảnh báo của quy chế. Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.`} /></>}>
+          <Card className="catalog-card" title={<>{`Tiêu chí (${rows.filter((row) => row.is_enabled).length}/${rows.length} đang bật)`} <InfoHint text={[`Mỗi tiêu chí xếp sinh viên vào một trong 5 mức.`, `Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.`, `Mức ${levels[4].label} là đúng điều kiện cảnh báo trong quy chế.`]} /></>}>
             <Space orientation="vertical" size="middle" className="w-full">
               {rows.map((row) => (
                 <Card key={row.criterion_type} size="small" className={row.is_enabled ? undefined : "criteria-card-disabled"}

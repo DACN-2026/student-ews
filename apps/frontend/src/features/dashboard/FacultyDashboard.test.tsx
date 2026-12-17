@@ -229,7 +229,7 @@ it("shows the registration statuses with their reasons and leaves out the year l
   expect(screen.getByText("61,7%")).toBeInTheDocument();
   expect(screen.getByText("200 SV · 28,1%")).toBeInTheDocument();
   fireEvent.focus(within(screen.getByText(/^Lý do cần xem/).closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
-  expect(await screen.findByText("Một SV có thể có nhiều lý do. SV chưa đăng ký học phần nào thì dữ liệu không ghi nhận lý do.")).toBeInTheDocument();
+  expect(await screen.findByText("Sinh viên chưa đăng ký học phần nào thì dữ liệu không ghi lý do.")).toBeInTheDocument();
   expect(screen.queryByText("Năm nhất (dưới 35 TC)")).not.toBeInTheDocument();
 });
 
@@ -275,7 +275,7 @@ it("reads the warnings of the term being viewed, an early screening included, an
   mount();
   expect(await screen.findByText("Cảnh báo học tập · HK01 2026-2027")).toBeInTheDocument();
   fireEvent.focus(screen.getByRole("button", { name: "Đánh giá đầu kỳ" }));
-  expect(await screen.findByText(/Kỳ HK01 2026-2027 chưa chốt điểm khi chạy/)).toBeInTheDocument();
+  expect(await screen.findByText(/học kỳ HK01 2026-2027 chưa chốt điểm/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Vi phạm: 76 SV, mở danh sách" }));
   const panel = await drawer();
   // A list of one level shows that level.
@@ -344,7 +344,7 @@ it("lists a criterion level with that criterion as the reason", async () => {
   expect(within(panel).getByRole("cell", { name: "TB học kỳ: Nguy cơ" })).toBeInTheDocument();
   expect(within(panel).queryByRole("cell", { name: /Vi phạm/ })).not.toBeInTheDocument();
   fireEvent.focus(within(screen.getByText("Tiêu chí đưa sinh viên lên từng mức").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
-  expect(await screen.findByText("Đếm theo mức của từng tiêu chí, không theo mức chung của SV; một SV có thể được đếm ở nhiều tiêu chí.")).toBeInTheDocument();
+  expect(await screen.findByText("Đếm theo mức của từng tiêu chí, không phải mức chung của sinh viên.")).toBeInTheDocument();
 });
 
 it("says so when the term being viewed has no warning run", async () => {

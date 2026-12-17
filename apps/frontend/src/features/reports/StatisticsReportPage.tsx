@@ -113,7 +113,7 @@ export default function StatisticsReportPage() {
               { key: "overview", label: "Tổng quan học kỳ" },
               { key: "framework", label: "Theo khung CTĐT" },
             ]} />
-            <FilterBar hint={tab === "overview" && <InfoHint text="Mỗi chỉ số đếm sinh viên phân biệt theo lớp, khóa hiện tại trong hồ sơ; khóa nhập học sau năm học của kỳ báo cáo không được tính. Các phân bố tính trên sinh viên hiện còn học, mỗi sinh viên thuộc đúng một nhóm. Chuyên ngành suy từ mã CTĐT của sinh viên." />} onClear={[cohortId, classId, specializationId, programCode].some(Boolean) && (() => update({ cohort: undefined, class: undefined, specialization: undefined, program: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined }))}>
+            <FilterBar hint={tab === "overview" && <InfoHint text={["Mỗi sinh viên chỉ đếm một lần trong mỗi chỉ số.", "Lớp và khóa lấy theo hồ sơ hiện tại; khóa nhập học sau năm học của kỳ báo cáo không được tính.", "Các phân bố chỉ tính sinh viên còn đang học, mỗi người thuộc đúng một nhóm.", "Chuyên ngành được suy ra từ mã chương trình đào tạo của sinh viên."]} />} onClear={[cohortId, classId, specializationId, programCode].some(Boolean) && (() => update({ cohort: undefined, class: undefined, specialization: undefined, program: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined }))}>
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ year: value, term: undefined, metric: undefined, metric_class: undefined, framework: undefined })} />
@@ -160,17 +160,17 @@ export default function StatisticsReportPage() {
             <MetricCard title="Điểm rèn luyện trung bình" value={data.conduct.average_score ?? "—"} suffix={`${data.conduct.with_score} SV có điểm`} />
           </div>
           <div className="report-grid">
-            <Card className="catalog-card" title={<>Kết quả học kỳ <InfoHint text="Xếp loại do trường tính theo TB tích lũy, không phải học lực riêng của học kỳ; ứng dụng không tự tính lại." /></>} extra={data.academic.average_cumulative_gpa_4 !== null && <Typography.Text type="secondary">GPA tích lũy TB {data.academic.average_cumulative_gpa_4}</Typography.Text>}>
+            <Card className="catalog-card" title={<>Kết quả học kỳ <InfoHint text={["Xếp loại do trường tính theo điểm trung bình tích lũy, không phải học lực riêng của học kỳ này.", "Hệ thống không tự tính lại."]} /></>} extra={data.academic.average_cumulative_gpa_4 !== null && <Typography.Text type="secondary">GPA tích lũy TB {data.academic.average_cumulative_gpa_4}</Typography.Text>}>
               <DistributionChart title="Phân bố xếp loại (theo TB tích lũy)" buckets={data.academic.classifications} onSelect={open} plotMissing={false} />
             </Card>
-            <Card className="catalog-card" title={<>Rèn luyện <InfoHint text="Thống kê theo ngưỡng quy chế (Xuất sắc ≥ 90, Tốt ≥ 80, Khá ≥ 65, Trung bình ≥ 50, Yếu ≥ 35) trên điểm chính thức; không phải xếp loại được lưu." /></>}>
+            <Card className="catalog-card" title={<>Rèn luyện <InfoHint text={["Chia theo ngưỡng của quy chế trên điểm rèn luyện chính thức: Xuất sắc từ 90, Tốt từ 80, Khá từ 65, Trung bình từ 50, Yếu từ 35.", "Đây không phải xếp loại trường đã ghi."]} /></>}>
               <DistributionChart title="Phân bố xếp loại rèn luyện" buckets={data.conduct.ranks} onSelect={open} plotMissing={false} />
             </Card>
-            <Card className="catalog-card" title={<>Đăng ký học phần <InfoHint text="TC không gồm GDTC, GDQP–AN, SHCD. “Chưa có đăng ký” gồm cả sinh viên chưa được nhập file đăng ký." /></>}>
+            <Card className="catalog-card" title={<>Đăng ký học phần <InfoHint text={["Số tín chỉ không gồm giáo dục thể chất, giáo dục quốc phòng – an ninh và sinh hoạt công dân.", "“Chưa có đăng ký” gồm cả sinh viên chưa được nhập file đăng ký."]} /></>}>
               <DistributionChart title="Kết quả đăng ký trong kỳ" buckets={data.registration.statuses} onSelect={open} />
               <Typography.Text type="secondary">TC đăng ký {data.registration.registered_credits} · đạt {data.registration.passed_credits} · chưa đạt {data.registration.unfinished_credits}</Typography.Text>
             </Card>
-            <Card className="catalog-card" title={<>Cảnh báo học tập <InfoHint text="Số SV cần xem xét tính từ mức Nguy cơ." /></>} extra={data.warning.run && <Link to="/canh-bao-hoc-tap">Kết quả đánh giá</Link>}>
+            <Card className="catalog-card" title={<>Cảnh báo học tập <InfoHint text="Số sinh viên cần xem xét được tính từ mức Nguy cơ trở lên." /></>} extra={data.warning.run && <Link to="/canh-bao-hoc-tap">Kết quả đánh giá</Link>}>
               {data.warning.run ? <>
                 <Typography.Paragraph type="secondary">Lần đánh giá gần nhất lúc {dateTime(data.warning.run.created_at)} theo bộ {data.warning.run.criteria_set_name}.</Typography.Paragraph>
                 <DistributionChart title="Mức cảnh báo học tập" buckets={data.warning.levels} onSelect={open} />

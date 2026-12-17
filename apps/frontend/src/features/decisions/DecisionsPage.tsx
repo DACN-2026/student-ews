@@ -204,7 +204,7 @@ export default function DecisionsPage({ studentId }: { studentId?: string }) {
           <Typography.Text type="secondary">
             Cảnh báo học vụ: {decisions.data.summary.academic_warning_count} quyết định · {decisions.data.summary.academic_warning_student_count} sinh viên
           </Typography.Text>
-          <InfoHint text="Mỗi dòng là một quyết định của một sinh viên. Dữ liệu quyết định không tự cập nhật trạng thái học tập." />
+          <InfoHint text={["Mỗi dòng là một quyết định dành cho một sinh viên.", "Có quyết định không làm trạng thái học tập của sinh viên tự đổi."]} />
         </Space>
       )}
     </Space>

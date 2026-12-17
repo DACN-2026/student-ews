@@ -72,7 +72,7 @@ export default function CourseScoresPage() {
             <div className="catalog-toolbar">
               {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
             </div>
-            <FilterBar hint={<InfoHint text="Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. “—” là chưa có dữ liệu, không phải 0." />} onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
+            <FilterBar hint={<InfoHint text={["Số liệu do trường cung cấp, hệ thống không tính lại.", "Trung bình học kỳ tính cả môn rớt, vắng thi và không có điểm.", "Trung bình tích lũy chỉ lấy lần học tốt nhất của môn đã đạt.", "Xếp loại dựa vào trung bình tích lũy.", "Dấu “—” nghĩa là chưa có dữ liệu, không phải 0."]} />} onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}

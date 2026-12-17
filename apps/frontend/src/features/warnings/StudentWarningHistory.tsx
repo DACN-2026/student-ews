@@ -72,7 +72,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
       <Tile title="QĐ cảnh báo của Trường" value={official.length} caption={official.length ? `Gần nhất: ${termLabel(official.at(-1)!)}` : "Chưa có quyết định"} />
     </div>
 
-    {early.length > 0 && <div><InfoHint text="Kỳ chưa chốt điểm khi chạy: không đăng ký học phần được đánh giá trên kỳ đó; TC nợ đọng đánh giá trên kỳ đó hoặc chép từ kỳ đã chốt; các tiêu chí theo điểm chưa đánh giá hoặc được chép từ kỳ đã chốt trước đó (xem cột Lấy từ trong căn cứ). Kỳ này có trong bảng chi tiết nhưng không vào biểu đồ và ô tóm tắt. Chạy lại đánh giá sau khi chốt điểm kỳ.">
+    {early.length > 0 && <div><InfoHint text={["Lúc chạy đánh giá, học kỳ này chưa chốt điểm.", "Không đăng ký học phần được đánh giá trên chính học kỳ đó.", "Tín chỉ nợ đọng đánh giá trên học kỳ đó hoặc chép từ kỳ đã chốt.", "Tiêu chí về điểm chưa được đánh giá, hoặc chép từ kỳ đã chốt trước đó (xem cột “Lấy từ” trong phần căn cứ).", "Kỳ này có trong bảng chi tiết nhưng không vào biểu đồ và các ô tóm tắt.", "Hãy chạy lại đánh giá sau khi chốt điểm kỳ."]}>
       Đầu kỳ: {early.map(termLabel).join(", ")}
     </InfoHint></div>}
 
@@ -132,7 +132,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
         </Card>
       </div> }]} />
 
-    <Card className="catalog-card" size="small" title={<Space size={4}>Chi tiết theo học kỳ<InfoHint label="Cách đọc bảng" text="Mỗi học kỳ là kết quả của lần chạy đánh giá gần nhất, theo ngưỡng của bộ tiêu chí lúc chạy; chạy lại một kỳ sẽ thay kết quả kỳ đó. Kỳ chưa được đánh giá không hiển thị. Nhận xét và các ô tóm tắt chỉ xét học kỳ chính. Bấm một học kỳ trên biểu đồ hoặc bảng để xem căn cứ và cập nhật xem xét." /></Space>}>
+    <Card className="catalog-card" size="small" title={<Space size={4}>Chi tiết theo học kỳ<InfoHint label="Cách đọc bảng" text={["Mỗi học kỳ là kết quả của lần đánh giá gần nhất, theo bộ tiêu chí lúc chạy. Chạy lại sẽ thay kết quả của kỳ đó.", "Học kỳ chưa được đánh giá không hiển thị.", "Nhận xét và các ô tóm tắt chỉ xét học kỳ chính.", "Bấm một học kỳ trên biểu đồ hoặc trong bảng để xem căn cứ và cập nhật xem xét."]} /></Space>}>
       <div className="catalog-table-scroll">
         <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 1262 }} dataSource={[...terms].reverse()}
           onRow={(term) => ({ onClick: () => setReviewing(term), style: { cursor: "pointer" } })}

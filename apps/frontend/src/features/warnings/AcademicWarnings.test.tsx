@@ -197,9 +197,9 @@ it("opens a set and edits the level margins of a criterion in a drawer", async (
   fireEvent.click(screen.getByRole("button", { name: "Cấu hình TB học kỳ" }));
   const drawer = await screen.findByRole("dialog");
   // How a margin is read waits behind the icon of its heading.
-  expect(within(drawer).queryByText(/^Biên cộng thêm vào ngưỡng/)).not.toBeInTheDocument();
+  expect(within(drawer).queryByText(/^Biên là phần cộng thêm vào ngưỡng/)).not.toBeInTheDocument();
   fireEvent.focus(within(drawer).getByRole("button", { name: "Giải thích" }));
-  expect(await screen.findByText(/^Biên cộng thêm vào ngưỡng/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Biên là phần cộng thêm vào ngưỡng/)).toBeInTheDocument();
   fireEvent.change(within(drawer).getByLabelText("TB học kỳ mức 3"), { target: { value: "0.3" } });
   // The preview follows the draft before it is saved.
   expect(within(drawer).getByText("dưới ngưỡng + 0.3")).toBeInTheDocument();
@@ -247,7 +247,7 @@ it("copies the score criteria of an early run from the latest finalized main ter
   mount("/canh-bao-hoc-tap");
   // A tag marks the early run; what it means is told when asked.
   fireEvent.focus(await screen.findByRole("button", { name: "Đầu kỳ" }));
-  expect(await screen.findByText("Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí TB tích lũy theo trình độ năm lấy từ kết quả đã chốt của kỳ HK02 2025-2026; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.")).toBeInTheDocument();
+  expect(await screen.findByText("Tiêu chí TB tích lũy theo trình độ năm lấy từ kết quả đã chốt của kỳ HK02 2025-2026.")).toBeInTheDocument();
   expect(screen.getByText("TB tích lũy theo trình độ năm: Vi phạm")).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Lấy từ kỳ HK02 2025-2026" })).toBeInTheDocument();
   // An early run of a term never closed has nothing official to lose.
