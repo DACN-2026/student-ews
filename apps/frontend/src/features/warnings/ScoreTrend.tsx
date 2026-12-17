@@ -1,6 +1,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { seriesColors, termLabel } from "../dashboard/TrendChart";
-import { levels, scorePercent, type HistoryTerm } from "./api";
+import { scorePercent, type HistoryTerm } from "./api";
+import { useWarningKind } from "./kind";
 
 const inkSecondary = "#475569";
 const grid = "#eef0f3";
@@ -16,6 +17,7 @@ export type ScorePoint = { term: HistoryTerm; score: number | null; level: numbe
 export default function ScoreTrend({ title, points, compact = false, markOfficial = false, onSelect }: {
   title: string; points: ScorePoint[]; compact?: boolean; markOfficial?: boolean; onSelect: (term: HistoryTerm) => void;
 }) {
+  const { levels } = useWarningKind();
   const data = points.map((point) => ({ ...point, label: termLabel(point.term), percent: point.score === null ? null : Math.round(point.score * 1000) / 10 }));
   if (!points.some((point) => point.score !== null)) {
     return <div className={`dashboard-empty${compact ? " dashboard-empty-short" : ""}`}>Chưa có chỉ số trong {points.length} học kỳ</div>;
@@ -57,6 +59,7 @@ export default function ScoreTrend({ title, points, compact = false, markOfficia
 
 // ScoreLegend explains the bands of the score charts and, when shown, the official decision ring.
 export function ScoreLegend({ official = false }: { official?: boolean }) {
+  const { levels } = useWarningKind();
   return <ul className="warning-level-legend" aria-label="Chú giải mức">
     {levels.map((level, index) => <li key={level.label}><span className={`warning-level-swatch warning-level-${index}`} aria-hidden="true" />{level.label} ({index * 20}–{(index + 1) * 20}%)</li>)}
     {official && <li><span className="warning-official-swatch" aria-hidden="true" />Có quyết định cảnh báo của Trường</li>}
