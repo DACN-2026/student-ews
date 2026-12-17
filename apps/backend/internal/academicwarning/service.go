@@ -58,6 +58,16 @@ func (set CriteriaSet) config() Config {
 }
 
 func validateInput(in CriteriaSetInput) (CriteriaSetInput, error) {
+	in, err := validateSetText(in)
+	if err != nil {
+		return in, err
+	}
+	in.Criteria, err = normalizeCriteria(in.Criteria)
+	return in, err
+}
+
+// validateSetText trims and checks the code, name and description of either kind of set.
+func validateSetText(in CriteriaSetInput) (CriteriaSetInput, error) {
 	in.Code = strings.TrimSpace(in.Code)
 	in.Name = strings.TrimSpace(in.Name)
 	in.Description = strings.TrimSpace(in.Description)
@@ -69,9 +79,7 @@ func validateInput(in CriteriaSetInput) (CriteriaSetInput, error) {
 	case utf8.RuneCountInString(in.Description) > 2000:
 		return in, invalid("Mô tả không quá 2.000 ký tự.")
 	}
-	criteria, err := normalizeCriteria(in.Criteria)
-	in.Criteria = criteria
-	return in, err
+	return in, nil
 }
 
 func (s *Service) ListCriteriaSets(ctx context.Context) ([]CriteriaSet, error) {
