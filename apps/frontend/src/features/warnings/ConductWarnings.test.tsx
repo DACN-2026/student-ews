@@ -69,7 +69,7 @@ function stubApi({ runs = [run], preview = complete }: { runs?: object[]; previe
 
 function Arrival() {
   const location = useLocation();
-  return <output data-testid="arrival">{JSON.stringify([location.pathname, location.state])}</output>;
+  return <output data-testid="arrival">{JSON.stringify([location.pathname + location.search, location.state])}</output>;
 }
 function mountPage(path = "/canh-bao-ren-luyen", session: AdminSession | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -193,7 +193,7 @@ it("opens the student with the way back to this filtered list", async () => {
   mountPage("/canh-bao-ren-luyen?year=10&term=20&level=4");
   fireEvent.click(await screen.findByRole("link", { name: "900001" }));
   const [path, state] = JSON.parse((await screen.findByTestId("arrival")).textContent!) as [string, { back: { to: string } }];
-  expect(path).toBe("/sinh-vien/900001/canh-bao");
+  expect(path).toBe("/sinh-vien/900001/canh-bao?loai=ren-luyen");
   expect(state.back).toEqual({ to: "/canh-bao-ren-luyen?year=10&term=20&level=4", label: "Danh sách cảnh báo" });
 });
 

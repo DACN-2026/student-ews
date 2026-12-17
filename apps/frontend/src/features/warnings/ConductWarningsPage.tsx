@@ -115,7 +115,7 @@ export default function ConductWarningsPage() {
                   locale={{ emptyText: "Không có sinh viên phù hợp." }}
                   onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                   columns={[
-                    { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `${listPath}${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
+                    { ...nowrapColumn, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao") + "?loai=ren-luyen"} state={{ back: { to: `${listPath}${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
                     { ...nowrapColumn, title: "Họ tên", dataIndex: "student_name" },
                     { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                     { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
