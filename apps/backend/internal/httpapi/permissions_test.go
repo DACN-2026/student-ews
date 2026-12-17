@@ -25,6 +25,8 @@ func TestAuthorize(t *testing.T) {
 		{"advisor writes notes", advisor, "POST", "/students/001/notes", ""},
 		{"advisor edits contacts", advisor, "PATCH", "/students/001/contacts", ""},
 		{"advisor reviews warnings", advisor, "PATCH", "/academic-warnings/assessments/5", ""},
+		{"advisor cannot change conduct criteria", advisor, "PUT", "/conduct-warnings/criteria-sets/1", "forbidden"},
+		{"admin makes a conduct set the default", admin, "POST", "/conduct-warnings/criteria-sets/1/make-default", ""},
 		{"advisor cannot import", advisor, "POST", "/conduct-scores/imports/confirm", "forbidden"},
 		{"advisor cannot run warnings", advisor, "POST", "/academic-warnings/runs", "forbidden"},
 		{"board cannot edit catalog", board, "PATCH", "/catalog/departments/1", "forbidden"},

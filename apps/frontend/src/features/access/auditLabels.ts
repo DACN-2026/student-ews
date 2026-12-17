@@ -22,6 +22,7 @@ export const entityLabels: Record<string, string> = {
   academic_warning_run: "Đợt đánh giá cảnh báo",
   academic_warning_result: "Kết quả cảnh báo",
   academic_warning_assessment: "Kết quả cảnh báo theo học kỳ",
+  conduct_warning_criteria_set: "Bộ tiêu chí rèn luyện",
   report_export: "Xuất báo cáo (học kỳ)",
   ...Object.fromEntries(catalogs.map((item) => ["catalog." + item.resource, "Danh mục " + item.label.toLowerCase()])),
 };
