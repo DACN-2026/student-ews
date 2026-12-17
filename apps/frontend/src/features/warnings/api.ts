@@ -39,7 +39,15 @@ const evidenceSchema = z.object({
   copied_from: z.object({ academic_term_id: z.number(), year_code: z.string(), term_code: z.string(), assessment_id: z.number().nullable(), run_id: z.number().nullable() }).optional(),
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
+// What the conduct score adds to a result; it never changes the level.
+const conductSupport = {
+  conduct_score: z.number().nullable(),
+  // The assessed term, or the latest earlier one with any conduct score.
+  conduct_term: z.object({ term_code: z.string(), year_code: z.string() }).nullable(),
+  review_priority: z.boolean(),
+};
 const resultSchema = z.object({
+  ...conductSupport,
   id: z.number(), student_id: z.string(), student_name: z.string(), class_code: z.string(), level: z.number().nullable(), score: z.number().nullable(),
   at_risk_count: z.number(), evidence: z.array(evidenceSchema),
   has_official_warning: z.boolean(), review_status: z.string(), review_note: z.string(), reviewed_at: z.string().nullable(),
@@ -51,6 +59,7 @@ const resultPageSchema = z.object({
   pagination: z.object({ page: z.number(), page_size: z.number(), total_count: z.number() }),
 });
 const historyTermSchema = z.object({
+  ...conductSupport,
   id: z.number(), academic_term_id: z.number(), academic_year_id: z.number(), year_study: z.string(), term_code: z.string(), class_code: z.string(),
   level: z.number().nullable(), score: z.number().nullable(), at_risk_count: z.number(), evidence: z.array(evidenceSchema), has_official_warning: z.boolean(),
   review_status: z.string(), review_note: z.string(), reviewed_at: z.string().nullable(), updated_at: z.string(),
@@ -90,8 +99,9 @@ export const termName = (term: { term_code: string; year_code: string }) => `${t
 // Their colours are one ordinal ramp, the warning-level-N classes of styles.css.
 export const levels = [{ label: "An toàn" }, { label: "Theo dõi" }, { label: "Chú ý" }, { label: "Nguy cơ" }, { label: "Vi phạm" }];
 export const atRiskLevel = 3;
-// An toàn and Theo dõi wait for no review; a student without a level still does.
-export const needsReview = (level: number | null) => level === null || level >= 2;
+// An toàn and Theo dõi wait for no review, unless the conduct score labels the student; a student
+// without a level still does.
+export const needsReview = (row: { level: number | null; review_priority: boolean }) => row.level === null || row.level >= 2 || row.review_priority;
 // A score on 0–1 shown as a percentage; 80% is the regulation threshold (SPEC 09 §3.3).
 export const scorePercent = (score: number | null | undefined) => typeof score === "number" ? `${Math.round(score * 100)}%` : "—";
 export const reviewStatuses: Record<string, { label: string; color?: string }> = {

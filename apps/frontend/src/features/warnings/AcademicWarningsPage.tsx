@@ -14,6 +14,7 @@ import {
 import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
+import ConductScore from "./ConductScore";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
@@ -221,7 +222,7 @@ export default function AcademicWarningsPage() {
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "academic-warnings"], queryFn: () => conductCatalogOptions("student-classes") });
   const runs = useQuery({ queryKey: ["academic-warnings", "runs", termId], queryFn: () => listRuns(termId as number), enabled: typeof termId === "number" });
-  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
+  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", priority: params.get("priority") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
   const results = useQuery({
     queryKey: ["academic-warnings", "results", query.toString()],
     queryFn: () => listAssessments(query),
@@ -232,6 +233,9 @@ export default function AcademicWarningsPage() {
   // Results computed while the term was closed stay stored after it is opened again.
   const reopened = finalization.data?.finalized === false && (run?.scores_finalized || results.data?.items.some((item) => item.scores_finalized));
   const counts = results.data?.level_counts ?? [];
+  // Named in the heading only when the assessed term has no conduct score of its own.
+  const conductTerm = results.data?.items[0]?.conduct_term;
+  const borrowed = conductTerm && run && (conductTerm.term_code !== run.term_code || conductTerm.year_code !== run.year_code) ? conductTerm : undefined;
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Cảnh báo học tập</h1>
@@ -247,7 +251,7 @@ export default function AcademicWarningsPage() {
                 : "Kết quả của kỳ là sàng lọc đầu kỳ: kỳ chưa chốt điểm khi chạy, chỉ TC nợ đọng và không đăng ký học phần được đánh giá. Chạy lại sau khi chốt điểm kỳ."}>Đầu kỳ</InfoHint>}
               <InfoHint label="Cách xếp mức" text={`Kết quả dùng để theo dõi, không phải quyết định cảnh báo học vụ. Mỗi tiêu chí xếp sinh viên từ ${levels[0].label} đến ${levels[4].label} (${levels[4].label} là đúng điều kiện cảnh báo của quy chế); mức của sinh viên là mức cao nhất. Sinh viên từ mức ${levels[atRiskLevel].label} cần được chú ý.`} />
             </div>
-            <FilterBar onClear={["level", "criterion", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
+            <FilterBar onClear={["level", "criterion", "review", "priority", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, priority: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -259,6 +263,8 @@ export default function AcademicWarningsPage() {
                 options={criterionOptions} onChange={(value) => update({ criterion: value })} />
               <Select className="catalog-filter" aria-label="Xem xét" prefix="Xem xét" placeholder="Tất cả" allowClear value={params.get("review") ?? undefined}
                 options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} onChange={(value) => update({ review: value })} />
+              <Select className="catalog-filter" aria-label="Rèn luyện" prefix="Rèn luyện" placeholder="Tất cả" allowClear popupMatchSelectWidth={false} value={params.get("priority") ?? undefined}
+                options={[{ value: "1", label: "Ưu tiên rà soát" }]} onChange={(value) => update({ priority: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
                 options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
             </FilterBar>
@@ -280,7 +286,7 @@ export default function AcademicWarningsPage() {
                 rowKey="id"
                 loading={results.isFetching && !results.data}
                 dataSource={typeof termId === "number" ? results.data?.items ?? [] : []}
-                scroll={{ x: 900 }}
+                scroll={{ x: 1100 }}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
@@ -289,9 +295,10 @@ export default function AcademicWarningsPage() {
                   { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
                   { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...centerColumn, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text="Điểm rèn luyện không làm đổi mức cảnh báo. Sinh viên Theo dõi, Chú ý có điểm dưới 65 được gắn nhãn Ưu tiên rà soát và xếp trước trong cùng mức. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột." /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
                   { title: "Tiêu chí theo mức", key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
                   { ...centerColumn, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
-                  { ...centerColumn, title: "Xem xét", dataIndex: "review_status", render: (value: string, row) => <ReviewTag status={value} level={row.level} /> },
+                  { ...centerColumn, title: "Xem xét", key: "review", render: (_, row) => <ReviewTag row={row} /> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
               />

@@ -4,6 +4,7 @@ import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Tag, Ty
 import { Link } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { criterionNames, debtStatuses, evidenceStatuses, levels, needsReview, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
+import ConductScore from "./ConductScore";
 import LevelTag from "./LevelTag";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
@@ -31,7 +32,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
   const [status, setStatus] = useState(row.review_status);
   const [note, setNote] = useState(row.review_note);
   // A review recorded earlier stays readable even when the level no longer asks for one.
-  const reviewable = needsReview(row.level) || row.review_status !== "PENDING" || row.review_note !== "";
+  const reviewable = needsReview(row) || row.review_status !== "PENDING" || row.review_note !== "";
   const save = useMutation({
     mutationFn: () => reviewResult(row.id, { review_status: status, review_note: note }),
     // Both the term list and the student's history show the review.
@@ -46,6 +47,8 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
           { key: "class", label: "Lớp", children: row.class_code || "—" },
           { key: "level", label: "Mức cảnh báo", children: <LevelTag level={row.level} /> },
           { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
+          { key: "conduct", label: "Điểm rèn luyện", children: <Space size={6} wrap><ConductScore row={row} />
+            {row.conduct_term && <Typography.Text type="secondary">{termName(row.conduct_term)}</Typography.Text>}</Space> },
           { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
           { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />

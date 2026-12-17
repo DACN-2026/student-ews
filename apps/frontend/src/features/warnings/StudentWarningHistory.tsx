@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Collapse, Space, Switch, Table, Tag, Typography } from "antd";
 import { Tile } from "../students/StudentDashboard";
 import { termLabel } from "../dashboard/TrendChart";
-import { atRiskLevel, criterionNames, levels, scoreHelp, scorePercent, studentWarningHistory, type HistoryTerm, type WarningResult } from "./api";
+import { atRiskLevel, criterionNames, levels, scoreHelp, scorePercent, studentWarningHistory, termName, type HistoryTerm, type WarningResult } from "./api";
 import LevelTag, { CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
+import ConductScore from "./ConductScore";
 import ScoreTrend, { ScoreLegend } from "./ScoreTrend";
 import ThresholdTrend from "./ThresholdTrend";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
@@ -124,17 +125,22 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
 
     <Card className="catalog-card" size="small" title={<Space size={4}>Chi tiết theo học kỳ<InfoHint label="Cách đọc bảng" text="Mỗi học kỳ là kết quả của lần chạy đánh giá gần nhất, theo ngưỡng của bộ tiêu chí lúc chạy; chạy lại một kỳ sẽ thay kết quả kỳ đó. Kỳ chưa được đánh giá không hiển thị. Nhận xét và các ô tóm tắt chỉ xét học kỳ chính. Bấm một học kỳ trên biểu đồ hoặc bảng để xem căn cứ và cập nhật xem xét." /></Space>}>
       <div className="catalog-table-scroll">
-        <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 980 }} dataSource={[...terms].reverse()}
+        <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 1160 }} dataSource={[...terms].reverse()}
           onRow={(term) => ({ onClick: () => setReviewing(term), style: { cursor: "pointer" } })}
           columns={[
             { ...centerColumn, title: "Học kỳ", key: "term", render: (_, term) => term.scores_finalized ? termLabel(term) : <Space size={4}>{termLabel(term)}<Tag color="gold">Đầu kỳ</Tag></Space> },
             { ...centerColumn, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
             { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
             { ...numberColumn, title: <>Chỉ số <InfoHint label="Chỉ số là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+            { ...centerColumn, title: "Rèn luyện", key: "conduct", render: (_, term) => <Space orientation="vertical" size={0}>
+              <ConductScore row={term} />
+              {term.conduct_term && (term.conduct_term.term_code !== term.term_code || term.conduct_term.year_code !== term.year_study) &&
+                <Typography.Text type="secondary">Điểm {termName(term.conduct_term)}</Typography.Text>}
+            </Space> },
             { title: "Tiêu chí theo mức", key: "criteria", render: (_, term) => <CriterionTags evidence={term.evidence} /> },
             { ...centerColumn, title: "QĐ của Trường", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
             { ...centerColumn, title: "Xem xét", key: "review", render: (_, term) => <Space orientation="vertical" size={0}>
-              <ReviewTag status={term.review_status} level={term.level} />
+              <ReviewTag row={term} />
               {term.review_note && <Typography.Text type="secondary" ellipsis={{ tooltip: term.review_note }} style={{ maxWidth: 220 }}>{term.review_note}</Typography.Text>}
             </Space> },
             { ...centerColumn, title: "Đánh giá lúc", key: "run", render: (_, term) => <Typography.Text type="secondary">{dateTime(term.run_created_at)} · {term.criteria_set_code}</Typography.Text> },
