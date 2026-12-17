@@ -59,7 +59,7 @@ export function CreditBands({ report, onSelect }: { report: StatisticsReport; on
     <BarList title="Sinh viên theo số TC tích lũy" total={total} rows={bands.map((bucket) => ({ key: bucket.key, label: bucket.label, value: bucket.students, color: creditColors[bucket.key], onClick: () => onSelect(bucket) }))} />
     <Space size={4} className="report-card-footer">
       {none > 0 && <Typography.Text type="secondary">{none} SV chưa có TC tích lũy</Typography.Text>}
-      <InfoHint text={["Trình độ năm của sinh viên tính theo tín chỉ tích lũy, với các mốc 35, 70 và 105 tín chỉ như tiêu chí cảnh báo.", "Sinh viên chưa có số tín chỉ tích lũy không được tính vào tỷ lệ."]} />
+      <InfoHint text="Trình độ năm của sinh viên tính theo tín chỉ tích lũy, với các mốc 35, 70 và 105 tín chỉ." />
     </Space>
   </>;
 }
@@ -79,7 +79,7 @@ export function RegistrationProgress({ plan, reasons, onSelect, onReason }: {
       <DonutChart title="Phân bố trạng thái đăng ký học phần" onSelect={onSelect && ((bucket) => onSelect(bucket.key, bucket.label))}
         slices={planStatuses.map((status) => ({ bucket: { key: status.key, label: status.label, metric: status.key, students: count(status.key) }, color: status.color }))} />
     </Card>
-    <Card size="small" title={<>{`Lý do cần xem · trên ${registered} SV đã đăng ký`} <InfoHint text={["Một sinh viên có thể có nhiều lý do nên được đếm nhiều lần.", "Sinh viên chưa đăng ký học phần nào thì dữ liệu không ghi lý do."]} /></>}>
+    <Card size="small" title={<>{`Lý do cần xem · trên ${registered} SV đã đăng ký`} <InfoHint text="Một sinh viên có thể có nhiều lý do nên được đếm nhiều lần." /></>}>
       <BarList title="Lý do thiếu so với kế hoạch" total={registered} rows={([
         ["missing_mandatory", "Thiếu học phần bắt buộc", "#e2733f"],
         ["short_groups", "Thiếu TC nhóm tự chọn", "#e2733f"],

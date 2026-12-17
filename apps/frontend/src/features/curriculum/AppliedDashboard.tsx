@@ -127,8 +127,7 @@ function Scope({ data }: { data: Coverage }) {
             ? `chung + nhánh ${trackLabels[data.track] ?? data.track}`
             : "phần chung (không gồm học phần của nhánh chuyên ngành)"}
         </strong>
-        {base && origins.length > 0 && <> · {origins.join(" · ")} dòng</>}{" "}
-        <InfoHint text={["Đây là kết quả so với khung chương trình tham chiếu.", "Số liệu tính trên học phần của chính chương trình này.", "Chỉ tính những dòng đối chiếu đã được duyệt."]} />
+        {base && origins.length > 0 && <> · {origins.join(" · ")} dòng</>}
       </Typography.Text>
       {base &&
         (base.revision !== base.cloned_revision ||

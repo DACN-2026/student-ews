@@ -46,7 +46,7 @@ function StudentHistory({ studentId }: { studentId: string }) {
         loading={history.isPending}
         dataSource={history.data?.items ?? []}
         columns={[
-          { ...centerColumn, title: <>Thời điểm <InfoHint text="Chỉ hiện tối đa 100 thay đổi gần nhất." /></>, dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
+          { ...centerColumn, title: "Thời điểm", dataIndex: "occurred_at", render: (v: string) => new Date(v).toLocaleString("vi-VN") },
           { ...centerColumn, title: "Thao tác", dataIndex: "action", render: (value: string) => <Tag>{label(actionLabels, value)}</Tag> },
           { title: "Người thực hiện", dataIndex: "admin_id", render: actor },
         ]}
@@ -171,7 +171,7 @@ export default function StudentDetailPage() {
       </Space>
 
       <Modal
-        title={<>Cập nhật liên hệ sinh viên <InfoHint text={["Thông tin liên hệ được giữ nguyên khi nhập lại danh sách sinh viên.", "Chưa có thì để trống.", "Hệ thống không tự lấy số điện thoại trong dữ liệu của trường làm số phụ huynh."]} /></>}
+        title={<>Cập nhật liên hệ sinh viên <InfoHint text="Thông tin liên hệ được giữ nguyên khi nhập lại danh sách sinh viên." /></>}
         open={editing}
         onCancel={() => setEditing(false)}
         onOk={() => form.submit()}

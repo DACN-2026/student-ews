@@ -104,7 +104,7 @@ function ProgressChart({ rows }: { rows: PlanGridRow[] }) {
   return (
     <Card
       size="small"
-      title={<>Tiến độ hoàn thiện kế hoạch theo CTĐT <InfoHint text={["Đếm số học kỳ theo từng trạng thái, tính đến học kỳ cuối cùng đã lập kế hoạch.", "Kỳ trống là học kỳ nằm giữa mà chưa có kế hoạch."]} /></>}
+      title={<>Tiến độ hoàn thiện kế hoạch theo CTĐT <InfoHint text="Kỳ trống là học kỳ nằm giữa mà chưa có kế hoạch." /></>}
       extra={<ViewToggle value={view} onChange={setView} />}
     >
       {view === "chart" ? (

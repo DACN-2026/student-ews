@@ -196,7 +196,6 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
           {data.framework_name && ` · Khung: ${data.framework_name}`}{data.scope && ` · Đối chiếu: ${scopeLabel[data.scope]}`}{data.track && ` (${trackLabel[data.track] ?? data.track})`}
           {` · Học kỳ ${data.year_study} / ${data.term_code}`}{data.evaluation_semester !== null && ` (kỳ thứ ${data.evaluation_semester} của CTĐT)`}
           {result?.updated_at && ` · Kiểm tra lúc ${new Date(result.updated_at).toLocaleString("vi-VN")}`}
-          {" "}<InfoHint text={["Học phần sinh viên đã học được ghép với học phần trong khung, theo bảng ghép đã duyệt.", "Cột “Kỳ trong CTĐT” lấy theo chương trình đào tạo áp dụng.", "Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy.", "Kết quả chỉ để tư vấn, không phải xét tốt nghiệp."]} />
         </Typography.Text>
         <div className="framework-summary">
           <div className="framework-summary-card"><Statistic title="Trạng thái" valueRender={() => <Tag color={curriculumStatus[data.status]?.color}>{statusLabel(data)}</Tag>} /></div>
@@ -212,7 +211,7 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
           <OutsideTable title="Học phần ngoài CTĐT áp dụng" rows={data.outside_program} note={["Các môn này không có trong chương trình đào tạo của sinh viên nên không được cộng tín chỉ vào khung.", "Nếu được công nhận, cần bổ sung vào chương trình hoặc ghép (ánh xạ) với khung."]} />
           <OutsideTable title="Học phần chuyên ngành chưa tính vào khung" rows={data.outside_track} note={data.scope === "COMMON"
             ? ["Đây là môn chuyên ngành sinh viên đã học trước khi chọn chuyên ngành.", "Không phải lỗi: môn sẽ được tính khi sinh viên có chuyên ngành và chạy lại kiểm tra."]
-            : ["Môn này thuộc chuyên ngành khác nên không cộng vào khung của sinh viên.", "Đây không phải lỗi."]} />
+            : ["Môn này thuộc chuyên ngành khác nên không cộng vào khung của sinh viên."]} />
         </>}
       </>}
       {result && result.terms.length > 0 && <>

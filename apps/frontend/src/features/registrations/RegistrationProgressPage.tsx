@@ -9,7 +9,6 @@ import { registrationDetailPath } from "./CourseRegistrationsPage";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
-import InfoHint from "../../shared/ui/InfoHint";
 import { foldText } from "../../shared/text";
 import { usePeriods } from "../catalog/usePeriods";
 
@@ -97,7 +96,7 @@ export default function RegistrationProgressPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <FilterBar hint={<InfoHint text={["Danh sách gồm sinh viên hiện thuộc lớp.", "Đăng ký đủ là đủ các môn bắt buộc trong kế hoạch học kỳ và đủ tín chỉ tối thiểu của từng nhóm tự chọn.", "Môn bắt buộc đã đạt từ trước không bị tính là thiếu.", "Môn ngoài kế hoạch và tín chỉ đăng ký dư chỉ để tham khảo.", "Không tính tín chỉ của môn không tích lũy và sinh hoạt công dân.", "Sinh viên đã qua học kỳ cuối của chương trình thì xét môn bắt buộc và tín chỉ tự chọn còn thiếu; môn đang học được coi như sẽ đạt.", "Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy."]} />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
+            <FilterBar onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}

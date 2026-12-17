@@ -135,7 +135,7 @@ export default function ClassDashboard() {
           caption={results && resultTerm ? `${termName(resultTerm)} · ${coverage(results.conduct.with_score, results.enrollment.active.students, "có điểm")}` : "Chưa có kỳ chốt điểm"} />
       </div>
 
-      <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text={["Chỉ tính sinh viên còn đang học và đã có điểm trung bình (GPA).", "Học lực xếp theo GPA thang 4, nên có thể khác xếp loại của trường trong kết quả học kỳ."]} /></>}>
+      <Card className="catalog-card" title={`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`}>
         {!results ? <Typography.Text type="secondary">Chưa có học kỳ nào chốt điểm.</Typography.Text> : <div className="report-grid">
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
@@ -149,7 +149,7 @@ export default function ClassDashboard() {
           onReason={(reason, label) => registrationDrill(label, { reason }, [planned("ON_TRACK", "NEEDS_ATTENTION", "UNDETERMINED"), "đã đăng ký"])} />
       </Card>
 
-      <Card className="catalog-card" title={<>{`Xu hướng của lớp · ${data.trends.length} học kỳ`} <InfoHint text={["Chỉ tính sinh viên của lớp còn đang học.", "Chọn một học kỳ để xem số trung bình được tính từ những sinh viên nào."]} /></>}>
+      <Card className="catalog-card" title={<>{`Xu hướng của lớp · ${data.trends.length} học kỳ`} <InfoHint text={["Chỉ tính sinh viên của lớp còn đang học.", "Bấm một học kỳ để xem danh sách sinh viên."]} /></>}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
             <TrendChart title="Xu hướng GPA trung bình của lớp" kind="line" domain={[0, 4]} points={data.trends} onSelect={(p) => setDrill({ kind: "average", term: drillTerm(p), field: "gpa" })}
@@ -172,7 +172,7 @@ export default function ClassDashboard() {
             <Card size="small" title="Phân bố 5 mức">
               <WarningDonut levels={levels} onSelect={openWarning} />
             </Card>
-            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text={["Đếm theo mức của từng tiêu chí, không phải mức chung của sinh viên.", "Một sinh viên có thể được đếm ở nhiều tiêu chí."]} /></>}>
+            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text="Một sinh viên có thể được đếm ở nhiều tiêu chí." /></>}>
               <CriteriaLevelChart criteria={warnings.warning.criteria} onSelect={openWarning} />
             </Card>
           </div>

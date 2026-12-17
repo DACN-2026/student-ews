@@ -115,7 +115,7 @@ export default function StatisticsReportPage() {
               { key: "overview", label: "Tổng quan học kỳ" },
               { key: "framework", label: "Theo khung CTĐT" },
             ]} />
-            <FilterBar hint={tab === "overview" && <InfoHint text={["Mỗi sinh viên chỉ đếm một lần trong mỗi chỉ số.", "Lớp và khóa lấy theo hồ sơ hiện tại; khóa nhập học sau năm học của kỳ báo cáo không được tính.", "Các phân bố chỉ tính sinh viên còn đang học, mỗi người thuộc đúng một nhóm.", "Chuyên ngành được suy ra từ mã chương trình đào tạo của sinh viên."]} />} onClear={[cohortId, classId, specializationId, programCode].some(Boolean) && (() => update({ cohort: undefined, class: undefined, specialization: undefined, program: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined }))}>
+            <FilterBar onClear={[cohortId, classId, specializationId, programCode].some(Boolean) && (() => update({ cohort: undefined, class: undefined, specialization: undefined, program: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined }))}>
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ year: value, term: periods.firstTerm(value)?.id, metric: undefined, metric_class: undefined, framework: undefined })} />
@@ -162,10 +162,10 @@ export default function StatisticsReportPage() {
             <MetricCard title="Điểm rèn luyện trung bình" value={data.conduct.average_score ?? "—"} suffix={`${data.conduct.with_score} SV có điểm`} />
           </div>
           <div className="report-grid">
-            <Card className="catalog-card" title={<>Kết quả học kỳ <InfoHint text={["Xếp loại do trường tính theo điểm trung bình tích lũy, không phải học lực riêng của học kỳ này.", "Hệ thống không tự tính lại."]} /></>} extra={data.academic.average_cumulative_gpa_4 !== null && <Typography.Text type="secondary">GPA tích lũy TB {data.academic.average_cumulative_gpa_4}</Typography.Text>}>
+            <Card className="catalog-card" title={<>Kết quả học kỳ <InfoHint text="Xếp loại do trường tính theo điểm trung bình tích lũy, không phải học lực riêng của học kỳ này." /></>} extra={data.academic.average_cumulative_gpa_4 !== null && <Typography.Text type="secondary">GPA tích lũy TB {data.academic.average_cumulative_gpa_4}</Typography.Text>}>
               <DistributionChart title="Phân bố xếp loại (theo TB tích lũy)" buckets={data.academic.classifications} onSelect={open} plotMissing={false} />
             </Card>
-            <Card className="catalog-card" title={<>Rèn luyện <InfoHint text={["Chia theo ngưỡng của quy chế trên điểm rèn luyện chính thức: Xuất sắc từ 90, Tốt từ 80, Khá từ 65, Trung bình từ 50, Yếu từ 35.", "Đây không phải xếp loại trường đã ghi."]} /></>}>
+            <Card className="catalog-card" title={<>Rèn luyện <InfoHint text="Hệ thống tự xếp theo điểm rèn luyện: Xuất sắc từ 90, Tốt từ 80, Khá từ 65, Trung bình từ 50, Yếu từ 35." /></>}>
               <DistributionChart title="Phân bố xếp loại rèn luyện" buckets={data.conduct.ranks} onSelect={open} plotMissing={false} />
             </Card>
             <Card className="catalog-card" title={<>Đăng ký học phần <InfoHint text={["Số tín chỉ không gồm giáo dục thể chất, giáo dục quốc phòng – an ninh và sinh hoạt công dân.", "“Chưa có đăng ký” gồm cả sinh viên chưa được nhập file đăng ký."]} /></>}>
