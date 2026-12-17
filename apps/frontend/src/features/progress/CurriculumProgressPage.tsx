@@ -100,7 +100,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: { yearId?: number;
         </Form>
         {finalization.data && !finalized && <Alert type="warning" showIcon title="Học kỳ chưa chốt điểm." description="Chỉ chạy kiểm tra trên học kỳ đã chốt điểm. Chốt điểm kỳ ở trang Điểm học phần rồi chạy lại." />}
         {finalization.isError && <Alert type="error" showIcon title={finalization.error.message} />}
-        <Typography.Text type="secondary">Chạy lại sẽ ghi đè kết quả của sinh viên trong phạm vi tại học kỳ đó. <InfoHint text={["Sinh viên có chuyên ngành: đối chiếu cả phần chung và phần chuyên ngành của khung.", "Sinh viên học chương trình chung: chỉ đối chiếu phần chung.", "Chương trình của mỗi sinh viên lấy theo mã ghi trong hồ sơ.", "Chỉ xét các môn đã học đến hết học kỳ đã chọn."]} /></Typography.Text>
+        <Typography.Text type="secondary">Chạy lại sẽ ghi đè kết quả của sinh viên trong phạm vi tại học kỳ đó. <InfoHint text={["Sinh viên học chương trình chung: chỉ đối chiếu phần chung.", "Chỉ xét các môn đã học đến hết học kỳ đã chọn."]} /></Typography.Text>
         {(years.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, khóa hoặc lớp." />}
         {run.isError && <Alert type="error" showIcon title={run.error.message} />}
       </Space>
@@ -163,7 +163,7 @@ function TermResults() {
         {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy kiểm tra</Button>}
         {run && <Typography.Text type="secondary">Lần chạy gần nhất lúc {dateTime(run.created_at)}{run.created_by && ` bởi ${run.created_by}`}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
       </div>
-      <FilterBar hint={<InfoHint text={["Đây là kết quả đã lưu của lần kiểm tra gần nhất ở học kỳ này.", "Tín chỉ tính vào khung gồm môn bắt buộc đã đạt và môn tự chọn; mỗi nhóm tự chọn chỉ tính đến số tối thiểu.", "Không tính giáo dục thể chất và giáo dục quốc phòng – an ninh.", "“Hoàn thành khung” chưa phải là đủ điều kiện tốt nghiệp."]} />} onClear={(cohortId !== undefined || classId !== undefined || status !== "" || search !== "") && (() => update({ cohort: undefined, class: undefined, status: undefined, search: undefined }))} total={data && run ? rows.length : undefined}>
+      <FilterBar onClear={(cohortId !== undefined || classId !== undefined || status !== "" || search !== "") && (() => update({ cohort: undefined, class: undefined, status: undefined, search: undefined }))} total={data && run ? rows.length : undefined}>
         <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
           options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}

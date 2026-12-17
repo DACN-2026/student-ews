@@ -11,7 +11,6 @@ import { tuitionExemptionHistory, getTuitionExemption, listTuitionExemptions, ty
 import TuitionExemptionImport from "./TuitionExemptionImport";
 import { useCan } from "../auth/session";
 import { centerColumn, longColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
-import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -103,7 +102,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
       {!studentId && canImport && <div className="catalog-toolbar">
         <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>
       </div>}
-      <FilterBar hint={<InfoHint text={["Mỗi dòng là một kết quả miễn giảm theo dữ liệu của trường.", "Sinh viên có nhiều mức hưởng thì mỗi mức để riêng; hệ thống không cộng tỷ lệ hay chọn một mức chung."]} />} onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
+      <FilterBar onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
         <DebouncedInput
           className="catalog-filter catalog-filter-wide"
           aria-label="Tìm miễn giảm học phí"

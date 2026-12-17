@@ -32,7 +32,7 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
         </div>
       : <Alert type="info" showIcon title="Chưa nhập điểm của kỳ này. Nhập file bảng điểm của sinh viên tại trang Điểm học phần." />}
     <div className="catalog-toolbar">
-      <Typography.Title level={5} style={{ margin: 0 }}>Điểm học phần <InfoHint text={["Điểm do trường cung cấp, hệ thống không tính lại.", "Trung bình học kỳ tính cả môn rớt, vắng thi và không có điểm.", "Trung bình tích lũy chỉ lấy lần học tốt nhất của môn đã đạt.", "Xếp loại dựa vào trung bình tích lũy.", "Vắng thi (VT) không phải là 0 điểm."]} /></Typography.Title>
+      <Typography.Title level={5} style={{ margin: 0 }}>Điểm học phần <InfoHint text={["Trung bình học kỳ tính cả môn rớt, vắng thi và không có điểm.", "Trung bình tích lũy chỉ lấy lần học tốt nhất của môn đã đạt.", "Xếp loại dựa vào trung bình tích lũy.", "Vắng thi (VT) không phải là 0 điểm."]} /></Typography.Title>
       {civicCount > 0 && <Space>
         <Switch aria-label="Hiện sinh hoạt công dân" size="small" checked={civic} onChange={setCivic} />
         <Typography.Text>Hiện SHCD ({civicCount})</Typography.Text>
@@ -64,7 +64,7 @@ function TermPanel({ term }: { term: StudentScoreTerm }) {
 // Recognitions are passed outside any study unit; transfers and exemptions have no term (SPEC 08 §3.4).
 function Recognitions({ rows }: { rows: CourseRecognition[] }) {
   return <Space orientation="vertical" size="small" className="w-full">
-    <Typography.Title level={5} style={{ margin: 0 }}>Miễn / chuyển điểm <InfoHint text={["Đây là học phần trường công nhận đạt mà không cần học lớp; môn được miễn (M) không có điểm.", "Nếu học kỳ sau sinh viên vẫn học môn đó, lần học ấy vẫn được giữ và hiển thị là lượt tiếp theo."]} /></Typography.Title>
+    <Typography.Title level={5} style={{ margin: 0 }}>Miễn / chuyển điểm <InfoHint text="Đây là học phần trường công nhận đạt mà không cần học lớp; môn được miễn (M) không có điểm." /></Typography.Title>
     <div className="catalog-table-scroll"><Table<CourseRecognition>
       size="small"
       rowKey="id"

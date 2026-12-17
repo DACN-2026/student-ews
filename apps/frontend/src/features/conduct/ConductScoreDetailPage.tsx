@@ -19,7 +19,7 @@ function TermPanel({ score }: { score: ConductScore }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const canReadLog = useCan("accounts.manage");
   return <Space orientation="vertical" size="middle" className="w-full">
-    <Space size={4}><Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text><InfoHint text={["Điểm do trường cung cấp, hệ thống không tính lại.", "Chưa có điểm không có nghĩa là được 0 điểm."]} /></Space>
+    <Space size={4}><Typography.Text>{termLabel(score)} · Lớp {score.class_code}</Typography.Text><InfoHint text="Chưa có điểm không có nghĩa là được 0 điểm." /></Space>
     <div className="framework-summary">
       {scoreKeys.map((key) => <div className="framework-summary-card" key={key}><Statistic title={labels[key]} value={conductValue(score.source_data[key])} /></div>)}
     </div>
