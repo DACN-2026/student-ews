@@ -157,7 +157,8 @@ func consecutiveWeak(terms []ConductTerm, min float64) Evidence {
 	level, score, detail := 0, 0.0, "Không có học kỳ yếu, kém liền kề."
 	switch {
 	case count == 1:
-		level, score, detail = AtRiskLevel, 0.7, "1 học kỳ yếu, kém."
+		// The score criteria already flag a single weak term.
+		detail = "1 học kỳ yếu, kém; từ 2 học kỳ liên tiếp mới xếp Loại yếu."
 	case count >= 2:
 		level, score, detail = MaxLevel, 0.9, fmt.Sprintf("%d học kỳ liên tiếp yếu, kém: diện tạm ngừng học.", count)
 	}

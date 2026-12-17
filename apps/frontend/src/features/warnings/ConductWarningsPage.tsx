@@ -22,10 +22,10 @@ const { api, criterionNames, levels, listPath, queryKey, scoreHelp, setsPath } =
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
 // One criterion at any level or at one, worded as the chips of the list are.
-const criterionOptions = Object.entries(criterionNames).map(([type, name]) => ({
-  label: name,
-  options: [{ value: type, label: `${name}: mọi mức` }, ...conductCriterionLevels(type).map((l) => ({ value: `${type}:${l}`, label: `${name}: ${levels[l]!.label}` }))],
-}));
+const criterionOptions = Object.entries(criterionNames).map(([type, name]) => {
+  const own = conductCriterionLevels(type).map((l) => ({ value: `${type}:${l}`, label: `${name}: ${levels[l]!.label}` }));
+  return { label: name, options: own.length > 1 ? [{ value: type, label: `${name}: mọi mức` }, ...own] : own };
+});
 
 // The academic warnings page for conduct scores: same toolbar, filters, columns and review. Without
 // a year it opens on the current term.

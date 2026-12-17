@@ -108,14 +108,15 @@ func TestConsecutiveWeak(t *testing.T) {
 		count    float64
 		contains string
 	}{
-		{terms("2024-2025/HK01:45"), 3, 1, "1 học kỳ yếu, kém."},
+		// One weak term is left to the score criteria; only a streak is judged here.
+		{terms("2024-2025/HK01:45"), 0, 1, "từ 2 học kỳ liên tiếp mới xếp Loại yếu"},
 		{terms("2024-2025/HK01:45", "2024-2025/HK02:48"), 4, 2, "diện tạm ngừng học"},
 		{terms("2024-2025/HK01:45", "2024-2025/HK02:-L", "2025-2026/HK01:48"), 4, 2, "diện tạm ngừng học"},
-		{terms("2024-2025/HK01:45", "2024-2025/HK02:-", "2025-2026/HK01:48"), 3, 1, "Thiếu điểm kỳ HK02 2024-2025"},
+		{terms("2024-2025/HK01:45", "2024-2025/HK02:-", "2025-2026/HK01:48"), 0, 1, "Thiếu điểm kỳ HK02 2024-2025"},
 		{terms("2024-2025/HK01:45", "2024-2025/HK02:48", "2025-2026/HK01:80"), 0, 0, "buộc thôi học"},
 		{terms("2024-2025/HK01:80", "2024-2025/HK02:45", "2025-2026/HK01:48"), 4, 2, "diện tạm ngừng học"},
 		// A missing score ends the earlier streak as well as the count.
-		{terms("2024-2025/HK01:45", "2024-2025/HK02:48", "2025-2026/HK01:-", "2025-2026/HK02:40"), 3, 1, "buộc thôi học"},
+		{terms("2024-2025/HK01:45", "2024-2025/HK02:48", "2025-2026/HK01:-", "2025-2026/HK02:40"), 0, 1, "buộc thôi học"},
 	} {
 		r := EvaluateConduct(c.facts, only(qd99(), ConsecutiveWeakConduct))
 		e := r.Evidence[0]

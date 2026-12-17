@@ -47,13 +47,14 @@ Tham số: `{"min": 50, "level_margins": [15, 10, 5]}` cho bộ cũ, `[20, 10, 5
 | Điểm học kỳ | `LastScore` của kỳ | như vậy |
 | Điểm năm học | Trung bình các kỳ, làm tròn hàng đơn vị | Trung bình các kỳ, giữ thập phân |
 | Điểm toàn khóa | Trung bình tất cả các kỳ, làm tròn | Trung bình các điểm năm học, giữ thập phân |
-| Yếu hoặc kém liên tiếp | 1 kỳ: mức 3. Từ 2 kỳ: mức 4 "Diện tạm ngừng học" | không có |
+| Yếu hoặc kém liên tiếp | Từ 2 kỳ: mức 4 "Diện tạm ngừng học"; 1 kỳ: không xếp mức | không có |
 
 - Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.
 - Điểm năm và toàn khóa tính đến học kỳ đang xét, giải thích ghi "tính trên n kỳ".
 - Toàn khóa có kỳ thuộc cả hai giai đoạn: dùng cách tính của bộ đang chạy.
 - **Người viết quyết**: học kỳ hè (HK03) không vào bất kỳ phép tính nào (Quyết định 99, Điều 11.1).
 - **Người viết quyết**: chuỗi "liên tiếp" tính trên các kỳ chính. Kỳ sinh viên nghỉ học tạm thời được bỏ qua. Kỳ đang học mà thiếu điểm thì chuỗi dừng và giải thích ghi rõ.
+- **Người dùng quyết** (18/12/2026): tiêu chí liên tiếp chỉ có mức 4. Một kỳ yếu, kém đã được tiêu chí điểm học kỳ báo "Loại yếu", không báo thêm lần nữa.
 - Chuỗi liên tiếp từng đạt 2 kỳ trước đó: giải thích ghi thêm, vì lần thứ hai thì buộc thôi học (Điều 13.5).
 
 ### Ai được xét

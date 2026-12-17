@@ -36,7 +36,7 @@ export function LevelScale({ row }: { row: Pick<Row, "criterion_type" | "params"
   const ranges = levelRanges(row);
   return (
     <ul className="warning-level-legend criteria-level-scale">
-      {ranges.map((range, i) => range && <li key={i}><span className={`warning-level-chip warning-level-${i + 1}`}>{levels[i + 1].label}</span>{range}</li>)}
+      {ranges.map((range, i) => <li key={i}><span className={`warning-level-chip warning-level-${i + 1}`}>{levels[i + 1].label}</span>{range}</li>)}
       <li><span className="warning-level-chip warning-level-4">{levels[4].label}</span>{criterionRule(row)}</li>
     </ul>
   );
@@ -121,11 +121,8 @@ function levelsHint(type: string) {
 function LevelsEditor({ row, onChange }: { row: Row; onChange: (params: Record<string, unknown>) => void }) {
   const { levels } = useWarningKind();
   const gpa = isGpa(row.criterion_type);
-  if (row.criterion_type === "NO_REGISTRATION") {
+  if (row.criterion_type === "NO_REGISTRATION" || row.criterion_type === "CONSECUTIVE_WEAK_CONDUCT") {
     return <Typography.Text type="secondary">Chỉ có mức {levels[0].label} hoặc {levels[4].label}.</Typography.Text>;
-  }
-  if (row.criterion_type === "CONSECUTIVE_WEAK_CONDUCT") {
-    return <Typography.Text type="secondary">1 học kỳ: {levels[3].label}; từ 2 học kỳ: {levels[4].label}.</Typography.Text>;
   }
   const key = gpa || isConductScore(row.criterion_type) ? "level_margins" : "level_cuts";
   const scale = row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? 100 : 1;

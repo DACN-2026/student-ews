@@ -172,17 +172,17 @@ it("filters by level and by one conduct criterion, and clears them", async () =>
   await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("level=&review_status=&criterion=&"));
 });
 
-it("offers only the levels the consecutive criterion can give", async () => {
+it("offers only Loại yếu for consecutive weak terms", async () => {
   stubApi();
   mountPage();
   await screen.findByText("Sinh Viên Mẫu");
   const box = screen.getByRole("combobox", { name: "Tiêu chí" });
   fireEvent.mouseDown(box);
   fireEvent.change(box, { target: { value: "liên tiếp" } });
-  expect(await screen.findByTitle("Yếu, kém liên tiếp: Nguy cơ")).toBeInTheDocument();
-  expect(screen.getByTitle("Yếu, kém liên tiếp: Loại yếu")).toBeInTheDocument();
-  expect(screen.queryByTitle("Yếu, kém liên tiếp: Chú ý")).not.toBeInTheDocument();
-  expect(screen.queryByTitle("Yếu, kém liên tiếp: Theo dõi")).not.toBeInTheDocument();
+  expect(await screen.findByTitle("Yếu, kém liên tiếp: Loại yếu")).toBeInTheDocument();
+  for (const absent of ["mọi mức", "Nguy cơ", "Chú ý", "Theo dõi"]) {
+    expect(screen.queryByTitle(`Yếu, kém liên tiếp: ${absent}`)).not.toBeInTheDocument();
+  }
 });
 
 it("offers no summer term, on the page or in the run dialog", async () => {
@@ -207,11 +207,12 @@ it("opens without a term when the current one is the summer term", async () => {
   expect(assessmentCalls(calls)).toEqual([]);
 });
 
-it("shows the only level below Loại yếu of consecutive weak terms in the run dialog", async () => {
+it("gives consecutive weak terms no level below Loại yếu in the run dialog", async () => {
   stubApi();
   mountPage();
   const dialog = await openRunDialog();
-  expect(await within(dialog).findByText("— · — · 1 học kỳ dưới 50")).toBeInTheDocument();
+  const row = (await within(dialog).findByText("Từ 2 học kỳ chính liên tiếp dưới 50")).closest("tr")!;
+  expect(within(row).getByText("—")).toBeInTheDocument();
 });
 
 it("says when the term has not been evaluated", async () => {

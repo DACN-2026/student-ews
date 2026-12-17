@@ -12,7 +12,6 @@ export type WarningKind = {
   levels: { label: string }[];
   criterionNames: Record<string, string>;
   criterionRule: (criterion: Rule) => string;
-  // The ranges of levels 1–3; an empty one is a level the criterion never gives.
   levelRanges: (criterion: Rule) => string[];
   listPath: string;
   setsPath: (id?: number) => string;
@@ -52,14 +51,12 @@ function conductRule({ criterion_type, params }: Rule) {
 }
 
 function conductRanges({ criterion_type, params }: Rule) {
-  // Consecutive weak terms have one level below Loại yếu: Nguy cơ, after a single weak term.
-  if (criterion_type === consecutive) return ["", "", `1 học kỳ dưới ${typeof params.min === "number" ? params.min : "?"}`];
-  if (!Array.isArray(params.level_margins)) return [];
+  if (criterion_type === consecutive || !Array.isArray(params.level_margins)) return [];
   return params.level_margins.map((margin) => `dưới ngưỡng + ${String(margin)}`);
 }
 
 // The levels a list can be filtered to for one conduct criterion, highest first.
-export const conductCriterionLevels = (type: string) => type === consecutive ? [4, 3] : [4, 3, 2, 1];
+export const conductCriterionLevels = (type: string) => type === consecutive ? [4] : [4, 3, 2, 1];
 // Summer terms are never judged (Quyết định 99, Điều 11.1).
 export const isConductTerm = (term: Record<string, unknown>) => term.code !== "HK03";
 
@@ -80,7 +77,7 @@ export const conductKind: WarningKind = {
   setsPath: (id) => (id ? `/bo-tieu-chi-canh-bao/ren-luyen/${id}` : "/bo-tieu-chi-canh-bao?tab=ren-luyen"),
   hasOfficialWarning: false,
   scoreHelp: "Vị trí của sinh viên giữa các mốc mức, không phải xác suất xếp loại yếu: 80% là ngưỡng quy chế, mỗi mức rộng 20 điểm. Chỉ số chung là chỉ số cao nhất trong các tiêu chí.",
-  levelHelp: "Mỗi tiêu chí xếp sinh viên vào 5 mức; mức Loại yếu là đúng điều kiện xếp loại yếu, kém của quy chế. Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.",
+  levelHelp: "Mỗi tiêu chí xếp sinh viên vào 5 mức; mức Loại yếu là đúng điều kiện xếp loại yếu, kém của quy chế, riêng tiêu chí yếu, kém liên tiếp chỉ có mức này. Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.",
 };
 
 export const WarningKindContext = createContext<WarningKind>(academicKind);

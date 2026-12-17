@@ -95,7 +95,7 @@ export default function ConductRunModal({ initial, onClose, onCreated }: { initi
               columns={[
                 { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
                 { title: `${levels[4]!.label} khi`, key: "rule", render: (_, c) => c.is_enabled ? criterionRule(c) : "Không dùng trong bộ này" },
-                { title: `${levels[1]!.label} / ${levels[2]!.label} / ${levels[3]!.label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).map((range) => range || "—").join(" · ") || "—" : "—" },
+                { title: `${levels[1]!.label} / ${levels[2]!.label} / ${levels[3]!.label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
               ]}
             />
           </Card>

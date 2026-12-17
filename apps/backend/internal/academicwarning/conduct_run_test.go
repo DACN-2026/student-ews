@@ -177,7 +177,7 @@ func TestConductRunUsesEarlierTerms(t *testing.T) {
 	if level, detail := details("A"); level != 4 || detail != "2 học kỳ liên tiếp yếu, kém: diện tạm ngừng học." {
 		t.Fatalf("A: %d %q", level, detail)
 	}
-	if level, detail := details("B"); level != AtRiskLevel || detail != "1 học kỳ yếu, kém. Thiếu điểm kỳ HK02 2024-2025 nên chuỗi dừng ở đó." {
+	if level, detail := details("B"); level != 0 || detail != "1 học kỳ yếu, kém; từ 2 học kỳ liên tiếp mới xếp Loại yếu. Thiếu điểm kỳ HK02 2024-2025 nên chuỗi dừng ở đó." {
 		t.Fatalf("B: %d %q", level, detail)
 	}
 }
