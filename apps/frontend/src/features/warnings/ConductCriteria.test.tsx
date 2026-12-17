@@ -63,6 +63,8 @@ it("lists the academic sets first and the conduct sets in their own tab", async 
   mount("/bo-tieu-chi-canh-bao");
   expect(await screen.findByText("QC-08-2021")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Về danh sách cảnh báo" })).toHaveAttribute("href", "/canh-bao-hoc-tap");
+  // As on the other pages, the tabs sit in the card above what they switch.
+  expect(screen.getByRole("tab", { name: "Rèn luyện" }).closest(".ant-card")).toContainElement(screen.getByText("QC-08-2021"));
   expect(calls.some((call) => call.url.includes("/conduct-warnings/"))).toBe(false);
   fireEvent.click(screen.getByRole("tab", { name: "Rèn luyện" }));
   expect(await screen.findByRole("link", { name: "TT-40-2026" })).toHaveAttribute("href", "/bo-tieu-chi-canh-bao/ren-luyen/2");

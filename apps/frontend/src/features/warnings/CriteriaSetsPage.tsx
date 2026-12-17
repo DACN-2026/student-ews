@@ -17,15 +17,20 @@ const tabs = [
 // One page for the sets of both kinds of warnings, a tab each.
 export default function CriteriaSetsPage() {
   const [params, setParams] = useSearchParams();
+  const tab = tabs.find((item) => item.key === params.get("tab")) ?? tabs[0]!;
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Bộ tiêu chí cảnh báo</h1>
-      <Tabs
-        activeKey={params.get("tab") === "ren-luyen" ? "ren-luyen" : "hoc-tap"}
-        onChange={(key) => setParams(key === "hoc-tap" ? {} : { tab: key }, { replace: true })}
-        destroyOnHidden
-        items={tabs.map(({ key, label, kind }) => ({ key, label, children: <WarningKindContext.Provider value={kind}><CriteriaSetList /></WarningKindContext.Provider> }))}
-      />
+      <Space orientation="vertical" size="large" className="catalog-page-content">
+        <Card className="catalog-card">
+          <Tabs
+            activeKey={tab.key}
+            onChange={(key) => setParams(key === "hoc-tap" ? {} : { tab: key }, { replace: true })}
+            items={tabs.map(({ key, label }) => ({ key, label }))}
+          />
+          <WarningKindContext.Provider key={tab.key} value={tab.kind}><CriteriaSetList /></WarningKindContext.Provider>
+        </Card>
+      </Space>
     </div>
   );
 }
@@ -40,36 +45,32 @@ function CriteriaSetList() {
   const sets = useQuery({ queryKey: [queryKey, "criteria-sets"], queryFn: api.listCriteriaSets });
   return (
     <>
-      <Space orientation="vertical" size="large" className="catalog-page-content">
-        <Card className="catalog-card">
-          <Space orientation="vertical" size="middle" className="w-full">
-            <div className="catalog-toolbar">
-              {canWrite && <Button type="primary" disabled={!types.data} onClick={() => setCreating(true)}>Thêm bộ tiêu chí</Button>}
-              <Link to={listPath}>Về danh sách cảnh báo</Link>
-            </div>
-            {(types.isError || sets.isError) && <Alert type="error" showIcon title="Không tải được bộ tiêu chí." action={<Button onClick={() => void sets.refetch()}>Thử lại</Button>} />}
-            <div className="catalog-table-scroll">
-              <Table<CriteriaSet>
-                rowKey="id" loading={sets.isPending} dataSource={sets.data ?? []} pagination={false} scroll={{ x: 900 }}
-                locale={{ emptyText: "Chưa có bộ tiêu chí." }}
-                onRow={(set) => ({ className: "cursor-pointer", onClick: () => void navigate(setsPath(set.id)) })}
-                columns={[
-                  { title: "Mã", key: "code", render: (_, set) => <Link to={setsPath(set.id)} onClick={(event) => event.stopPropagation()}>{set.code}</Link> },
-                  { ...longColumn, title: "Tên", key: "name", render: (_, set) => <Space orientation="vertical" size={0}><span>{set.name}</span>{set.description && <Typography.Text type="secondary">{set.description}</Typography.Text>}</Space> },
-                  {
-                    title: "Tiêu chí bật", key: "enabled", render: (_, set) => (
-                      <Space orientation="vertical" size={4}>
-                        <span>{`${set.criteria.filter((c) => c.is_enabled).length}/${set.criteria.length}`}</span>
-                        <Space wrap size={4}>{set.criteria.filter((c) => c.is_enabled).map((c) => <Tag key={c.criterion_type}>{criterionNames[c.criterion_type] ?? c.criterion_type}</Tag>)}</Space>
-                      </Space>
-                    ),
-                  },
-                  { ...centerColumn, title: "Mặc định", key: "default", render: (_, set) => set.is_default ? <Tag color="green">Mặc định</Tag> : null },
-                ]}
-              />
-            </div>
-          </Space>
-        </Card>
+      <Space orientation="vertical" size="middle" className="w-full">
+        <div className="catalog-toolbar">
+          {canWrite && <Button type="primary" disabled={!types.data} onClick={() => setCreating(true)}>Thêm bộ tiêu chí</Button>}
+          <Link to={listPath}>Về danh sách cảnh báo</Link>
+        </div>
+        {(types.isError || sets.isError) && <Alert type="error" showIcon title="Không tải được bộ tiêu chí." action={<Button onClick={() => void sets.refetch()}>Thử lại</Button>} />}
+        <div className="catalog-table-scroll">
+          <Table<CriteriaSet>
+            rowKey="id" loading={sets.isPending} dataSource={sets.data ?? []} pagination={false} scroll={{ x: 900 }}
+            locale={{ emptyText: "Chưa có bộ tiêu chí." }}
+            onRow={(set) => ({ className: "cursor-pointer", onClick: () => void navigate(setsPath(set.id)) })}
+            columns={[
+              { title: "Mã", key: "code", render: (_, set) => <Link to={setsPath(set.id)} onClick={(event) => event.stopPropagation()}>{set.code}</Link> },
+              { ...longColumn, title: "Tên", key: "name", render: (_, set) => <Space orientation="vertical" size={0}><span>{set.name}</span>{set.description && <Typography.Text type="secondary">{set.description}</Typography.Text>}</Space> },
+              {
+                title: "Tiêu chí bật", key: "enabled", render: (_, set) => (
+                  <Space orientation="vertical" size={4}>
+                    <span>{`${set.criteria.filter((c) => c.is_enabled).length}/${set.criteria.length}`}</span>
+                    <Space wrap size={4}>{set.criteria.filter((c) => c.is_enabled).map((c) => <Tag key={c.criterion_type}>{criterionNames[c.criterion_type] ?? c.criterion_type}</Tag>)}</Space>
+                  </Space>
+                ),
+              },
+              { ...centerColumn, title: "Mặc định", key: "default", render: (_, set) => set.is_default ? <Tag color="green">Mặc định</Tag> : null },
+            ]}
+          />
+        </div>
       </Space>
       {creating && types.data && (
         <CriteriaSetModal mode="create" onCancel={() => setCreating(false)}
