@@ -192,6 +192,19 @@ func TestConductRunBadScores(t *testing.T) {
 	r.wantLevels("HK01", map[string]int{"A": 0, "B": -1, "C": -1, "D": -1})
 }
 
+// The school lists a class whose scores it has not entered yet with records that have no score.
+func TestConductRunClassNotGradedYet(t *testing.T) {
+	r := newConductRun(t)
+	r.score("A", "HK01", `{"LastScore": 80}`)
+	r.score("E", "HK01", `{"LastScore": null}`)
+	preview, err := r.service.PreviewRun(r.ctx, r.term("HK01"), RunScope{})
+	if err != nil || preview != (ConductRunPreview{StudentCount: 4, ScoredStudents: 1}) {
+		t.Fatalf("preview: %+v %v", preview, err)
+	}
+	r.run("HK01", "TT-40-2026")
+	r.wantLevels("HK01", map[string]int{"A": 0, "B": -1, "C": -1, "D": -1})
+}
+
 func TestConductRunPastTerm(t *testing.T) {
 	r := newConductRun(t)
 	// The stored status is today's; a student who left since was still assessed for an earlier term.

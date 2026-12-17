@@ -51,8 +51,8 @@ WHERE t.code <> 'HK03' AND y.code || '/' || t.code <= (
     SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = sqlc.arg(academic_term_id))
 ORDER BY 1;
 
--- Students to judge in a term: those with a conduct record in it and the members of the classes that
--- have one. A student out of study is judged only with a record; one whose latest decision up to the
+-- Students to judge in a term: those with a conduct score in it and the members of the classes that
+-- have one; a record without a number is no score. A student out of study is judged only with a score; one whose latest decision up to the
 -- term is leave (3), dismissal (5) or withdrawal (7) is excluded and only counted.
 -- name: ConductWarningFacts :many
 WITH target AS (
@@ -60,7 +60,8 @@ WITH target AS (
     FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
     WHERE t.id = sqlc.arg(academic_term_id)
 ), scored AS (
-    SELECT student_id, student_class_id FROM student_conduct_scores WHERE academic_term_id = (SELECT id FROM target)
+    SELECT student_id, student_class_id FROM student_conduct_scores
+    WHERE academic_term_id = (SELECT id FROM target) AND jsonb_typeof(source_data->'LastScore') = 'number'
 ), status_decision AS (
     SELECT DISTINCT ON (d.student_id) d.student_id, d.decision_type_id
     FROM student_decisions d

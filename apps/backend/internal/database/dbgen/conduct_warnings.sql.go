@@ -68,7 +68,8 @@ WITH target AS (
     FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
     WHERE t.id = $3
 ), scored AS (
-    SELECT student_id, student_class_id FROM student_conduct_scores WHERE academic_term_id = (SELECT id FROM target)
+    SELECT student_id, student_class_id FROM student_conduct_scores
+    WHERE academic_term_id = (SELECT id FROM target) AND jsonb_typeof(source_data->'LastScore') = 'number'
 ), status_decision AS (
     SELECT DISTINCT ON (d.student_id) d.student_id, d.decision_type_id
     FROM student_decisions d
@@ -107,8 +108,8 @@ type ConductWarningFactsRow struct {
 	IsExcluded     bool  `json:"is_excluded"`
 }
 
-// Students to judge in a term: those with a conduct record in it and the members of the classes that
-// have one. A student out of study is judged only with a record; one whose latest decision up to the
+// Students to judge in a term: those with a conduct score in it and the members of the classes that
+// have one; a record without a number is no score. A student out of study is judged only with a score; one whose latest decision up to the
 // term is leave (3), dismissal (5) or withdrawal (7) is excluded and only counted.
 func (q *Queries) ConductWarningFacts(ctx context.Context, arg ConductWarningFactsParams) ([]ConductWarningFactsRow, error) {
 	rows, err := q.db.Query(ctx, conductWarningFacts, arg.CohortIds, arg.StudentClassIds, arg.AcademicTermID)
