@@ -17,6 +17,7 @@ import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import LevelTag from "../warnings/LevelTag";
 import { gpa } from "../scores/api";
 import InfoHint from "../../shared/ui/InfoHint";
+import { usePeriods } from "../catalog/usePeriods";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
 
@@ -81,6 +82,7 @@ export default function StatisticsReportPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const cohorts = useQuery({ queryKey: ["catalog", "cohorts", "curriculum-progress"], queryFn: () => conductCatalogOptions("cohorts") });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "curriculum-progress", cohortId], queryFn: () => conductCatalogOptions("student-classes", cohortId) });
   const specializations = useQuery({ queryKey: ["catalog", "specializations", "reports"], queryFn: () => getCatalogRecords("specializations") });
@@ -115,23 +117,23 @@ export default function StatisticsReportPage() {
             ]} />
             <FilterBar hint={tab === "overview" && <InfoHint text={["Mỗi sinh viên chỉ đếm một lần trong mỗi chỉ số.", "Lớp và khóa lấy theo hồ sơ hiện tại; khóa nhập học sau năm học của kỳ báo cáo không được tính.", "Các phân bố chỉ tính sinh viên còn đang học, mỗi người thuộc đúng một nhóm.", "Chuyên ngành được suy ra từ mã chương trình đào tạo của sinh viên."]} />} onClear={[cohortId, classId, specializationId, programCode].some(Boolean) && (() => update({ cohort: undefined, class: undefined, specialization: undefined, program: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined }))}>
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value, term: undefined, metric: undefined, metric_class: undefined, framework: undefined })} />
+                options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value, term: periods.firstTerm(value)?.id, metric: undefined, metric_class: undefined, framework: undefined })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ báo cáo" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
+                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value, metric: undefined, metric_class: undefined, framework: undefined })} />
               <Select className="catalog-filter" aria-label="Khóa" prefix="Khóa" placeholder={assignedOnly ? "Tất cả" : "Toàn Khoa"} allowClear showSearch optionFilterProp="label" loading={cohorts.isPending} value={cohortId}
                 options={(cohorts.data ?? []).map((item) => ({ value: item.id, label: item.name ? `${item.code} — ${item.name}` : item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ cohort: value, class: undefined, scope: undefined, metric: undefined, metric_class: undefined, framework: undefined })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
-                options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
-                onChange={(value) => update({ class: value, metric: undefined, metric_class: undefined, framework: undefined })} />
               <Select className="catalog-filter catalog-filter-wide" aria-label="Chuyên ngành" prefix="Chuyên ngành" placeholder="Tất cả" allowClear loading={specializations.isPending} value={specializationId}
                 options={(specializations.data?.items ?? []).filter((item) => item.code).map((item) => ({ value: item.id, label: item.name ? `${item.code} — ${item.name}` : item.code }))}
                 onChange={(value) => update({ specialization: value, metric: undefined, metric_class: undefined, framework: undefined })} />
               <Select className="catalog-filter" aria-label="Chương trình đào tạo" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programCode}
                 options={(programs.data?.items ?? []).map((item) => ({ value: item.code, label: `${item.code} (${item.students} SV)` }))}
                 onChange={(value?: string) => update({ program: value, metric: undefined, metric_class: undefined, framework: undefined })} />
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
+                options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
+                onChange={(value) => update({ class: value, metric: undefined, metric_class: undefined, framework: undefined })} />
               {fallback && <FallbackTermTag onCurrent={() => update({ year: currentYear as number, term: current.data?.id, metric: undefined, metric_class: undefined, framework: undefined })} />}
             </FilterBar>
             {(years.isError || terms.isError || cohorts.isError || classes.isError || specializations.isError || programs.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ, khóa, lớp, chuyên ngành hoặc CTĐT." />}

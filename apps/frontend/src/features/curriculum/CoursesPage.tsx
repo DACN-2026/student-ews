@@ -15,6 +15,8 @@ import {
   Tabs,
 } from "antd";
 import { FilterBar } from "../../shared/ui/FilterBar";
+import { useUrlFilters } from "../../shared/ui/useUrlFilters";
+import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import CourseImport from "./CourseImport";
 import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
@@ -45,7 +47,9 @@ type CourseItem = z.infer<typeof itemSchema>;
 export default function CoursesPage() {
   const canWrite = useCan("curriculum.write");
   const client = useQueryClient();
-  const [search, setSearch] = useState("");
+  const [read, update] = useUrlFilters();
+  const search = read("search");
+  const tab = read("tab") || "canonical";
   const [importOpen, setImportOpen] = useState(false);
   const [editor, setEditor] = useState<Course | "new">();
   const [item, setCourseItem] = useState<CourseItem>();
@@ -79,6 +83,8 @@ export default function CoursesPage() {
   });
   const matches = (text: string) =>
     foldText(text).includes(foldText(search));
+  const courseRows = courses.data?.filter((r) => matches(r.canonical_code + " " + r.canonical_name));
+  const itemRows = items.data?.filter((r) => matches(r.course_code + " " + r.course_name));
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Học phần</h1>
@@ -106,14 +112,15 @@ export default function CoursesPage() {
                 </Button>
               )}
             </div>
-            <FilterBar>
-              <Input
+            <FilterBar onClear={search !== "" && (() => update({ search: undefined }))} total={(tab === "canonical" ? courseRows : itemRows)?.length}>
+              <DebouncedInput
                 allowClear
                 className="catalog-filter catalog-filter-wide"
                 aria-label="Tìm học phần"
                 prefix={<SearchOutlined aria-hidden="true" />}
                 placeholder="Tìm mã / tên"
-                onChange={(e) => setSearch(e.target.value)}
+                value={search}
+                onValueChange={(value) => update({ search: value })}
               />
             </FilterBar>
             {(courses.error || items.error) && (
@@ -124,6 +131,8 @@ export default function CoursesPage() {
             )}
             <div className="catalog-table-scroll">
               <Tabs
+                activeKey={tab}
+                onChange={(key) => update({ search, tab: key === "canonical" ? undefined : key })}
                 items={[
                   {
                     key: "canonical",
@@ -133,9 +142,7 @@ export default function CoursesPage() {
                         scroll={{ x: true }}
                         rowKey="id"
                         loading={courses.isLoading}
-                        dataSource={courses.data?.filter((r) =>
-                          matches(r.canonical_code + " " + r.canonical_name),
-                        )}
+                        dataSource={courseRows}
                         columns={[
                           { title: "Mã", dataIndex: "canonical_code" },
                           { title: "Tên", dataIndex: "canonical_name" },
@@ -171,9 +178,7 @@ export default function CoursesPage() {
                         scroll={{ x: true }}
                         rowKey="id"
                         loading={items.isLoading}
-                        dataSource={items.data?.filter((r) =>
-                          matches(r.course_code + " " + r.course_name),
-                        )}
+                        dataSource={itemRows}
                         columns={[
                           { title: "Mã học phần", dataIndex: "course_code" },
                           { title: "Tên học phần", dataIndex: "course_name" },

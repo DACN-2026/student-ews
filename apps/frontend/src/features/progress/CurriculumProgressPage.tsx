@@ -14,6 +14,7 @@ import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
 import { foldText } from "../../shared/text";
+import { usePeriods } from "../catalog/usePeriods";
 
 export const curriculumStatus: Record<string, { label: string; color?: string }> = {
   IN_PROGRESS: { label: "Đang thực hiện", color: "blue" },
@@ -60,6 +61,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: { yearId?: number;
   const [scope, setScope] = useState<RunScope>({ cohort_ids: [], student_class_ids: [] });
   const years = useQuery({ queryKey: ["catalog", "academic-years", "curriculum-progress"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "curriculum-progress", target.yearId], queryFn: () => conductCatalogOptions("academic-terms", target.yearId), enabled: target.yearId !== undefined });
+  const periods = usePeriods(years.data);
   const cohorts = useQuery({ queryKey: ["catalog", "cohorts", "curriculum-progress"], queryFn: () => conductCatalogOptions("cohorts") });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "curriculum-progress"], queryFn: () => conductCatalogOptions("student-classes") });
   const finalization = useQuery({ queryKey: ["course-scores", "finalization", target.termId], queryFn: () => termScoreStatus(target.termId as number), enabled: target.termId !== undefined });
@@ -75,12 +77,12 @@ function RunModal({ initial, onClose, onCreated }: { initial: { yearId?: number;
         <Form layout="vertical" component="div" className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           <Form.Item label="Năm học" required>
             <Select aria-label="Năm học kiểm tra" className="w-full" placeholder="Chọn năm học" showSearch optionFilterProp="label" loading={years.isPending} value={target.yearId}
-              options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-              onChange={(value: number) => setTarget({ yearId: value, termId: undefined })} />
+              options={periods.years(target.yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+              onChange={(value: number) => setTarget({ yearId: value, termId: periods.firstTerm(value)?.id })} />
           </Form.Item>
           <Form.Item label="Học kỳ" required>
             <Select aria-label="Học kỳ kiểm tra" className="w-full" placeholder="Chọn học kỳ" disabled={target.yearId === undefined} loading={target.yearId !== undefined && terms.isPending} value={target.termId}
-              options={(terms.data ?? []).filter((item) => item.academic_year_id === target.yearId).map((item) => ({ value: item.id, label: item.code }))}
+              options={periods.terms(terms.data, target.yearId, target.termId).map((item) => ({ value: item.id, label: item.code }))}
               onChange={(value: number) => setTarget({ ...target, termId: value })} />
           </Form.Item>
           <Form.Item label="Khóa">
@@ -137,6 +139,7 @@ function TermResults() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "curriculum-progress"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "curriculum-progress", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const cohorts = useQuery({ queryKey: ["catalog", "cohorts", "curriculum-progress"], queryFn: () => conductCatalogOptions("cohorts") });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "curriculum-progress", cohortId], queryFn: () => conductCatalogOptions("student-classes", cohortId) });
   const query = new URLSearchParams({ academic_term_id: String(termId) });
@@ -163,10 +166,10 @@ function TermResults() {
       <FilterBar hint={<InfoHint text={["Đây là kết quả đã lưu của lần kiểm tra gần nhất ở học kỳ này.", "Tín chỉ tính vào khung gồm môn bắt buộc đã đạt và môn tự chọn; mỗi nhóm tự chọn chỉ tính đến số tối thiểu.", "Không tính giáo dục thể chất và giáo dục quốc phòng – an ninh.", "“Hoàn thành khung” chưa phải là đủ điều kiện tốt nghiệp."]} />} onClear={(cohortId !== undefined || classId !== undefined || status !== "" || search !== "") && (() => update({ cohort: undefined, class: undefined, status: undefined, search: undefined }))} total={data && run ? rows.length : undefined}>
         <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-          options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-          onChange={(value) => update({ year: value, term: undefined })} />
+          options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+          onChange={(value) => update({ year: value, term: periods.firstTerm(value)?.id })} />
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-          options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
+          options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: item.code }))}
           onChange={(value) => update({ term: value })} />
         <Select className="catalog-filter" aria-label="Khóa" prefix="Khóa" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={cohorts.isPending} value={cohortId}
           options={(cohorts.data ?? []).map((item) => ({ value: item.id, label: item.name ? `${item.code} — ${item.name}` : item.code })).sort((a, b) => b.label.localeCompare(a.label))}

@@ -11,6 +11,7 @@ import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
 import { foldText } from "../../shared/text";
+import { usePeriods } from "../catalog/usePeriods";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -75,6 +76,7 @@ export default function RegistrationProgressPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "course-registrations"], queryFn: () => conductCatalogOptions("student-classes") });
   const query = new URLSearchParams({ academic_term_id: String(termId) });
   if (classId !== undefined) query.set("student_class_id", String(classId));
@@ -98,10 +100,10 @@ export default function RegistrationProgressPage() {
             <FilterBar hint={<InfoHint text={["Danh sách gồm sinh viên hiện thuộc lớp.", "Đăng ký đủ là đủ các môn bắt buộc trong kế hoạch học kỳ và đủ tín chỉ tối thiểu của từng nhóm tự chọn.", "Môn bắt buộc đã đạt từ trước không bị tính là thiếu.", "Môn ngoài kế hoạch và tín chỉ đăng ký dư chỉ để tham khảo.", "Không tính tín chỉ của môn không tích lũy và sinh hoạt công dân.", "Sinh viên đã qua học kỳ cuối của chương trình thì xét môn bắt buộc và tín chỉ tự chọn còn thiếu; môn đang học được coi như sẽ đạt.", "Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy."]} />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value, term: undefined })} />
+                options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value, term: periods.firstTerm(value)?.id })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
+                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
                 options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}

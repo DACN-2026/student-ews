@@ -372,15 +372,21 @@ it("names the term of the scores when the assessed term has none", async () => {
   expect(await screen.findByRole("columnheader", { name: /Rèn luyện HK02 2025-2026/ })).toBeInTheDocument();
 });
 
-it("filters to the students labelled for review, and clears it", async () => {
-  const calls = api();
+it("lists the filters in the order every list uses", async () => {
+  api();
   mount("/canh-bao-hoc-tap");
   await screen.findByText("Sinh Viên Mẫu");
-  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Rèn luyện" }));
-  fireEvent.click(await screen.findByTitle("Ưu tiên rà soát"));
-  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("priority=1"));
-  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
-  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("priority=&"));
+  const bar = within(document.querySelector<HTMLElement>(".filter-bar")!);
+  expect(bar.getAllByRole("combobox").map((el) => el.getAttribute("aria-label")))
+    .toEqual(["Năm học", "Học kỳ", "Lớp", "Tiêu chí", "Xem xét"]);
+});
+
+it("has no filter of its own for the review label, even when the address asks for one", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap?priority=1");
+  await screen.findByText("Sinh Viên Mẫu");
+  expect(screen.queryByRole("checkbox", { name: "Ưu tiên rà soát" })).not.toBeInTheDocument();
+  expect(assessmentCalls(calls).at(-1)!.url).not.toContain("priority");
 });
 
 it("says what to do in one column, leaving the level and the conduct score bare", async () => {

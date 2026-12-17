@@ -20,6 +20,7 @@ import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
+import { usePeriods } from "../catalog/usePeriods";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
@@ -43,6 +44,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const [setId, setSetId] = useState<number>();
   const years = useQuery({ queryKey: ["catalog", "academic-years", "academic-warnings"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", target.yearId], queryFn: () => conductCatalogOptions("academic-terms", target.yearId), enabled: target.yearId !== undefined });
+  const periods = usePeriods(years.data);
   const cohorts = useQuery({ queryKey: ["catalog", "cohorts", "academic-warnings"], queryFn: () => conductCatalogOptions("cohorts") });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "academic-warnings"], queryFn: () => conductCatalogOptions("student-classes") });
   const sets = useQuery({ queryKey: ["academic-warnings", "criteria-sets"], queryFn: listCriteriaSets });
@@ -105,12 +107,12 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
         <Form layout="vertical" component="div" className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           <Form.Item label="Năm học" required>
             <Select aria-label="Năm học đánh giá" className="w-full" placeholder="Chọn năm học" showSearch optionFilterProp="label" loading={years.isPending} value={target.yearId}
-              options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
-              onChange={(value: number) => setTarget({ yearId: value, termId: undefined })} />
+              options={periods.years(target.yearId).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
+              onChange={(value: number) => setTarget({ yearId: value, termId: periods.firstTerm(value)?.id })} />
           </Form.Item>
           <Form.Item label="Học kỳ" required>
             <Select aria-label="Học kỳ đánh giá" className="w-full" placeholder="Chọn học kỳ" disabled={target.yearId === undefined} loading={target.yearId !== undefined && terms.isPending} value={target.termId}
-              options={(terms.data ?? []).filter((item) => item.academic_year_id === target.yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+              options={periods.terms(terms.data, target.yearId, target.termId).map((item) => ({ value: item.id, label: String(item.code) }))}
               onChange={(value: number) => setTarget({ ...target, termId: value })} />
           </Form.Item>
           <Form.Item label="Bộ tiêu chí" required className="sm:col-span-2">
@@ -220,9 +222,10 @@ export default function AcademicWarningsPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "academic-warnings"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "academic-warnings"], queryFn: () => conductCatalogOptions("student-classes") });
   const runs = useQuery({ queryKey: ["academic-warnings", "runs", termId], queryFn: () => listRuns(termId as number), enabled: typeof termId === "number" });
-  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", priority: params.get("priority") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
+  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
   const results = useQuery({
     queryKey: ["academic-warnings", "results", query.toString()],
     queryFn: () => listAssessments(query),
@@ -251,22 +254,20 @@ export default function AcademicWarningsPage() {
                 : ["Đây là kết quả sàng lọc đầu kỳ: lúc chạy, học kỳ chưa chốt điểm.", "Chỉ đánh giá được tín chỉ nợ đọng và không đăng ký học phần.", "Hãy chạy lại sau khi học kỳ chốt điểm."]}>Đầu kỳ</InfoHint>}
               <InfoHint label="Cách xếp mức" text={[`Kết quả để theo dõi, không phải quyết định cảnh báo học vụ.`, `Mỗi tiêu chí xếp sinh viên vào một mức từ ${levels[0].label} đến ${levels[4].label}; mức của sinh viên là mức cao nhất.`, `Mức ${levels[4].label} là đúng điều kiện cảnh báo trong quy chế.`, `Sinh viên từ mức ${levels[atRiskLevel].label} trở lên cần được chú ý.`]} />
             </div>
-            <FilterBar onClear={["level", "criterion", "review", "priority", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, priority: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
+            <FilterBar onClear={["level", "criterion", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value ?? "all", term: undefined })} />
+                options={periods.years(yearId).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value ?? "all", term: periods.firstTerm(value)?.id })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: String(item.code) }))}
                 onChange={(value) => update({ term: value })} />
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
+                options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
               <Select className="catalog-filter catalog-filter-wide" aria-label="Tiêu chí" prefix="Tiêu chí" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} value={params.get("criterion") ?? undefined}
                 options={criterionOptions} onChange={(value) => update({ criterion: value })} />
               <Select className="catalog-filter" aria-label="Xem xét" prefix="Xem xét" placeholder="Tất cả" allowClear value={params.get("review") ?? undefined}
                 options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} onChange={(value) => update({ review: value })} />
-              <Select className="catalog-filter" aria-label="Rèn luyện" prefix="Rèn luyện" placeholder="Tất cả" allowClear popupMatchSelectWidth={false} value={params.get("priority") ?? undefined}
-                options={[{ value: "1", label: "Ưu tiên rà soát" }]} onChange={(value) => update({ priority: value })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
-                options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
             </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem hoặc chạy đánh giá." />}

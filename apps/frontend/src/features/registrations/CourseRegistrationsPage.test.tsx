@@ -97,8 +97,9 @@ it("keeps the all-terms choice from the URL instead of reapplying the current te
   const calls = api(() => summaryPage());
   mount("/dang-ky-hoc-phan?year=all");
   await screen.findByText("Sinh Viên Mẫu");
+  // The current term is still read, to leave later terms out of the choices; it is not applied.
+  await waitFor(() => expect(calls.some((url) => url.includes("/academic-terms/current"))).toBe(true));
   expect(listCalls(calls).every((url) => !url.includes("academic_term_id"))).toBe(true);
-  expect(calls.some((url) => url.includes("/academic-terms/current"))).toBe(false);
 });
 
 it("filters by course and returns from a student with the filters kept", async () => {

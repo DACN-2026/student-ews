@@ -13,6 +13,7 @@ import DrillDrawer, { bandDrill, drillTerm, evaluatedCount, levelDrill, useDrill
 import TrendChart from "./TrendChart";
 import WarningLevelChart from "./WarningLevelChart";
 import InfoHint from "../../shared/ui/InfoHint";
+import { usePeriods } from "../catalog/usePeriods";
 
 const percent = (part: number, whole: number) => { const value = rate(part, whole); return value === null ? "—" : `${value.toLocaleString("vi-VN")}%`; };
 const termName = (term: { term_code: string; year_study: string }) => `${term.term_code} ${term.year_study}`;
@@ -39,6 +40,7 @@ export default function ClassDashboard() {
   const classId = classes.some((item) => item.student_class_id === classParam) ? classParam : classes[0]?.student_class_id;
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const query = new URLSearchParams({ student_class_id: String(classId), academic_term_id: String(termId) });
   const dashboard = useQuery({ queryKey: ["dashboard", "class", query.toString()], queryFn: () => classDashboard(query), enabled: classId !== undefined && termId !== undefined });
   const update = (changes: Record<string, string | number | undefined>) => {
@@ -86,10 +88,10 @@ export default function ClassDashboard() {
       <Space orientation="vertical" size="middle" className="w-full">
         <div className="catalog-filters">
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-            options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
-            onChange={(value) => update({ year: value, term: undefined, class: undefined })} />
+            options={periods.years(yearId).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
+            onChange={(value) => update({ year: value, term: periods.firstTerm(value)?.id, class: undefined })} />
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-            options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+            options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: String(item.code) }))}
             onChange={(value) => update({ term: value })} />
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Chọn" value={classId} disabled={classes.length === 0}
             options={classes.map((item) => ({ value: item.student_class_id, label: item.class_code }))} onChange={(value) => update({ class: value })} />

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
+import { MemoryRouter, useLocation } from "react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SessionContext } from "../auth/session";
@@ -16,9 +17,10 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const page = (items: TuitionExemption[], total = items.length) => ({
   items, pagination: { page: 1, page_size: 20, total_count: total },
 });
-function mount(studentId?: string, session: typeof nonAdminSession | null = null) {
+const Address = () => <output aria-label="Địa chỉ">{useLocation().search}</output>;
+function mount(studentId?: string, session: typeof nonAdminSession | null = null, path = "/mien-giam-hoc-phi") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const view = (id?: string) => <SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><TuitionExemptionsPage key={id ?? "all"} studentId={id} /></ConfigProvider></QueryClientProvider></SessionContext.Provider>;
+  const view = (id?: string) => <SessionContext.Provider value={session}><QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><MemoryRouter initialEntries={[path]}><TuitionExemptionsPage key={id ?? "all"} studentId={id} /><Address /></MemoryRouter></ConfigProvider></QueryClientProvider></SessionContext.Provider>;
   return { ...render(view(studentId)), view };
 }
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
@@ -60,7 +62,7 @@ it("offers the change history to the administrator only", async () => {
 it("shows an unused choice filter as a hint, not as a picked value", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => response(String(input).endsWith("/categories") ? [] : page([decision()]))));
   mount();
-  expect(await screen.findByText("Tất cả")).toHaveClass("ant-select-placeholder");
+  for (const hint of await screen.findAllByText("Tất cả")) expect(hint).toHaveClass("ant-select-placeholder");
 });
 
 it("leaves the student's own number and name out of their record", async () => {
@@ -72,9 +74,22 @@ it("leaves the student's own number and name out of their record", async () => {
   expect(screen.getByPlaceholderText("Số quyết định")).toBeInTheDocument();
 });
 
+// Year and term are picked from the catalog, like on the other lists.
+const catalog = (url: string) => {
+  const items = url.includes("/academic-years") ? [{ id: 1, code: "2025-2026" }]
+    : [{ id: 2, code: "HK02", academic_year_id: 1 }, { id: 1, code: "HK01", academic_year_id: 1 }];
+  return response({ items, pagination: { page: 1, page_size: 100, total_count: items.length } });
+};
+async function choose(label: string, value: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(await screen.findByText(value, { selector: ".ant-select-item-option-content" }));
+}
+const selected = (label: string) => screen.getByRole("combobox", { name: label }).closest(".ant-select")!;
+
 it("sends filters and pagination and resets them when moving to another student", async () => {
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);if (url.endsWith("/categories")) return response([{code:"TT",name:"Tàn tật"}]);
+    if (url.includes("/catalog/")) return catalog(url);
     const id = url.includes("/002/") ? "002" : "001";
     return response(page([{ ...decision(id), decision_number: "QD-" + id }], 21));
   });
@@ -85,14 +100,15 @@ it("sends filters and pagination and resets them when moving to another student"
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(true));
   fireEvent.change(screen.getByLabelText("Tìm miễn giảm học phí"), { target: { value: "SYS_" } });
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("page=1&page_size=20&search=SYS_"))).toBe(true));
-  fireEvent.change(screen.getByLabelText("Năm học"), { target: { value: "2025-2026" } });
-  fireEvent.change(screen.getByLabelText("Học kỳ"), { target: { value: "HK02" } });
+  expect(selected("Học kỳ")).toHaveClass("ant-select-disabled");
+  await choose("Năm học", "2025-2026");
+  await choose("Học kỳ", "HK02");
   await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("year_study=2025-2026&term_id=HK02"))).toBe(true));
-  fireEvent.change(screen.getByLabelText("Năm học"), { target: { value: "" } });
-  expect(screen.getByLabelText("Học kỳ")).toHaveValue("");
-  expect(screen.getByLabelText("Học kỳ")).toBeDisabled();
+  fireEvent.click(selected("Năm học").querySelector(".ant-select-clear")!);
+  await waitFor(() => expect(selected("Học kỳ")).toHaveClass("ant-select-disabled"));
+  expect(selected("Học kỳ")).not.toHaveTextContent("HK02");
   rerender(view("002"));expect(await screen.findByText("QD-002")).toBeInTheDocument();expect(screen.queryByText("QD-001")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Năm học")).toHaveValue("");
+  expect(selected("Năm học")).not.toHaveTextContent("2025-2026");
 });
 
 it("previews, handles stale confirmation, confirms with a fresh token and invalidates the preview on file change", async () => {
@@ -135,6 +151,7 @@ it("keeps confirmation disabled on row errors and supports retry after a read fa
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).includes("/imports/")) return response({ total: 1, create: 0, update: 0, unchanged: 0, errors: [{ row: 1, message: "MSSV chưa có hồ sơ" }], confirmed: false, preview_token: "", needs_confirmation: false });
     if (String(input).endsWith("/categories")) return response([]);
+    if (String(input).includes("/catalog/")) return catalog(String(input));
     if (failed) { failed = false; return response({ error: { code: "service_unavailable", message: "Thử lại sau", request_id: "test" } }, 503); }
     return response(page([]));
   }));mount();
@@ -159,4 +176,19 @@ it("filters by source category without aggregating multiple awards in a term", a
   fireEvent.mouseDown(screen.getByRole("combobox",{name:"Diện miễn giảm"}));
   fireEvent.click(await screen.findByText("OTHER · Diện khác",{selector:".ant-select-item-option-content"}));
   await waitFor(()=>expect(mock.mock.calls.some(([url])=>String(url).includes("fee_object_dic_id=OTHER"))).toBe(true));
+});
+
+it("keeps the filters in the address, so coming back shows the same list", async () => {
+  const mock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/categories")) return response([{ code: "TT", name: "Tàn tật" }]);
+    if (url.includes("/catalog/")) return catalog(url);
+    return response(page([decision()]));
+  });
+  vi.stubGlobal("fetch", mock);
+  mount(undefined, null, "/mien-giam-hoc-phi?search=abc&year_study=2025-2026&term_id=HK02&fee_object_dic_id=TT");
+  await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("search=abc&year_study=2025-2026&term_id=HK02&fee_object_dic_id=TT"))).toBe(true));
+  expect(screen.getByLabelText("Tìm miễn giảm học phí")).toHaveValue("abc");
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(screen.getByLabelText("Địa chỉ")).toBeEmptyDOMElement());
 });
