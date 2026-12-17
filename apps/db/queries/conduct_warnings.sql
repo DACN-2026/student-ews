@@ -42,3 +42,100 @@ UPDATE conduct_warning_criteria_sets SET is_default = false, updated_at = now() 
 
 -- name: SetDefaultConductWarningCriteriaSet :one
 UPDATE conduct_warning_criteria_sets SET is_default = true, updated_at = now() WHERE id = $1 RETURNING *;
+
+-- The main terms up to a term, oldest first. Summer content counts towards the next main term.
+-- name: ConductWarningTermKeys :many
+SELECT (y.code || '/' || t.code)::text AS term_key
+FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
+WHERE t.code <> 'HK03' AND y.code || '/' || t.code <= (
+    SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = sqlc.arg(academic_term_id))
+ORDER BY 1;
+
+-- Students to judge in a term: those with a conduct record in it and the members of the classes that
+-- have one. A student out of study is judged only with a record; one whose latest decision up to the
+-- term is leave (3), dismissal (5) or withdrawal (7) is excluded and only counted.
+-- name: ConductWarningFacts :many
+WITH target AS (
+    SELECT t.id, y.code || '/' || t.code AS term_key
+    FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
+    WHERE t.id = sqlc.arg(academic_term_id)
+), scored AS (
+    SELECT student_id, student_class_id FROM student_conduct_scores WHERE academic_term_id = (SELECT id FROM target)
+), status_decision AS (
+    SELECT DISTINCT ON (d.student_id) d.student_id, d.decision_type_id
+    FROM student_decisions d
+    JOIN academic_terms t ON t.id = d.academic_term_id
+    JOIN academic_years y ON y.id = t.academic_year_id
+    WHERE d.decision_type_id IN (3, 4, 5, 7) AND y.code || '/' || t.code <= (SELECT term_key FROM target)
+    ORDER BY d.student_id, y.code DESC, t.code DESC, d.sign_date DESC, d.id DESC
+)
+SELECT s.id AS student_id,
+    coalesce(sd.student_class_id, s.student_class_id, 0)::bigint AS student_class_id,
+    coalesce(d.decision_type_id IN (3, 5, 7), false)::boolean AS is_excluded
+FROM students s
+LEFT JOIN scored sd ON sd.student_id = s.id
+LEFT JOIN status_decision d ON d.student_id = s.id
+LEFT JOIN student_classes sc ON sc.id = coalesce(sd.student_class_id, s.student_class_id)
+WHERE (sd.student_id IS NOT NULL
+    OR s.is_in_class AND s.student_class_id IN (SELECT student_class_id FROM scored)
+    -- The same notion of a student in study as AcademicWarningFacts; the excluded are listed to be counted.
+    AND (coalesce(d.decision_type_id IN (3, 4, 5, 7), false)
+        OR s.detail_data->>'StudyStatusSource' = 'decision'
+        OR coalesce(nullif(btrim(s.detail_data->>'StudyStatusID'), ''), nullif(btrim(s.overview_data->>'StudyStatusID'), ''), '1') = '1'))
+AND (cardinality(sqlc.arg(cohort_ids)::bigint[]) = 0 OR sc.cohort_id = ANY (sqlc.arg(cohort_ids)::bigint[]))
+AND (cardinality(sqlc.arg(student_class_ids)::bigint[]) = 0 OR sc.id = ANY (sqlc.arg(student_class_ids)::bigint[]))
+ORDER BY s.student_id;
+
+-- Conduct scores of the main terms up to a term, NULL where the school gave no number. Read only.
+-- name: ConductWarningScores :many
+SELECT c.student_id, (y.code || '/' || t.code)::text AS term_key,
+    (CASE WHEN jsonb_typeof(c.source_data->'LastScore') = 'number' THEN (c.source_data->>'LastScore')::numeric END)::numeric AS score
+FROM student_conduct_scores c
+JOIN academic_terms t ON t.id = c.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE t.code <> 'HK03' AND y.code || '/' || t.code <= (
+    SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = sqlc.arg(academic_term_id));
+
+-- Leave (3) and return (4) decisions up to a term, oldest first.
+-- name: ConductWarningLeaves :many
+SELECT d.student_id, (y.code || '/' || t.code)::text AS term_key, (d.decision_type_id = 3)::boolean AS starts_leave
+FROM student_decisions d
+JOIN academic_terms t ON t.id = d.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE d.decision_type_id IN (3, 4) AND y.code || '/' || t.code <= (
+    SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = sqlc.arg(academic_term_id))
+ORDER BY d.student_id, y.code, t.code, d.sign_date, d.id;
+
+-- name: CreateConductWarningRun :one
+INSERT INTO conduct_warning_runs (academic_year_id, academic_term_id, criteria_set_id, criteria_snapshot, student_count, level_counts, created_by, cohort_ids, student_class_ids)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING *;
+
+-- A run replaces the computed figures of a student's term and keeps its review.
+-- name: UpsertConductWarningAssessment :exec
+INSERT INTO conduct_warning_assessments (student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (student_id, academic_term_id) DO UPDATE
+SET run_id = EXCLUDED.run_id, student_class_id = EXCLUDED.student_class_id, level = EXCLUDED.level, score = EXCLUDED.score,
+    at_risk_count = EXCLUDED.at_risk_count, evidence = EXCLUDED.evidence, updated_at = now();
+
+-- Students of the run scope no longer judged in the term lose their earlier result.
+-- name: DeleteStaleConductWarningAssessments :exec
+DELETE FROM conduct_warning_assessments a
+WHERE a.academic_term_id = sqlc.arg(academic_term_id)
+AND NOT (a.student_id = ANY (sqlc.arg(student_ids)::bigint[]))
+AND (cardinality(sqlc.arg(cohort_ids)::bigint[]) = 0 OR EXISTS (
+    SELECT 1 FROM student_classes sc WHERE sc.id = a.student_class_id AND sc.cohort_id = ANY (sqlc.arg(cohort_ids)::bigint[])))
+AND (cardinality(sqlc.arg(student_class_ids)::bigint[]) = 0 OR a.student_class_id = ANY (sqlc.arg(student_class_ids)::bigint[]));
+
+-- name: ListConductWarningRuns :many
+SELECT sqlc.embed(r), y.code AS year_code, t.code AS term_code, cs.code AS criteria_set_code, cs.name AS criteria_set_name,
+    array(SELECT c.code FROM cohorts c WHERE c.id = ANY (r.cohort_ids) ORDER BY c.code)::text[] AS cohort_codes,
+    array(SELECT sc.code FROM student_classes sc WHERE sc.id = ANY (r.student_class_ids) ORDER BY sc.code)::text[] AS class_codes
+FROM conduct_warning_runs r
+JOIN academic_years y ON y.id = r.academic_year_id
+JOIN academic_terms t ON t.id = r.academic_term_id
+JOIN conduct_warning_criteria_sets cs ON cs.id = r.criteria_set_id
+WHERE sqlc.arg(academic_term_id)::bigint = 0 OR r.academic_term_id = sqlc.arg(academic_term_id)
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT 100;

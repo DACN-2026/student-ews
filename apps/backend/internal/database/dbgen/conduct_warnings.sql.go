@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const clearDefaultConductWarningCriteriaSet = `-- name: ClearDefaultConductWarningCriteriaSet :exec
@@ -60,6 +62,177 @@ func (q *Queries) ConductWarningCriteriaSetUsed(ctx context.Context, criteriaSet
 	return exists, err
 }
 
+const conductWarningFacts = `-- name: ConductWarningFacts :many
+WITH target AS (
+    SELECT t.id, y.code || '/' || t.code AS term_key
+    FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
+    WHERE t.id = $3
+), scored AS (
+    SELECT student_id, student_class_id FROM student_conduct_scores WHERE academic_term_id = (SELECT id FROM target)
+), status_decision AS (
+    SELECT DISTINCT ON (d.student_id) d.student_id, d.decision_type_id
+    FROM student_decisions d
+    JOIN academic_terms t ON t.id = d.academic_term_id
+    JOIN academic_years y ON y.id = t.academic_year_id
+    WHERE d.decision_type_id IN (3, 4, 5, 7) AND y.code || '/' || t.code <= (SELECT term_key FROM target)
+    ORDER BY d.student_id, y.code DESC, t.code DESC, d.sign_date DESC, d.id DESC
+)
+SELECT s.id AS student_id,
+    coalesce(sd.student_class_id, s.student_class_id, 0)::bigint AS student_class_id,
+    coalesce(d.decision_type_id IN (3, 5, 7), false)::boolean AS is_excluded
+FROM students s
+LEFT JOIN scored sd ON sd.student_id = s.id
+LEFT JOIN status_decision d ON d.student_id = s.id
+LEFT JOIN student_classes sc ON sc.id = coalesce(sd.student_class_id, s.student_class_id)
+WHERE (sd.student_id IS NOT NULL
+    OR s.is_in_class AND s.student_class_id IN (SELECT student_class_id FROM scored)
+    -- The same notion of a student in study as AcademicWarningFacts; the excluded are listed to be counted.
+    AND (coalesce(d.decision_type_id IN (3, 4, 5, 7), false)
+        OR s.detail_data->>'StudyStatusSource' = 'decision'
+        OR coalesce(nullif(btrim(s.detail_data->>'StudyStatusID'), ''), nullif(btrim(s.overview_data->>'StudyStatusID'), ''), '1') = '1'))
+AND (cardinality($1::bigint[]) = 0 OR sc.cohort_id = ANY ($1::bigint[]))
+AND (cardinality($2::bigint[]) = 0 OR sc.id = ANY ($2::bigint[]))
+ORDER BY s.student_id
+`
+
+type ConductWarningFactsParams struct {
+	CohortIds       []int64 `json:"cohort_ids"`
+	StudentClassIds []int64 `json:"student_class_ids"`
+	AcademicTermID  int64   `json:"academic_term_id"`
+}
+
+type ConductWarningFactsRow struct {
+	StudentID      int64 `json:"student_id"`
+	StudentClassID int64 `json:"student_class_id"`
+	IsExcluded     bool  `json:"is_excluded"`
+}
+
+// Students to judge in a term: those with a conduct record in it and the members of the classes that
+// have one. A student out of study is judged only with a record; one whose latest decision up to the
+// term is leave (3), dismissal (5) or withdrawal (7) is excluded and only counted.
+func (q *Queries) ConductWarningFacts(ctx context.Context, arg ConductWarningFactsParams) ([]ConductWarningFactsRow, error) {
+	rows, err := q.db.Query(ctx, conductWarningFacts, arg.CohortIds, arg.StudentClassIds, arg.AcademicTermID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConductWarningFactsRow
+	for rows.Next() {
+		var i ConductWarningFactsRow
+		if err := rows.Scan(&i.StudentID, &i.StudentClassID, &i.IsExcluded); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conductWarningLeaves = `-- name: ConductWarningLeaves :many
+SELECT d.student_id, (y.code || '/' || t.code)::text AS term_key, (d.decision_type_id = 3)::boolean AS starts_leave
+FROM student_decisions d
+JOIN academic_terms t ON t.id = d.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE d.decision_type_id IN (3, 4) AND y.code || '/' || t.code <= (
+    SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = $1)
+ORDER BY d.student_id, y.code, t.code, d.sign_date, d.id
+`
+
+type ConductWarningLeavesRow struct {
+	StudentID   int64  `json:"student_id"`
+	TermKey     string `json:"term_key"`
+	StartsLeave bool   `json:"starts_leave"`
+}
+
+// Leave (3) and return (4) decisions up to a term, oldest first.
+func (q *Queries) ConductWarningLeaves(ctx context.Context, academicTermID int64) ([]ConductWarningLeavesRow, error) {
+	rows, err := q.db.Query(ctx, conductWarningLeaves, academicTermID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConductWarningLeavesRow
+	for rows.Next() {
+		var i ConductWarningLeavesRow
+		if err := rows.Scan(&i.StudentID, &i.TermKey, &i.StartsLeave); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conductWarningScores = `-- name: ConductWarningScores :many
+SELECT c.student_id, (y.code || '/' || t.code)::text AS term_key,
+    (CASE WHEN jsonb_typeof(c.source_data->'LastScore') = 'number' THEN (c.source_data->>'LastScore')::numeric END)::numeric AS score
+FROM student_conduct_scores c
+JOIN academic_terms t ON t.id = c.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE t.code <> 'HK03' AND y.code || '/' || t.code <= (
+    SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = $1)
+`
+
+type ConductWarningScoresRow struct {
+	StudentID int64          `json:"student_id"`
+	TermKey   string         `json:"term_key"`
+	Score     pgtype.Numeric `json:"score"`
+}
+
+// Conduct scores of the main terms up to a term, NULL where the school gave no number. Read only.
+func (q *Queries) ConductWarningScores(ctx context.Context, academicTermID int64) ([]ConductWarningScoresRow, error) {
+	rows, err := q.db.Query(ctx, conductWarningScores, academicTermID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConductWarningScoresRow
+	for rows.Next() {
+		var i ConductWarningScoresRow
+		if err := rows.Scan(&i.StudentID, &i.TermKey, &i.Score); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conductWarningTermKeys = `-- name: ConductWarningTermKeys :many
+SELECT (y.code || '/' || t.code)::text AS term_key
+FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
+WHERE t.code <> 'HK03' AND y.code || '/' || t.code <= (
+    SELECT ty.code || '/' || tt.code FROM academic_terms tt JOIN academic_years ty ON ty.id = tt.academic_year_id WHERE tt.id = $1)
+ORDER BY 1
+`
+
+// The main terms up to a term, oldest first. Summer content counts towards the next main term.
+func (q *Queries) ConductWarningTermKeys(ctx context.Context, academicTermID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, conductWarningTermKeys, academicTermID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var term_key string
+		if err := rows.Scan(&term_key); err != nil {
+			return nil, err
+		}
+		items = append(items, term_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createConductWarningCriteriaSet = `-- name: CreateConductWarningCriteriaSet :one
 INSERT INTO conduct_warning_criteria_sets (code, name, description)
 VALUES ($1, $2, $3)
@@ -87,6 +260,53 @@ func (q *Queries) CreateConductWarningCriteriaSet(ctx context.Context, arg Creat
 	return i, err
 }
 
+const createConductWarningRun = `-- name: CreateConductWarningRun :one
+INSERT INTO conduct_warning_runs (academic_year_id, academic_term_id, criteria_set_id, criteria_snapshot, student_count, level_counts, created_by, cohort_ids, student_class_ids)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, academic_year_id, academic_term_id, criteria_set_id, criteria_snapshot, student_count, level_counts, cohort_ids, student_class_ids, created_by, created_at
+`
+
+type CreateConductWarningRunParams struct {
+	AcademicYearID   int64   `json:"academic_year_id"`
+	AcademicTermID   int64   `json:"academic_term_id"`
+	CriteriaSetID    int64   `json:"criteria_set_id"`
+	CriteriaSnapshot []byte  `json:"criteria_snapshot"`
+	StudentCount     int32   `json:"student_count"`
+	LevelCounts      []int32 `json:"level_counts"`
+	CreatedBy        int16   `json:"created_by"`
+	CohortIds        []int64 `json:"cohort_ids"`
+	StudentClassIds  []int64 `json:"student_class_ids"`
+}
+
+func (q *Queries) CreateConductWarningRun(ctx context.Context, arg CreateConductWarningRunParams) (ConductWarningRun, error) {
+	row := q.db.QueryRow(ctx, createConductWarningRun,
+		arg.AcademicYearID,
+		arg.AcademicTermID,
+		arg.CriteriaSetID,
+		arg.CriteriaSnapshot,
+		arg.StudentCount,
+		arg.LevelCounts,
+		arg.CreatedBy,
+		arg.CohortIds,
+		arg.StudentClassIds,
+	)
+	var i ConductWarningRun
+	err := row.Scan(
+		&i.ID,
+		&i.AcademicYearID,
+		&i.AcademicTermID,
+		&i.CriteriaSetID,
+		&i.CriteriaSnapshot,
+		&i.StudentCount,
+		&i.LevelCounts,
+		&i.CohortIds,
+		&i.StudentClassIds,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteConductWarningCriteriaBySet = `-- name: DeleteConductWarningCriteriaBySet :exec
 DELETE FROM conduct_warning_criteria WHERE criteria_set_id = $1
 `
@@ -102,6 +322,33 @@ DELETE FROM conduct_warning_criteria_sets WHERE id = $1
 
 func (q *Queries) DeleteConductWarningCriteriaSet(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, deleteConductWarningCriteriaSet, id)
+	return err
+}
+
+const deleteStaleConductWarningAssessments = `-- name: DeleteStaleConductWarningAssessments :exec
+DELETE FROM conduct_warning_assessments a
+WHERE a.academic_term_id = $1
+AND NOT (a.student_id = ANY ($2::bigint[]))
+AND (cardinality($3::bigint[]) = 0 OR EXISTS (
+    SELECT 1 FROM student_classes sc WHERE sc.id = a.student_class_id AND sc.cohort_id = ANY ($3::bigint[])))
+AND (cardinality($4::bigint[]) = 0 OR a.student_class_id = ANY ($4::bigint[]))
+`
+
+type DeleteStaleConductWarningAssessmentsParams struct {
+	AcademicTermID  int64   `json:"academic_term_id"`
+	StudentIds      []int64 `json:"student_ids"`
+	CohortIds       []int64 `json:"cohort_ids"`
+	StudentClassIds []int64 `json:"student_class_ids"`
+}
+
+// Students of the run scope no longer judged in the term lose their earlier result.
+func (q *Queries) DeleteStaleConductWarningAssessments(ctx context.Context, arg DeleteStaleConductWarningAssessmentsParams) error {
+	_, err := q.db.Exec(ctx, deleteStaleConductWarningAssessments,
+		arg.AcademicTermID,
+		arg.StudentIds,
+		arg.CohortIds,
+		arg.StudentClassIds,
+	)
 	return err
 }
 
@@ -211,6 +458,67 @@ func (q *Queries) ListConductWarningCriteriaSets(ctx context.Context) ([]Conduct
 	return items, nil
 }
 
+const listConductWarningRuns = `-- name: ListConductWarningRuns :many
+SELECT r.id, r.academic_year_id, r.academic_term_id, r.criteria_set_id, r.criteria_snapshot, r.student_count, r.level_counts, r.cohort_ids, r.student_class_ids, r.created_by, r.created_at, y.code AS year_code, t.code AS term_code, cs.code AS criteria_set_code, cs.name AS criteria_set_name,
+    array(SELECT c.code FROM cohorts c WHERE c.id = ANY (r.cohort_ids) ORDER BY c.code)::text[] AS cohort_codes,
+    array(SELECT sc.code FROM student_classes sc WHERE sc.id = ANY (r.student_class_ids) ORDER BY sc.code)::text[] AS class_codes
+FROM conduct_warning_runs r
+JOIN academic_years y ON y.id = r.academic_year_id
+JOIN academic_terms t ON t.id = r.academic_term_id
+JOIN conduct_warning_criteria_sets cs ON cs.id = r.criteria_set_id
+WHERE $1::bigint = 0 OR r.academic_term_id = $1
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT 100
+`
+
+type ListConductWarningRunsRow struct {
+	ConductWarningRun ConductWarningRun `json:"conduct_warning_run"`
+	YearCode          string            `json:"year_code"`
+	TermCode          string            `json:"term_code"`
+	CriteriaSetCode   string            `json:"criteria_set_code"`
+	CriteriaSetName   string            `json:"criteria_set_name"`
+	CohortCodes       []string          `json:"cohort_codes"`
+	ClassCodes        []string          `json:"class_codes"`
+}
+
+func (q *Queries) ListConductWarningRuns(ctx context.Context, academicTermID int64) ([]ListConductWarningRunsRow, error) {
+	rows, err := q.db.Query(ctx, listConductWarningRuns, academicTermID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListConductWarningRunsRow
+	for rows.Next() {
+		var i ListConductWarningRunsRow
+		if err := rows.Scan(
+			&i.ConductWarningRun.ID,
+			&i.ConductWarningRun.AcademicYearID,
+			&i.ConductWarningRun.AcademicTermID,
+			&i.ConductWarningRun.CriteriaSetID,
+			&i.ConductWarningRun.CriteriaSnapshot,
+			&i.ConductWarningRun.StudentCount,
+			&i.ConductWarningRun.LevelCounts,
+			&i.ConductWarningRun.CohortIds,
+			&i.ConductWarningRun.StudentClassIds,
+			&i.ConductWarningRun.CreatedBy,
+			&i.ConductWarningRun.CreatedAt,
+			&i.YearCode,
+			&i.TermCode,
+			&i.CriteriaSetCode,
+			&i.CriteriaSetName,
+			&i.CohortCodes,
+			&i.ClassCodes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockConductWarningCriteriaSet = `-- name: LockConductWarningCriteriaSet :one
 SELECT id, code, name, description, is_default, created_at, updated_at FROM conduct_warning_criteria_sets WHERE id = $1 FOR UPDATE
 `
@@ -281,4 +589,40 @@ func (q *Queries) UpdateConductWarningCriteriaSet(ctx context.Context, arg Updat
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const upsertConductWarningAssessment = `-- name: UpsertConductWarningAssessment :exec
+INSERT INTO conduct_warning_assessments (student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (student_id, academic_term_id) DO UPDATE
+SET run_id = EXCLUDED.run_id, student_class_id = EXCLUDED.student_class_id, level = EXCLUDED.level, score = EXCLUDED.score,
+    at_risk_count = EXCLUDED.at_risk_count, evidence = EXCLUDED.evidence, updated_at = now()
+`
+
+type UpsertConductWarningAssessmentParams struct {
+	StudentID      int64         `json:"student_id"`
+	AcademicYearID int64         `json:"academic_year_id"`
+	AcademicTermID int64         `json:"academic_term_id"`
+	RunID          int64         `json:"run_id"`
+	StudentClassID pgtype.Int8   `json:"student_class_id"`
+	Level          pgtype.Int2   `json:"level"`
+	Score          pgtype.Float8 `json:"score"`
+	AtRiskCount    int32         `json:"at_risk_count"`
+	Evidence       []byte        `json:"evidence"`
+}
+
+// A run replaces the computed figures of a student's term and keeps its review.
+func (q *Queries) UpsertConductWarningAssessment(ctx context.Context, arg UpsertConductWarningAssessmentParams) error {
+	_, err := q.db.Exec(ctx, upsertConductWarningAssessment,
+		arg.StudentID,
+		arg.AcademicYearID,
+		arg.AcademicTermID,
+		arg.RunID,
+		arg.StudentClassID,
+		arg.Level,
+		arg.Score,
+		arg.AtRiskCount,
+		arg.Evidence,
+	)
+	return err
 }
