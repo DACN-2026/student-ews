@@ -50,6 +50,7 @@ func TestAuthorize(t *testing.T) {
 		{"curriculum change history is admin only", board, "GET", "/curriculum/versions/9/history", "forbidden"},
 		{"admin reads a student's change history", admin, "GET", "/students/001/history", ""},
 		{"the warning history of a student is not a system log", advisor, "GET", "/students/001/academic-warnings", ""},
+		{"nor is the conduct warning history", advisor, "GET", "/students/001/conduct-warnings", ""},
 		{"admin edits curriculum", admin, "POST", "/curriculum/versions/9/actions", ""},
 		{"unlisted writes are refused", admin, "POST", "/students/001/unknown", "forbidden"},
 		{"everyone changes their password", advisor, "POST", "/auth/change-password", ""},

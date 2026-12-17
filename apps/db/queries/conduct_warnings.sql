@@ -203,3 +203,19 @@ UPDATE conduct_warning_assessments
 SET review_status = $2, review_note = $3, reviewed_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- Stored conduct results of one student, oldest term first, with the run that evaluated each term.
+-- name: StudentConductWarningHistory :many
+SELECT a.id, a.academic_term_id, a.academic_year_id, y.code AS year_code, t.code AS term_code, coalesce(c.code, '')::text AS class_code,
+    a.level, a.score, a.at_risk_count, a.evidence, a.review_status, a.review_note, a.reviewed_at, a.updated_at,
+    a.run_id, r.created_at AS run_created_at, cs.code AS criteria_set_code
+FROM conduct_warning_assessments a
+JOIN students s ON s.id = a.student_id
+JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_years y ON y.id = a.academic_year_id
+JOIN conduct_warning_runs r ON r.id = a.run_id
+JOIN conduct_warning_criteria_sets cs ON cs.id = r.criteria_set_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE s.student_id = sqlc.arg(student_code)
+AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id)
+ORDER BY y.code, t.code;

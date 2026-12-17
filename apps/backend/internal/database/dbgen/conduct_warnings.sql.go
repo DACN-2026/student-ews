@@ -808,6 +808,86 @@ func (q *Queries) SetDefaultConductWarningCriteriaSet(ctx context.Context, id in
 	return i, err
 }
 
+const studentConductWarningHistory = `-- name: StudentConductWarningHistory :many
+SELECT a.id, a.academic_term_id, a.academic_year_id, y.code AS year_code, t.code AS term_code, coalesce(c.code, '')::text AS class_code,
+    a.level, a.score, a.at_risk_count, a.evidence, a.review_status, a.review_note, a.reviewed_at, a.updated_at,
+    a.run_id, r.created_at AS run_created_at, cs.code AS criteria_set_code
+FROM conduct_warning_assessments a
+JOIN students s ON s.id = a.student_id
+JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_years y ON y.id = a.academic_year_id
+JOIN conduct_warning_runs r ON r.id = a.run_id
+JOIN conduct_warning_criteria_sets cs ON cs.id = r.criteria_set_id
+LEFT JOIN student_classes c ON c.id = a.student_class_id
+WHERE s.student_id = $1
+AND access_record_visible($2::smallint, a.student_class_id, a.academic_year_id)
+ORDER BY y.code, t.code
+`
+
+type StudentConductWarningHistoryParams struct {
+	StudentCode    string      `json:"student_code"`
+	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
+}
+
+type StudentConductWarningHistoryRow struct {
+	ID              int64              `json:"id"`
+	AcademicTermID  int64              `json:"academic_term_id"`
+	AcademicYearID  int64              `json:"academic_year_id"`
+	YearCode        string             `json:"year_code"`
+	TermCode        string             `json:"term_code"`
+	ClassCode       string             `json:"class_code"`
+	Level           pgtype.Int2        `json:"level"`
+	Score           pgtype.Float8      `json:"score"`
+	AtRiskCount     int32              `json:"at_risk_count"`
+	Evidence        []byte             `json:"evidence"`
+	ReviewStatus    string             `json:"review_status"`
+	ReviewNote      string             `json:"review_note"`
+	ReviewedAt      pgtype.Timestamptz `json:"reviewed_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	RunID           int64              `json:"run_id"`
+	RunCreatedAt    pgtype.Timestamptz `json:"run_created_at"`
+	CriteriaSetCode string             `json:"criteria_set_code"`
+}
+
+// Stored conduct results of one student, oldest term first, with the run that evaluated each term.
+func (q *Queries) StudentConductWarningHistory(ctx context.Context, arg StudentConductWarningHistoryParams) ([]StudentConductWarningHistoryRow, error) {
+	rows, err := q.db.Query(ctx, studentConductWarningHistory, arg.StudentCode, arg.ScopeAccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudentConductWarningHistoryRow
+	for rows.Next() {
+		var i StudentConductWarningHistoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AcademicTermID,
+			&i.AcademicYearID,
+			&i.YearCode,
+			&i.TermCode,
+			&i.ClassCode,
+			&i.Level,
+			&i.Score,
+			&i.AtRiskCount,
+			&i.Evidence,
+			&i.ReviewStatus,
+			&i.ReviewNote,
+			&i.ReviewedAt,
+			&i.UpdatedAt,
+			&i.RunID,
+			&i.RunCreatedAt,
+			&i.CriteriaSetCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateConductWarningCriteriaSet = `-- name: UpdateConductWarningCriteriaSet :one
 UPDATE conduct_warning_criteria_sets
 SET code = $2, name = $3, description = $4, updated_at = now()

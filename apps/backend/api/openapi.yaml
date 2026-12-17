@@ -3622,6 +3622,31 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /students/{id}/conduct-warnings:
+    get:
+      operationId: getStudentConductWarningHistory
+      tags: [students]
+      summary: Stored conduct warning results of a student by term, within the advisor scope
+      description: Terms outside the advisor scope are left out.
+      security:
+        - AdminSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful student operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentConductWarningHistory"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /students/{id}/report:
     get:
       operationId: exportStudentReport
@@ -9484,6 +9509,83 @@ components:
                 enum: [WORSE, BETTER, WATCH]
               text:
                 type: string
+    StudentConductWarningHistory:
+      type: object
+      required: [terms, observations]
+      properties:
+        terms:
+          type: array
+          items:
+            type: object
+            required: [id, academic_term_id, academic_year_id, year_study, term_code, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, run_id, run_created_at, criteria_set_code, scores_finalized, term_gpa_4, cumulative_gpa_4, cumulative_passed_credits, year_level]
+            properties:
+              scores_finalized:
+                type: boolean
+              id:
+                type: integer
+                format: int64
+                description: The stored result, reviewed with PATCH /conduct-warnings/assessments/{id}.
+              academic_term_id:
+                type: integer
+                format: int64
+              academic_year_id:
+                type: integer
+                format: int64
+              year_study:
+                type: string
+              term_code:
+                type: string
+              class_code:
+                type: string
+              level:
+                type: [integer, 'null']
+                minimum: 0
+                maximum: 4
+              score:
+                type: [number, 'null']
+                minimum: 0
+                maximum: 1
+              at_risk_count:
+                type: integer
+              evidence:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConductWarningEvidence'
+              has_official_warning:
+                type: boolean
+              review_status:
+                type: string
+                enum: [PENDING, CONFIRMED, DISMISSED]
+              review_note:
+                type: string
+              reviewed_at:
+                type: [string, 'null']
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
+              run_id:
+                type: integer
+                format: int64
+              run_created_at:
+                type: string
+                format: date-time
+              criteria_set_code:
+                type: string
+              term_gpa_4:
+                type: 'null'
+              cumulative_gpa_4:
+                type: 'null'
+              cumulative_passed_credits:
+                type: 'null'
+              year_level:
+                type: 'null'
+        observations:
+          type: array
+          maxItems: 0
+          description: Always empty; the remark rules are written for academic results.
+          items:
+            type: object
     AcademicWarningRunPreview:
       type: object
       required: [scores_finalized, student_count, registered_students, pending_students, term_result_students, copy_sources, copy_source_students]
