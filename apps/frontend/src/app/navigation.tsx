@@ -101,7 +101,7 @@ export function getAdminPage(pathname: string) {
   if(/^\/ren-luyen\/[^/]+(?:\/[1-9][0-9]*)?$/.test(path))return {key:"/ren-luyen",title:"Chi tiết sinh viên",group:"Đăng ký & kết quả",section:"Điểm rèn luyện"};
   const studentMatch=path.match(/^\/sinh-vien\/[^/]+(?:\/([^/]+))?$/);
   if(studentMatch)return {key:"/sinh-vien",title:studentTabs[studentMatch[1]??"tong-quan"]??"Hồ sơ sinh viên",group:"Sinh viên",section:"Sinh viên"};
-  if(/^\/bo-tieu-chi-canh-bao\/[1-9][0-9]*$/.test(path))return {key:"/bo-tieu-chi-canh-bao",title:"Chi tiết bộ tiêu chí",group:"Theo dõi & báo cáo",section:"Bộ tiêu chí cảnh báo"};
+  if(/^\/bo-tieu-chi-canh-bao\/(?:ren-luyen\/)?[1-9][0-9]*$/.test(path))return {key:"/bo-tieu-chi-canh-bao",title:"Chi tiết bộ tiêu chí",group:"Theo dõi & báo cáo",section:"Bộ tiêu chí cảnh báo"};
   if(/^\/doi-chieu-tien-do\/[^/]+$/.test(path))return {key:"/doi-chieu-tien-do",title:"Chi tiết sinh viên",group:"Theo dõi & báo cáo",section:"Kiểm tra hoàn thành khung CTĐT"};
   const catalogGroup = catalogNavigation.find((group) =>
     group.key === path || group.tabs.some((tab) => tab.path === path),

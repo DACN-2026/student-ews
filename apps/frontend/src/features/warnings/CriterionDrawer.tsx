@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Alert, Button, Drawer, Input, InputNumber, Select, Space, Typography } from "antd";
-import { criterionRule, levelRanges, levels, type CriteriaSet, type CriteriaSetInput, type CriterionType } from "./api";
+import { Alert, Button, Drawer, Input, InputNumber, Select, Space, Switch, Typography } from "antd";
+import type { CriteriaSet, CriteriaSetInput, CriterionType } from "./api";
+import { useWarningKind } from "./kind";
 import InfoHint from "../../shared/ui/InfoHint";
 
 export type Row = { criterion_type: string; name: string; description: string; params: Record<string, unknown>; is_enabled: boolean };
@@ -12,6 +13,9 @@ const numbers = (text: string) => text.split(",").map((item) => item.trim()).fil
   return Number.isFinite(value) ? value : null;
 });
 
+// The one criterion a new set does not use: only Quyết định 99 counts consecutive weak terms.
+const offInNewSets = "CONSECUTIVE_WEAK_CONDUCT";
+
 // Every criterion type is listed; types missing from the set start disabled with their defaults.
 export function initialRows(types: CriterionType[], set?: CriteriaSet): Row[] {
   const existing = (type: CriterionType) => set?.criteria.find((item) => item.criterion_type === type.criterion_type);
@@ -19,7 +23,7 @@ export function initialRows(types: CriterionType[], set?: CriteriaSet): Row[] {
   return [...types].sort((a, b) => order(a) - order(b)).map((type) => ({
     criterion_type: type.criterion_type, name: type.name, description: type.description,
     params: existing(type)?.params ?? type.default_params,
-    is_enabled: existing(type)?.is_enabled ?? !set,
+    is_enabled: existing(type)?.is_enabled ?? (!set && type.criterion_type !== offInNewSets),
   }));
 }
 
@@ -28,6 +32,7 @@ export const criteriaInput = (rows: Row[]): CriteriaSetInput["criteria"] =>
 
 // LevelScale lists the range of each level of a criterion, from Theo dõi to Vi phạm.
 export function LevelScale({ row }: { row: Pick<Row, "criterion_type" | "params"> }) {
+  const { criterionRule, levelRanges, levels } = useWarningKind();
   const ranges = levelRanges(row);
   return (
     <ul className="warning-level-legend criteria-level-scale">
@@ -49,7 +54,31 @@ function ParamsEditor({ row, onChange }: { row: Row; onChange: (params: Record<s
       </Space>
     );
   };
+  const min = num("min", "Ngưỡng yếu, kém dưới", { min: 0, max: 100 });
+  const round = (
+    <Space size={4}>
+      <Typography.Text type="secondary">Làm tròn đến số nguyên</Typography.Text>
+      <Switch aria-label="Làm tròn đến số nguyên" size="small" checked={p.round === true} onChange={(value) => onChange({ ...p, round: value })} />
+    </Space>
+  );
   switch (row.criterion_type) {
+    case "TERM_CONDUCT_SCORE":
+    case "CONSECUTIVE_WEAK_CONDUCT":
+      return min;
+    case "YEAR_CONDUCT_SCORE":
+      return <Space size="middle" wrap>{min}{round}</Space>;
+    case "CUMULATIVE_CONDUCT_SCORE":
+      return (
+        <Space size="middle" wrap>
+          {min}{round}
+          <Space size={4}>
+            <Typography.Text type="secondary">Tính toàn khóa theo</Typography.Text>
+            <Select aria-label="Tính toàn khóa theo" size="small" className="min-w-52" value={p.average_of as string}
+              options={[{ value: "TERMS", label: "Trung bình các học kỳ" }, { value: "YEARS", label: "Trung bình các năm học" }]}
+              onChange={(value) => onChange({ ...p, average_of: value })} />
+          </Space>
+        </Space>
+      );
     case "TERM_FAILED_CREDIT_RATIO":
       return num("max_ratio", "Tỷ lệ tối đa (%)", { min: 1, max: 100, scale: 100 });
     case "OUTSTANDING_FAILED_CREDITS":
@@ -77,13 +106,28 @@ function ParamsEditor({ row, onChange }: { row: Row; onChange: (params: Record<s
   return null;
 }
 
-// LevelsEditor edits the three cuts (or margins above a GPA threshold) of levels 1–3; level 4 is the rule.
+const isGpa = (type: string) => type === "TERM_GPA" || type === "CUMULATIVE_GPA_BY_YEAR";
+const isConductScore = (type: string) => type === "TERM_CONDUCT_SCORE" || type === "YEAR_CONDUCT_SCORE" || type === "CUMULATIVE_CONDUCT_SCORE";
+
+// What the three numbers of levels 1–3 mean, for the criteria that have them.
+function levelsHint(type: string) {
+  if (isGpa(type)) return "Biên cộng thêm vào ngưỡng quy chế; TB dưới ngưỡng + biên thì vào mức đó.";
+  if (isConductScore(type)) return "Điểm dưới ngưỡng + biên thì vào mức đó.";
+  if (type === "TERM_FAILED_CREDIT_RATIO") return "Tỷ lệ (%) vượt mốc thì vào mức đó.";
+  if (type === "OUTSTANDING_FAILED_CREDITS") return "Số TC vượt mốc thì vào mức đó.";
+}
+
+// LevelsEditor edits the three cuts (or margins above a score threshold) of levels 1–3; level 4 is the rule.
 function LevelsEditor({ row, onChange }: { row: Row; onChange: (params: Record<string, unknown>) => void }) {
-  const gpa = row.criterion_type === "TERM_GPA" || row.criterion_type === "CUMULATIVE_GPA_BY_YEAR";
+  const { levels } = useWarningKind();
+  const gpa = isGpa(row.criterion_type);
   if (row.criterion_type === "NO_REGISTRATION") {
     return <Typography.Text type="secondary">Chỉ có mức {levels[0].label} hoặc {levels[4].label}.</Typography.Text>;
   }
-  const key = gpa ? "level_margins" : "level_cuts";
+  if (row.criterion_type === "CONSECUTIVE_WEAK_CONDUCT") {
+    return <Typography.Text type="secondary">1 học kỳ: {levels[3].label}; từ 2 học kỳ: {levels[4].label}.</Typography.Text>;
+  }
+  const key = gpa || isConductScore(row.criterion_type) ? "level_margins" : "level_cuts";
   const scale = row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? 100 : 1;
   const values: (number | null)[] = Array.isArray(row.params[key]) ? row.params[key] as (number | null)[] : [null, null, null];
   return (
@@ -108,7 +152,8 @@ export default function CriterionDrawer({ row, onClose, onSave }: Props) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const draft = { ...row, params };
-  const gpa = row.criterion_type === "TERM_GPA" || row.criterion_type === "CUMULATIVE_GPA_BY_YEAR";
+  const { levels } = useWarningKind();
+  const hint = levelsHint(row.criterion_type);
   async function save() {
     setBusy(true);
     setError(undefined);
@@ -130,7 +175,7 @@ export default function CriterionDrawer({ row, onClose, onSave }: Props) {
         </section>
         <section>
           <Typography.Title level={5}>Mốc các mức {levels[1].label} / {levels[2].label} / {levels[3].label}
-            {row.criterion_type !== "NO_REGISTRATION" && <> <InfoHint text={gpa ? "Biên cộng thêm vào ngưỡng quy chế; TB dưới ngưỡng + biên thì vào mức đó." : row.criterion_type === "TERM_FAILED_CREDIT_RATIO" ? "Tỷ lệ (%) vượt mốc thì vào mức đó." : "Số TC vượt mốc thì vào mức đó."} /></>}
+            {hint && <> <InfoHint text={hint} /></>}
           </Typography.Title>
           <LevelsEditor row={draft} onChange={setParams} />
         </section>

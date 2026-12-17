@@ -255,7 +255,7 @@ export const academicModules = [
     "path": "/bo-tieu-chi-canh-bao",
     "title": "Bộ tiêu chí cảnh báo",
     "group": "Theo dõi & báo cáo",
-    "description": "Quản lý các bộ tiêu chí dùng để đánh giá cảnh báo học tập: ngưỡng, trọng số và bộ mặc định.",
+    "description": "Quản lý các bộ tiêu chí dùng để đánh giá cảnh báo học tập và rèn luyện: ngưỡng, trọng số và bộ mặc định.",
     "features": [
       "Bật/tắt tiêu chí, cấu hình ngưỡng và trọng số 1–10",
       "Nhân bản bộ tiêu chí, đặt bộ mặc định cho các đợt đánh giá",

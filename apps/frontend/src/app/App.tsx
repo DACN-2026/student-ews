@@ -28,6 +28,7 @@ import AcademicWarningsPage from "../features/warnings/AcademicWarningsPage";
 import ConductWarningsPage from "../features/warnings/ConductWarningsPage";
 import CriteriaSetsPage from "../features/warnings/CriteriaSetsPage";
 import CriteriaSetDetailPage from "../features/warnings/CriteriaSetDetailPage";
+import { conductKind } from "../features/warnings/kind";
 import { academicModules } from "../features/modules/modules";
 import AdminLayout from "./AdminLayout";
 
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="doi-chieu-tien-do/:studentId" element={<CurriculumProgressDetailPage />} />
         <Route path="sinh-vien/:studentId/:tab?" element={<StudentDetailPage />} />
         <Route path="bo-tieu-chi-canh-bao/:setId" element={<CriteriaSetDetailPage />} />
+        <Route path="bo-tieu-chi-canh-bao/ren-luyen/:setId" element={<CriteriaSetDetailPage kind={conductKind} />} />
         {academicModules.map((module) => (
           <Route key={module.path} path={module.path.slice(1)} element={module.path === "/hoc-phan" ? <CoursesPage /> : ["/khung-chuong-trinh", "/chuong-trinh-thuc-te", "/ke-hoach-dang-ky"].includes(module.path) ? <CurriculumPage key={module.path} kind={{ "/hoc-phan": "COURSES", "/khung-chuong-trinh": "FRAMEWORK", "/chuong-trinh-thuc-te": "APPLIED", "/ke-hoach-dang-ky": "PLAN" }[module.path]!} /> : module.path === "/sinh-vien" ? <StudentsPage /> : module.path === "/quyet-dinh-sinh-vien" ? <DecisionsPage /> : module.path === "/ren-luyen" ? <ConductScoresPage /> : module.path === "/dang-ky-hoc-phan" ? <CourseRegistrationsPage /> : module.path === "/tien-do-dang-ky" ? <RegistrationProgressPage /> : module.path === "/doi-chieu-tien-do" ? <CurriculumProgressPage /> : module.path === "/diem-so" ? <CourseScoresPage /> : module.path === "/mien-giam-hoc-phi" ? <TuitionExemptionsPage /> : module.path === "/canh-bao-hoc-tap" ? <AcademicWarningsPage /> : module.path === "/canh-bao-ren-luyen" ? <ConductWarningsPage /> : module.path === "/bo-tieu-chi-canh-bao" ? <CriteriaSetsPage /> : module.path === "/bao-cao" ? <StatisticsReportPage /> : module.path === "/he-thong/nguoi-dung" ? <UsersPage /> : module.path === "/he-thong/phan-quyen" ? <PermissionsPage /> : module.path === "/he-thong/nhat-ky" ? <AuditLogPage /> : <ModulePage module={module} />} />
         ))}
