@@ -58,6 +58,16 @@ func (set CriteriaSet) config() Config {
 }
 
 func validateInput(in CriteriaSetInput) (CriteriaSetInput, error) {
+	in, err := validateSetText(in)
+	if err != nil {
+		return in, err
+	}
+	in.Criteria, err = normalizeCriteria(in.Criteria)
+	return in, err
+}
+
+// validateSetText trims and checks the code, name and description of either kind of set.
+func validateSetText(in CriteriaSetInput) (CriteriaSetInput, error) {
 	in.Code = strings.TrimSpace(in.Code)
 	in.Name = strings.TrimSpace(in.Name)
 	in.Description = strings.TrimSpace(in.Description)
@@ -69,9 +79,7 @@ func validateInput(in CriteriaSetInput) (CriteriaSetInput, error) {
 	case utf8.RuneCountInString(in.Description) > 2000:
 		return in, invalid("Mô tả không quá 2.000 ký tự.")
 	}
-	criteria, err := normalizeCriteria(in.Criteria)
-	in.Criteria = criteria
-	return in, err
+	return in, nil
 }
 
 func (s *Service) ListCriteriaSets(ctx context.Context) ([]CriteriaSet, error) {
@@ -626,21 +634,28 @@ func resultItem(r db.AcademicWarningAssessment, studentID, name, classCode strin
 	return item
 }
 
-// ListResults lists the stored results of a term (SPEC 09 §5).
-func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter) (ResultPage, error) {
-	page := ResultPage{Items: []ResultItem{}}
+// resultQuery is a checked ResultFilter, ready for the queries of either kind of warning.
+type resultQuery struct {
+	level          pgtype.Int2
+	criterion      string
+	criterionLevel int32
+	offset         int32
+}
+
+// checkResultFilter checks a term's result filter; known tells the criterion types of the kind.
+func checkResultFilter(termID int64, f ResultFilter, known func(string) bool) (resultQuery, error) {
+	query := resultQuery{}
 	offset := (int64(f.Page) - 1) * int64(f.PageSize)
-	level := pgtype.Int2{}
 	switch f.Level {
 	case "":
 	case "NONE":
-		level = pgtype.Int2{Int16: -1, Valid: true}
+		query.level = pgtype.Int2{Int16: -1, Valid: true}
 	default:
 		l, err := strconv.Atoi(f.Level)
 		if err != nil || l < 0 || l > MaxLevel {
-			return page, invalid("Mức cảnh báo không hợp lệ.")
+			return query, invalid("Mức cảnh báo không hợp lệ.")
 		}
-		level = pgtype.Int2{Int16: int16(l), Valid: true}
+		query.level = pgtype.Int2{Int16: int16(l), Valid: true}
 	}
 	criterion, levelText, atLevel := strings.Cut(f.Criterion, ":")
 	criterionLevel := 0
@@ -649,17 +664,28 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 		if atLevel {
 			criterionLevel, err = strconv.Atoi(levelText)
 		}
-		if _, known := criterionType(criterion); !known || err != nil || atLevel && (criterionLevel < 1 || criterionLevel > MaxLevel) {
-			return page, invalid("Tiêu chí không hợp lệ.")
+		if !known(criterion) || err != nil || atLevel && (criterionLevel < 1 || criterionLevel > MaxLevel) {
+			return query, invalid("Tiêu chí không hợp lệ.")
 		}
 	}
 	switch {
 	case termID < 1:
-		return page, invalid("Cần chọn học kỳ hợp lệ.")
+		return query, invalid("Cần chọn học kỳ hợp lệ.")
 	case f.Page < 1 || f.PageSize < 1 || f.PageSize > 100 || offset > 2147483647:
-		return page, invalid("Phân trang không hợp lệ.")
+		return query, invalid("Phân trang không hợp lệ.")
 	case f.ReviewStatus != "" && !validReviewStatus(f.ReviewStatus):
-		return page, invalid("Trạng thái xem xét không hợp lệ.")
+		return query, invalid("Trạng thái xem xét không hợp lệ.")
+	}
+	query.criterion, query.criterionLevel, query.offset = criterion, int32(criterionLevel), int32(offset)
+	return query, nil
+}
+
+// ListResults lists the stored results of a term (SPEC 09 §5).
+func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter) (ResultPage, error) {
+	page := ResultPage{Items: []ResultItem{}}
+	query, err := checkResultFilter(termID, f, func(t string) bool { _, ok := criterionType(t); return ok })
+	if err != nil {
+		return page, err
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -668,11 +694,11 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
 	scope, search, classCode := auth.ScopeAccountID(ctx), strings.TrimSpace(f.Search), strings.TrimSpace(f.ClassCode)
-	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PageLimit: f.PageSize, PageOffset: int32(offset)})
+	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: query.level, ReviewStatus: f.ReviewStatus, CriterionType: query.criterion, CriterionLevel: query.criterionLevel, ClassCode: classCode, Search: search, PageLimit: f.PageSize, PageOffset: query.offset})
 	if err != nil {
 		return page, err
 	}
-	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search})
+	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: query.level, ReviewStatus: f.ReviewStatus, CriterionType: query.criterion, CriterionLevel: query.criterionLevel, ClassCode: classCode, Search: search})
 	if err != nil {
 		return page, err
 	}
@@ -702,6 +728,20 @@ func validReviewStatus(status string) bool {
 	return status == "PENDING" || status == "CONFIRMED" || status == "DISMISSED"
 }
 
+// checkReview checks a review of either kind of warning and returns the trimmed note.
+func checkReview(id int64, status, note string) (string, error) {
+	note = strings.TrimSpace(note)
+	switch {
+	case id < 1:
+		return note, invalid("Kết quả đánh giá không hợp lệ.")
+	case !validReviewStatus(status):
+		return note, invalid("Trạng thái xem xét không hợp lệ.")
+	case !utf8.ValidString(note) || utf8.RuneCountInString(note) > 2000:
+		return note, invalid("Ghi chú xem xét không quá 2.000 ký tự.")
+	}
+	return note, nil
+}
+
 type Review struct {
 	ID           int64              `json:"id"`
 	ReviewStatus string             `json:"review_status"`
@@ -710,14 +750,9 @@ type Review struct {
 }
 
 func (s *Service) ReviewResult(ctx context.Context, id int64, status, note, request string, actor int16) (Review, error) {
-	note = strings.TrimSpace(note)
-	switch {
-	case id < 1:
-		return Review{}, invalid("Kết quả đánh giá không hợp lệ.")
-	case !validReviewStatus(status):
-		return Review{}, invalid("Trạng thái xem xét không hợp lệ.")
-	case !utf8.ValidString(note) || utf8.RuneCountInString(note) > 2000:
-		return Review{}, invalid("Ghi chú xem xét không quá 2.000 ký tự.")
+	note, err := checkReview(id, status, note)
+	if err != nil {
+		return Review{}, err
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

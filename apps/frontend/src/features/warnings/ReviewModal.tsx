@@ -3,8 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Tag, Typography } from "antd";
 import { Link } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
-import { criterionNames, debtStatuses, evidenceStatuses, levels, needsReview, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
+import { debtStatuses, evidenceStatuses, needsReview, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import LevelTag from "./LevelTag";
+import { useWarningKind } from "./kind";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 
@@ -27,15 +28,17 @@ function DebtCourses({ courses }: { courses: DebtCourse[] }) {
 // ReviewModal shows the evidence of one student's term and records the review (SPEC 09 §5).
 export default function ReviewModal({ row, title, onClose }: { row: WarningResult; title?: string; onClose: () => void }) {
   const canReview = useCan("warnings.review");
+  const kind = useWarningKind();
+  const { levels, criterionNames } = kind;
   const client = useQueryClient();
   const [status, setStatus] = useState(row.review_status);
   const [note, setNote] = useState(row.review_note);
   // A review recorded earlier stays readable even when the level no longer asks for one.
   const reviewable = needsReview(row.level) || row.review_status !== "PENDING" || row.review_note !== "";
   const save = useMutation({
-    mutationFn: () => reviewResult(row.id, { review_status: status, review_note: note }),
+    mutationFn: () => kind.api.reviewResult(row.id, { review_status: status, review_note: note }),
     // Both the term list and the student's history show the review.
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["academic-warnings"] }); onClose(); },
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: [kind.queryKey] }); onClose(); },
   });
   return (
     <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()}
@@ -46,7 +49,7 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
           { key: "class", label: "Lớp", children: row.class_code || "—" },
           { key: "level", label: "Mức cảnh báo", children: <LevelTag level={row.level} /> },
           { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
-          { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
+          ...(kind.hasOfficialWarning ? [{ key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" }] : []),
           { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />
         <Table<Evidence>
@@ -59,9 +62,10 @@ export default function ReviewModal({ row, title, onClose }: { row: WarningResul
             { title: "Tiêu chí", dataIndex: "criterion_type", render: (value: string) => criterionNames[value] ?? value },
             { ...centerColumn, title: "Mức", dataIndex: "level", render: (value: number | null, e) => value === null ? <Tag color={evidenceStatuses[e.status]?.color}>{evidenceStatuses[e.status]?.label ?? e.status}</Tag> : <LevelTag level={value} /> },
             { title: "Căn cứ", dataIndex: "detail" },
-            { title: "Lấy từ", key: "source", render: (_, e) => e.copied_from
+            // Only an academic run copies results from other terms.
+            ...(kind.id === "academic" ? [{ title: "Lấy từ", key: "source", render: (_: unknown, e: Evidence) => e.copied_from
               ? `Chép từ kỳ ${termName(e.copied_from)}`
-              : "Kỳ hiện tại" },
+              : "Kỳ hiện tại" }] : []),
           ]}
         />
         {reviewable ? <>

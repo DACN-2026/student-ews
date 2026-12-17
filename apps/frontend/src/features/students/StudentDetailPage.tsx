@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Form, Input, Modal, Space, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Descriptions, Form, Input, Modal, Segmented, Space, Table, Tabs, Tag, Typography } from "antd";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import StudentConductScores from "../conduct/StudentConductScores";
 import DecisionsPage from "../decisions/DecisionsPage";
@@ -10,6 +10,7 @@ import ExportButton from "../reports/ExportButton";
 import { StudentCourseScoreTerms } from "../scores/CourseScoreDetailPage";
 import TuitionExemptionsPage from "../tuition/TuitionExemptionsPage";
 import StudentWarningHistory from "../warnings/StudentWarningHistory";
+import { academicKind, conductKind, WarningKindContext } from "../warnings/kind";
 import { useCan } from "../auth/session";
 import { listAccounts } from "../access/api";
 import { actionLabels, label } from "../access/auditLabels";
@@ -69,7 +70,7 @@ function StudentHistory({ studentId }: { studentId: string }) {
 // (SPEC 21 §3). The tab is the last path segment and the term of term-based tabs is ?term=.
 export default function StudentDetailPage() {
   const { studentId = "", tab } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "";
@@ -106,6 +107,14 @@ export default function StudentDetailPage() {
   const tabPath = (key: string, term = termId) => studentProfilePath(studentId, key, term);
   const goTerm = (key: string) => (id: number) => void navigate(tabPath(key, id), { replace: true, state: location.state });
   const student = detail.data;
+  // The warning tab holds both kinds of results; ?loai= says which.
+  const warningKind = params.get("loai") === "ren-luyen" ? conductKind : academicKind;
+  const showWarnings = (kind: string) => {
+    const next = new URLSearchParams(params);
+    if (kind === "conduct") next.set("loai", "ren-luyen");
+    else next.delete("loai");
+    setParams(next, { replace: true, state: location.state });
+  };
 
   return (
     <div className="admin-page catalog-page">
@@ -160,7 +169,12 @@ export default function StudentDetailPage() {
             onTermSelect={goTerm("diem")}
           />}
           {activeTab === "tien-do" && <StudentCurriculumProgressView studentId={studentId} termId={termId} onTermChange={goTerm("tien-do")} heading={false} />}
-          {activeTab === "canh-bao" && <StudentWarningHistory studentId={studentId} studentName={student.name} />}
+          {activeTab === "canh-bao" && <Space orientation="vertical" size="large" className="w-full">
+            <Segmented value={warningKind.id} onChange={showWarnings} options={[{ value: "academic", label: "Học tập" }, { value: "conduct", label: "Rèn luyện" }]} />
+            <WarningKindContext.Provider value={warningKind}>
+              <StudentWarningHistory key={warningKind.id} studentId={studentId} studentName={student.name} />
+            </WarningKindContext.Provider>
+          </Space>}
           {activeTab === "dang-ky" && <StudentRegistrationTerms studentId={studentId} />}
           {activeTab === "ren-luyen" && <StudentConductScores studentId={studentId} />}
           {activeTab === "quyet-dinh" && <DecisionsPage studentId={studentId} />}

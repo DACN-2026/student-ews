@@ -232,10 +232,30 @@ export const academicModules = [
     "scope": "Đã triển khai · Bộ tiêu chí và đợt đánh giá"
   },
   {
+    "path": "/canh-bao-ren-luyen",
+    "title": "Cảnh báo rèn luyện",
+    "group": "Theo dõi & báo cáo",
+    "description": "Sàng lọc sinh viên theo điểm rèn luyện đã nhập, xếp mức theo bộ tiêu chí; kết quả để cán bộ xem xét, không sửa điểm.",
+    "features": [
+      "Xếp mức theo điểm học kỳ, năm học, toàn khóa và số kỳ yếu, kém liên tiếp",
+      "Lọc theo mức, tiêu chí, lớp; xem căn cứ từng tiêu chí",
+      "Cán bộ xác nhận hoặc bỏ qua kèm ghi chú"
+    ],
+    "columns": [
+      "MSSV",
+      "Họ tên",
+      "Lớp",
+      "Mức",
+      "Tiêu chí theo mức",
+      "Xem xét"
+    ],
+    "scope": "Đã triển khai · Bộ tiêu chí và đợt đánh giá"
+  },
+  {
     "path": "/bo-tieu-chi-canh-bao",
     "title": "Bộ tiêu chí cảnh báo",
     "group": "Theo dõi & báo cáo",
-    "description": "Quản lý các bộ tiêu chí dùng để đánh giá cảnh báo học tập: ngưỡng, trọng số và bộ mặc định.",
+    "description": "Quản lý các bộ tiêu chí dùng để đánh giá cảnh báo học tập và rèn luyện: ngưỡng, trọng số và bộ mặc định.",
     "features": [
       "Bật/tắt tiêu chí, cấu hình ngưỡng và trọng số 1–10",
       "Nhân bản bộ tiêu chí, đặt bộ mặc định cho các đợt đánh giá",

@@ -76,6 +76,13 @@ func registerStudentRoutes(mux *http.ServeMux, options AuthOptions) {
 			respond(w, r, result, err)
 		})
 	}
+	if conduct := options.ConductWarningService; conduct != nil {
+		// The advisor scope applies per term, as on the academic warnings.
+		routes.HandleFunc("GET /students/{id}/conduct-warnings", func(w http.ResponseWriter, r *http.Request) {
+			result, err := conduct.StudentHistory(r.Context(), r.PathValue("id"))
+			respond(w, r, result, err)
+		})
+	}
 	// The profile as a Word document, logged like the Excel exports (SPEC 22).
 	routes.HandleFunc("GET /students/{id}/report", func(w http.ResponseWriter, r *http.Request) {
 		termID, err := optionalQueryID(r.URL.Query().Get("academic_term_id"))

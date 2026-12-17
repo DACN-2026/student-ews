@@ -1,7 +1,7 @@
 import {
   ApartmentOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BookOutlined,
   CalendarOutlined, CarryOutOutlined, FieldTimeOutlined, FileProtectOutlined, FormOutlined, HistoryOutlined,
-  IdcardOutlined, PercentageOutlined, ProfileOutlined, ReadOutlined, SafetyOutlined, SlidersOutlined,
+  IdcardOutlined, PercentageOutlined, ProfileOutlined, ReadOutlined, SafetyCertificateOutlined, SafetyOutlined, SlidersOutlined,
   StarOutlined, TagsOutlined, TeamOutlined, UserOutlined, WarningOutlined,
 } from "@ant-design/icons";
 import type { ReactNode } from "react";
@@ -35,6 +35,7 @@ const pageIcons: Record<string, ReactNode> = {
   "/tien-do-dang-ky": <CarryOutOutlined aria-hidden="true" />,
   "/doi-chieu-tien-do": <AuditOutlined aria-hidden="true" />,
   "/canh-bao-hoc-tap": <WarningOutlined aria-hidden="true" />,
+  "/canh-bao-ren-luyen": <SafetyCertificateOutlined aria-hidden="true" />,
   "/bo-tieu-chi-canh-bao": <SlidersOutlined aria-hidden="true" />,
   "/bao-cao": <BarChartOutlined aria-hidden="true" />,
   "/danh-muc/to-chuc": <BankOutlined aria-hidden="true" />,
@@ -100,7 +101,7 @@ export function getAdminPage(pathname: string) {
   if(/^\/ren-luyen\/[^/]+(?:\/[1-9][0-9]*)?$/.test(path))return {key:"/ren-luyen",title:"Chi tiết sinh viên",group:"Đăng ký & kết quả",section:"Điểm rèn luyện"};
   const studentMatch=path.match(/^\/sinh-vien\/[^/]+(?:\/([^/]+))?$/);
   if(studentMatch)return {key:"/sinh-vien",title:studentTabs[studentMatch[1]??"tong-quan"]??"Hồ sơ sinh viên",group:"Sinh viên",section:"Sinh viên"};
-  if(/^\/bo-tieu-chi-canh-bao\/[1-9][0-9]*$/.test(path))return {key:"/bo-tieu-chi-canh-bao",title:"Chi tiết bộ tiêu chí",group:"Theo dõi & báo cáo",section:"Bộ tiêu chí cảnh báo"};
+  if(/^\/bo-tieu-chi-canh-bao\/(?:ren-luyen\/)?[1-9][0-9]*$/.test(path))return {key:"/bo-tieu-chi-canh-bao",title:"Chi tiết bộ tiêu chí",group:"Theo dõi & báo cáo",section:"Bộ tiêu chí cảnh báo"};
   if(/^\/doi-chieu-tien-do\/[^/]+$/.test(path))return {key:"/doi-chieu-tien-do",title:"Chi tiết sinh viên",group:"Theo dõi & báo cáo",section:"Kiểm tra hoàn thành khung CTĐT"};
   const catalogGroup = catalogNavigation.find((group) =>
     group.key === path || group.tabs.some((tab) => tab.path === path),

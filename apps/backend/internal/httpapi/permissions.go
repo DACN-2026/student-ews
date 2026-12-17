@@ -47,6 +47,14 @@ var routePermissions = map[string]auth.Permission{
 	"GET /academic-warnings/run-preview":                      auth.PermWarningRun,
 	"PATCH /academic-warnings/assessments/{id}":               auth.PermWarningReview,
 
+	"POST /conduct-warnings/criteria-sets":                   auth.PermWarningCriteriaWrite,
+	"PUT /conduct-warnings/criteria-sets/{id}":               auth.PermWarningCriteriaWrite,
+	"DELETE /conduct-warnings/criteria-sets/{id}":            auth.PermWarningCriteriaWrite,
+	"POST /conduct-warnings/criteria-sets/{id}/make-default": auth.PermWarningCriteriaWrite,
+	"POST /conduct-warnings/runs":                            auth.PermWarningRun,
+	"GET /conduct-warnings/run-preview":                      auth.PermWarningRun,
+	"PATCH /conduct-warnings/assessments/{id}":               auth.PermWarningReview,
+
 	"POST /curriculum-progress/runs": auth.PermProgressRun,
 
 	"POST /access/{path...}":   auth.PermAccountsManage,
