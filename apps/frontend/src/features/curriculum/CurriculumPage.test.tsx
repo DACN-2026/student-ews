@@ -641,3 +641,17 @@ describe("Term plan detail layout", () => {
     expect(await screen.findByRole("link", { name: "Tệp CSV" })).toBeInTheDocument();
   });
 });
+
+it("opens the list with the search kept in the address", async () => {
+  mount("FRAMEWORK", "/khung-chuong-trinh?search=abc");
+  expect(screen.getByPlaceholderText("Tìm mã hoặc tên chương trình")).toHaveValue("abc");
+});
+
+it("returns from a detail page to the list as it was filtered", async () => {
+  vi.mocked(allVersions).mockResolvedValue([{ id: 1, kind: "FRAMEWORK", code: "P1", name: "P1", version: 1, revision: 1, status: "PUBLISHED", major_id: null, cohort_id: null, specialization_id: null, framework_id: null, base_id: null, document: {} } as never]);
+  vi.mocked(getVersion).mockRejectedValue(new Error("Không tải được"));
+  mount("FRAMEWORK", "/khung-chuong-trinh?search=P1");
+  fireEvent.click(await screen.findByRole("link", { name: "Chi tiết" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Quay lại danh sách" }));
+  expect(await screen.findByPlaceholderText("Tìm mã hoặc tên chương trình")).toHaveValue("P1");
+});

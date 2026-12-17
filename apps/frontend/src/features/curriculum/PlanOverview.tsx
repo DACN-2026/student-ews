@@ -7,7 +7,6 @@ import { errorMessage, IssueTable, StatusTag } from "./CurriculumTables";
 import { planDetailPath, planTrackLabels, planCodeLabel } from "./frameworkNavigation";
 import PlanCourses, { PlanSummary } from "./PlanCourses";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
-import InfoHint from "../../shared/ui/InfoHint";
 
 export default function PlanOverview({
   versions,
@@ -67,7 +66,6 @@ export default function PlanOverview({
           onChange={setSpecializationID}
           options={options}
         />
-        <InfoHint text={["Kế hoạch toàn khóa gộp các kế hoạch học kỳ của đúng một chương trình đào tạo (chương trình chung hoặc một chuyên ngành).", "Không lấy kế hoạch của chương trình khác.", "Bảng được tổng hợp mỗi lần xem, không lưu thành kế hoạch mới."]} />
       </div>
       {result.isFetching && (
         <Typography.Text>Đang tổng hợp kế hoạch…</Typography.Text>

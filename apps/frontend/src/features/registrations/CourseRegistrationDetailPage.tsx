@@ -107,7 +107,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
       /></div>
     </>}
     <div className="catalog-toolbar">
-      <Typography.Title level={5} style={{ margin: 0 }}>Học phần đã đăng ký <InfoHint text={["Danh sách chỉ để tra cứu học kỳ đang xem, không đánh giá tiến độ hay điều kiện tốt nghiệp.", "Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy đăng ký."]} /></Typography.Title>
+      <Typography.Title level={5} style={{ margin: 0 }}>Học phần đã đăng ký <InfoHint text="Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy đăng ký." /></Typography.Title>
       {civicCount > 0 && <Space>
         <Switch aria-label="Hiện sinh hoạt công dân" size="small" checked={civic} onChange={setCivic} />
         <Typography.Text>Hiện SHCD ({civicCount})</Typography.Text>

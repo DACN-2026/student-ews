@@ -214,3 +214,22 @@ describe("CatalogPage", () => {
     expect(await screen.findByText("Hiện tại")).toBeInTheDocument();
   });
 });
+
+it("counts the records in the filter bar, like the other lists", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(page([]))));
+  renderCatalogPage();
+  expect(await screen.findByText("0 kết quả")).toHaveClass("filter-bar-total");
+  expect(screen.queryByText("0 mục")).not.toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+it("keeps the code filter in the address", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const mock = vi.fn(async (input: RequestInfo | URL) => jsonResponse(page(String(input) ? [] : [])));
+  vi.stubGlobal("fetch", mock);
+  renderCatalogPage("/danh-muc/to-chuc/khoa?code=abc");
+  expect(screen.getByLabelText("Lọc theo mã")).toHaveValue("abc");
+  await waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("code=abc"))).toBe(true));
+  vi.unstubAllGlobals();
+});

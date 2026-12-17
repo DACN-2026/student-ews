@@ -105,13 +105,11 @@ it("says there is no plan instead of an unexplained dash", async () => {
   expect(screen.queryByText(/ \/ —/)).not.toBeInTheDocument();
 });
 
-it("keeps how the list is checked behind an icon instead of under the table", async () => {
+it("shows the list without a note on how it is checked", async () => {
   api(report());
   mount("/tien-do-dang-ky?class=30");
   await screen.findByText("Chưa Đăng Ký");
-  expect(screen.queryByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).not.toBeInTheDocument();
-  fireEvent.focus(screen.getByRole("button", { name: "Giải thích" }));
-  expect(await screen.findByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Giải thích" })).not.toBeInTheDocument();
 });
 
 it("says what a student past the last semester still lacks and how many are not listed", async () => {

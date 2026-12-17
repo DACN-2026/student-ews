@@ -13,6 +13,7 @@ import TrendChart, { termLabel } from "./TrendChart";
 import { centerColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
 import { gpa } from "../scores/api";
 import InfoHint from "../../shared/ui/InfoHint";
+import { usePeriods } from "../catalog/usePeriods";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có dữ liệu";
 const windowOptions = [4, 6, 8, 12].map((value) => ({ value, label: `${value} học kỳ gần nhất` }));
@@ -50,6 +51,7 @@ export default function FacultyDashboard() {
 
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const programs = useQuery({ queryKey: ["reports", "programs"], queryFn: statisticsPrograms });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "dashboard"], queryFn: () => conductCatalogOptions("student-classes") });
   const update = (changes: Record<string, string | number | undefined>) => {
@@ -105,13 +107,13 @@ export default function FacultyDashboard() {
       <Space orientation="vertical" size="middle" className="w-full">
         <FilterBar onClear={Boolean(programParam || classParam || span !== 6) && (() => update({ program: undefined, class: undefined, terms: undefined }))}>
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-            options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
+            options={periods.years(yearId).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
             onChange={(value) => void conductCatalogOptions("academic-terms", value).then((items) => {
               const first = items.filter((item) => item.academic_year_id === value).map((item) => ({ id: item.id, code: String(item.code) })).sort((a, b) => a.code.localeCompare(b.code))[0];
               if (first) update({ term: first.id });
             })} />
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" loading={yearId !== undefined && terms.isPending} value={snap?.academic_term_id}
-            options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId && item.code !== "HK03").map((item) => ({ value: item.id, label: String(item.code) }))}
+            options={periods.terms(terms.data, yearId, snap?.academic_term_id).filter((item) => item.code !== "HK03").map((item) => ({ value: item.id, label: String(item.code) }))}
             onChange={(value) => update({ term: value })} />
           <Select className="catalog-filter" aria-label="Chương trình đào tạo" prefix="CTĐT" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={programs.isPending} value={programParam}
             options={(programs.data?.items ?? []).map((item) => ({ value: item.code, label: `${item.code} (${item.students} SV)` }))}
@@ -119,7 +121,7 @@ export default function FacultyDashboard() {
           <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classParam}
             options={(classes.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => a.label.localeCompare(b.label))}
             onChange={(value?: number) => update({ class: value })} />
-          <Select className="catalog-filter catalog-filter-narrow" aria-label="Khoảng xu hướng" prefix="Xu hướng" value={span} options={windowOptions} onChange={(value) => update({ terms: value === 6 ? undefined : value })} />
+          <Select className="catalog-filter" aria-label="Khoảng xu hướng" prefix="Xu hướng" value={span} options={windowOptions} onChange={(value) => update({ terms: value === 6 ? undefined : value })} />
         </FilterBar>
         {(programs.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được danh sách CTĐT hoặc lớp." />}
         {dashboard.isError && <Alert type="error" showIcon title={dashboard.error.message} action={<Button onClick={() => void dashboard.refetch()}>Thử lại</Button>} />}
@@ -153,7 +155,7 @@ export default function FacultyDashboard() {
           onClick={warningTerm ? () => setDrill(warnedDrill(drillTerm(warningTerm), levels, warningsPage(warningTerm))) : undefined} />
       </div>
 
-      <Card className="catalog-card" title={<>{`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`} <InfoHint text={["Chỉ tính sinh viên còn đang học và đã có điểm trung bình (GPA).", "Học lực xếp theo GPA thang 4, nên có thể khác xếp loại của trường trong kết quả học kỳ."]} /></>}>
+      <Card className="catalog-card" title={`Phân bố học lực${resultTerm ? ` · ${termName(resultTerm)}` : ""}`}>
         {!results ? <Typography.Text type="secondary">Chưa có học kỳ nào chốt điểm.</Typography.Text> : <div className="report-grid">
           <GpaDonut title="Theo GPA học kỳ" buckets={results.academic.term_gpa_bands} onSelect={openResult} />
           <GpaDonut title="Theo GPA tích lũy" buckets={results.academic.cumulative_gpa_bands} onSelect={openResult} />
@@ -170,7 +172,7 @@ export default function FacultyDashboard() {
                 total: [["ON_TRACK", "NEEDS_ATTENTION", "UNDETERMINED"].reduce((sum, key) => sum + (prog.plan.counts[key] ?? 0), 0), "đã đăng ký"] })} />}
       </Card>
 
-      <Card className="catalog-card" title={<>{`Xu hướng ${trends.length} học kỳ`} <InfoHint text={["Chỉ tính sinh viên còn đang học; sinh viên đã thôi học không được tính, kể cả ở các học kỳ trước.", "Chọn một học kỳ để xem số trung bình được tính từ những sinh viên nào."]} /></>}>
+      <Card className="catalog-card" title={<>{`Xu hướng ${trends.length} học kỳ`} <InfoHint text={["Sinh viên đã thôi học không được tính, kể cả ở các học kỳ trước.", "Bấm một học kỳ để xem danh sách sinh viên."]} /></>}>
         <div className="report-grid">
           <Card size="small" title="GPA trung bình (hệ 4)">
             <TrendChart title="Xu hướng GPA trung bình" kind="line" domain={[0, 4]} points={trends} onSelect={(p) => openAverage(drillTerm(p), "gpa")}
@@ -203,7 +205,7 @@ export default function FacultyDashboard() {
             <Card size="small" title="Phân bố 5 mức">
               <WarningDonut levels={levels} onSelect={openWarning} />
             </Card>
-            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text={["Đếm theo mức của từng tiêu chí, không phải mức chung của sinh viên.", "Một sinh viên có thể được đếm ở nhiều tiêu chí."]} /></>}>
+            <Card size="small" title={<>Tiêu chí đưa sinh viên lên từng mức <InfoHint text="Một sinh viên có thể được đếm ở nhiều tiêu chí." /></>}>
               <CriteriaLevelChart criteria={warnings.warning.criteria} onSelect={openWarning} />
             </Card>
           </div>

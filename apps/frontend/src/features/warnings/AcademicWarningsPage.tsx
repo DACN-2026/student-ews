@@ -8,7 +8,7 @@ import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
 import { termScoreStatus } from "../scores/api";
 import {
-  atRiskLevel, copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, scoreHelp, termName,
+  copiedByDefault, copyCriteria, createRun, scorePercent, criterionNames, criterionRule, levelRanges, levels, listAssessments, listCriteriaSets, listRuns, previewRun, reviewStatuses, termName,
   type CopySource, type Run, type RunScope, type WarningResult,
 } from "./api";
 import LevelTag, { ActionTag, CriterionTags } from "./LevelTag";
@@ -20,6 +20,7 @@ import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
+import { usePeriods } from "../catalog/usePeriods";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN");
 const runScopeLabel = (run: Run) => [...run.cohort_codes, ...run.class_codes].join(", ") || "Tất cả sinh viên";
@@ -43,6 +44,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
   const [setId, setSetId] = useState<number>();
   const years = useQuery({ queryKey: ["catalog", "academic-years", "academic-warnings"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", target.yearId], queryFn: () => conductCatalogOptions("academic-terms", target.yearId), enabled: target.yearId !== undefined });
+  const periods = usePeriods(years.data);
   const cohorts = useQuery({ queryKey: ["catalog", "cohorts", "academic-warnings"], queryFn: () => conductCatalogOptions("cohorts") });
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "academic-warnings"], queryFn: () => conductCatalogOptions("student-classes") });
   const sets = useQuery({ queryKey: ["academic-warnings", "criteria-sets"], queryFn: listCriteriaSets });
@@ -105,12 +107,12 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
         <Form layout="vertical" component="div" className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           <Form.Item label="Năm học" required>
             <Select aria-label="Năm học đánh giá" className="w-full" placeholder="Chọn năm học" showSearch optionFilterProp="label" loading={years.isPending} value={target.yearId}
-              options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
-              onChange={(value: number) => setTarget({ yearId: value, termId: undefined })} />
+              options={periods.years(target.yearId).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
+              onChange={(value: number) => setTarget({ yearId: value, termId: periods.firstTerm(value)?.id })} />
           </Form.Item>
           <Form.Item label="Học kỳ" required>
             <Select aria-label="Học kỳ đánh giá" className="w-full" placeholder="Chọn học kỳ" disabled={target.yearId === undefined} loading={target.yearId !== undefined && terms.isPending} value={target.termId}
-              options={(terms.data ?? []).filter((item) => item.academic_year_id === target.yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+              options={periods.terms(terms.data, target.yearId, target.termId).map((item) => ({ value: item.id, label: String(item.code) }))}
               onChange={(value: number) => setTarget({ ...target, termId: value })} />
           </Form.Item>
           <Form.Item label="Bộ tiêu chí" required className="sm:col-span-2">
@@ -165,7 +167,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
             {sources.length === 0 ? <Alert type="info" showIcon title="Chưa có kỳ nào trước kỳ này đã chốt điểm và có kết quả đánh giá trên điểm đã chốt; các tiêu chí theo điểm sẽ ghi “Kỳ chưa chốt điểm”." /> : (
               <Space orientation="vertical" size="small" className="w-full">
                 <Checkbox checked={copyOn} onChange={(event) => setCopyOn(event.target.checked)}>Chép dữ liệu tiêu chí từ kết quả đã lưu của kỳ đã chốt</Checkbox>
-                <InfoHint text={["Tiêu chí được tick: chép nguyên mức cảnh báo, mức rủi ro và căn cứ từ học kỳ được chọn (theo bộ tiêu chí lúc chạy kỳ đó), có ghi rõ chép từ kỳ nào.", "Kết quả chép về vẫn được tính vào mức của sinh viên.", "Tiêu chí không tick: đánh giá trên học kỳ này. Riêng tín chỉ nợ đọng tính từ các kỳ đã có kết quả; tiêu chí về điểm ghi “Kỳ chưa chốt điểm”.", "Không đăng ký học phần luôn được đánh giá trên học kỳ này."]} />
+                <InfoHint text={["Tiêu chí được tick: lấy kết quả của học kỳ được chọn và tính vào mức của sinh viên.", "Tiêu chí không tick: đánh giá trên học kỳ này, nên tiêu chí về điểm ghi “Kỳ chưa chốt điểm”.", "Không đăng ký học phần luôn được đánh giá trên học kỳ này."]} />
                 {copyOn && <>
                   <Form layout="vertical" component="div">
                     <Form.Item label="Chép từ kỳ" required className="mb-2">
@@ -184,7 +186,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
             )}
           </Card>
         )}
-        <Typography.Text type="secondary">Chạy lại sẽ cập nhật kết quả cũ và giữ trạng thái xem xét. <InfoHint text={["Chỉ dùng dữ liệu đến hết học kỳ đã chọn.", "Chạy lại sẽ cập nhật kết quả của các sinh viên trong phạm vi và giữ nguyên trạng thái xem xét.", "Mỗi lần chạy được ghi lại cùng bộ tiêu chí lúc đó."]} /></Typography.Text>
+        <Typography.Text type="secondary">Chạy lại sẽ cập nhật kết quả cũ và giữ trạng thái xem xét. <InfoHint text="Chỉ dùng dữ liệu đến hết học kỳ đã chọn." /></Typography.Text>
         {(sets.isError || years.isError || cohorts.isError || classes.isError) && <Alert type="error" showIcon title="Không tải được bộ tiêu chí hoặc danh mục năm học, khóa, lớp." />}
         {run.isError && <Alert type="error" showIcon title={run.error.message} />}
       </Space>
@@ -220,9 +222,10 @@ export default function AcademicWarningsPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "academic-warnings"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "academic-warnings", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
+  const periods = usePeriods(years.data);
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "academic-warnings"], queryFn: () => conductCatalogOptions("student-classes") });
   const runs = useQuery({ queryKey: ["academic-warnings", "runs", termId], queryFn: () => listRuns(termId as number), enabled: typeof termId === "number" });
-  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", priority: params.get("priority") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
+  const query = new URLSearchParams({ academic_term_id: String(termId ?? ""), page: String(page), page_size: "20", level, review_status: params.get("review") ?? "", criterion: params.get("criterion") ?? "", class_code: params.get("class") ?? "", search: params.get("search") ?? "" });
   const results = useQuery({
     queryKey: ["academic-warnings", "results", query.toString()],
     queryFn: () => listAssessments(query),
@@ -247,26 +250,23 @@ export default function AcademicWarningsPage() {
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
               {run && <Typography.Text type="secondary">Lần chạy gần nhất lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
               {(run?.scores_finalized === false || results.data?.items.some((item) => !item.scores_finalized)) && <InfoHint text={run?.copy_source
-                ? ["Đây là kết quả sàng lọc đầu kỳ.", `Tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}.`, "Các tiêu chí khác được đánh giá trên học kỳ này.", "Hãy chạy lại sau khi học kỳ chốt điểm."]
+                ? ["Đây là kết quả sàng lọc đầu kỳ.", `Tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}.`, "Hãy chạy lại sau khi học kỳ chốt điểm."]
                 : ["Đây là kết quả sàng lọc đầu kỳ: lúc chạy, học kỳ chưa chốt điểm.", "Chỉ đánh giá được tín chỉ nợ đọng và không đăng ký học phần.", "Hãy chạy lại sau khi học kỳ chốt điểm."]}>Đầu kỳ</InfoHint>}
-              <InfoHint label="Cách xếp mức" text={[`Kết quả để theo dõi, không phải quyết định cảnh báo học vụ.`, `Mỗi tiêu chí xếp sinh viên vào một mức từ ${levels[0].label} đến ${levels[4].label}; mức của sinh viên là mức cao nhất.`, `Mức ${levels[4].label} là đúng điều kiện cảnh báo trong quy chế.`, `Sinh viên từ mức ${levels[atRiskLevel].label} trở lên cần được chú ý.`]} />
             </div>
-            <FilterBar onClear={["level", "criterion", "review", "priority", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, priority: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
+            <FilterBar onClear={["level", "criterion", "review", "class", "search"].some((key) => params.get(key)) && (() => update({ level: undefined, criterion: undefined, review: undefined, class: undefined, search: undefined }))} total={typeof termId === "number" ? results.data?.pagination.total_count : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={(years.data ?? []).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value ?? "all", term: undefined })} />
+                options={periods.years(yearId).map((item) => ({ value: item.id, label: String(item.code) })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value ?? "all", term: periods.firstTerm(value)?.id })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: String(item.code) }))}
+                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: String(item.code) }))}
                 onChange={(value) => update({ term: value })} />
+              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
+                options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
               <Select className="catalog-filter catalog-filter-wide" aria-label="Tiêu chí" prefix="Tiêu chí" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} value={params.get("criterion") ?? undefined}
                 options={criterionOptions} onChange={(value) => update({ criterion: value })} />
               <Select className="catalog-filter" aria-label="Xem xét" prefix="Xem xét" placeholder="Tất cả" allowClear value={params.get("review") ?? undefined}
                 options={Object.entries(reviewStatuses).map(([value, item]) => ({ value, label: item.label }))} onChange={(value) => update({ review: value })} />
-              <Select className="catalog-filter" aria-label="Rèn luyện" prefix="Rèn luyện" placeholder="Tất cả" allowClear popupMatchSelectWidth={false} value={params.get("priority") ?? undefined}
-                options={[{ value: "1", label: "Ưu tiên rà soát" }]} onChange={(value) => update({ priority: value })} />
-              <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={params.get("class") ?? undefined}
-                options={(classes.data ?? []).map((item) => ({ value: String(item.code), label: String(item.code) }))} onChange={(value) => update({ class: value })} />
             </FilterBar>
             {(years.isError || classes.isError || terms.isError) && <Alert type="error" showIcon title="Không tải được danh mục năm học, học kỳ hoặc lớp." />}
             {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để xem hoặc chạy đánh giá." />}
@@ -294,8 +294,8 @@ export default function AcademicWarningsPage() {
                   { title: "Họ tên", width: 100, dataIndex: "student_name" },
                   { ...centerColumn, width: 66, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...wideNumberColumn, width: 92, title: "Mức cảnh báo", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-                  { ...wideNumberColumn, width: 90, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
-                  { ...wideNumberColumn, width: 100, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text={["Điểm rèn luyện không làm đổi mức cảnh báo.", "Sinh viên mức Theo dõi hoặc Chú ý có điểm dưới 65 được gắn nhãn “Ưu tiên rà soát”.", "Các sinh viên này được xếp ngay sau sinh viên mức Nguy cơ và Vi phạm.", "Học kỳ chưa có điểm rèn luyện thì dùng điểm của học kỳ gần nhất trước đó; tên học kỳ đó ghi ở đầu cột."]} /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
+                  { ...wideNumberColumn, width: 90, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={["Cho biết sinh viên đang gần hay đã vượt ngưỡng cảnh báo, không phải xác suất bị cảnh báo.", "Trên 80% là mức Vi phạm; các mức dưới cách nhau 20%.", "Số hiển thị lấy theo tiêu chí có mức rủi ro cao nhất."]} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...wideNumberColumn, width: 100, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text={["Điểm rèn luyện không làm đổi mức cảnh báo.", "Sinh viên mức Theo dõi hoặc Chú ý có điểm dưới 65 được gắn nhãn “Ưu tiên rà soát”.", "Học kỳ chưa có điểm rèn luyện thì dùng điểm của học kỳ gần nhất trước đó."]} /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
                   { ...centerColumn, width: 118, title: "Việc cần làm", key: "action", render: (_, row) => <ActionTag row={row} /> },
                   { title: "Tiêu chí theo mức", width: 248, key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
                   { ...wideNumberColumn, width: 84, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },

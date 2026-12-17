@@ -229,7 +229,7 @@ it("shows the registration statuses with their reasons and leaves out the year l
   expect(screen.getByText("61,7%")).toBeInTheDocument();
   expect(screen.getByText("200 SV · 28,1%")).toBeInTheDocument();
   fireEvent.focus(within(screen.getByText(/^Lý do cần xem/).closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
-  expect(await screen.findByText("Sinh viên chưa đăng ký học phần nào thì dữ liệu không ghi lý do.")).toBeInTheDocument();
+  expect(await screen.findByText("Một sinh viên có thể có nhiều lý do nên được đếm nhiều lần.")).toBeInTheDocument();
   expect(screen.queryByText("Năm nhất (dưới 35 TC)")).not.toBeInTheDocument();
 });
 
@@ -344,7 +344,7 @@ it("lists a criterion level with that criterion as the reason", async () => {
   expect(within(panel).getByRole("cell", { name: "TB học kỳ: Nguy cơ" })).toBeInTheDocument();
   expect(within(panel).queryByRole("cell", { name: /Vi phạm/ })).not.toBeInTheDocument();
   fireEvent.focus(within(screen.getByText("Tiêu chí đưa sinh viên lên từng mức").closest(".ant-card") as HTMLElement).getAllByRole("button", { name: "Giải thích" })[0]!);
-  expect(await screen.findByText("Đếm theo mức của từng tiêu chí, không phải mức chung của sinh viên.")).toBeInTheDocument();
+  expect(await screen.findByText("Một sinh viên có thể được đếm ở nhiều tiêu chí.")).toBeInTheDocument();
 });
 
 it("says so when the term being viewed has no warning run", async () => {
