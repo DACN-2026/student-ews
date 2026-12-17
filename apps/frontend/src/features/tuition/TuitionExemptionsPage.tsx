@@ -99,7 +99,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
     <Space orientation="vertical" size="middle" className="w-full">
       <div className="catalog-toolbar">
         {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
-        <FilterBar hint={<InfoHint text="Mỗi dòng là một kết quả miễn giảm theo dữ liệu của trường. Các mức hưởng được giữ riêng, không cộng tỷ lệ hoặc chọn mức chung." />} onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
+        <FilterBar hint={<InfoHint text={["Mỗi dòng là một kết quả miễn giảm theo dữ liệu của trường.", "Sinh viên có nhiều mức hưởng thì mỗi mức để riêng; hệ thống không cộng tỷ lệ hay chọn một mức chung."]} />} onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
           <Input
             className="catalog-filter catalog-filter-wide"
             aria-label="Tìm miễn giảm học phí"

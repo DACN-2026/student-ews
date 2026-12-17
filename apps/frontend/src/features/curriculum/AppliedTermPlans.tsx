@@ -78,7 +78,7 @@ export default function AppliedTermPlans({
   const byID = new Map(versions.map((v) => [v.id, v]));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <div><InfoHint text="Kế hoạch học kỳ của chính CTĐT này. Đăng ký học phần, tiến độ và thống kê của sinh viên mang mã CTĐT này chỉ đọc các kế hoạch ở đây." /></div>
+      <div><InfoHint text={["Đây là kế hoạch học kỳ của riêng chương trình đào tạo này.", "Đăng ký học phần, tiến độ và thống kê của sinh viên học chương trình này đều dựa vào đây."]} /></div>
       {canWrite &&
         (curriculum.status === "PUBLISHED" ? (
           <Space>

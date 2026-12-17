@@ -21,7 +21,7 @@ export default function StudentConductScores({ studentId }: { studentId: string 
       locale={{ emptyText: "Chưa có điểm rèn luyện." }}
       columns={[
         { ...centerColumn, title: "Kỳ", key: "term", render: (_, row) => <Link to={conductDetailPath(row)}>{row.year_study} / {row.term_id}</Link> },
-        { ...centerColumn, title: <>Lớp <InfoHint text="Lớp ghi trên kết quả, có thể khác lớp hiện tại." /></>, dataIndex: "class_code" },
+        { ...centerColumn, title: <>Lớp <InfoHint text="Đây là lớp ghi trên kết quả, có thể khác lớp hiện tại của sinh viên." /></>, dataIndex: "class_code" },
         ...scoreKeys.map((key) => ({ ...wideNumberColumn, title: labels[key], key, render: (_: unknown, row: ConductScore) => conductValue(row.source_data[key]) })),
       ]}
     /></div>

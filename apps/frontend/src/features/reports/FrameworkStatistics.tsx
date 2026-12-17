@@ -109,16 +109,16 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
       <div className="framework-summary-card"><Statistic title="% hoàn thành khung trung bình" value={data.average_counted_credits !== null && data.graduation_credits ? Math.round((data.average_counted_credits / data.graduation_credits) * 1000) / 10 : "—"} suffix={data.graduation_credits ? "%" : undefined} /></div>
     </div>
     <div className="report-grid">
-      <Card className="catalog-card" title={<>Hoàn thành so với khung <InfoHint text="Trên mọi sinh viên hiện còn học của phạm vi. “Chưa có dữ liệu”: chưa có lượt đăng ký đến học kỳ; “Chưa xác định”: chưa quy được về khung qua CTĐT áp dụng; “Chưa kiểm tra”: học kỳ chưa chạy kiểm tra cho sinh viên. Mỗi chỉ số đếm sinh viên phân biệt theo kết quả đã lưu của trang Kiểm tra hoàn thành khung CTĐT ở học kỳ này. Các thống kê theo thành phần khung tính trên sinh viên đối chiếu được với khung đã chọn. “Hoàn thành khung” không phải kết luận đủ điều kiện tốt nghiệp." /></>}>
+      <Card className="catalog-card" title={<>Hoàn thành so với khung <InfoHint text={["Tính trên mọi sinh viên còn đang học trong phạm vi đã chọn.", "Số liệu lấy từ kết quả kiểm tra khung đã lưu ở học kỳ này; mỗi sinh viên chỉ đếm một lần trong mỗi chỉ số.", "“Chưa có dữ liệu”: chưa đăng ký học phần nào tính đến học kỳ này.", "“Chưa xác định”: chưa đối chiếu được với khung.", "“Chưa kiểm tra”: chưa chạy kiểm tra cho sinh viên ở học kỳ này.", "Thống kê theo từng phần của khung chỉ tính sinh viên đối chiếu được với khung đã chọn.", "“Hoàn thành khung” chưa phải là đủ điều kiện tốt nghiệp."]} /></>}>
         <DistributionChart title="Sinh viên theo trạng thái" buckets={data.statuses} onSelect={(bucket) => open(bucket.metric)} plotMissing={false} />
       </Card>
-      <Card className="catalog-card" title={<>Theo phạm vi đối chiếu <InfoHint text="CTĐT chuyên ngành đối chiếu phần chung và chuyên ngành; CTĐT chung chỉ đối chiếu phần chung." /></>}>
+      <Card className="catalog-card" title={<>Theo phạm vi đối chiếu <InfoHint text={["Chương trình chuyên ngành: đối chiếu cả phần chung và phần chuyên ngành.", "Chương trình chung: chỉ đối chiếu phần chung."]} /></>}>
         <DistributionChart title="Sinh viên theo phạm vi đối chiếu" buckets={data.scopes} onSelect={(bucket) => open(bucket.metric)} />
       </Card>
       <Card className="catalog-card" title="Theo nhánh khung">
         <DistributionChart title="Sinh viên theo nhánh" buckets={data.tracks} onSelect={(bucket) => open(bucket.metric)} />
       </Card>
-      <Card className="catalog-card" title={<>Tín chỉ tính vào khung <InfoHint text="Học phần bắt buộc đã đạt và TC tự chọn trong giới hạn tối thiểu của nhóm; không gồm GDTC, GDQP–AN." /></>}>
+      <Card className="catalog-card" title={<>Tín chỉ tính vào khung <InfoHint text={["Gồm môn bắt buộc đã đạt và môn tự chọn; mỗi nhóm tự chọn chỉ tính đến số tín chỉ tối thiểu.", "Không tính giáo dục thể chất và giáo dục quốc phòng – an ninh."]} /></>}>
         <DistributionChart title="Sinh viên theo TC tính vào khung" buckets={data.credit_bands} onSelect={(bucket) => open(bucket.metric)} />
       </Card>
     </div>
@@ -166,7 +166,7 @@ export default function FrameworkStatistics({ query, termId, framework, metric, 
           ]} />
       </div>
     </Card>
-    <Card className="catalog-card" title={<>Ánh xạ CTĐT và dữ liệu <InfoHint text="Đối chiếu một chiều từ CTĐT áp dụng về khung: CTĐT được bổ sung theo từng học kỳ nên học phần khung chưa có trong CTĐT không phải vấn đề dữ liệu (“—” ở cột Kỳ trong CTĐT). Học phần ngoài CTĐT áp dụng chưa có dòng hoặc ánh xạ trong CTĐT nên chưa được cộng vào khung. “Học phần chuyên ngành chưa tính” không phải lỗi ánh xạ: đó là học phần thuộc nhánh khác với nhánh của SV, hoặc học phần chuyên ngành SV học CTĐT chung đã học trước (ví dụ 20CT3204 Tham quan thực tế dạy ở kỳ 3). Học phần được tính khi SV có CTĐT chuyên ngành tương ứng và chạy lại kiểm tra." /></>}>
+    <Card className="catalog-card" title={<>Ánh xạ CTĐT và dữ liệu <InfoHint text={["Hệ thống xét từ chương trình đào tạo của sinh viên sang khung, không xét chiều ngược lại.", "Chương trình được bổ sung dần theo từng học kỳ, nên khung có môn mà chương trình chưa có thì không phải lỗi dữ liệu (cột “Kỳ trong CTĐT” hiện “—”).", "Môn ngoài chương trình của sinh viên chưa được ghép với khung nên chưa được cộng.", "“Học phần chuyên ngành chưa tính” không phải lỗi: đó là môn của chuyên ngành khác, hoặc môn chuyên ngành mà sinh viên học chương trình chung đã học trước (ví dụ 20CT3204 Tham quan thực tế ở kỳ 3).", "Khi sinh viên có chuyên ngành tương ứng và được kiểm tra lại, môn đó sẽ được tính."]} /></>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Space orientation="vertical" size={4} className="w-full">
           {data.issues.map((bucket) => <div key={bucket.metric} className="report-issue">

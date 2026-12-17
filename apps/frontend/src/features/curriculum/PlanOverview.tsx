@@ -67,7 +67,7 @@ export default function PlanOverview({
           onChange={setSpecializationID}
           options={options}
         />
-        <InfoHint text="Toàn khóa gồm các kế hoạch học kỳ của đúng một CTĐT áp dụng (chung hoặc từng chuyên ngành), không lấy kế hoạch của CTĐT khác. Dữ liệu được tổng hợp khi xem; không tạo thêm bản kế hoạch ghép." />
+        <InfoHint text={["Kế hoạch toàn khóa gộp các kế hoạch học kỳ của đúng một chương trình đào tạo (chương trình chung hoặc một chuyên ngành).", "Không lấy kế hoạch của chương trình khác.", "Bảng được tổng hợp mỗi lần xem, không lưu thành kế hoạch mới."]} />
       </div>
       {result.isFetching && (
         <Typography.Text>Đang tổng hợp kế hoạch…</Typography.Text>

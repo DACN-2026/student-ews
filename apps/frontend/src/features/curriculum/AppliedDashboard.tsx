@@ -128,7 +128,7 @@ function Scope({ data }: { data: Coverage }) {
             : "phần chung (không gồm học phần của nhánh chuyên ngành)"}
         </strong>
         {base && origins.length > 0 && <> · {origins.join(" · ")} dòng</>}{" "}
-        <InfoHint text="So với khung tham chiếu; số liệu tính trên học phần của chính CTĐT này, chỉ dòng đối chiếu đã duyệt mới được tính." />
+        <InfoHint text={["Đây là kết quả so với khung chương trình tham chiếu.", "Số liệu tính trên học phần của chính chương trình này.", "Chỉ tính những dòng đối chiếu đã được duyệt."]} />
       </Typography.Text>
       {base &&
         (base.revision !== base.cloned_revision ||
@@ -446,7 +446,7 @@ export default function AppliedDashboard({
           <Space size={4} wrap>
             <Tag color="green">Đã duyệt</Tag>
             <Tag color="blue">Thêm nếu duyệt đề xuất</Tag>
-            <InfoHint text="GDTC/GDQP là điều kiện riêng, không cộng vào tổng." />
+            <InfoHint text="Giáo dục thể chất và giáo dục quốc phòng là điều kiện riêng, không cộng vào tổng." />
           </Space>
           <Table<BlockRow>
             size="small"

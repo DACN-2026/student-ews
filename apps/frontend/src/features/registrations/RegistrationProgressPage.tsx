@@ -25,9 +25,9 @@ export const progressStatus: Record<string, { label: string; color?: string }> =
 const statusLabel = (status: string, term: string) => status === "NOT_REQUIRED" && term !== "HK03" ? "Trường đăng ký" : progressStatus[status]?.label ?? status;
 // Past the last semester of the program there is no plan to be on track with.
 const COVERED = "Không nợ môn";
-const pastProgramHint = "Đã qua học kỳ cuối của CTĐT, vẫn được đăng ký. Xét theo môn nợ và tín chỉ tự chọn còn thiếu.";
+const pastProgramHint = "Sinh viên đã qua học kỳ cuối của chương trình nhưng vẫn được đăng ký. Chỉ xét môn còn nợ và tín chỉ tự chọn còn thiếu.";
 
-const planStatus: Record<string, string> = { NO_PROGRAM: "CTĐT chưa khớp CTĐT áp dụng đã công bố", NO_PLAN: "Chưa có kế hoạch kỳ đã công bố" };
+const planStatus: Record<string, string> = { NO_PROGRAM: "Chương trình của sinh viên chưa khớp chương trình đào tạo nào đã công bố", NO_PLAN: "Học kỳ này chưa có kế hoạch được công bố" };
 
 const courseList = (courses: { course_code: string; course_name: string; credits: number }[], note?: (index: number) => string) =>
   <ul>{courses.map((course, index) => <li key={course.course_code}>{course.course_code} — {course.course_name} ({course.credits} TC){note?.(index)}</li>)}</ul>;
@@ -95,7 +95,7 @@ export default function RegistrationProgressPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <FilterBar hint={<InfoHint text="Danh sách gồm sinh viên hiện thuộc lớp. Đối chiếu với kế hoạch học kỳ: đăng ký đủ học phần bắt buộc và đủ tín chỉ tối thiểu của từng nhóm tự chọn; môn bắt buộc đã đạt ở kỳ trước không bị tính là thiếu. Môn ngoài kế hoạch và tín chỉ vượt kế hoạch chỉ để tham khảo. Tín chỉ không tính học phần không tích lũy và SHCD. Sinh viên đã qua học kỳ cuối của CTĐT được xét theo môn bắt buộc và tín chỉ tự chọn còn thiếu để đủ chương trình, môn đang học tính là sẽ đạt. Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy." />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
+            <FilterBar hint={<InfoHint text={["Danh sách gồm sinh viên hiện thuộc lớp.", "Đăng ký đủ là đủ các môn bắt buộc trong kế hoạch học kỳ và đủ tín chỉ tối thiểu của từng nhóm tự chọn.", "Môn bắt buộc đã đạt từ trước không bị tính là thiếu.", "Môn ngoài kế hoạch và tín chỉ đăng ký dư chỉ để tham khảo.", "Không tính tín chỉ của môn không tích lũy và sinh hoạt công dân.", "Sinh viên đã qua học kỳ cuối của chương trình thì xét môn bắt buộc và tín chỉ tự chọn còn thiếu; môn đang học được coi như sẽ đạt.", "Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy."]} />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
@@ -144,7 +144,7 @@ export default function RegistrationProgressPage() {
                   },
                   { ...wideNumberColumn, title: "Nợ chưa đăng ký lại", key: "debts", render: (_, row) => row.outstanding_debts.length > 0 && <Tag color="orange">{row.outstanding_debts.length} môn</Tag> },
                   { ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => row.program_ended && row.status === "ON_TRACK"
-                    ? <Tooltip title="Không còn môn nợ hay tín chỉ tự chọn nào phải đăng ký thêm, nếu đạt hết các môn đang học."><Tag color="green">{COVERED}</Tag></Tooltip>
+                    ? <Tooltip title="Nếu đạt hết các môn đang học thì không còn môn nợ hay tín chỉ tự chọn nào phải đăng ký thêm."><Tag color="green">{COVERED}</Tag></Tooltip>
                     : <Tag color={progressStatus[row.status]?.color}>{statusLabel(row.status, data.term_code)}</Tag> },
                 ]}
               />

@@ -1170,3 +1170,18 @@ body {
   color: var(--ant-orange-7);
   font-weight: 600;
 }
+
+/* Explanations: wide enough to read, one point a line. */
+.ant-tooltip.info-hint {
+  max-width: 380px;
+}
+
+.info-hint-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.info-hint-list li + li {
+  margin-top: 4px;
+}
