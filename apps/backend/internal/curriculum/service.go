@@ -395,7 +395,8 @@ func validateReferences(ctx context.Context, tx pgx.Tx, r *Request) error {
 		r.FrameworkID = base.FrameworkID.Int64
 		if d.CohortCode != "" {
 			var code string
-			if e = tx.QueryRow(ctx, "SELECT code FROM cohorts WHERE id=$1", r.CohortID).Scan(&code); e != nil || code != d.CohortCode {
+			// A plan may name the intake alone ("DHCQ2024") where the catalog adds the course ("DHCQ2024-K48").
+			if e = tx.QueryRow(ctx, "SELECT code FROM cohorts WHERE id=$1", r.CohortID).Scan(&code); e != nil || code != d.CohortCode && !strings.HasPrefix(code, d.CohortCode+"-K") {
 				return invalid("Khóa đã chọn không khớp khóa trong file kế hoạch.")
 			}
 		}

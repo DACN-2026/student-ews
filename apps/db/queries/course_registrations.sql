@@ -5,8 +5,9 @@ SELECT sqlc.embed(s), r.academic_year_id, r.academic_term_id, y.code AS year_stu
  count(*) FILTER (WHERE r.is_civic_activity) AS civic_activities,
  coalesce(sum(r.credits) FILTER (WHERE NOT r.is_non_accumulating), 0)::double precision AS accumulating_credits,
  coalesce(sum(r.credits) FILTER (WHERE r.is_non_accumulating), 0)::double precision AS non_accumulating_credits,
- count(*) FILTER (WHERE r.result_status = 'PENDING' AND NOT r.is_civic_activity) AS without_score,
- count(*) FILTER (WHERE r.result_status IN ('FAILED', 'ABSENT', 'NO_RESULT') AND NOT r.is_civic_activity) AS not_passed
+ -- A blank result of a term whose scores are not finalized is still awaited.
+ count(*) FILTER (WHERE (r.result_status = 'PENDING' OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NULL) AND NOT r.is_civic_activity) AS without_score,
+ count(*) FILTER (WHERE (r.result_status IN ('FAILED', 'ABSENT') OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NOT NULL) AND NOT r.is_civic_activity) AS not_passed
 FROM student_course_registrations r
 JOIN students s ON s.id = r.student_id
 JOIN academic_years y ON y.id = r.academic_year_id
@@ -121,6 +122,9 @@ SELECT code FROM student_classes WHERE id = $1;
 SELECT * FROM students WHERE student_class_id IS NOT NULL
 AND (sqlc.narg(student_class_id)::bigint IS NULL OR student_class_id = sqlc.narg(student_class_id))
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, student_class_id, sqlc.arg(academic_year_id))
+-- A cohort that had not been enrolled yet had nothing to register in that year.
+AND NOT EXISTS (SELECT 1 FROM student_classes c JOIN cohorts h ON h.id = c.cohort_id JOIN academic_years y ON y.id = sqlc.arg(academic_year_id)
+    WHERE c.id = students.student_class_id AND h.enroll_year > left(y.code, 4)::integer)
 ORDER BY student_id;
 
 -- Every registration of the students currently in a class, whatever class they had at the time.
@@ -136,3 +140,6 @@ ORDER BY r.student_id, y.code, t.code, r.course_code, r.id;
 
 -- name: TermHasRegistrations :one
 SELECT EXISTS(SELECT 1 FROM student_course_registrations WHERE academic_term_id = $1);
+
+-- name: StudentClassEnrollYear :one
+SELECT h.enroll_year FROM student_classes c JOIN cohorts h ON h.id = c.cohort_id WHERE c.id = $1;

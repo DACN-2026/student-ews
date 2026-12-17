@@ -205,13 +205,14 @@ WITH regs AS (
     SELECT r.student_id, count(*) AS registration_count,
         coalesce(sum(r.credits) FILTER (WHERE NOT (r.is_non_accumulating OR r.is_civic_activity)), 0) AS registered_credits,
         coalesce(sum(r.credits) FILTER (WHERE NOT (r.is_non_accumulating OR r.is_civic_activity) AND r.result_status = 'PASSED'), 0) AS passed_credits,
-        coalesce(sum(r.credits) FILTER (WHERE NOT (r.is_non_accumulating OR r.is_civic_activity) AND r.result_status IN ('FAILED', 'ABSENT', 'NO_RESULT')), 0) AS unfinished_credits,
+        coalesce(sum(r.credits) FILTER (WHERE NOT (r.is_non_accumulating OR r.is_civic_activity) AND (r.result_status IN ('FAILED', 'ABSENT') OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NOT NULL)), 0) AS unfinished_credits,
         -- Non-accumulating and civic activity attempts never count as unfinished (SPEC 12 §4.4).
-        count(*) FILTER (WHERE NOT (r.is_non_accumulating OR r.is_civic_activity) AND r.result_status IN ('FAILED', 'ABSENT', 'NO_RESULT')) AS unfinished_count,
-        count(*) FILTER (WHERE r.result_status = 'PENDING') AS pending_count,
+        count(*) FILTER (WHERE NOT (r.is_non_accumulating OR r.is_civic_activity) AND (r.result_status IN ('FAILED', 'ABSENT') OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NOT NULL)) AS unfinished_count,
+        count(*) FILTER (WHERE r.result_status = 'PENDING' OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NULL) AS pending_count,
         count(*) FILTER (WHERE r.result_status = 'UNRECORDED') AS unrecorded_count,
         count(*) FILTER (WHERE r.result_status IN ('PASSED', 'FAILED') AND sc.registration_id IS NULL) AS missing_score_count
     FROM student_course_registrations r
+    JOIN academic_terms t ON t.id = r.academic_term_id
     LEFT JOIN student_course_scores sc ON sc.registration_id = r.id
     WHERE r.academic_term_id = $1
     GROUP BY r.student_id
@@ -362,8 +363,9 @@ const unfinishedCoursesForStatistics = `-- name: UnfinishedCoursesForStatistics 
 SELECT r.student_id, regexp_replace(upper(r.course_code), 'D$', '')::text AS course_code, r.course_name, r.result_status
 FROM student_course_registrations r
 JOIN students s ON s.id = r.student_id
+JOIN academic_terms t ON t.id = r.academic_term_id
 WHERE r.academic_term_id = $1
-AND r.result_status IN ('FAILED', 'ABSENT', 'NO_RESULT') AND NOT r.is_non_accumulating AND NOT r.is_civic_activity
+AND (r.result_status IN ('FAILED', 'ABSENT') OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NOT NULL) AND NOT r.is_non_accumulating AND NOT r.is_civic_activity
 AND ($2::bigint IS NULL OR s.student_class_id = $2)
 AND ($3::bigint IS NULL OR s.cohort_id = $3)
 AND access_record_visible($4::smallint, s.student_class_id, (SELECT ty.academic_year_id FROM academic_terms ty WHERE ty.id = $1))

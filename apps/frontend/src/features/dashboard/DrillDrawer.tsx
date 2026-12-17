@@ -249,6 +249,7 @@ function shortfalls(row: StudentRegistrationProgress) {
   return [
     row.missing_mandatory.length > 0 && `Thiếu bắt buộc: ${names(row.missing_mandatory)}`,
     row.short_groups.length > 0 && `Thiếu TC tự chọn: ${shortGroups(row)}`,
+    row.curriculum_short_groups.length > 0 && `Thiếu TC tự chọn: ${row.curriculum_short_groups.map((group) => `${group.name || group.code} (${group.credits}/${group.minimum_credits} TC)`).join(", ")}`,
     row.outstanding_debts.length > 0 && `Nợ chưa đăng ký lại: ${names(row.outstanding_debts)}`,
     row.out_of_plan > 0 && `${row.out_of_plan} học phần ngoài kế hoạch`,
   ].filter((line): line is string => Boolean(line));

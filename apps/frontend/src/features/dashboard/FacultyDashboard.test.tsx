@@ -106,10 +106,10 @@ const checked = (id: string) => ({
 const planned = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
   student_id: id, class_code: "CTK46A", name: `Sinh Viên ${id}`, study_status: "Đang học", active: true, study_program_code: "CQ22CT-PM",
   plan_status: "FOUND", plan_code: "KH", registered: status !== "NOT_REGISTERED", course_count: 0, credits: 0, plan_credits: 15, out_of_plan: 0, out_of_plan_courses: [],
-  missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], status, ...extra,
+  missing_mandatory: [], completed_earlier: [], short_groups: [], outstanding_debts: [], program_ended: false, curriculum_short_groups: [], status, ...extra,
 });
 const planList = {
-  student_class_id: 0, class_code: "", academic_term_id: 13, year_study: "2026-2027", term_code: "HK01", term_has_data: true, counts: {},
+  student_class_id: 0, class_code: "", academic_term_id: 13, year_study: "2026-2027", term_code: "HK01", term_has_data: true, completed: 0, counts: {},
   items: [
     planned("900031", "NOT_REGISTERED"),
     planned("900032", "NEEDS_ATTENTION", {

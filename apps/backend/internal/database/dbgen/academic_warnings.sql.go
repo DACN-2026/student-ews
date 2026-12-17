@@ -168,7 +168,8 @@ WITH target AS (
     FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
     WHERE t.id = $3
 ), regs AS (
-    SELECT r.id, r.student_id, r.academic_term_id, r.course_code, r.credits, r.result_status,
+    SELECT r.id, r.student_id, r.academic_term_id, r.course_code, r.credits,
+        CASE WHEN r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NULL THEN 'PENDING' ELSE r.result_status END AS result_status,
         r.is_non_accumulating OR r.is_civic_activity AS excluded, y.code || '/' || t.code AS term_key
     FROM student_course_registrations r
     JOIN academic_terms t ON t.id = r.academic_term_id
@@ -184,9 +185,21 @@ WITH target AS (
 ), history AS (
     SELECT student_id, min(term_key) AS first_term_key, bool_or(term_key < (SELECT term_key FROM target)) AS has_earlier
     FROM regs GROUP BY student_id
+), status_decision AS (
+    -- The latest leave (3), return (4), dismissal (5) or withdrawal (7) up to the evaluated term.
+    SELECT DISTINCT ON (d.student_id) d.student_id, d.decision_type_id
+    FROM student_decisions d
+    JOIN academic_terms t ON t.id = d.academic_term_id
+    JOIN academic_years y ON y.id = t.academic_year_id
+    WHERE d.decision_type_id IN (3, 4, 5, 7) AND y.code || '/' || t.code <= (SELECT term_key FROM target)
+    ORDER BY d.student_id, y.code DESC, t.code DESC, d.sign_date DESC, d.id DESC
 ), active AS (
     SELECT s.id FROM students s
-    WHERE s.is_in_class AND coalesce(nullif(btrim(s.detail_data->>'StudyStatusID'), ''), nullif(btrim(s.overview_data->>'StudyStatusID'), ''), '1') = '1'
+    LEFT JOIN status_decision d ON d.student_id = s.id
+    -- Without one, the stored status; a status taken from a later decision does not reach back.
+    WHERE s.is_in_class AND coalesce(d.decision_type_id = 4,
+        s.detail_data->>'StudyStatusSource' = 'decision'
+        OR coalesce(nullif(btrim(s.detail_data->>'StudyStatusID'), ''), nullif(btrim(s.overview_data->>'StudyStatusID'), ''), '1') = '1')
 ), population AS (
     SELECT student_id FROM current_term
     UNION SELECT student_id FROM student_term_results WHERE academic_term_id = (SELECT id FROM target)
@@ -328,7 +341,7 @@ func (q *Queries) AcademicWarningLevelCounts(ctx context.Context, arg AcademicWa
 }
 
 const academicWarningRecognitions = `-- name: AcademicWarningRecognitions :many
-SELECT r.student_id, r.kind, r.course_code, r.course_name
+SELECT r.student_id, r.kind, r.course_code, r.course_name, r.credits::float8 AS credits
 FROM student_course_recognitions r
 LEFT JOIN academic_terms t ON t.id = r.academic_term_id
 LEFT JOIN academic_years y ON y.id = r.academic_year_id
@@ -339,10 +352,11 @@ ORDER BY r.student_id, r.course_code
 `
 
 type AcademicWarningRecognitionsRow struct {
-	StudentID  int64  `json:"student_id"`
-	Kind       string `json:"kind"`
-	CourseCode string `json:"course_code"`
-	CourseName string `json:"course_name"`
+	StudentID  int64   `json:"student_id"`
+	Kind       string  `json:"kind"`
+	CourseCode string  `json:"course_code"`
+	CourseName string  `json:"course_name"`
+	Credits    float64 `json:"credits"`
 }
 
 // Transfers and exemptions have no term and always count; a recognition inside a term counts up
@@ -361,6 +375,7 @@ func (q *Queries) AcademicWarningRecognitions(ctx context.Context, academicTermI
 			&i.Kind,
 			&i.CourseCode,
 			&i.CourseName,
+			&i.Credits,
 		); err != nil {
 			return nil, err
 		}
@@ -515,7 +530,6 @@ LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
 AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
 AND ($3::text = '' OR a.review_status = $3)
--- No review waits for a student below Chú ý (level 2).
 AND ($3::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
 AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
@@ -538,6 +552,7 @@ type CountAcademicWarningAssessmentsParams struct {
 }
 
 // A level filter of -1 keeps the students without a level.
+// No review waits for a student below Chú ý (level 2).
 // One criterion above the safe level; level 0 means any level.
 func (q *Queries) CountAcademicWarningAssessments(ctx context.Context, arg CountAcademicWarningAssessmentsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAcademicWarningAssessments,
@@ -737,7 +752,6 @@ LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
 AND ($2::smallint IS NULL OR a.level = $2 OR $2 = -1 AND a.level IS NULL)
 AND ($3::text = '' OR a.review_status = $3)
--- No review waits for a student below Chú ý (level 2).
 AND ($3::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2)
 AND ($4::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
     WHERE e->>'criterion_type' = $4 AND (e->>'level')::int > 0
@@ -773,6 +787,7 @@ type ListAcademicWarningAssessmentsRow struct {
 }
 
 // A level filter of -1 keeps the students without a level.
+// No review waits for a student below Chú ý (level 2).
 // One criterion above the safe level; level 0 means any level.
 func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAcademicWarningAssessmentsParams) ([]ListAcademicWarningAssessmentsRow, error) {
 	rows, err := q.db.Query(ctx, listAcademicWarningAssessments,

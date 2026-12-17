@@ -7059,6 +7059,7 @@ components:
       - term_has_data
       - counts
       - items
+      - completed
       properties:
         student_class_id:
           type: integer
@@ -7075,6 +7076,9 @@ components:
         term_has_data:
           type: boolean
           description: False when no registration of the term is imported yet; nobody is then reported as not registered.
+        completed:
+          type: integer
+          description: Students not listed because they registered nothing and have nothing left to take.
         counts:
           type: object
           description: Number of students per status.
@@ -7105,6 +7109,8 @@ components:
       - completed_earlier
       - short_groups
       - outstanding_debts
+      - program_ended
+      - curriculum_short_groups
       - status
       properties:
         student_id:
@@ -7166,6 +7172,28 @@ components:
           description: Mandatory courses failed earlier and not registered again in the term.
           items:
             $ref: '#/components/schemas/NotPassedCourse'
+        program_ended:
+          type: boolean
+          description: The term is past the last semester of the student program.
+        curriculum_short_groups:
+          type: array
+          description: Elective groups short of credits, running courses counted; filled when program_ended.
+          items:
+            type: object
+            required:
+            - code
+            - name
+            - credits
+            - minimum_credits
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+              credits:
+                type: number
+              minimum_credits:
+                type: number
         status:
           type: string
           enum:

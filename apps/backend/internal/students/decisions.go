@@ -367,6 +367,17 @@ func (s *Service) ImportDecisions(ctx context.Context, rows []json.RawMessage, c
 			return result, err
 		}
 	}
+	// Unchanged decisions count too: the status may not have been taken from them yet.
+	synced := map[string]bool{}
+	for _, item := range items {
+		if synced[item.student.StudentID] {
+			continue
+		}
+		synced[item.student.StudentID] = true
+		if err = syncStudyStatus(ctx, q, item.student.StudentID, request, actor); err != nil {
+			return result, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return result, err
 	}

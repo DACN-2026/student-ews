@@ -76,6 +76,8 @@ const classStudentsForProgress = `-- name: ClassStudentsForProgress :many
 SELECT id, student_id, is_in_class, student_class_id, cohort_id, overview_data, detail_data, custom_student_phone, custom_temporary_address, custom_parent_phone, imported_at, custom_updated_at FROM students WHERE student_class_id IS NOT NULL
 AND ($1::bigint IS NULL OR student_class_id = $1)
 AND access_record_visible($2::smallint, student_class_id, $3)
+AND NOT EXISTS (SELECT 1 FROM student_classes c JOIN cohorts h ON h.id = c.cohort_id JOIN academic_years y ON y.id = $3
+    WHERE c.id = students.student_class_id AND h.enroll_year > left(y.code, 4)::integer)
 ORDER BY student_id
 `
 
@@ -85,6 +87,7 @@ type ClassStudentsForProgressParams struct {
 	AcademicYearID int64       `json:"academic_year_id"`
 }
 
+// A cohort that had not been enrolled yet had nothing to register in that year.
 func (q *Queries) ClassStudentsForProgress(ctx context.Context, arg ClassStudentsForProgressParams) ([]Student, error) {
 	rows, err := q.db.Query(ctx, classStudentsForProgress, arg.StudentClassID, arg.ScopeAccountID, arg.AcademicYearID)
 	if err != nil {
@@ -321,8 +324,9 @@ SELECT s.id, s.student_id, s.is_in_class, s.student_class_id, s.cohort_id, s.ove
  count(*) FILTER (WHERE r.is_civic_activity) AS civic_activities,
  coalesce(sum(r.credits) FILTER (WHERE NOT r.is_non_accumulating), 0)::double precision AS accumulating_credits,
  coalesce(sum(r.credits) FILTER (WHERE r.is_non_accumulating), 0)::double precision AS non_accumulating_credits,
- count(*) FILTER (WHERE r.result_status = 'PENDING' AND NOT r.is_civic_activity) AS without_score,
- count(*) FILTER (WHERE r.result_status IN ('FAILED', 'ABSENT', 'NO_RESULT') AND NOT r.is_civic_activity) AS not_passed
+ -- A blank result of a term whose scores are not finalized is still awaited.
+ count(*) FILTER (WHERE (r.result_status = 'PENDING' OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NULL) AND NOT r.is_civic_activity) AS without_score,
+ count(*) FILTER (WHERE (r.result_status IN ('FAILED', 'ABSENT') OR r.result_status = 'NO_RESULT' AND t.scores_finalized_at IS NOT NULL) AND NOT r.is_civic_activity) AS not_passed
 FROM student_course_registrations r
 JOIN students s ON s.id = r.student_id
 JOIN academic_years y ON y.id = r.academic_year_id
@@ -596,6 +600,17 @@ func (q *Queries) StudentClassCode(ctx context.Context, id int64) (string, error
 	var code string
 	err := row.Scan(&code)
 	return code, err
+}
+
+const studentClassEnrollYear = `-- name: StudentClassEnrollYear :one
+SELECT h.enroll_year FROM student_classes c JOIN cohorts h ON h.id = c.cohort_id WHERE c.id = $1
+`
+
+func (q *Queries) StudentClassEnrollYear(ctx context.Context, id int64) (pgtype.Int4, error) {
+	row := q.db.QueryRow(ctx, studentClassEnrollYear, id)
+	var enroll_year pgtype.Int4
+	err := row.Scan(&enroll_year)
+	return enroll_year, err
 }
 
 const studentCourseRegistrations = `-- name: StudentCourseRegistrations :many

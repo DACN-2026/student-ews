@@ -564,6 +564,13 @@ func (s *Service) StudentCourseScores(ctx context.Context, studentCode string) (
 	if err != nil {
 		return result, err
 	}
+	finalized, err := finalizedTerms(ctx, q)
+	if err != nil {
+		return result, err
+	}
+	for n := range rows {
+		awaitOpenResult(&rows[n].StudentCourseRegistration, finalized)
+	}
 	scores := map[int64]db.StudentCourseScore{}
 	for _, row := range scoreRows {
 		scores[row.RegistrationID] = row
@@ -590,10 +597,6 @@ func (s *Service) StudentCourseScores(ctx context.Context, studentCode string) (
 	// A recognition counts as an earlier attempt, so a later registration reads as a repeat.
 	attempts := courseAttempts(append(studentRecognitionAttempts(recognitionRows), views...))
 	scope, err := loadRecordScope(ctx, q)
-	if err != nil {
-		return result, err
-	}
-	finalized, err := finalizedTerms(ctx, q)
 	if err != nil {
 		return result, err
 	}

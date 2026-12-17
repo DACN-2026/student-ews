@@ -115,7 +115,8 @@ func TestCourseRegistrationImportLifecycle(t *testing.T) {
 		t.Fatalf("%+v", summaries)
 	}
 	row := summaries.Items[0]
-	if row.CourseCount != 1 || row.CivicActivities != 1 || row.AccumulatingCredits != 3 || row.WithoutScore != 0 || row.ClassCode != "CTK46A" || row.Comparison.Status != "NO_PROGRAM" || row.Comparison.ReviewCount != 0 {
+	// The blank result of a term still open is awaited, not failed.
+	if row.CourseCount != 1 || row.CivicActivities != 1 || row.AccumulatingCredits != 3 || row.WithoutScore != 1 || row.NotPassed != 0 || row.ClassCode != "CTK46A" || row.Comparison.Status != "NO_PROGRAM" || row.Comparison.ReviewCount != 0 {
 		t.Fatalf("%+v", row)
 	}
 	// A course filter selects the term but keeps every row of it in the totals.
