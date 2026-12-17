@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Alert, Button, Form, Input, Modal, Space, Typography } from "antd";
 import type { CriteriaSet, CriteriaSetInput } from "./api";
-import { useWarningKind } from "./kind";
 
 type Fields = Pick<CriteriaSetInput, "code" | "name" | "description">;
 type Props = {
@@ -15,7 +14,6 @@ const titles = { create: "Thêm bộ tiêu chí", edit: "Sửa thông tin bộ t
 
 // CriteriaSetModal edits the code, name and description of a set; its criteria are edited on the set's page.
 export default function CriteriaSetModal({ initial, mode, onCancel, onSave }: Props) {
-  const { id } = useWarningKind();
   const [code, setCode] = useState(mode === "clone" && initial ? initial.code + "-COPY" : initial?.code ?? "");
   const [name, setName] = useState(mode === "clone" && initial ? initial.name + " (bản sao)" : initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -41,7 +39,7 @@ export default function CriteriaSetModal({ initial, mode, onCancel, onSave }: Pr
           <Input.TextArea aria-label="Mô tả" autoSize={{ minRows: 2, maxRows: 5 }} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Form.Item>
       </Form>
-      {mode === "create" && <Typography.Text type="secondary">{id === "conduct" ? "Bộ mới dùng mốc của Thông tư 40; tiêu chí liên tiếp (Quyết định 99) bật riêng nếu cần." : "Bộ mới bật đủ các tiêu chí với tham số mặc định của quy chế; chỉnh từng tiêu chí sau khi tạo."}</Typography.Text>}
+      {mode === "create" && <Typography.Text type="secondary">Bộ mới bật đủ các tiêu chí với tham số mặc định của quy chế; chỉnh từng tiêu chí sau khi tạo.</Typography.Text>}
       {mode === "clone" && initial && <Typography.Text type="secondary">Sao chép toàn bộ tiêu chí của bộ {initial.code}.</Typography.Text>}
       {error && <Alert className="mt-3" type="error" showIcon title={error} />}
     </Modal>

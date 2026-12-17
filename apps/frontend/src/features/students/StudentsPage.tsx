@@ -315,6 +315,7 @@ export default function StudentsPage() {
         }
         open={notesSelection !== null}
         onCancel={() => setNotesSelection(null)}
+        mask={{ closable: false }}
         footer={null}
         width={760}
         destroyOnHidden

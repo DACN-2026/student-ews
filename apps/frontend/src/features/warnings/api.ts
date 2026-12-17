@@ -39,7 +39,15 @@ const evidenceSchema = z.object({
   copied_from: z.object({ academic_term_id: z.number(), year_code: z.string(), term_code: z.string(), assessment_id: z.number().nullable(), run_id: z.number().nullable() }).optional(),
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
+// What the conduct score adds to a result; it never changes the level.
+const conductSupport = {
+  conduct_score: z.number().nullable(),
+  // The assessed term, or the latest earlier one with any conduct score.
+  conduct_term: z.object({ term_code: z.string(), year_code: z.string() }).nullable(),
+  review_priority: z.boolean(),
+};
 const resultSchema = z.object({
+  ...conductSupport,
   id: z.number(), student_id: z.string(), student_name: z.string(), class_code: z.string(), level: z.number().nullable(), score: z.number().nullable(),
   at_risk_count: z.number(), evidence: z.array(evidenceSchema),
   has_official_warning: z.boolean(), review_status: z.string(), review_note: z.string(), reviewed_at: z.string().nullable(),
@@ -51,6 +59,7 @@ const resultPageSchema = z.object({
   pagination: z.object({ page: z.number(), page_size: z.number(), total_count: z.number() }),
 });
 const historyTermSchema = z.object({
+  ...conductSupport,
   id: z.number(), academic_term_id: z.number(), academic_year_id: z.number(), year_study: z.string(), term_code: z.string(), class_code: z.string(),
   level: z.number().nullable(), score: z.number().nullable(), at_risk_count: z.number(), evidence: z.array(evidenceSchema), has_official_warning: z.boolean(),
   review_status: z.string(), review_note: z.string(), reviewed_at: z.string().nullable(), updated_at: z.string(),
@@ -90,8 +99,9 @@ export const termName = (term: { term_code: string; year_code: string }) => `${t
 // Their colours are one ordinal ramp, the warning-level-N classes of styles.css.
 export const levels = [{ label: "An toàn" }, { label: "Theo dõi" }, { label: "Chú ý" }, { label: "Nguy cơ" }, { label: "Vi phạm" }];
 export const atRiskLevel = 3;
-// An toàn and Theo dõi wait for no review; a student without a level still does.
-export const needsReview = (level: number | null) => level === null || level >= 2;
+// An toàn and Theo dõi wait for no review, unless the conduct score labels the student; a student
+// without a level still does.
+export const needsReview = (row: { level: number | null; review_priority: boolean }) => row.level === null || row.level >= 2 || row.review_priority;
 // A score on 0–1 shown as a percentage; 80% is the regulation threshold (SPEC 09 §3.3).
 export const scorePercent = (score: number | null | undefined) => typeof score === "number" ? `${Math.round(score * 100)}%` : "—";
 export const reviewStatuses: Record<string, { label: string; color?: string }> = {
@@ -155,30 +165,15 @@ export const evidenceStatuses: Record<string, { label: string; color?: string }>
 const json = (method: string, body?: unknown): RequestInit => ({
   method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
 });
-// warningApi binds the calls the two kinds of warnings share to one of them.
-export function warningApi(name: "academic-warnings" | "conduct-warnings") {
-  const base = `/api/v1/${name}`;
-  return {
-    listCriterionTypes: () => fetchJSON(base + "/criteria-types", z.array(criterionTypeSchema)),
-    listCriteriaSets: () => fetchJSON(base + "/criteria-sets", z.array(criteriaSetSchema)),
-    saveCriteriaSet: (id: number | undefined, body: CriteriaSetInput) =>
-      fetchJSON(base + "/criteria-sets" + (id ? "/" + id : ""), criteriaSetSchema, json(id ? "PUT" : "POST", body)),
-    deleteCriteriaSet: (id: number) => fetchJSON(base + "/criteria-sets/" + id, z.null(), { method: "DELETE" }),
-    makeDefaultCriteriaSet: (id: number) => fetchJSON(base + "/criteria-sets/" + id + "/make-default", criteriaSetSchema, { method: "POST" }),
-    listRuns: (termId: number) => fetchJSON(base + "/runs?academic_term_id=" + termId, z.array(runSchema)),
-    listAssessments: (params: URLSearchParams) => fetchJSON(base + "/assessments?" + params, resultPageSchema),
-    reviewResult: (id: number, body: { review_status: string; review_note: string }) =>
-      fetchJSON(base + "/assessments/" + id, reviewSchema, json("PATCH", body)),
-    studentHistory: (studentId: string) => fetchJSON(`/api/v1/students/${encodeURIComponent(studentId)}/${name}`, historySchema),
-  };
-}
-export const {
-  listCriterionTypes, listCriteriaSets, saveCriteriaSet, deleteCriteriaSet, makeDefaultCriteriaSet, listRuns, listAssessments, reviewResult,
-  studentHistory: studentWarningHistory,
-} = warningApi("academic-warnings");
-
-// A run and its preview differ between the kinds; these are the academic ones.
 const base = "/api/v1/academic-warnings";
+
+export const listCriterionTypes = () => fetchJSON(base + "/criteria-types", z.array(criterionTypeSchema));
+export const listCriteriaSets = () => fetchJSON(base + "/criteria-sets", z.array(criteriaSetSchema));
+export const saveCriteriaSet = (id: number | undefined, body: CriteriaSetInput) =>
+  fetchJSON(base + "/criteria-sets" + (id ? "/" + id : ""), criteriaSetSchema, json(id ? "PUT" : "POST", body));
+export const deleteCriteriaSet = (id: number) => fetchJSON(base + "/criteria-sets/" + id, z.null(), { method: "DELETE" });
+export const makeDefaultCriteriaSet = (id: number) => fetchJSON(base + "/criteria-sets/" + id + "/make-default", criteriaSetSchema, { method: "POST" });
+export const listRuns = (termId: number) => fetchJSON(base + "/runs?academic_term_id=" + termId, z.array(runSchema));
 export const createRun = (termId: number, setId: number, scope: RunScope, copy?: RunCopy) =>
   fetchJSON(base + "/runs", runSchema, json("POST", { academic_term_id: termId, criteria_set_id: setId, ...scope, ...copy }));
 export const previewRun = (termId: number, scope: RunScope, sourceTermId?: number) =>
@@ -186,15 +181,10 @@ export const previewRun = (termId: number, scope: RunScope, sourceTermId?: numbe
     academic_term_id: String(termId), cohort_ids: scope.cohort_ids.join(","), student_class_ids: scope.student_class_ids.join(","),
     ...(sourceTermId ? { copy_source_term_id: String(sourceTermId) } : {}),
   }), runPreviewSchema);
-
-const conductBase = "/api/v1/conduct-warnings";
-const conductRunPreviewSchema = z.object({ student_count: z.number(), scored_students: z.number(), excluded_students: z.number() });
-export const createConductRun = (termId: number, setId: number, scope: RunScope) =>
-  fetchJSON(conductBase + "/runs", runSchema, json("POST", { academic_term_id: termId, criteria_set_id: setId, ...scope }));
-export const previewConductRun = (termId: number, scope: RunScope) =>
-  fetchJSON(conductBase + "/run-preview?" + new URLSearchParams({
-    academic_term_id: String(termId), cohort_ids: scope.cohort_ids.join(","), student_class_ids: scope.student_class_ids.join(","),
-  }), conductRunPreviewSchema);
+export const listAssessments = (params: URLSearchParams) => fetchJSON(base + "/assessments?" + params, resultPageSchema);
+export const reviewResult = (id: number, body: { review_status: string; review_note: string }) =>
+  fetchJSON(base + "/assessments/" + id, reviewSchema, json("PATCH", body));
+export const studentWarningHistory = (studentId: string) => fetchJSON(`/api/v1/students/${encodeURIComponent(studentId)}/academic-warnings`, historySchema);
 
 // What the 0-100% index of a result means, shown beside it.
-export const scoreHelp = "Vị trí của sinh viên giữa các mốc mức, không phải xác suất bị cảnh báo: 80% là ngưỡng quy chế, mỗi mức rộng 20 điểm. Chỉ số chung là chỉ số cao nhất trong các tiêu chí.";
+export const scoreHelp = "Vị trí của sinh viên giữa các mốc mức, không phải xác suất bị cảnh báo: 80% là ngưỡng quy chế, mỗi mức rộng 20 điểm. Mức rủi ro chung lấy theo tiêu chí có mức rủi ro cao nhất.";

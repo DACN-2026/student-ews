@@ -67,7 +67,8 @@ const warningTerm = (id: number, term: string, level: number, score: number, ext
     { criterion_type: "OUTSTANDING_FAILED_CREDITS", status: "NOT_APPLICABLE", level: null, value: null, threshold: null, detail: "Không có đăng ký trong kỳ." },
   ],
   has_official_warning: false, review_status: "PENDING", review_note: "", reviewed_at: null, updated_at: "2026-11-15T07:00:00Z",
-  run_id: 5, run_created_at: "2026-11-15T07:00:00Z", criteria_set_code: "QC-08-2021", scores_finalized: true, term_gpa_4: 1.1, cumulative_gpa_4: 1.9, cumulative_passed_credits: 40, year_level: 2, ...extra,
+  run_id: 5, run_created_at: "2026-11-15T07:00:00Z", criteria_set_code: "QC-08-2021", scores_finalized: true, term_gpa_4: 1.1, cumulative_gpa_4: 1.9, cumulative_passed_credits: 40, year_level: 2,
+  conduct_score: 80, conduct_term: { term_code: term, year_code: "2024-2025" }, review_priority: false, ...extra,
 });
 const warningHistory = {
   terms: [warningTerm(31, "HK01", 1, 0.3), warningTerm(32, "HK02", 3, 0.7, { has_official_warning: true, review_note: "Đã gặp sinh viên" }), warningTerm(33, "HK03", 4, 0.9)],
@@ -280,7 +281,7 @@ it("shows the warning level of each term on the overview and its score in its ow
   expect(screen.getByText("Tăng 40 điểm %")).toBeInTheDocument();
   expect(screen.getByText("30% (Theo dõi) → 70% (Nguy cơ)")).toBeInTheDocument();
   expect(screen.getByText("1/2")).toBeInTheDocument();
-  expect(screen.getByRole("figure", { name: "Chỉ số TB học kỳ theo học kỳ" })).toBeInTheDocument();
+  expect(screen.getByRole("figure", { name: "Mức rủi ro TB học kỳ theo học kỳ" })).toBeInTheDocument();
   const details = screen.getByText("Chi tiết theo học kỳ").closest(".ant-card") as HTMLElement;
   expect(within(details).queryByText("HK03 24-25")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("switch", { name: "Hiện kỳ hè" }));
@@ -335,38 +336,57 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
   expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
   fireEvent.focus(tag);
   expect(await screen.findByText(/không vào biểu đồ/)).toBeInTheDocument();
-  fireEvent.focus(screen.getAllByRole("button", { name: "Chỉ số là gì" })[0]);
+  fireEvent.focus(screen.getAllByRole("button", { name: "Mức rủi ro là gì" })[0]);
   expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
 });
 
-const conductHistory = {
-  terms: [warningTerm(41, "HK01", 4, 0.82, { criteria_set_code: "QD-99-2016", evidence: [{ criterion_type: "TERM_CONDUCT_SCORE", status: "VIOLATED", level: 4, score: 0.82, value: 45, threshold: 50, detail: "Điểm học kỳ 45." }] })],
-  observations: [],
-};
-
-it("switches the warning tab between academic and conduct results and keeps the way back", async () => {
-  const mock = api((path) => path.endsWith("/conduct-warnings") ? response(conductHistory) : undefined);
-  vi.stubGlobal("fetch", mock);
-  mount({ pathname: "/sinh-vien/001/canh-bao", state: { back: { to: "/canh-bao-ren-luyen?level=4", label: "Danh sách cảnh báo" } } });
-  expect(await screen.findByText("Nhận xét")).toBeInTheDocument();
-  expect(mock.mock.calls.some(([url]) => String(url).endsWith("/conduct-warnings"))).toBe(false);
-  fireEvent.click(screen.getByRole("radio", { name: "Rèn luyện" }));
-  expect(await screen.findByRole("figure", { name: "Chỉ số Điểm học kỳ theo học kỳ" })).toBeInTheDocument();
-  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/canh-bao?loai=ren-luyen");
-  expect(screen.getByText("1 kỳ mức Loại yếu")).toBeInTheDocument();
-  expect(screen.queryByText("Nhận xét")).not.toBeInTheDocument();
-  expect(screen.queryByText("QĐ cảnh báo của Trường")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Danh sách cảnh báo" })).toHaveAttribute("href", "/canh-bao-ren-luyen?level=4");
-  fireEvent.click(screen.getByRole("radio", { name: "Học tập" }));
-  expect(await screen.findByText("Nhận xét")).toBeInTheDocument();
-  expect(screen.getByLabelText("URL").textContent).toBe("/sinh-vien/001/canh-bao");
+it("lets a Theo dõi term labelled for review be reviewed from the profile", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: 58, review_priority: true })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const row = (await screen.findByText("Ưu tiên rà soát")).closest("tr")!;
+  expect(within(row).getByText("58")).toHaveClass("conduct-priority");
+  fireEvent.focus(within(row).getByText("Ưu tiên rà soát"));
+  expect(await screen.findByText("Điểm rèn luyện 58, dưới 65")).toBeInTheDocument();
+  expect(within(row).getByText("Chờ xem xét")).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Việc cần làm" })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Mức cảnh báo" })).toBeInTheDocument();
+  expect(within(row).queryByRole("button", { name: "Ghi nhận" })).not.toBeInTheDocument();
+  fireEvent.click(within(row).getByText("58"));
+  expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lưu xem xét" })).toBeInTheDocument();
 });
 
-it("opens the conduct results from their link and says when there are none", async () => {
-  vi.stubGlobal("fetch", api((path) => path.endsWith("/conduct-warnings") ? response({ terms: [], observations: [] }) : undefined));
-  mount("/sinh-vien/001/canh-bao?loai=ren-luyen");
-  expect(await screen.findByText("Sinh viên chưa có kết quả đánh giá rèn luyện.")).toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Cảnh báo" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("radio", { name: "Rèn luyện" })).toBeChecked();
-  expect(getAdminPage("/sinh-vien/001/canh-bao")).toMatchObject({ title: "Cảnh báo" });
+it("names no borrowed term on the profile when the term has no conduct score for the student", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: null, conduct_term: { term_code: "HK02", year_code: "2023-2024" } })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const row = (await screen.findByText("Chưa có điểm rèn luyện")).closest("tr")!;
+  expect(within(row).queryByText("Điểm HK02 2023-2024")).not.toBeInTheDocument();
+});
+
+it("marks the Nguy cơ and Vi phạm terms of the profile to be handled now, even with a good conduct score", async () => {
+  vi.stubGlobal("fetch", api());
+  mount("/sinh-vien/001/canh-bao");
+  expect(await screen.findAllByText("Cần xử lý ngay")).toHaveLength(1);
+  // The summer term, at Vi phạm, is hidden until asked for.
+  fireEvent.click(screen.getByRole("switch", { name: "Hiện kỳ hè" }));
+  expect(screen.getAllByText("Cần xử lý ngay")).toHaveLength(2);
+});
+
+it("opens the review of the term a note link asks for, at the note, and lets go of it on close", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3),
+      // A summer term: hidden from the table until asked for, still reachable by its link.
+      warningTerm(32, "HK03", 2, 0.5, { academic_term_id: 77, review_status: "CONFIRMED", review_note: "Đã gặp sinh viên" })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao?review=77");
+  const dialog = await screen.findByRole("dialog");
+  const box = within(dialog).getByLabelText("Ghi chú xem xét");
+  expect(box).toHaveValue("Đã gặp sinh viên");
+  await waitFor(() => expect(box).toHaveFocus());
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001\/canh-bao$/);
 });

@@ -122,7 +122,7 @@ func registerAcademicWarningRoutes(mux *http.ServeMux, options AuthOptions) {
 			return
 		}
 		query := r.URL.Query()
-		result, err := service.ListResults(r.Context(), termID, academicwarning.ResultFilter{Level: query.Get("level"), ReviewStatus: query.Get("review_status"), Criterion: query.Get("criterion"), ClassCode: query.Get("class_code"), Search: query.Get("search"), Page: page, PageSize: size})
+		result, err := service.ListResults(r.Context(), termID, academicwarning.ResultFilter{Level: query.Get("level"), ReviewStatus: query.Get("review_status"), Criterion: query.Get("criterion"), Priority: query.Get("priority"), ClassCode: query.Get("class_code"), Search: query.Get("search"), Page: page, PageSize: size})
 		writeAcademicWarning(w, r, http.StatusOK, result, err)
 	})
 	routes.HandleFunc("PATCH /academic-warnings/assessments/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -145,14 +145,9 @@ func registerAcademicWarningRoutes(mux *http.ServeMux, options AuthOptions) {
 }
 
 func academicWarningID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	return warningID(w, r, writeAcademicWarning)
-}
-
-// warningID reads the record ID of either kind of warning and refuses a bad one through write.
-func warningID(w http.ResponseWriter, r *http.Request, write func(http.ResponseWriter, *http.Request, int, any, error)) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id < 1 {
-		write(w, r, 0, nil, academicwarning.ErrInvalid)
+		writeAcademicWarning(w, r, 0, nil, academicwarning.ErrInvalid)
 		return 0, false
 	}
 	return id, true
@@ -198,14 +193,9 @@ func emptyAcademicWarningBody(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func writeAcademicWarning(w http.ResponseWriter, r *http.Request, status int, result any, err error) {
-	writeWarning(w, r, "cảnh báo học tập", status, result, err)
-}
-
-// writeWarning answers for either kind of warning; subject names it in the Vietnamese messages.
-func writeWarning(w http.ResponseWriter, r *http.Request, subject string, status int, result any, err error) {
 	message := func(base error) string {
 		if err.Error() == base.Error() {
-			return "Dữ liệu " + subject + " không hợp lệ."
+			return "Dữ liệu cảnh báo học tập không hợp lệ."
 		}
 		return strings.TrimPrefix(err.Error(), base.Error()+": ")
 	}
@@ -217,8 +207,8 @@ func writeWarning(w http.ResponseWriter, r *http.Request, subject string, status
 	case errors.Is(err, academicwarning.ErrConflict):
 		writeError(w, r, http.StatusConflict, "conflict", message(academicwarning.ErrConflict), nil)
 	case errors.Is(err, pgx.ErrNoRows):
-		writeError(w, r, http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu "+subject+".", nil)
+		writeError(w, r, http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu cảnh báo học tập.", nil)
 	default:
-		writeError(w, r, http.StatusServiceUnavailable, "service_unavailable", "Không thể xử lý "+subject+" lúc này.", nil)
+		writeError(w, r, http.StatusServiceUnavailable, "service_unavailable", "Không thể xử lý cảnh báo học tập lúc này.", nil)
 	}
 }

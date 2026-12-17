@@ -1,7 +1,6 @@
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { seriesColors, termLabel } from "../dashboard/TrendChart";
-import { scorePercent, type HistoryTerm } from "./api";
-import { useWarningKind } from "./kind";
+import { levels, scorePercent, type HistoryTerm } from "./api";
 
 const inkSecondary = "#475569";
 const grid = "#eef0f3";
@@ -17,10 +16,9 @@ export type ScorePoint = { term: HistoryTerm; score: number | null; level: numbe
 export default function ScoreTrend({ title, points, compact = false, markOfficial = false, onSelect }: {
   title: string; points: ScorePoint[]; compact?: boolean; markOfficial?: boolean; onSelect: (term: HistoryTerm) => void;
 }) {
-  const { levels } = useWarningKind();
   const data = points.map((point) => ({ ...point, label: termLabel(point.term), percent: point.score === null ? null : Math.round(point.score * 1000) / 10 }));
   if (!points.some((point) => point.score !== null)) {
-    return <div className={`dashboard-empty${compact ? " dashboard-empty-short" : ""}`}>Chưa có chỉ số trong {points.length} học kỳ</div>;
+    return <div className={`dashboard-empty${compact ? " dashboard-empty-short" : ""}`}>Chưa có mức rủi ro trong {points.length} học kỳ</div>;
   }
   return <figure className="dashboard-trend" aria-label={title}>
     <div className={compact ? "warning-score-plot-compact" : "dashboard-trend-plot"} aria-hidden="true">
@@ -39,7 +37,7 @@ export default function ScoreTrend({ title, points, compact = false, markOfficia
             if (!active || !point) return null;
             return <div className="dashboard-tooltip">
               <strong>{point.term.term_code} · {point.term.year_study}</strong>
-              <div>{point.score === null ? "Chưa có chỉ số" : `Chỉ số ${scorePercent(point.score)} · ${point.level === null ? "chưa đủ dữ liệu" : levels[point.level].label}`}</div>
+              <div>{point.score === null ? "Chưa có mức rủi ro" : `Mức rủi ro ${scorePercent(point.score)} · ${point.level === null ? "chưa đủ dữ liệu" : levels[point.level].label}`}</div>
               {point.detail && <div className="dashboard-tooltip-muted">{point.detail}</div>}
               {markOfficial && point.term.has_official_warning && <div>Có quyết định cảnh báo của Trường</div>}
             </div>;
@@ -59,7 +57,6 @@ export default function ScoreTrend({ title, points, compact = false, markOfficia
 
 // ScoreLegend explains the bands of the score charts and, when shown, the official decision ring.
 export function ScoreLegend({ official = false }: { official?: boolean }) {
-  const { levels } = useWarningKind();
   return <ul className="warning-level-legend" aria-label="Chú giải mức">
     {levels.map((level, index) => <li key={level.label}><span className={`warning-level-swatch warning-level-${index}`} aria-hidden="true" />{level.label} ({index * 20}–{(index + 1) * 20}%)</li>)}
     {official && <li><span className="warning-official-swatch" aria-hidden="true" />Có quyết định cảnh báo của Trường</li>}

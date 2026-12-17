@@ -1165,3 +1165,8 @@ body {
 .admin-shell .student-note-icon.is-empty {
   color: var(--ant-color-text-quaternary);
 }
+
+.conduct-priority {
+  color: var(--ant-orange-7);
+  font-weight: 600;
+}

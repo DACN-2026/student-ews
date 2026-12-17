@@ -41,6 +41,7 @@ type HistoryTerm struct {
 	CumulativeCredits *float64 `json:"cumulative_passed_credits"`
 	// YearLevel is the study year of the accumulated credits under the term's criteria set.
 	YearLevel *int `json:"year_level"`
+	ConductSupport
 	// cumulative holds the year milestones and thresholds of the term's criteria set, if enabled.
 	cumulative *params
 }
@@ -71,6 +72,7 @@ func (s *Service) StudentHistory(ctx context.Context, studentCode string) (Stude
 			AtRiskCount: r.AtRiskCount, Evidence: []Evidence{}, HasOfficialWarning: r.HasOfficialWarning, ReviewStatus: r.ReviewStatus, ReviewNote: r.ReviewNote,
 			ReviewedAt: r.ReviewedAt, UpdatedAt: r.UpdatedAt, RunID: r.RunID, RunCreatedAt: r.RunCreatedAt, CriteriaSetCode: r.CriteriaSetCode, ScoresFinalized: r.ScoresFinalized,
 			TermGPA4: optionalFloat(r.TermGpa4), CumulativeGPA4: optionalFloat(r.CumulativeGpa4), CumulativeCredits: optionalFloat(r.CumulativePassedCredits)}
+		t.ConductSupport = conductSupport(r.ConductScore, r.ConductTermCode, r.ConductYearCode, r.ReviewPriority)
 		if r.Level.Valid {
 			t.Level = &r.Level.Int16
 		}

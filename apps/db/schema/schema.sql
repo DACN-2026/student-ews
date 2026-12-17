@@ -516,73 +516,6 @@ LANGUAGE sql IMMUTABLE AS $$
     FROM regexp_match(full_text, 'HK\s*(III|II|I|0?[1-3])\s*,\s*(?:NH\s*)?([0-9]{4}-[0-9]{4})') AS m
 $$;
 
-CREATE TABLE conduct_warning_criteria_sets (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    code text NOT NULL UNIQUE CHECK (btrim(code) <> ''),
-    name text NOT NULL CHECK (btrim(name) <> ''),
-    description text NOT NULL DEFAULT '',
-    is_default boolean NOT NULL DEFAULT false,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE UNIQUE INDEX conduct_warning_criteria_sets_single_default_idx
-    ON conduct_warning_criteria_sets ((is_default))
-    WHERE is_default;
-
-CREATE TABLE conduct_warning_criteria (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    criteria_set_id bigint NOT NULL REFERENCES conduct_warning_criteria_sets (id) ON DELETE CASCADE,
-    criterion_type text NOT NULL CHECK (criterion_type IN ('TERM_CONDUCT_SCORE', 'YEAR_CONDUCT_SCORE', 'CUMULATIVE_CONDUCT_SCORE', 'CONSECUTIVE_WEAK_CONDUCT')),
-    params jsonb NOT NULL CHECK (jsonb_typeof(params) = 'object'),
-    is_enabled boolean NOT NULL,
-    sort_order integer NOT NULL,
-    UNIQUE (criteria_set_id, criterion_type)
-);
-
--- Each run keeps the criteria configuration it was evaluated with, so later set edits do not change it.
-CREATE TABLE conduct_warning_runs (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    academic_year_id bigint NOT NULL REFERENCES academic_years (id),
-    academic_term_id bigint NOT NULL,
-    criteria_set_id bigint NOT NULL REFERENCES conduct_warning_criteria_sets (id),
-    criteria_snapshot jsonb NOT NULL CHECK (jsonb_typeof(criteria_snapshot) = 'object'),
-    student_count integer NOT NULL CHECK (student_count >= 0),
-    level_counts integer[] NOT NULL CHECK (cardinality(level_counts) = 5),
-    cohort_ids bigint[] NOT NULL DEFAULT '{}',
-    student_class_ids bigint[] NOT NULL DEFAULT '{}',
-    created_by smallint NOT NULL REFERENCES admin_accounts (id),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT conduct_warning_runs_term_year_fk FOREIGN KEY (academic_term_id, academic_year_id)
-        REFERENCES academic_terms (id, academic_year_id)
-);
-CREATE INDEX conduct_warning_runs_term_idx ON conduct_warning_runs (academic_term_id, created_at DESC);
-
--- Results are kept per student and term; a run updates the students of its scope.
-CREATE TABLE conduct_warning_assessments (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    student_id bigint NOT NULL REFERENCES students (id),
-    academic_year_id bigint NOT NULL REFERENCES academic_years (id),
-    academic_term_id bigint NOT NULL,
-    run_id bigint NOT NULL REFERENCES conduct_warning_runs (id),
-    student_class_id bigint REFERENCES student_classes (id),
-    -- NULL when the student has no conduct score in the term.
-    level smallint CHECK (level BETWEEN 0 AND 4),
-    -- The score on 0–1 between the level cuts.
-    score double precision CHECK (score BETWEEN 0 AND 1),
-    at_risk_count integer NOT NULL CHECK (at_risk_count >= 0),
-    evidence jsonb NOT NULL CHECK (jsonb_typeof(evidence) = 'array'),
-    review_status text NOT NULL DEFAULT 'PENDING' CHECK (review_status IN ('PENDING', 'CONFIRMED', 'DISMISSED')),
-    review_note text NOT NULL DEFAULT '',
-    reviewed_at timestamptz,
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT conduct_warning_assessments_score_level_check CHECK ((score IS NULL) OR (level IS NOT NULL)),
-    CONSTRAINT conduct_warning_assessments_term_year_fk FOREIGN KEY (academic_term_id, academic_year_id)
-        REFERENCES academic_terms (id, academic_year_id),
-    UNIQUE (student_id, academic_term_id)
-);
-CREATE INDEX conduct_warning_assessments_term_idx ON conduct_warning_assessments (academic_term_id, level);
-
 CREATE TABLE account_roles (
     account_id smallint NOT NULL REFERENCES admin_accounts (id),
     role text NOT NULL CHECK (role IN ('ADMIN', 'FACULTY_BOARD', 'SPECIALIST', 'STUDENT_AFFAIRS', 'ADVISOR')),
@@ -672,3 +605,24 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
         'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ',
         'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydaaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'))
 $$;
+
+-- What the conduct score adds to each academic warning result. The level itself never depends on it;
+-- this is the only place that holds the threshold of 65.
+CREATE VIEW academic_warning_conduct AS
+SELECT a.id AS assessment_id, s.term_id AS conduct_term_id,
+    (c.source_data->>'LastScore')::numeric AS score,
+    coalesce(a.level IN (1, 2) AND (c.source_data->>'LastScore')::numeric < 65, false) AS review_priority
+FROM academic_warning_assessments a
+JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+-- The latest term up to the assessed one that has any conduct score.
+LEFT JOIN LATERAL (
+    SELECT t2.id AS term_id FROM academic_terms t2
+    JOIN academic_years y2 ON y2.id = t2.academic_year_id
+    WHERE y2.code || '/' || t2.code <= y.code || '/' || t.code
+    AND EXISTS (SELECT 1 FROM student_conduct_scores x
+        WHERE x.academic_term_id = t2.id AND jsonb_typeof(x.source_data->'LastScore') = 'number')
+    ORDER BY y2.code DESC, t2.code DESC LIMIT 1
+) s ON true
+LEFT JOIN student_conduct_scores c ON c.student_id = a.student_id AND c.academic_term_id = s.term_id
+    AND jsonb_typeof(c.source_data->'LastScore') = 'number';
