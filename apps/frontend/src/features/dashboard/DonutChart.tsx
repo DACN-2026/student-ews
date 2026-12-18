@@ -19,12 +19,13 @@ export default function DonutChart({ title, slices, rest = [], onSelect }: {
     {measured === 0 ? <div className="dashboard-empty dashboard-empty-short">Chưa có dữ liệu</div> : <div className="dashboard-donut-plot" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Tooltip content={({ active, payload }) => {
+          <Tooltip allowEscapeViewBox={{ x: true, y: true }} wrapperStyle={{ zIndex: 10, pointerEvents: "none" }} offset={16} content={({ active, payload }) => {
             const slice = payload?.[0]?.payload as DonutSlice | undefined;
             if (!active || !slice) return null;
-            return <div className="dashboard-tooltip">
-              <strong>{slice.bucket.label}</strong>{slice.note && <div className="dashboard-tooltip-muted">{slice.note}</div>}
-              <div>{slice.bucket.students} SV ({share(slice.bucket.students, measured)})</div>
+            return <div className="dashboard-tooltip dashboard-donut-tooltip">
+              <div className="dashboard-donut-tooltip-name"><span className="dashboard-legend-swatch" style={{ background: slice.color }} /><strong>{slice.bucket.label}</strong></div>
+              {slice.note && <div className="dashboard-tooltip-muted">{slice.note}</div>}
+              <div className="dashboard-donut-tooltip-value"><strong>{slice.bucket.students} SV</strong><span>{share(slice.bucket.students, measured)}</span></div>
             </div>;
           }} />
           <Pie data={plotted} dataKey="bucket.students" nameKey="bucket.label" innerRadius="62%" outerRadius="92%" startAngle={90} endAngle={-270}
