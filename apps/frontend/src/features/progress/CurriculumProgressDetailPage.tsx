@@ -116,7 +116,7 @@ function KnowledgeBlocks({ data }: { data: CurriculumProgressDetail }) {
   </>;
 }
 
-function OutsideTable({ title, rows, note }: { title: string; rows: CurriculumOutsideCourse[]; note: string[] }) {
+function OutsideTable({ title, rows, note }: { title: string; rows: CurriculumOutsideCourse[]; note: string }) {
   if (rows.length === 0) return null;
   return <>
     <Typography.Title level={5} style={{ margin: 0 }}>{title} ({rows.length}) <InfoHint text={note} /></Typography.Title>
@@ -196,6 +196,7 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
           {data.framework_name && ` · Khung: ${data.framework_name}`}{data.scope && ` · Đối chiếu: ${scopeLabel[data.scope]}`}{data.track && ` (${trackLabel[data.track] ?? data.track})`}
           {` · Học kỳ ${data.year_study} / ${data.term_code}`}{data.evaluation_semester !== null && ` (kỳ thứ ${data.evaluation_semester} của CTĐT)`}
           {result?.updated_at && ` · Kiểm tra lúc ${new Date(result.updated_at).toLocaleString("vi-VN")}`}
+          {" "}<InfoHint text="Học phần thực tế được quy về khung qua ánh xạ CTĐT áp dụng → khung đã duyệt; kỳ trong CTĐT lấy từ CTĐT áp dụng. Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy. Kết quả chỉ để tư vấn, không phải xét tốt nghiệp." />
         </Typography.Text>
         <div className="framework-summary">
           <div className="framework-summary-card"><Statistic title="Trạng thái" valueRender={() => <Tag color={curriculumStatus[data.status]?.color}>{statusLabel(data)}</Tag>} /></div>
@@ -205,13 +206,13 @@ export function StudentCurriculumProgressView({ studentId, termId, onTermChange,
         {programStatus[data.program_status] && <Alert type="info" showIcon title={`${programStatus[data.program_status]} (${data.study_program_code || "không có mã CTĐT"}); chưa đối chiếu được với khung.`} />}
         {data.status === "NO_DATA" && <Alert type="info" showIcon title="Sinh viên chưa có dữ liệu đăng ký đến học kỳ này. Điều này không có nghĩa là sinh viên chưa học." />}
         {data.issues.length > 0 && <Alert type="warning" showIcon title="Vấn đề dữ liệu (không phải lỗi của sinh viên)" description={<ul>{data.issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>} />}
-        {data.scope === "COMMON" && <div><InfoHint text={["Sinh viên đang học chương trình chung nên mới đối chiếu được phần chung của khung.", "Khi sinh viên đã có chuyên ngành, hãy chạy lại kiểm tra để đối chiếu thêm phần chuyên ngành."]}>Chỉ đối chiếu phần chung</InfoHint></div>}
+        {data.scope === "COMMON" && <div><InfoHint text="Sinh viên học CTĐT chung nên chỉ đối chiếu phần chung của khung. Khi sinh viên có CTĐT chuyên ngành, chạy lại kiểm tra để đối chiếu thêm phần chuyên ngành.">Chỉ đối chiếu phần chung</InfoHint></div>}
         {evaluated && <>
           <KnowledgeBlocks data={data} />
-          <OutsideTable title="Học phần ngoài CTĐT áp dụng" rows={data.outside_program} note={["Các môn này không có trong chương trình đào tạo của sinh viên nên không được cộng tín chỉ vào khung.", "Nếu được công nhận, cần bổ sung vào chương trình hoặc ghép (ánh xạ) với khung."]} />
+          <OutsideTable title="Học phần ngoài CTĐT áp dụng" rows={data.outside_program} note="Không khớp học phần nào của CTĐT áp dụng nên không cộng tín chỉ vào khung. Nếu được công nhận, cần bổ sung vào CTĐT hoặc ánh xạ." />
           <OutsideTable title="Học phần chuyên ngành chưa tính vào khung" rows={data.outside_track} note={data.scope === "COMMON"
-            ? ["Đây là môn chuyên ngành sinh viên đã học trước khi chọn chuyên ngành.", "Không phải lỗi: môn sẽ được tính khi sinh viên có chuyên ngành và chạy lại kiểm tra."]
-            : ["Môn này thuộc chuyên ngành khác nên không cộng vào khung của sinh viên."]} />
+            ? "Học phần thuộc phần chuyên ngành của khung, sinh viên đã học trước khi chọn chuyên ngành. Không phải lỗi ánh xạ: học phần sẽ được tính khi sinh viên có CTĐT chuyên ngành và chạy lại kiểm tra."
+            : "Học phần thuộc nhánh khác với nhánh của sinh viên nên không cộng vào khung của sinh viên. Không phải lỗi ánh xạ."} />
         </>}
       </>}
       {result && result.terms.length > 0 && <>

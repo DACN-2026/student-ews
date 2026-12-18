@@ -1,31 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import InfoHint from "./InfoHint";
 
-beforeEach(() =>
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  ),
-);
-afterEach(() => vi.unstubAllGlobals());
-
-const open = () => fireEvent.focus(screen.getByRole("button", { name: "Giải thích" }));
-
-it("lists several points one under another", async () => {
-  render(<InfoHint text={["Ý thứ nhất.", "Ý thứ hai."]} />);
-  open();
-  const points = await screen.findAllByRole("listitem");
-  expect(points.map((point) => point.textContent)).toEqual(["Ý thứ nhất.", "Ý thứ hai."]);
-});
-
-it("keeps a single point as a plain sentence", async () => {
-  render(<InfoHint text="Một ý." />);
-  open();
-  expect(await screen.findByText("Một ý.")).toBeInTheDocument();
-  expect(screen.queryByRole("list")).not.toBeInTheDocument();
+// The pointer is already over the icon when it is clicked, so a click must not toggle the text away.
+it("keeps the explanation open when the hovered icon is clicked", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  render(<InfoHint text="Số liệu theo dữ liệu của trường." />);
+  const icon = screen.getByRole("button", { name: "Giải thích" });
+  fireEvent.pointerEnter(icon);
+  expect(await screen.findByText("Số liệu theo dữ liệu của trường.")).toBeInTheDocument();
+  fireEvent.click(icon);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(icon).toHaveClass("ant-tooltip-open");
 });

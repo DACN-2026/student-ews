@@ -12,8 +12,8 @@ const student = (overrides = {}) => ({
 });
 const report = (overrides = {}) => ({
   student_class_id: 30, class_code: "CTK46A", academic_term_id: 20, year_study: "2026-2027", term_code: "HK01",
-  term_has_data: true, completed: 0,
-  counts: { NOT_REGISTERED: 1, NEEDS_ATTENTION: 1, ON_TRACK: 1 },
+  term_has_data: true,
+  completed: 0, counts: { NOT_REGISTERED: 1, NEEDS_ATTENTION: 1, ON_TRACK: 1 },
   items: [
     student({ student_id: "900002", name: "Chưa Đăng Ký", registered: false, course_count: 0, credits: 0, status: "NOT_REGISTERED" }),
     student({
@@ -105,55 +105,11 @@ it("says there is no plan instead of an unexplained dash", async () => {
   expect(screen.queryByText(/ \/ —/)).not.toBeInTheDocument();
 });
 
-it("shows the list without a note on how it is checked", async () => {
+it("keeps how the list is checked behind an icon instead of under the table", async () => {
   api(report());
   mount("/tien-do-dang-ky?class=30");
   await screen.findByText("Chưa Đăng Ký");
-  expect(screen.queryByRole("button", { name: "Giải thích" })).not.toBeInTheDocument();
-});
-
-it("says what a student past the last semester still lacks and how many are not listed", async () => {
-  api(report({ completed: 39, counts: { NOT_REGISTERED: 1 }, items: [student({
-    registered: false, course_count: 0, credits: 0, plan_credits: null, plan_status: "NO_PLAN", status: "NOT_REGISTERED", program_ended: true,
-    curriculum_short_groups: [{ code: "B2", name: "Kiến thức chuyên ngành", credits: 24, minimum_credits: 25 }],
-  })] }));
-  mount("/tien-do-dang-ky?class=30");
-  expect(await screen.findByText("Chưa có kế hoạch")).toBeInTheDocument();
-  expect(screen.queryByText("Quá thời gian chuẩn")).not.toBeInTheDocument();
-  expect(screen.getByText("1 nhóm tự chọn")).toBeInTheDocument();
-  expect(screen.getByText(/39 sinh viên đã đủ môn và tín chỉ/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /expand row|mở rộng/i }));
-  expect(await screen.findByText(/Kiến thức chuyên ngành: 24\/25 TC/)).toBeInTheDocument();
-});
-
-it("judges a student past the standard time by debts and elective credits", async () => {
-  const late = { plan_credits: null, plan_status: "NO_PLAN", program_ended: true };
-  api(report({ counts: { ON_TRACK: 1 }, items: [student({ ...late, student_id: "900009", status: "ON_TRACK" })] }));
-  mount("/tien-do-dang-ky?class=30");
-  expect(await screen.findByText("Không nợ môn")).toBeInTheDocument();
-  expect(screen.getByText("Không nợ môn (1)")).toBeInTheDocument();
-  expect(screen.queryByText("Đúng tiến độ")).not.toBeInTheDocument();
-});
-
-it("lists for a student past the standard time the courses taken, not passed and not registered again", async () => {
-  const debt = (course_code: string, course_name: string) => ({ course_code, course_name, credits: 1, plan_rule: "MANDATORY", retaking: false, attempts: [] });
-  api(report({ counts: { NOT_REGISTERED: 1 }, items: [student({
-    registered: false, course_count: 0, credits: 0, plan_credits: null, plan_status: "NO_PLAN", status: "NOT_REGISTERED", program_ended: true,
-    outstanding_debts: [debt("TC1001D", "Thể chất 1 (Thực hành)"), debt("20CT3106D", "Lập trình Python")],
-  })] }));
-  mount("/tien-do-dang-ky?class=30");
-  expect(await screen.findByText("2 môn")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /expand row|mở rộng/i }));
-  expect(await screen.findByText(/TC1001D — Thể chất 1/)).toBeInTheDocument();
-  expect(screen.getByText(/20CT3106D — Lập trình Python/)).toBeInTheDocument();
-  expect(screen.queryByText(/bắt buộc còn thiếu/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/sau học kỳ cuối của CTĐT/)).not.toBeInTheDocument();
-});
-
-it("says the school registers the first term instead of calling it optional", async () => {
-  api(report({ term_code: "HK01", counts: { NOT_REQUIRED: 1 }, items: [student({ registered: false, course_count: 0, credits: 0, status: "NOT_REQUIRED" })] }));
-  mount("/tien-do-dang-ky?class=30");
-  expect(await screen.findByText("Trường đăng ký")).toBeInTheDocument();
-  expect(screen.getByText("Trường đăng ký (1)")).toBeInTheDocument();
-  expect(screen.queryByText(/kỳ hè/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).not.toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Giải thích" }));
+  expect(await screen.findByText(/Danh sách gồm sinh viên hiện thuộc lớp/)).toBeInTheDocument();
 });

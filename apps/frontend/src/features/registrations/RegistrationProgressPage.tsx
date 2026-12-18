@@ -9,8 +9,8 @@ import { registrationDetailPath } from "./CourseRegistrationsPage";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, numberColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 import { foldText } from "../../shared/text";
-import { usePeriods } from "../catalog/usePeriods";
 
 export const progressStatus: Record<string, { label: string; color?: string }> = {
   NOT_REGISTERED: { label: "Chưa đăng ký", color: "red" },
@@ -21,22 +21,14 @@ export const progressStatus: Record<string, { label: string; color?: string }> =
   NO_DATA: { label: "Chưa có dữ liệu" },
   INACTIVE: { label: "Không còn học" },
 };
-// Outside the summer only a first semester is not required: the school registers it.
-const statusLabel = (status: string, term: string) => status === "NOT_REQUIRED" && term !== "HK03" ? "Trường đăng ký" : progressStatus[status]?.label ?? status;
-// Past the last semester of the program there is no plan to be on track with.
-const COVERED = "Không nợ môn";
-const pastProgramHint = "Sinh viên đã qua học kỳ cuối của chương trình nhưng vẫn được đăng ký. Chỉ xét môn còn nợ và tín chỉ tự chọn còn thiếu.";
-
-const planStatus: Record<string, string> = { NO_PROGRAM: "Chương trình của sinh viên chưa khớp chương trình đào tạo nào đã công bố", NO_PLAN: "Học kỳ này chưa có kế hoạch được công bố" };
+const planStatus: Record<string, string> = { NO_PROGRAM: "CTĐT chưa khớp CTĐT áp dụng đã công bố", NO_PLAN: "Chưa có kế hoạch kỳ đã công bố" };
 
 const courseList = (courses: { course_code: string; course_name: string; credits: number }[], note?: (index: number) => string) =>
   <ul>{courses.map((course, index) => <li key={course.course_code}>{course.course_code} — {course.course_name} ({course.credits} TC){note?.(index)}</li>)}</ul>;
 
 function ProgressDetails({ row }: { row: StudentRegistrationProgress }) {
   return <Space orientation="vertical" size="small" className="w-full">
-    {!row.program_ended && planStatus[row.plan_status] && <Typography.Text type="secondary">{planStatus[row.plan_status]}{row.study_program_code && ` (${row.study_program_code})`}.</Typography.Text>}
-    {row.curriculum_short_groups.length > 0 && <div><Typography.Text strong>Nhóm tự chọn còn thiếu tín chỉ</Typography.Text>
-      <ul>{row.curriculum_short_groups.map((group) => <li key={group.code}>{group.name || group.code}: {group.credits}/{group.minimum_credits} TC</li>)}</ul></div>}
+    {planStatus[row.plan_status] && <Typography.Text type="secondary">{planStatus[row.plan_status]}{row.study_program_code && ` (${row.study_program_code})`}.</Typography.Text>}
     {row.missing_mandatory.length > 0 && <div><Typography.Text strong>Học phần bắt buộc chưa đăng ký</Typography.Text>
       {courseList(row.missing_mandatory, (n) => row.missing_mandatory[n]!.registered_in.length > 0 ? ` · Đã đăng ký ở ${row.missing_mandatory[n]!.registered_in.join(", ")}` : "")}</div>}
     {row.short_groups.length > 0 && <div><Typography.Text strong>Nhóm tự chọn chưa đủ tín chỉ</Typography.Text>
@@ -49,7 +41,7 @@ function ProgressDetails({ row }: { row: StudentRegistrationProgress }) {
 }
 
 const hasDetails = (row: StudentRegistrationProgress) =>
-  Boolean(!row.program_ended && planStatus[row.plan_status]) || row.missing_mandatory.length + row.short_groups.length + row.outstanding_debts.length + row.completed_earlier.length + row.curriculum_short_groups.length > 0;
+  Boolean(planStatus[row.plan_status]) || row.missing_mandatory.length + row.short_groups.length + row.outstanding_debts.length + row.completed_earlier.length > 0;
 
 // One term for one class or, with none picked, every class the account may see. Filters live in the URL like the registrations list.
 export default function RegistrationProgressPage() {
@@ -75,7 +67,6 @@ export default function RegistrationProgressPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-registrations"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-registrations", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
-  const periods = usePeriods(years.data);
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "course-registrations"], queryFn: () => conductCatalogOptions("student-classes") });
   const query = new URLSearchParams({ academic_term_id: String(termId) });
   if (classId !== undefined) query.set("student_class_id", String(classId));
@@ -96,13 +87,13 @@ export default function RegistrationProgressPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <FilterBar onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
+            <FilterBar hint={<InfoHint text="Danh sách gồm sinh viên hiện thuộc lớp. Đối chiếu với kế hoạch học kỳ: đăng ký đủ học phần bắt buộc và đủ tín chỉ tối thiểu của từng nhóm tự chọn; môn bắt buộc đã đạt ở kỳ trước không bị tính là thiếu. Môn ngoài kế hoạch và tín chỉ vượt kế hoạch chỉ để tham khảo. Tín chỉ không tính học phần không tích lũy và SHCD. Dữ liệu lấy từ bảng điểm nên có thể không gồm môn đã hủy." />} onClear={(classId !== undefined || status !== "" || search !== "") && (() => update({ class: undefined, status: undefined, search: undefined }))} total={data ? rows.length : undefined}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={params.get("search") ?? ""} onValueChange={(search) => update({ search })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value, term: periods.firstTerm(value)?.id })} />
+                options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value, term: undefined })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Chọn" disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: item.code }))}
+                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classId}
                 options={(classes.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => a.label.localeCompare(b.label))}
@@ -112,13 +103,10 @@ export default function RegistrationProgressPage() {
             {termId === undefined && <Alert type="info" showIcon title="Chọn năm học và học kỳ để kiểm tra tiến độ đăng ký." />}
             {report.isError && <Alert type="error" showIcon title={report.error.message} action={<Button onClick={() => void report.refetch()}>Thử lại</Button>} />}
             {data && !data.term_has_data && <Alert type="warning" showIcon title={`Học kỳ ${data.year_study} / ${data.term_code} chưa có dữ liệu đăng ký nào được nhập; chưa thể kết luận sinh viên chưa đăng ký.`} />}
-            {data && data.completed > 0 && <Typography.Text type="secondary">{data.completed} sinh viên đã đủ môn và tín chỉ (tính cả môn đang học), không đăng ký kỳ này nên không liệt kê.</Typography.Text>}
             {data && <Space wrap size={[4, 8]} aria-label="Lọc theo trạng thái">
               <Tag.CheckableTag checked={status === ""} onChange={() => update({ status: undefined })}>Tất cả ({data.items.length})</Tag.CheckableTag>
-              {Object.entries(progressStatus).filter(([key]) => data.counts[key]).map(([key]) => {
-                const label = key === "ON_TRACK" && data.items.every((item) => item.status !== key || item.program_ended) ? COVERED : statusLabel(key, data.term_code);
-                return <Tag.CheckableTag key={key} checked={status === key} onChange={(checked) => update({ status: checked ? key : undefined })}>{label} ({data.counts[key]})</Tag.CheckableTag>;
-              })}
+              {Object.entries(progressStatus).filter(([key]) => data.counts[key]).map(([key, { label }]) =>
+                <Tag.CheckableTag key={key} checked={status === key} onChange={(checked) => update({ status: checked ? key : undefined })}>{label} ({data.counts[key]})</Tag.CheckableTag>)}
             </Space>}
             {data && <div className="catalog-table-scroll">
               <Table<StudentRegistrationProgress>
@@ -135,18 +123,16 @@ export default function RegistrationProgressPage() {
                   { ...centerColumn, title: "CTĐT", dataIndex: "study_program_code" },
                   { ...numberColumn, title: "Số môn", key: "courses", render: (_, row) => <Space size={4}>{row.course_count}{row.out_of_plan > 0 && <Tag>{row.out_of_plan} ngoài kế hoạch</Tag>}</Space> },
                   { ...wideNumberColumn, title: "TC đăng ký / kế hoạch", key: "credits", render: (_, row) => row.plan_credits == null
-                    ? <Space size={4}>{row.credits}<Tooltip title={row.program_ended ? pastProgramHint : planStatus[row.plan_status]}><Tag>Chưa có kế hoạch</Tag></Tooltip></Space>
+                    ? <Space size={4}>{row.credits}<Tooltip title={planStatus[row.plan_status]}><Tag>Chưa có kế hoạch</Tag></Tooltip></Space>
                     : `${row.credits} / ${row.plan_credits}` },
                   {
-                    ...wideNumberColumn, title: "Còn thiếu", key: "missing", render: (_, row) => <Space size={4} wrap>
+                    ...wideNumberColumn, title: "Thiếu theo kế hoạch", key: "missing", render: (_, row) => <Space size={4} wrap>
                       {row.missing_mandatory.length > 0 && <Tag color="orange">{row.missing_mandatory.length} môn bắt buộc</Tag>}
-                      {row.short_groups.length + row.curriculum_short_groups.length > 0 && <Tag color="orange">{row.short_groups.length || row.curriculum_short_groups.length} nhóm tự chọn</Tag>}
+                      {row.short_groups.length > 0 && <Tag color="orange">{row.short_groups.length} nhóm tự chọn</Tag>}
                     </Space>,
                   },
                   { ...wideNumberColumn, title: "Nợ chưa đăng ký lại", key: "debts", render: (_, row) => row.outstanding_debts.length > 0 && <Tag color="orange">{row.outstanding_debts.length} môn</Tag> },
-                  { ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => row.program_ended && row.status === "ON_TRACK"
-                    ? <Tooltip title="Nếu đạt hết các môn đang học thì không còn môn nợ hay tín chỉ tự chọn nào phải đăng ký thêm."><Tag color="green">{COVERED}</Tag></Tooltip>
-                    : <Tag color={progressStatus[row.status]?.color}>{statusLabel(row.status, data.term_code)}</Tag> },
+                  { ...centerColumn, title: "Trạng thái", key: "status", render: (_, row) => <Tag color={progressStatus[row.status]?.color}>{progressStatus[row.status]?.label ?? row.status}</Tag> },
                 ]}
               />
             </div>}

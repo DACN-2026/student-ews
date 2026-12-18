@@ -333,10 +333,11 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
   mount("/sinh-vien/001/canh-bao");
   const tag = await screen.findByRole("button", { name: /^Đầu kỳ:/ });
   expect(screen.queryByText(/không vào biểu đồ/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Mức rủi ro là gì" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Cách đọc bảng" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/không phải xác suất/)).not.toBeInTheDocument();
   fireEvent.focus(tag);
   expect(await screen.findByText(/không vào biểu đồ/)).toBeInTheDocument();
+  fireEvent.focus(screen.getAllByRole("button", { name: "Mức rủi ro là gì" })[0]);
+  expect((await screen.findAllByText(/không phải xác suất/)).length).toBeGreaterThan(0);
 });
 
 it("lets a Theo dõi term labelled for review be reviewed from the profile", async () => {

@@ -12,7 +12,7 @@ import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
-import { usePeriods } from "../catalog/usePeriods";
+import InfoHint from "../../shared/ui/InfoHint";
 
 export const scoreDetailPath = (row: Pick<TermResult, "student_id" | "academic_term_id">) =>
   `/diem-so/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
@@ -54,7 +54,6 @@ export default function CourseScoresPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "course-scores"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "course-scores", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
-  const periods = usePeriods(years.data);
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "course-scores"], queryFn: () => conductCatalogOptions("student-classes") });
   const query = new URLSearchParams({ page: String(page), page_size: "20", search, class_code: classCode });
   if (yearId !== undefined) query.set("academic_year_id", String(yearId));
@@ -73,13 +72,13 @@ export default function CourseScoresPage() {
             <div className="catalog-toolbar">
               {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
             </div>
-            <FilterBar onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
+            <FilterBar hint={<InfoHint text="Số liệu theo dữ liệu của trường, hệ thống không tính lại. TB học kỳ tính cả môn rớt, vắng thi và không có điểm; TB tích lũy chỉ tính lượt tốt nhất của môn đã đạt; xếp loại theo TB tích lũy. “—” là chưa có dữ liệu, không phải 0." />} onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={results.data?.pagination.total_count}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value ?? "all", term: periods.firstTerm(value)?.id })} />
+                options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value ?? "all", term: undefined })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: item.code }))}
+                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}

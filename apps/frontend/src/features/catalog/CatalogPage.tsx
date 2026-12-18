@@ -17,8 +17,6 @@ import {
   Typography,
 } from "antd";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { useUrlFilters } from "../../shared/ui/useUrlFilters";
-import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import type { ColumnsType } from "antd/es/table";
 import {
   createCatalogRecord,
@@ -63,9 +61,8 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
   const [selected, setSelected] = useState<CatalogRecord | null>(null);
   const [historySelection, setHistorySelection] = useState<HistorySelection>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [read, update] = useUrlFilters();
-  const codeFilter = read("code");
-  const nameFilter = read("name");
+  const [codeFilter, setCodeFilter] = useState("");
+  const [nameFilter, setNameFilter] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [importContents, setImportContents] = useState("");
   const [importPreview, setImportPreview] = useState<{ resource: CatalogResource; contents: string; result: CatalogImportResult } | null>(null);
@@ -224,24 +221,24 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
               {canWrite && <Button type="primary" onClick={openCreate}>Thêm {resource.label.toLocaleLowerCase("vi-VN")}</Button>}
               {canWrite && <Button onClick={() => { setImportContents(""); setImportPreview(null); setImportError(null); setImportOpen(true); }}>Nhập dữ liệu</Button>}
             </div>
-            <FilterBar onClear={Boolean(codeFilter || nameFilter) && (() => update({ code: undefined, name: undefined }))} total={listQuery.data?.pagination.total_count}>
-              <DebouncedInput
+            <FilterBar onClear={Boolean(codeFilter || nameFilter) && (() => { setCodeFilter(""); setNameFilter(""); })}>
+              <Input
                 className="catalog-filter"
                 allowClear
                 aria-label="Lọc theo mã"
                 prefix={codeLabel}
                 placeholder="Tất cả"
                 value={codeFilter}
-                onValueChange={(value) => update({ code: value })}
+                onChange={(event) => setCodeFilter(event.target.value)}
               />
-              {showName && <DebouncedInput
+              {showName && <Input
                 className="catalog-filter"
                 allowClear
                 aria-label="Lọc theo tên"
                 prefix="Tên"
                 placeholder="Tất cả"
                 value={nameFilter}
-                onValueChange={(value) => update({ name: value })}
+                onChange={(event) => setNameFilter(event.target.value)}
               />}
             </FilterBar>
             {listQuery.isError && <Alert type="error" showIcon title="Không tải được danh mục." />}
@@ -256,6 +253,11 @@ export default function CatalogPage({ activeResource }: { activeResource: Catalo
                 locale={{ emptyText: "Chưa có dữ liệu danh mục." }}
               />
             </div>
+            {listQuery.data && (
+              <Typography.Text type="secondary">
+                {listQuery.data.pagination.total_count} mục
+              </Typography.Text>
+            )}
           </Space>
         </Card>
       </Space>

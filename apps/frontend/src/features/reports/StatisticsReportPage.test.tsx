@@ -115,15 +115,6 @@ it.each(["/bao-cao?year=4&term=11", "/bao-cao?year=5&term=13&tab=framework"])("n
   expect(screen.queryByText("Toàn Khoa")).not.toBeInTheDocument();
 });
 
-it("goes from the wide filters to the narrow ones: cohort, major, programme, class", async () => {
-  api();
-  mount("/bao-cao");
-  await screen.findByRole("combobox", { name: "Lớp" });
-  const bar = within(document.querySelector<HTMLElement>(".filter-bar")!);
-  expect(bar.getAllByRole("combobox").map((el) => el.getAttribute("aria-label")))
-    .toEqual(["Năm học", "Học kỳ báo cáo", "Khóa", "Chuyên ngành", "Chương trình đào tạo", "Lớp"]);
-});
-
 it("passes the scope filters from the URL to the report", async () => {
   const calls = api();
   mount("/bao-cao?year=4&term=11&cohort=1&class=30&specialization=1");
