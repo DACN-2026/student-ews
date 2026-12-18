@@ -739,6 +739,35 @@ body {
   color: #64748b;
 }
 
+/* The tooltip of a ring stays above the total in its middle and keeps the name apart from the figures. */
+.admin-shell .dashboard-donut-tooltip {
+  min-width: 140px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.admin-shell .dashboard-donut-tooltip-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.admin-shell .dashboard-donut-tooltip-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #eef0f3;
+  white-space: nowrap;
+}
+
+.admin-shell .dashboard-donut-tooltip-value span {
+  color: #64748b;
+}
+
 .admin-shell .dashboard-table-toggle {
   margin-top: 8px;
 }
