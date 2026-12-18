@@ -102,7 +102,7 @@ function AccessTab() {
   const events = useQuery({ queryKey: ["access", "auth-events", query], queryFn: () => listAuthEvents(query) });
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <FilterBar onClear={["account", "from", "to", "event"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, event: undefined }))} total={events.data?.pagination.total_count}>
+      <FilterBar hint={<InfoHint text="Hệ thống chưa lưu địa chỉ IP và tên đăng nhập đã nhập khi đăng nhập thất bại với tài khoản không tồn tại." />} onClear={["account", "from", "to", "event"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, event: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
         <Select className="catalog-filter" aria-label="Sự kiện" prefix="Sự kiện" placeholder="Tất cả" allowClear value={filters.event_type || undefined}
           options={Object.entries(eventLabels).map(([value, text]) => ({ value, label: text }))} onChange={(value) => update({ event: value })} />
@@ -135,7 +135,7 @@ function ChangesTab() {
     .map((value) => ({ value, label: label(actionLabels, value) })).sort((a, b) => a.label.localeCompare(b.label, "vi"));
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <FilterBar hint={<InfoHint text={["Bấm vào một dòng để xem dữ liệu trước và sau khi thay đổi.", "“Xem cả lần” gom các thay đổi của cùng một lần nhập dữ liệu."]} />} onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
+      <FilterBar hint={<InfoHint text="Mở một dòng để xem dữ liệu trước và sau thay đổi. Một lần nhập dữ liệu ghi nhiều thay đổi; bấm “Xem cả lần” để xem chung." />} onClear={["account", "from", "to", "entity", "action"].some((key) => params.get(key)) && (() => update({ account: undefined, from: undefined, to: undefined, entity: undefined, action: undefined }))} total={events.data?.pagination.total_count}>
         <CommonFilters />
         <Select className="catalog-filter" aria-label="Đối tượng" prefix="Đối tượng" placeholder="Tất cả" allowClear showSearch optionFilterProp="label"
           loading={kinds.isPending} value={filters.entity_type || undefined} options={entityOptions} onChange={(value) => update({ entity: value, action: undefined })} />

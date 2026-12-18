@@ -212,7 +212,7 @@ function AssignmentsTab() {
         <Button type="primary" disabled={yearId === undefined} onClick={() => setAdding(true)}>Thêm phân công</Button>
         <Button disabled={yearId === undefined} onClick={() => setCopying(true)}>Sao chép từ năm học khác</Button>
       </div>
-      <FilterBar hint={<InfoHint text={["Giáo viên chủ nhiệm được phân công lớp nào thì xem được sinh viên của lớp đó, ở mọi năm học.", "Muốn thu hồi quyền, hãy xóa phân công lớp đó ở tất cả các năm học."]} />} onClear={(classId !== undefined || accountId !== undefined) && (() => update({ class: undefined, account: undefined }))} total={assignments.data?.length}>
+      <FilterBar hint={<InfoHint text="GVCN được phân công lớp nào thì xem được sinh viên và dữ liệu mọi năm học của lớp đó. Muốn thu hồi quyền, xóa phân công lớp đó ở tất cả các năm học." />} onClear={(classId !== undefined || accountId !== undefined) && (() => update({ class: undefined, account: undefined }))} total={assignments.data?.length}>
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Chọn" showSearch optionFilterProp="label" loading={years.isPending}
           value={yearId} options={yearOptions} onChange={(value) => update({ year: value })} />
         <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending}
@@ -292,7 +292,7 @@ function RolesTab() {
           scroll={{ x: 800 }}
           dataSource={[{ permission: "scope" }, ...permissions.map((permission) => ({ permission }))]}
           columns={[
-            { title: <>Quyền <InfoHint text={["Vai trò nào cũng xem được danh mục, chương trình đào tạo, bộ tiêu chí và báo cáo.", "Tài khoản có nhiều vai trò thì được cộng quyền của tất cả."]} /></>, dataIndex: "permission", render: (value: string) => value === "scope" ? <strong>Phạm vi xem dữ liệu sinh viên</strong> : permissionLabels[value] },
+            { title: <>Quyền <InfoHint text="Mọi vai trò được xem danh mục, CTĐT, bộ tiêu chí và báo cáo. Một tài khoản có nhiều vai trò được hợp quyền." /></>, dataIndex: "permission", render: (value: string) => value === "scope" ? <strong>Phạm vi xem dữ liệu sinh viên</strong> : permissionLabels[value] },
             ...(roles.data ?? []).map((role) => ({
               title: role.name,
               key: role.code,

@@ -185,3 +185,6 @@ export const listAssessments = (params: URLSearchParams) => fetchJSON(base + "/a
 export const reviewResult = (id: number, body: { review_status: string; review_note: string }) =>
   fetchJSON(base + "/assessments/" + id, reviewSchema, json("PATCH", body));
 export const studentWarningHistory = (studentId: string) => fetchJSON(`/api/v1/students/${encodeURIComponent(studentId)}/academic-warnings`, historySchema);
+
+// What the 0-100% index of a result means, shown beside it.
+export const scoreHelp = "Vị trí của sinh viên giữa các mốc mức, không phải xác suất bị cảnh báo: 80% là ngưỡng quy chế, mỗi mức rộng 20 điểm. Mức rủi ro chung lấy theo tiêu chí có mức rủi ro cao nhất.";

@@ -42,7 +42,7 @@ const planRule: Record<string, { label: string; color?: string }> = {
 
 function NotPassedCourses({ courses }: { courses: NotPassedCourse[] }) {
   return <>
-    <Typography.Title level={5} style={{ margin: 0 }}>Học phần chưa đạt ({courses.length}) <InfoHint text="Môn tự chọn chưa đạt chưa chắc là còn nợ: sinh viên có thể đã đủ tín chỉ của nhóm nhờ môn khác." /></Typography.Title>
+    <Typography.Title level={5} style={{ margin: 0 }}>Học phần chưa đạt ({courses.length}) <InfoHint text="Tự chọn chưa đạt chưa hẳn là còn nợ, vì có thể đủ tín chỉ nhóm bằng môn khác." /></Typography.Title>
     <div className="catalog-table-scroll"><Table
       size="small"
       rowKey="course_code"
@@ -91,7 +91,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
       {course.course_code} — {course.course_name} ({course.credits} TC){course.registered_in.length > 0 && ` · Đã đăng ký ở ${course.registered_in.join(", ")}`}
     </li>)}</ul>} />}
     {compared && data.groups.length > 0 && <>
-      <Typography.Title level={5}>Nhóm tự chọn <InfoHint text={["“Chưa đủ trong kỳ” chỉ xét riêng học kỳ này.", "Sinh viên có thể đã học bù ở học kỳ khác."]} /></Typography.Title>
+      <Typography.Title level={5}>Nhóm tự chọn <InfoHint text="“Chưa đủ trong kỳ” chỉ xét riêng kỳ này; sinh viên có thể đã học bù ở kỳ khác." /></Typography.Title>
       <div className="catalog-table-scroll"><Table
         size="small"
         rowKey="code"
@@ -107,7 +107,7 @@ function TermPanel({ studentId, termId }: { studentId: string; termId: number })
       /></div>
     </>}
     <div className="catalog-toolbar">
-      <Typography.Title level={5} style={{ margin: 0 }}>Học phần đã đăng ký <InfoHint text="Dữ liệu lấy từ bảng điểm nên có thể thiếu môn đã hủy đăng ký." /></Typography.Title>
+      <Typography.Title level={5} style={{ margin: 0 }}>Học phần đã đăng ký <InfoHint text="Kết quả chỉ để tra cứu trong kỳ đang xem, không phải đánh giá tiến độ hay điều kiện tốt nghiệp. Danh sách lấy từ bảng điểm nên có thể không gồm môn đã hủy đăng ký." /></Typography.Title>
       {civicCount > 0 && <Space>
         <Switch aria-label="Hiện sinh hoạt công dân" size="small" checked={civic} onChange={setCivic} />
         <Typography.Text>Hiện SHCD ({civicCount})</Typography.Text>

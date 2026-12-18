@@ -186,7 +186,7 @@ export const academicModules = [
       "Thiếu học phần bắt buộc hoặc nhóm tự chọn theo kế hoạch; môn đã đạt ở kỳ trước không tính là thiếu",
       "Nợ học phần bắt buộc chưa đăng ký lại; môn ngoài kế hoạch chỉ hiển thị để tham khảo"
     ],
-    "columns": ["MSSV", "Họ tên", "CTĐT", "TC đăng ký / kế hoạch", "Còn thiếu", "Nợ chưa đăng ký lại", "Trạng thái"],
+    "columns": ["MSSV", "Họ tên", "CTĐT", "TC đăng ký / kế hoạch", "Thiếu theo kế hoạch", "Nợ chưa đăng ký lại", "Trạng thái"],
     "scope": "Đã triển khai · Theo lớp và học kỳ"
   },
   {

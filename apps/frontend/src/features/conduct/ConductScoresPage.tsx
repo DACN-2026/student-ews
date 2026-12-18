@@ -11,7 +11,6 @@ import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import FallbackTermTag from "../../shared/ui/FallbackTermTag";
 import { centerColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
-import { usePeriods } from "../catalog/usePeriods";
 
 export const labels: Record<string,string> = {
  StudentScore:"Tự đánh giá",ClassScore:"Lớp đánh giá",DepartmentScore:"GVCN đánh giá",LastScore:"Điểm chính thức",
@@ -52,7 +51,6 @@ export default function ConductScoresPage() {
   };
   const years = useQuery({ queryKey: ["catalog", "academic-years", "conduct-scores"], queryFn: () => conductCatalogOptions("academic-years") });
   const terms = useQuery({ queryKey: ["catalog", "academic-terms", "conduct-scores", yearId], queryFn: () => conductCatalogOptions("academic-terms", yearId), enabled: yearId !== undefined });
-  const periods = usePeriods(years.data);
   const classes = useQuery({ queryKey: ["catalog", "student-classes", "conduct-scores"], queryFn: () => conductCatalogOptions("student-classes") });
   const query = new URLSearchParams({ page: String(page), page_size: "20", search, class_code: classCode });
   if (yearId !== undefined) query.set("academic_year_id", String(yearId));
@@ -76,10 +74,10 @@ export default function ConductScoresPage() {
             <FilterBar onClear={(search !== "" || classCode !== "") && (() => update({ search: undefined, class: undefined }))} total={scores.data?.pagination.total_count}>
               <DebouncedInput className="catalog-filter catalog-filter-wide" aria-label="Tìm sinh viên" prefix={<SearchOutlined aria-hidden="true" />} placeholder="MSSV, họ tên" allowClear value={search} onValueChange={(next) => update({ search: next })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Năm học" prefix="Năm học" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={years.isPending} value={yearId}
-                options={periods.years(yearId).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
-                onChange={(value) => update({ year: value ?? "all", term: periods.firstTerm(value)?.id })} />
+                options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
+                onChange={(value) => update({ year: value ?? "all", term: undefined })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={periods.terms(terms.data, yearId, termId).map((item) => ({ value: item.id, label: item.code }))}
+                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}

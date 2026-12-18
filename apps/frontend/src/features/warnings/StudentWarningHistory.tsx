@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Collapse, Space, Switch, Table, Tag, Typography } from "antd";
 import { Tile } from "../students/StudentDashboard";
 import { termLabel } from "../dashboard/TrendChart";
-import { atRiskLevel, criterionNames, levels, scorePercent, studentWarningHistory, termName, type HistoryTerm, type WarningResult } from "./api";
+import { atRiskLevel, criterionNames, levels, scoreHelp, scorePercent, studentWarningHistory, termName, type HistoryTerm, type WarningResult } from "./api";
 import LevelTag, { ActionTag, CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
@@ -72,7 +72,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
       <Tile title="QĐ cảnh báo của Trường" value={official.length} caption={official.length ? `Gần nhất: ${termLabel(official.at(-1)!)}` : "Chưa có quyết định"} />
     </div>
 
-    {early.length > 0 && <div><InfoHint text={["Lúc chạy đánh giá, học kỳ này chưa chốt điểm.", "Tiêu chí về điểm chưa được đánh giá, hoặc chép từ kỳ đã chốt trước đó.", "Kỳ này có trong bảng chi tiết nhưng không vào biểu đồ và các ô tóm tắt.", "Hãy chạy lại đánh giá sau khi chốt điểm kỳ."]}>
+    {early.length > 0 && <div><InfoHint text="Kỳ chưa chốt điểm khi chạy: không đăng ký học phần được đánh giá trên kỳ đó; TC nợ đọng đánh giá trên kỳ đó hoặc chép từ kỳ đã chốt; các tiêu chí theo điểm chưa đánh giá hoặc được chép từ kỳ đã chốt trước đó (xem cột Lấy từ trong căn cứ). Kỳ này có trong bảng chi tiết nhưng không vào biểu đồ và ô tóm tắt. Chạy lại đánh giá sau khi chốt điểm kỳ.">
       Đầu kỳ: {early.map(termLabel).join(", ")}
     </InfoHint></div>}
 
@@ -87,7 +87,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
         </ul>}
     </Card>
 
-    <Card className="catalog-card" size="small" title={"Mức rủi ro theo học kỳ"}
+    <Card className="catalog-card" size="small" title={<Space size={4}>Mức rủi ro theo học kỳ<InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></Space>}
       extra={hasSummer && <Space size={6}><Switch size="small" checked={showSummer} onChange={setShowSummer} aria-label="Hiện kỳ hè" /><Typography.Text>Hiện kỳ hè</Typography.Text></Space>}>
       <ScoreLegend official />
       {unscored && <Alert className="mb-2" type="info" showIcon title="Một số học kỳ được đánh giá trước khi có mức rủi ro; chạy lại đánh giá các kỳ đó để có chỉ số." />}
@@ -132,7 +132,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
         </Card>
       </div> }]} />
 
-    <Card className="catalog-card" size="small" title={"Chi tiết theo học kỳ"}>
+    <Card className="catalog-card" size="small" title={<Space size={4}>Chi tiết theo học kỳ<InfoHint label="Cách đọc bảng" text="Mỗi học kỳ là kết quả của lần chạy đánh giá gần nhất, theo ngưỡng của bộ tiêu chí lúc chạy; chạy lại một kỳ sẽ thay kết quả kỳ đó. Kỳ chưa được đánh giá không hiển thị. Nhận xét và các ô tóm tắt chỉ xét học kỳ chính. Bấm một học kỳ trên biểu đồ hoặc bảng để xem căn cứ và cập nhật xem xét." /></Space>}>
       <div className="catalog-table-scroll">
         <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 1262 }} dataSource={[...terms].reverse()}
           onRow={(term) => ({ onClick: () => setReviewing(term), style: { cursor: "pointer" } })}
@@ -140,7 +140,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
             { ...centerColumn, width: 120, title: "Học kỳ", key: "term", render: (_, term) => term.scores_finalized ? termLabel(term) : <Space size={4}>{termLabel(term)}<Tag color="gold">Đầu kỳ</Tag></Space> },
             { ...centerColumn, width: 70, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
             { ...wideNumberColumn, width: 92, title: "Mức cảnh báo", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-            { ...wideNumberColumn, title: "Mức rủi ro", dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+            { ...wideNumberColumn, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
             { ...wideNumberColumn, width: 116, title: "Rèn luyện", key: "conduct", render: (_, term) => <Space orientation="vertical" size={0}>
               <ConductScore row={term} />
               {term.conduct_score !== null && term.conduct_term && (term.conduct_term.term_code !== term.term_code || term.conduct_term.year_code !== term.year_study) &&

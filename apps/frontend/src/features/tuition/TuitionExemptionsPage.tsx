@@ -1,16 +1,14 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Drawer, Modal, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, Card, Drawer, Input, Modal, Select, Space, Table, Typography } from "antd";
 import { FilterBar } from "../../shared/ui/FilterBar";
-import { useUrlFilters } from "../../shared/ui/useUrlFilters";
-import { DebouncedInput } from "../../shared/ui/DebouncedInput";
-import { YearTermFilter } from "../catalog/YearTermFilter";
 import { DetailList, type DetailRow } from "../../shared/ui/DetailList";
 import { tuitionExemptionHistory, getTuitionExemption, listTuitionExemptions, type TuitionExemption, exemptionCategories } from "./api";
 import TuitionExemptionImport from "./TuitionExemptionImport";
 import { useCan } from "../auth/session";
 import { centerColumn, longColumn, nowrapColumn, wideNumberColumn } from "../../shared/ui/columns";
+import InfoHint from "../../shared/ui/InfoHint";
 
 const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -84,42 +82,60 @@ function TuitionExemptionHistory({ exemption, onClose }: { exemption: TuitionExe
 export default function TuitionExemptionsPage({ studentId }: { studentId?: string }) {
   const canImport = useCan("tuition.import");
   const canReadLog = useCan("accounts.manage");
-  const [read, update] = useUrlFilters();
-  const page = Number(read("page")) || 1;
-  const search = read("search");
-  const year = read("year_study");
-  const term = read("term_id");
-  const category = read("fee_object_dic_id");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [year, setYear] = useState("");
+  const [term, setTerm] = useState("");
+  const [category, setCategory] = useState("");
   const categories = useQuery({ queryKey:["tuition-exemptions","categories"], queryFn:exemptionCategories });
   const [selected, setSelected] = useState<number | null>(null);
   const [historySelection, setHistorySelection] = useState<TuitionExemption | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const params = new URLSearchParams({ page: String(page), page_size: "20", search, year_study: year, term_id: term, fee_object_dic_id: category });
   const exemptions = useQuery({ queryKey: ["tuition-exemptions", "list", studentId ?? "", params.toString()], queryFn: () => listTuitionExemptions(params, studentId) });
-  const clearFilters = () => update({ search: undefined, year_study: undefined, term_id: undefined, fee_object_dic_id: undefined });
+  const reset = () => setPage(1);
+  const clearFilters = () => { setSearch(""); setYear(""); setTerm(""); setCategory(""); reset(); };
   const content = (
     <Space orientation="vertical" size="middle" className="w-full">
-      {!studentId && canImport && <div className="catalog-toolbar">
-        <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>
-      </div>}
-      <FilterBar onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
-        <DebouncedInput
-          className="catalog-filter catalog-filter-wide"
-          aria-label="Tìm miễn giảm học phí"
-          prefix={<SearchOutlined aria-hidden="true" />}
-          placeholder={studentId ? "Số quyết định" : "MSSV, họ tên, số quyết định"}
-          allowClear
-          value={search}
-          onValueChange={(value) => update({ search: value })}
-            />
-        <YearTermFilter year={year} term={term} onChange={(nextYear, nextTerm) => update({ year_study: nextYear, term_id: nextTerm })} />
-        <Select
-          className="catalog-filter" aria-label="Diện miễn giảm" prefix="Diện" placeholder="Tất cả" allowClear value={category || undefined}
-          loading={categories.isPending}
-          onChange={(value) => update({ fee_object_dic_id: value })}
-          options={Array.from(new Set((categories.data ?? []).map((row) => row.code))).map((code) => ({value:code,label:code + " · " + (categories.data ?? []).filter((row) => row.code===code).map((row) => row.name).join(" / ")}))}
-        />
-      </FilterBar>
+      <div className="catalog-toolbar">
+        {!studentId && canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
+        <FilterBar hint={<InfoHint text="Mỗi dòng là một kết quả miễn giảm theo dữ liệu của trường. Các mức hưởng được giữ riêng, không cộng tỷ lệ hoặc chọn mức chung." />} onClear={Boolean(search || year || term || category) && clearFilters} total={exemptions.data?.pagination.total_count}>
+          <Input
+            className="catalog-filter catalog-filter-wide"
+            aria-label="Tìm miễn giảm học phí"
+            prefix={<SearchOutlined aria-hidden="true" />}
+            placeholder={studentId ? "Số quyết định" : "MSSV, họ tên, số quyết định"}
+            allowClear
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); reset(); }}
+          />
+          <Input
+            className="catalog-filter"
+            aria-label="Năm học"
+            prefix="Năm học"
+            placeholder="VD: 2025-2026"
+            allowClear
+            value={year}
+            onChange={(event) => { setYear(event.target.value); setTerm(""); reset(); }}
+          />
+          <Input
+            className="catalog-filter catalog-filter-narrow"
+            aria-label="Học kỳ"
+            prefix="Học kỳ"
+            placeholder="VD: HK01"
+            allowClear
+            value={term}
+            disabled={!year}
+            onChange={(event) => { setTerm(event.target.value); reset(); }}
+          />
+          <Select
+            className="catalog-filter" aria-label="Diện miễn giảm" prefix="Diện" placeholder="Tất cả" allowClear value={category || undefined}
+            loading={categories.isPending}
+            onChange={(value) => { setCategory(value ?? ""); reset(); }}
+            options={Array.from(new Set((categories.data ?? []).map((row) => row.code))).map((code) => ({value:code,label:code + " · " + (categories.data ?? []).filter((row) => row.code===code).map((row) => row.name).join(" / ")}))}
+          />
+        </FilterBar>
+      </div>
       {categories.isError && <Alert type="error" showIcon title={categories.error.message} action={<Button onClick={() => void categories.refetch()}>Tải lại diện</Button>} />}
       {exemptions.isError && <Alert type="error" showIcon title={exemptions.error.message} action={<Button onClick={() => void exemptions.refetch()}>Thử lại</Button>} />}
       <div className="catalog-table-scroll">
@@ -152,7 +168,7 @@ export default function TuitionExemptionsPage({ studentId }: { studentId?: strin
               ),
             },
           ]}
-          pagination={{ current: page, pageSize: 20, total: exemptions.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (next) => update({ page: next }) }}
+          pagination={{ current: page, pageSize: 20, total: exemptions.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: setPage }}
         />
       </div>
     </Space>

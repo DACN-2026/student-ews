@@ -1,6 +1,11 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useState } from "react";
-import { Link, Navigate, useNavigate, useParams, useLocation } from "react-router";
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+} from "react-router";
 import {
   frameworkPath,
   frameworkTabs,
@@ -18,6 +23,7 @@ import {
   Button,
   Card,
   Form,
+  Input,
   Modal,
   Select,
   Space,
@@ -61,8 +67,6 @@ import PlanImportModal from "./PlanImportModal";
 import { useCan } from "../auth/session";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
 import { foldText } from "../../shared/text";
-import { useUrlFilters } from "../../shared/ui/useUrlFilters";
-import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 async function catalogs(resource: CatalogResource): Promise<CatalogRecord[]> {
   const items: CatalogRecord[] = [];
   let page = 1;
@@ -109,19 +113,20 @@ export default function CurriculumPage({ kind }: { kind: string }) {
     kind === "APPLIED" ? "dashboard" : kind === "PLAN" ? "summary" : "items";
   const activeTab = tab && Object.hasOwn(pageTabs, tab) && (canReadLog || tab !== "history") ? tab : defaultTab;
   const [selected, setSelected] = useState<number>();
-  // The detail page remembers how the list was filtered, to return to it.
-  const location = useLocation();
-  const listPath = `${pagePath}${(location.state as { from?: string } | null)?.from ?? ""}`;
-  const [read, update] = useUrlFilters();
-  const search = read("search");
+  const [search, setSearch] = useState("");
   // Applied curricula open on the effective (published) ones; archived versions are a filter away.
   const defaultStatus = kind === "APPLIED" ? "PUBLISHED" : undefined;
-  // "all" says the default status was cleared on purpose.
-  const status = read("status") === "all" ? undefined : read("status") || defaultStatus;
-  const cohortFilter = Number(read("cohort")) || undefined;
-  const semesterFilter = Number(read("semester")) || undefined;
-  const trackFilter = read("track") || undefined;
-  const clearFilters = () => update({ search: undefined, status: undefined, cohort: undefined, semester: undefined, track: undefined });
+  const [status, setStatus] = useState<string | undefined>(defaultStatus);
+  const [cohortFilter, setCohortFilter] = useState<number>();
+  const [semesterFilter, setSemesterFilter] = useState<number>();
+  const [trackFilter, setTrackFilter] = useState<string>();
+  const clearFilters = () => {
+    setSearch("");
+    setStatus(defaultStatus);
+    setCohortFilter(undefined);
+    setSemesterFilter(undefined);
+    setTrackFilter(undefined);
+  };
   const [open, setOpen] = useState(false);
   const [planImportOpen, setPlanImportOpen] = useState(false);
   const [source, setSource] = useState<unknown>();
@@ -308,13 +313,13 @@ export default function CurriculumPage({ kind }: { kind: string }) {
         </Button>}
       </div>
       <FilterBar onClear={Boolean(search || cohortFilter || trackFilter || semesterFilter || status !== defaultStatus) && clearFilters} total={versions.data ? list.length : undefined}>
-        <DebouncedInput
+        <Input
           allowClear
           prefix={<SearchOutlined aria-hidden="true" />}
           className="catalog-filter catalog-filter-wide"
           placeholder="Tìm mã hoặc tên chương trình"
           value={search}
-          onValueChange={(value) => update({ search: value })}
+          onChange={(e) => setSearch(e.target.value)}
         />
         {(kind === "APPLIED" || kind === "PLAN") && (
           <Select
@@ -323,7 +328,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
             placeholder="Tất cả"
             aria-label="Khóa"
             value={cohortFilter}
-            onChange={(value?: number) => update({ cohort: value })}
+            onChange={setCohortFilter}
             className="catalog-filter"
             options={(metadata.data?.cohorts ?? []).map((c) => ({
               value: c.id,
@@ -339,7 +344,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               placeholder="Tất cả"
               aria-label="Phần kế hoạch"
               value={trackFilter}
-              onChange={(value?: string) => update({ track: value })}
+              onChange={setTrackFilter}
               className="catalog-filter catalog-filter-narrow"
               options={Object.entries(planTrackLabels).map(([value, label]) => ({
                 value,
@@ -352,7 +357,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               placeholder="Tất cả"
               aria-label="Học kỳ"
               value={semesterFilter}
-              onChange={(value?: number) => update({ semester: value })}
+              onChange={setSemesterFilter}
               className="catalog-filter catalog-filter-narrow"
               options={Array.from({ length: 9 }, (_, i) => ({
                 value: i + 1,
@@ -367,7 +372,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
           placeholder="Tất cả"
           aria-label="Trạng thái"
           value={status}
-          onChange={(value?: string) => update({ status: value ?? (defaultStatus ? "all" : undefined) })}
+          onChange={setStatus}
           className="catalog-filter catalog-filter-narrow"
           options={Object.entries(statusLabels).map(
             ([value, label]) => ({
@@ -455,7 +460,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
                       const plan = planStatus.get(v.id);
                       if (!plan) return "—";
                       return plan.unreconciled > 0 ? (
-                        <Link to={planDetailPath(v.id, "reconcile")} state={{ from: location.search }}>
+                        <Link to={planDetailPath(v.id, "reconcile")}>
                           <Tag color="warning">{plan.unreconciled} dòng chờ</Tag>
                         </Link>
                       ) : (
@@ -488,7 +493,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               ...centerColumn, title: "",
               render: (_, v) =>
                 hasDetailRoute ? (
-                  <Link to={detailPath(v.id)} state={{ from: location.search }}>Chi tiết</Link>
+                  <Link to={detailPath(v.id)}>Chi tiết</Link>
                 ) : (
                   <Button onClick={() => setSelected(v.id)}>
                     Chi tiết
@@ -503,7 +508,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
   if (detailPage && routeID === undefined)
     return <Navigate to={pagePath} replace />;
   if (detailPage && tab !== activeTab)
-    return <Navigate to={detailPath(routeID!, activeTab)} replace state={location.state} />;
+    return <Navigate to={detailPath(routeID!, activeTab)} replace />;
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">
@@ -519,7 +524,7 @@ export default function CurriculumPage({ kind }: { kind: string }) {
         {/* A loaded version carries its own back button in its heading. */}
         {detailPage && detail.data?.version.kind !== currentKind && (
           <div>
-            <Button onClick={() => void navigate(listPath)}>
+            <Button onClick={() => void navigate(pagePath)}>
               Quay lại danh sách
             </Button>
           </div>
@@ -567,12 +572,12 @@ export default function CurriculumPage({ kind }: { kind: string }) {
               detail={detail.data}
               versions={versions.data ?? []}
               onEdit={() => begin(detail.data)}
-              onBack={detailPage ? () => void navigate(listPath) : undefined}
+              onBack={detailPage ? () => void navigate(pagePath) : undefined}
               onRevision={() => begin(detail.data, true)}
               activeTab={detailPage ? activeTab : undefined}
               onTabChange={
                 detailPage
-                  ? (key) => void navigate(detailPath(routeID!, key), { state: location.state })
+                  ? (key) => void navigate(detailPath(routeID!, key))
                   : undefined
               }
             />

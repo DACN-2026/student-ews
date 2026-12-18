@@ -356,7 +356,7 @@ export default function StudentsPage() {
       >
         <Space orientation="vertical" className="w-full">
           <Typography.Text>
-            Chọn các lớp và file danh sách đầy đủ của các lớp đó. <InfoHint text={["File .json, tối đa 10 MiB và 5.000 hồ sơ.", "Sinh viên không có trong file được liệt kê để bạn xác nhận chuyển sang “Không còn trong lớp”.", "Thông tin liên hệ đã cập nhật riêng được giữ nguyên."]} />
+            Chọn các lớp và file danh sách đầy đủ của các lớp đó. <InfoHint text="File .json, tối đa 10 MiB và 5.000 hồ sơ. Sinh viên vắng trong file được liệt kê để xác nhận chuyển sang “Không còn trong lớp”. Các trường liên hệ cập nhật riêng được giữ nguyên." />
           </Typography.Text>
           <Select
             aria-label="Loại file sinh viên"
