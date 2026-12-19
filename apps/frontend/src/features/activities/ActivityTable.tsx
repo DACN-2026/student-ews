@@ -1,4 +1,4 @@
-import { Table, Tag, type TableProps } from "antd";
+import { Table, Tag } from "antd";
 import { centerColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
 import type { StudentActivity } from "./api";
@@ -11,14 +11,14 @@ function outcome(row: StudentActivity) {
 }
 
 // Every activity of a term and what one student did in it, on the profile tab and in the review dialog.
-export default function ActivityTable({ items, loading, scroll }: { items: StudentActivity[]; loading: boolean; scroll: TableProps["scroll"] }) {
+export default function ActivityTable({ items, loading }: { items: StudentActivity[]; loading: boolean }) {
   return <Table<StudentActivity>
     size="small"
     rowKey="activity_id"
     loading={loading}
     dataSource={items}
     pagination={false}
-    scroll={scroll}
+    scroll={{ x: 700 }}
     locale={{ emptyText: "Chưa có dữ liệu hoạt động" }}
     columns={[
       { title: "Hoạt động", dataIndex: "name" },

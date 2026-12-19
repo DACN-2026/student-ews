@@ -7,5 +7,5 @@ import { studentActivities } from "./api";
 export default function ActivityBrief({ studentId, termId }: { studentId: string; termId?: number }) {
   const activities = useQuery({ queryKey: ["student-activities", studentId, termId], queryFn: () => studentActivities(studentId, termId) });
   if (activities.isError) return <LoadError error={activities.error} onRetry={() => void activities.refetch()} />;
-  return <ActivityTable items={activities.data?.items ?? []} loading={activities.isPending} scroll={{ y: 300 }} />;
+  return <ActivityTable items={activities.data?.items ?? []} loading={activities.isPending} />;
 }

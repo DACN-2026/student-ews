@@ -45,7 +45,7 @@ export default function ReviewModal({ row, termId, title, onClose, focusNote }: 
   // A click beside the window closes it only while nothing would be lost.
   const changed = status !== row.review_status || note !== row.review_note;
   return (
-    <Modal open width={860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()} mask={{ closable: !changed }}
+    <Modal open width={showActivities ? 1040 : 860} title={title ?? `${row.student_id} · ${row.student_name}`} onCancel={() => !save.isPending && onClose()} mask={{ closable: !changed }}
       afterOpenChange={(opened) => opened && focusNote && noteBox.current?.focus({ cursor: "end" })}
       footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && reviewable && <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>Lưu xem xét</Button>}</Space>}>
       <Space orientation="vertical" size="middle" className="w-full">

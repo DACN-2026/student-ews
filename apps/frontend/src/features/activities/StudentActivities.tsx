@@ -15,6 +15,6 @@ export default function StudentActivities({ studentId, termId, onTermChange }: {
         value={activities.data?.term?.academic_term_id} onChange={onTermChange}
         options={(activities.data?.terms ?? []).map((term) => ({ value: term.academic_term_id, label: termName(term) }))} />
     </div>
-    <div className="catalog-table-scroll"><ActivityTable items={activities.data?.items ?? []} loading={activities.isPending} scroll={{ x: 800 }} /></div>
+    <div className="catalog-table-scroll"><ActivityTable items={activities.data?.items ?? []} loading={activities.isPending} /></div>
   </Space>;
 }
