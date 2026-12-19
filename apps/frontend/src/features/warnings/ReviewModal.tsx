@@ -6,6 +6,7 @@ import { studentProfilePath } from "../students/studentNavigation";
 import { criterionNames, debtStatuses, evidenceStatuses, levels, needsReview, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import ConductScore from "./ConductScore";
 import ActivityCount from "./ActivityCount";
+import ActivityBrief from "../activities/ActivityBrief";
 import LevelTag, { ActionTag } from "./LevelTag";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
@@ -32,6 +33,7 @@ export default function ReviewModal({ row, termId, title, onClose, focusNote }: 
   const client = useQueryClient();
   const [status, setStatus] = useState(row.review_status);
   const [note, setNote] = useState(row.review_note);
+  const [showActivities, setShowActivities] = useState(false);
   const noteBox = useRef<ComponentRef<typeof Input.TextArea>>(null);
   // A review recorded earlier stays readable even when the level no longer asks for one.
   const reviewable = needsReview(row) || row.review_status !== "PENDING" || row.review_note !== "";
@@ -48,7 +50,7 @@ export default function ReviewModal({ row, termId, title, onClose, focusNote }: 
       footer={<Space><Button onClick={onClose} disabled={save.isPending}>Đóng</Button>{canReview && reviewable && <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>Lưu xem xét</Button>}</Space>}>
       <Space orientation="vertical" size="middle" className="w-full">
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
-          { key: "profile", label: "Hồ sơ", children: <Link to={studentProfilePath(row.student_id)}>Mở hồ sơ 360</Link> },
+          { key: "profile", label: "Hồ sơ", children: <Link to={studentProfilePath(row.student_id)} target="_blank">Mở hồ sơ 360</Link> },
           { key: "class", label: "Lớp", children: row.class_code || "—" },
           { key: "level", label: "Mức cảnh báo", children: <LevelTag level={row.level} /> },
           { key: "action", label: "Việc cần làm", children: <ActionTag row={row} /> },
@@ -56,10 +58,12 @@ export default function ReviewModal({ row, termId, title, onClose, focusNote }: 
           { key: "conduct", label: "Điểm rèn luyện", children: <Space size={6} wrap><ConductScore row={row} />
             {row.conduct_score !== null && row.conduct_term && <Typography.Text type="secondary">{termName(row.conduct_term)}</Typography.Text>}</Space> },
           { key: "activity", label: "Hoạt động", children: <Space size={6} wrap><ActivityCount row={row} />
-            <Link to={studentProfilePath(row.student_id, "hoat-dong", termId)}>Xem các hoạt động</Link></Space> },
+            <Button type="link" size="small" style={{ padding: 0, height: "auto" }} aria-expanded={showActivities} onClick={() => setShowActivities(!showActivities)}>
+              {showActivities ? "Ẩn các hoạt động" : "Xem các hoạt động"}</Button></Space> },
           { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
           { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />
+        {showActivities && <ActivityBrief studentId={row.student_id} termId={termId} />}
         <Table<Evidence>
           rowKey="criterion_type" size="small" pagination={false} dataSource={row.evidence}
           expandable={{

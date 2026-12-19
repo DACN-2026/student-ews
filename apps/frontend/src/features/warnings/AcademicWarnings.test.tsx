@@ -63,6 +63,10 @@ function api({ early = false, hidden = false, reopened = false, runs, sets = [se
     if (path.endsWith("/run-preview")) return response(early || reopened
       ? { scores_finalized: false, student_count: 38, registered_students: 38, pending_students: 38, term_result_students: 0, copy_sources: copySources, copy_source_students: url.includes("copy_source_term_id=19") ? 35 : 0 }
       : { scores_finalized: true, student_count: 38, registered_students: 38, pending_students: 5, term_result_students: 30, copy_sources: [], copy_source_students: 0 });
+    if (path.startsWith("/api/v1/students/900001/activities")) return response({
+      term: { academic_term_id: 20, term_code: "HK01", year_code: "2026-2027" }, terms: [{ academic_term_id: 20, term_code: "HK01", year_code: "2026-2027" }],
+      items: [{ activity_id: 1, name: "Hội thảo", ended_at: "2026-09-10T03:00:00Z", registration_status: null, attendance_status: null, evidence_status: null, attendance_recorded: true, joined: false }],
+    });
     if (path.endsWith("/criteria-types")) return response(types);
     if (path.endsWith("/criteria-sets") && method === "GET") return response(sets);
     if (path.endsWith("/criteria-sets") && method === "POST") return response({ ...set, id: 2, is_default: false }, 201);
@@ -508,11 +512,32 @@ it("leaves the activity import to the activity page", async () => {
   expect(screen.queryByRole("button", { name: "Nhập hoạt động" })).not.toBeInTheDocument();
 });
 
-it("links the review dialog to the student's activities of the term on screen", async () => {
-  api();
+it("shows the student's activities inside the review dialog, keeping what was typed", async () => {
+  const calls = api();
   mount("/canh-bao-hoc-tap");
   await screen.findByText("Sinh Viên Mẫu");
   fireEvent.click(screen.getByText("Chờ xem xét"));
   const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByRole("link", { name: "Xem các hoạt động" })).toHaveAttribute("href", "/sinh-vien/900001/hoat-dong?term=20");
+  fireEvent.change(within(dialog).getByLabelText("Ghi chú xem xét"), { target: { value: "Đang gõ dở" } });
+  expect(calls.some((call) => call.url.includes("/activities"))).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Xem các hoạt động" }));
+  const cell = await within(dialog).findByText("Hội thảo");
+  expect(calls.at(-1)!.url).toBe("/api/v1/students/900001/activities?academic_term_id=20");
+  const headers = within(cell.closest<HTMLElement>(".ant-table")!).getAllByRole("columnheader").map((header) => header.textContent);
+  expect(headers).toEqual(["Hoạt động", "Ngày", "Kết quả"]);
+  expect(within(cell.closest("tr")!).getAllByRole("cell").map((item) => item.textContent)).toEqual(["Hội thảo", "10/9/2026", "Không tham gia"]);
+  expect(screen.queryByTestId("arrival")).not.toBeInTheDocument();
+  expect(within(dialog).getByLabelText("Ghi chú xem xét")).toHaveValue("Đang gõ dở");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Ẩn các hoạt động" }));
+  expect(within(dialog).queryByText("Hội thảo")).not.toBeInTheDocument();
+});
+
+it("opens the profile from the review dialog in a new tab, leaving the dialog open", async () => {
+  api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.click(screen.getByText("Chờ xem xét"));
+  const link = within(await screen.findByRole("dialog")).getByRole("link", { name: "Mở hồ sơ 360" });
+  expect(link).toHaveAttribute("href", "/sinh-vien/900001");
+  expect(link).toHaveAttribute("target", "_blank");
 });
