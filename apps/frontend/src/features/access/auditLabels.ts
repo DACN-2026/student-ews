@@ -10,6 +10,7 @@ export const entityLabels: Record<string, string> = {
   student_decision: "Quyết định sinh viên",
   student_tuition_exemption: "Miễn giảm học phí",
   student_conduct_score: "Điểm rèn luyện",
+  activity_import: "Dữ liệu hoạt động",
   student_course_registration: "Đăng ký học phần",
   student_course_recognition: "Công nhận học phần",
   student_course_score: "Điểm học phần",
@@ -30,7 +31,7 @@ export const entityLabels: Record<string, string> = {
 };
 export const actionLabels: Record<string, string> = {
   create: "Tạo", update: "Sửa", delete: "Xóa", copy: "Sao chép", reset_password: "Đặt lại mật khẩu", set_current: "Đặt kỳ hiện tại",
-  import: "Nhập", import_create: "Nhập mới", import_update: "Nhập cập nhật", import_overview: "Nhập hồ sơ tổng quan", import_detail: "Nhập hồ sơ chi tiết",
+  import: "Nhập", import_create: "Nhập mới", import_update: "Nhập cập nhật", import_replace: "Nhập thay thế", import_overview: "Nhập hồ sơ tổng quan", import_detail: "Nhập hồ sơ chi tiết",
   update_contacts: "Cập nhật liên hệ", mark_absent_from_class: "Đánh dấu không còn trong lớp", finalize: "Chốt điểm", reopen: "Mở lại điểm", purge: "Xóa vĩnh viễn",
   submit: "Gửi duyệt", approve: "Duyệt", return: "Trả lại", publish: "Ban hành", archive_superseded: "Lưu trữ bản cũ", resolve: "Xử lý vấn đề",
   mapping: "Ánh xạ", mapping_quick: "Ánh xạ nhanh", plan_mapping: "Ánh xạ kế hoạch", standard_course_link: "Liên kết học phần chuẩn",

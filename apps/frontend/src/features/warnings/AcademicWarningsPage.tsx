@@ -16,6 +16,7 @@ import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
 import ConductScore from "./ConductScore";
 import ActivityCount from "./ActivityCount";
+import ActivityImport from "../activities/ActivityImport";
 import { useCan } from "../auth/session";
 import { DebouncedInput } from "../../shared/ui/DebouncedInput";
 import { FilterBar } from "../../shared/ui/FilterBar";
@@ -202,10 +203,12 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
 // Without a year the page opens on the current term, like the other term lists.
 export default function AcademicWarningsPage() {
   const canRun = useCan("warnings.run");
+  const canImportActivities = useCan("conduct.import");
   const client = useQueryClient();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [runOpen, setRunOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [reviewing, setReviewing] = useState<WarningResult>();
   const yearParam = params.get("year");
   const current = useQuery({ queryKey: ["academic-warnings", "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
@@ -252,6 +255,7 @@ export default function AcademicWarningsPage() {
             <div className="catalog-toolbar">
               {canRun && <Button type="primary" onClick={() => setRunOpen(true)}>Chạy đánh giá</Button>}
               <Link to="/bo-tieu-chi-canh-bao">Bộ tiêu chí</Link>
+              {canImportActivities && <Button onClick={() => setImportOpen(true)}>Nhập hoạt động</Button>}
               {run && <Typography.Text type="secondary">Lần chạy gần nhất lúc {dateTime(run.created_at)}, bộ {run.criteria_set_code}, {runScopeLabel(run)}{!run.totals_hidden && `, ${run.student_count} sinh viên`}</Typography.Text>}
               {(run?.scores_finalized === false || results.data?.items.some((item) => !item.scores_finalized)) && <InfoHint text={run?.copy_source
                 ? `Kết quả của kỳ là sàng lọc đầu kỳ: dữ liệu tiêu chí ${criteriaList(run.copy_source.criteria)} lấy từ kết quả đã chốt của kỳ ${termName(run.copy_source)}; các tiêu chí khác đánh giá trên kỳ hiện tại. Chạy lại sau khi chốt điểm kỳ.`
@@ -317,6 +321,7 @@ export default function AcademicWarningsPage() {
           </Space>
         </Card>
       </Space>
+      {importOpen && <ActivityImport onClose={() => setImportOpen(false)} />}
       {runOpen && (
         <RunModal initial={{ yearId, termId }} onClose={() => setRunOpen(false)} onCreated={(created) => {
           setRunOpen(false);
