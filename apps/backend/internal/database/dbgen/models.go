@@ -19,6 +19,12 @@ type AcademicTerm struct {
 	ScoresFinalizedBy pgtype.Int2        `json:"scores_finalized_by"`
 }
 
+type AcademicWarningActivity struct {
+	AssessmentID int64 `json:"assessment_id"`
+	Held         int32 `json:"held"`
+	Joined       int32 `json:"joined"`
+}
+
 type AcademicWarningAssessment struct {
 	ID                 int64              `json:"id"`
 	StudentID          int64              `json:"student_id"`
@@ -78,6 +84,17 @@ type AcademicWarningRun struct {
 	ScoresFinalized  bool               `json:"scores_finalized"`
 	CopySourceTermID pgtype.Int8        `json:"copy_source_term_id"`
 	CopiedCriteria   []string           `json:"copied_criteria"`
+}
+
+type AcademicWarningSupport struct {
+	AssessmentID     int64          `json:"assessment_id"`
+	ConductTermID    int64          `json:"conduct_term_id"`
+	Score            pgtype.Numeric `json:"score"`
+	ConductPriority  interface{}    `json:"conduct_priority"`
+	ActivityHeld     int32          `json:"activity_held"`
+	ActivityJoined   int32          `json:"activity_joined"`
+	ActivityPriority interface{}    `json:"activity_priority"`
+	ReviewPriority   pgtype.Bool    `json:"review_priority"`
 }
 
 type AcademicYear struct {

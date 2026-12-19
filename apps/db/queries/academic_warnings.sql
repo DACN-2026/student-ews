@@ -224,19 +224,22 @@ SELECT sqlc.embed(a), s.student_id AS student_code, coalesce(c.code, '')::text A
     (SELECT r.criteria_snapshot FROM academic_warning_runs r WHERE r.id = a.run_id)::jsonb AS criteria_snapshot,
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name,
     w.score AS conduct_score, coalesce(ct.code, '')::text AS conduct_term_code, coalesce(cy.code, '')::text AS conduct_year_code,
-    w.review_priority::boolean AS review_priority
+    w.review_priority::boolean AS review_priority, w.conduct_priority::boolean AS conduct_priority,
+    w.activity_priority::boolean AS activity_priority, w.activity_held::integer AS activity_held, w.activity_joined::integer AS activity_joined
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
-JOIN academic_warning_conduct w ON w.assessment_id = a.id
+JOIN academic_warning_support w ON w.assessment_id = a.id
 LEFT JOIN academic_terms ct ON ct.id = w.conduct_term_id
 LEFT JOIN academic_years cy ON cy.id = ct.academic_year_id
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = sqlc.arg(academic_term_id)
-AND (NOT sqlc.arg(priority_only)::boolean OR w.review_priority)
+-- Each filter keeps its own reason of the review label.
+AND (NOT sqlc.arg(priority_only)::boolean OR w.conduct_priority)
+AND (NOT sqlc.arg(activity_only)::boolean OR w.activity_priority)
 -- A level filter of -1 keeps the students without a level.
 AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
 AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
--- No review waits for a student below Chú ý (level 2), unless the conduct score labels the student.
+-- No review waits for a student below Chú ý (level 2), unless the conduct score or the activities label the student.
 AND (sqlc.arg(review_status)::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2 OR w.review_priority)
 -- One criterion above the safe level; level 0 means any level.
 AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
@@ -253,14 +256,16 @@ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 SELECT count(*)
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
-JOIN academic_warning_conduct w ON w.assessment_id = a.id
+JOIN academic_warning_support w ON w.assessment_id = a.id
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = sqlc.arg(academic_term_id)
-AND (NOT sqlc.arg(priority_only)::boolean OR w.review_priority)
+-- Each filter keeps its own reason of the review label.
+AND (NOT sqlc.arg(priority_only)::boolean OR w.conduct_priority)
+AND (NOT sqlc.arg(activity_only)::boolean OR w.activity_priority)
 -- A level filter of -1 keeps the students without a level.
 AND (sqlc.narg(level)::smallint IS NULL OR a.level = sqlc.narg(level) OR sqlc.narg(level) = -1 AND a.level IS NULL)
 AND (sqlc.arg(review_status)::text = '' OR a.review_status = sqlc.arg(review_status))
--- No review waits for a student below Chú ý (level 2), unless the conduct score labels the student.
+-- No review waits for a student below Chú ý (level 2), unless the conduct score or the activities label the student.
 AND (sqlc.arg(review_status)::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2 OR w.review_priority)
 -- One criterion above the safe level; level 0 means any level.
 AND (sqlc.arg(criterion_type)::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
@@ -309,10 +314,11 @@ SELECT a.id, a.academic_term_id, a.academic_year_id, y.code AS year_code, t.code
     (CASE WHEN t.scores_finalized_at IS NOT NULL THEN tr.cumulative_gpa_4 END)::numeric AS cumulative_gpa_4,
     (CASE WHEN t.scores_finalized_at IS NOT NULL THEN tr.cumulative_passed_credits END)::numeric AS cumulative_passed_credits,
     w.score AS conduct_score, coalesce(ct.code, '')::text AS conduct_term_code, coalesce(cy.code, '')::text AS conduct_year_code,
-    w.review_priority::boolean AS review_priority
+    w.review_priority::boolean AS review_priority, w.conduct_priority::boolean AS conduct_priority,
+    w.activity_priority::boolean AS activity_priority, w.activity_held::integer AS activity_held, w.activity_joined::integer AS activity_joined
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
-JOIN academic_warning_conduct w ON w.assessment_id = a.id
+JOIN academic_warning_support w ON w.assessment_id = a.id
 LEFT JOIN academic_terms ct ON ct.id = w.conduct_term_id
 LEFT JOIN academic_years cy ON cy.id = ct.academic_year_id
 JOIN academic_terms t ON t.id = a.academic_term_id

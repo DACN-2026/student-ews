@@ -580,9 +580,10 @@ type ResultFilter struct {
 	// Criterion is "" for any, "<type>" for the students it raises above the safe level, or
 	// "<type>:<level>" for those it puts at that level.
 	Criterion string
-	// Priority is "1" for only the students labelled Ưu tiên rà soát, or "".
-	Priority       string
-	Page, PageSize int32
+	// Priority is "1" for only the students the conduct score labels Ưu tiên rà soát, Activity "1"
+	// for only those the activities label; "" for no such filter.
+	Priority, Activity string
+	Page, PageSize     int32
 }
 
 // ConductTerm is the term a shown conduct score comes from.
@@ -595,8 +596,19 @@ type ConductTerm struct {
 type ConductSupport struct {
 	ConductScore *float64 `json:"conduct_score"`
 	// ConductTerm is the assessed term, or the latest earlier one with any conduct score.
-	ConductTerm    *ConductTerm `json:"conduct_term"`
-	ReviewPriority bool         `json:"review_priority"`
+	ConductTerm *ConductTerm `json:"conduct_term"`
+	// ConductPriority is true when the conduct score labels the student; ReviewPriority when the
+	// conduct score or the activities do.
+	ConductPriority bool `json:"conduct_priority"`
+	ReviewPriority  bool `json:"review_priority"`
+}
+
+// ActivitySupport is what activity participation adds to a result: it never changes the level.
+type ActivitySupport struct {
+	// ActivityHeld counts the activities of the term held by the run, ActivityJoined those joined.
+	ActivityHeld     int32 `json:"activity_held"`
+	ActivityJoined   int32 `json:"activity_joined"`
+	ActivityPriority bool  `json:"activity_priority"`
 }
 
 type ResultItem struct {
@@ -617,6 +629,7 @@ type ResultItem struct {
 	ScoresFinalized bool               `json:"scores_finalized"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	ConductSupport
+	ActivitySupport
 }
 
 type ResultPage struct {
@@ -643,8 +656,8 @@ func resultItem(r db.AcademicWarningAssessment, studentID, name, classCode strin
 	return item
 }
 
-func conductSupport(score pgtype.Numeric, termCode, yearCode string, priority bool) ConductSupport {
-	c := ConductSupport{ConductScore: optionalFloat(score), ReviewPriority: priority}
+func conductSupport(score pgtype.Numeric, termCode, yearCode string, conductPriority, reviewPriority bool) ConductSupport {
+	c := ConductSupport{ConductScore: optionalFloat(score), ConductPriority: conductPriority, ReviewPriority: reviewPriority}
 	if termCode != "" {
 		c.ConductTerm = &ConductTerm{TermCode: termCode, YearCode: yearCode}
 	}
@@ -687,6 +700,8 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 		return page, invalid("Trạng thái xem xét không hợp lệ.")
 	case f.Priority != "" && f.Priority != "1":
 		return page, invalid("Bộ lọc ưu tiên rà soát không hợp lệ.")
+	case f.Activity != "" && f.Activity != "1":
+		return page, invalid("Bộ lọc hoạt động không hợp lệ.")
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -695,11 +710,11 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
 	scope, search, classCode := auth.ScopeAccountID(ctx), strings.TrimSpace(f.Search), strings.TrimSpace(f.ClassCode)
-	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PriorityOnly: f.Priority == "1", PageLimit: f.PageSize, PageOffset: int32(offset)})
+	rows, err := q.ListAcademicWarningAssessments(ctx, db.ListAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PriorityOnly: f.Priority == "1", ActivityOnly: f.Activity == "1", PageLimit: f.PageSize, PageOffset: int32(offset)})
 	if err != nil {
 		return page, err
 	}
-	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PriorityOnly: f.Priority == "1"})
+	total, err := q.CountAcademicWarningAssessments(ctx, db.CountAcademicWarningAssessmentsParams{ScopeAccountID: scope, AcademicTermID: termID, Level: level, ReviewStatus: f.ReviewStatus, CriterionType: criterion, CriterionLevel: int32(criterionLevel), ClassCode: classCode, Search: search, PriorityOnly: f.Priority == "1", ActivityOnly: f.Activity == "1"})
 	if err != nil {
 		return page, err
 	}
@@ -716,7 +731,8 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	}
 	for _, row := range rows {
 		item := resultItem(row.AcademicWarningAssessment, row.StudentCode, row.StudentName, row.ClassCode, row.ScoresFinalized)
-		item.ConductSupport = conductSupport(row.ConductScore, row.ConductTermCode, row.ConductYearCode, row.ReviewPriority)
+		item.ConductSupport = conductSupport(row.ConductScore, row.ConductTermCode, row.ConductYearCode, row.ConductPriority, row.ReviewPriority)
+		item.ActivitySupport = ActivitySupport{ActivityHeld: row.ActivityHeld, ActivityJoined: row.ActivityJoined, ActivityPriority: row.ActivityPriority}
 		if item.Evidence, err = explainedEvidence(item.Evidence, row.CriteriaSnapshot); err != nil {
 			return page, err
 		}
