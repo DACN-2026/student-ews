@@ -402,3 +402,25 @@ it("opens the review of the term a note link asks for, at the note, and lets go 
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.getByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001\/canh-bao$/);
 });
+
+it("opens the activities of a warning term from its review and shows them in their own tab", async () => {
+  const fetch = api((path) => {
+    if (path.endsWith("/academic-warnings")) return response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { review_priority: true, activity_held: 1, activity_priority: true })] });
+    if (path.startsWith("/api/v1/students/001/activities")) return response({
+      term: { academic_term_id: 31, term_code: "HK01", year_code: "2024-2025" }, terms: [{ academic_term_id: 31, term_code: "HK01", year_code: "2024-2025" }],
+      items: [{ activity_id: 1, name: "Hội thảo", ended_at: "2024-10-10T03:00:00Z", registration_status: null, attendance_status: null, evidence_status: null, attendance_recorded: true, joined: false }],
+    });
+    return undefined;
+  });
+  vi.stubGlobal("fetch", fetch);
+  mount("/sinh-vien/001/canh-bao");
+  fireEvent.click(within((await screen.findByText("Ưu tiên rà soát")).closest("tr")!).getByText("Chờ xem xét"));
+  const link = within(await screen.findByRole("dialog")).getByRole("link", { name: "Xem các hoạt động" });
+  expect(link).toHaveAttribute("href", "/sinh-vien/001/hoat-dong?term=31");
+  fireEvent.click(link);
+  expect(await screen.findByText("Hội thảo")).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Hoạt động" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByLabelText("URL")).toHaveTextContent("/sinh-vien/001/hoat-dong?term=31");
+  const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
+  expect(tabs.indexOf("Hoạt động")).toBe(tabs.indexOf("Điểm rèn luyện") + 1);
+});

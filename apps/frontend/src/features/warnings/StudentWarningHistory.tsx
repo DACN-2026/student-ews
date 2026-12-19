@@ -160,6 +160,6 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
       </div>
     </Card>
 
-    {reviewing && <ReviewModal row={asResult(reviewing)} title={`${studentId} · ${studentName} · ${termLabel(reviewing)}`} onClose={closeReview} focusNote={reviewing === linked} />}
+    {reviewing && <ReviewModal row={asResult(reviewing)} termId={reviewing.academic_term_id} title={`${studentId} · ${studentName} · ${termLabel(reviewing)}`} onClose={closeReview} focusNote={reviewing === linked} />}
   </Space>;
 }

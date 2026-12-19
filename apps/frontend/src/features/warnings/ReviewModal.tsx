@@ -27,7 +27,7 @@ function DebtCourses({ courses }: { courses: DebtCourse[] }) {
 }
 
 // ReviewModal shows the evidence of one student's term and records the review (SPEC 09 §5).
-export default function ReviewModal({ row, title, onClose, focusNote }: { row: WarningResult; title?: string; onClose: () => void; focusNote?: boolean }) {
+export default function ReviewModal({ row, termId, title, onClose, focusNote }: { row: WarningResult; termId?: number; title?: string; onClose: () => void; focusNote?: boolean }) {
   const canReview = useCan("warnings.review");
   const client = useQueryClient();
   const [status, setStatus] = useState(row.review_status);
@@ -55,7 +55,8 @@ export default function ReviewModal({ row, title, onClose, focusNote }: { row: W
           { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
           { key: "conduct", label: "Điểm rèn luyện", children: <Space size={6} wrap><ConductScore row={row} />
             {row.conduct_score !== null && row.conduct_term && <Typography.Text type="secondary">{termName(row.conduct_term)}</Typography.Text>}</Space> },
-          { key: "activity", label: "Hoạt động", children: <ActivityCount row={row} /> },
+          { key: "activity", label: "Hoạt động", children: <Space size={6} wrap><ActivityCount row={row} />
+            <Link to={studentProfilePath(row.student_id, "hoat-dong", termId)}>Xem các hoạt động</Link></Space> },
           { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
           { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />

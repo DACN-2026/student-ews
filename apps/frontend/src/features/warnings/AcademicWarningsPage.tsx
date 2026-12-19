@@ -331,7 +331,7 @@ export default function AcademicWarningsPage() {
           setParams(next, { replace: true });
         }} />
       )}
-      {reviewing && <ReviewModal row={reviewing} onClose={() => setReviewing(undefined)} />}
+      {reviewing && <ReviewModal row={reviewing} termId={termId} onClose={() => setReviewing(undefined)} />}
     </div>
   );
 }

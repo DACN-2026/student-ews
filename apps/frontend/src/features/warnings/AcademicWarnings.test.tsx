@@ -520,3 +520,12 @@ it("hides the activity import without the permission", async () => {
   expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nhập hoạt động" })).not.toBeInTheDocument();
 });
+
+it("links the review dialog to the student's activities of the term on screen", async () => {
+  api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.click(screen.getByText("Chờ xem xét"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("link", { name: "Xem các hoạt động" })).toHaveAttribute("href", "/sinh-vien/900001/hoat-dong?term=20");
+});
