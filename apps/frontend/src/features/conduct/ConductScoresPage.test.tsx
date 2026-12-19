@@ -106,17 +106,15 @@ it("lists a student's terms in the profile tab without mixing students",async()=
  rerender(tab("002"));expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toHaveAttribute("href","/ren-luyen/002/20");
  expect(mock.mock.calls.some(([url])=>String(url)==="/api/v1/students/002/conduct-scores?page=1&page_size=100")).toBe(true);
 });
-it("leaves the summer term out of a student's conduct scores, since it is never assessed",async()=>{
- const summer={...score(),id:2,academic_term_id:22,term_id:"HK03"};
- vi.stubGlobal("fetch",catalogFetch(async()=>response(page([summer,score()]))));
- const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
- const tab=render(<QueryClientProvider client={client}><MemoryRouter><StudentConductScores studentId="001"/></MemoryRouter></QueryClientProvider>);
- expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toBeInTheDocument();
- expect(screen.queryByRole("link",{name:"2024-2025 / HK03"})).not.toBeInTheDocument();
- tab.unmount();
- mount("/ren-luyen/001");
- expect(await screen.findByRole("navigation",{name:"Các học kỳ"})).toHaveTextContent("2024-2025 / HK02");
- expect(screen.queryByText("2024-2025 / HK03")).not.toBeInTheDocument();
+it("offers no summer term to filter by, since it is never assessed",async()=>{
+ const rest=catalogFetch(async()=>response(page([score()])));
+ const items=["HK01","HK02","HK03"].map((code,index)=>({id:20+index,academic_year_id:10,code}));
+ vi.stubGlobal("fetch",async(input:RequestInfo|URL,init?:RequestInit)=>new URL(String(input),"http://localhost").pathname.endsWith("/academic-terms")
+  ? response({items,pagination:{page:1,page_size:100,total_count:items.length}}) : rest(input,init));
+ mount("/ren-luyen?year=10");
+ fireEvent.mouseDown(await screen.findByRole("combobox",{name:"Học kỳ"}));
+ expect(await screen.findByText("HK02",{selector:".ant-select-item-option-content"})).toBeInTheDocument();
+ expect(screen.queryByText("HK03",{selector:".ant-select-item-option-content"})).not.toBeInTheDocument();
 });
 
 it("selects catalog metadata with S9, shows summary only, rejects stale confirmation and resets on metadata/file changes",async()=>{

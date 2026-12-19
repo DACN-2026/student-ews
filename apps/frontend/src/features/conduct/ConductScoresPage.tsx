@@ -77,7 +77,7 @@ export default function ConductScoresPage() {
                 options={(years.data ?? []).map((item) => ({ value: item.id, label: item.code })).sort((a, b) => b.label.localeCompare(a.label))}
                 onChange={(value) => update({ year: value ?? "all", term: undefined })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Học kỳ" prefix="Học kỳ" placeholder="Tất cả" allowClear disabled={yearId === undefined} loading={yearId !== undefined && terms.isPending} value={termId}
-                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId).map((item) => ({ value: item.id, label: item.code }))}
+                options={(terms.data ?? []).filter((item) => item.academic_year_id === yearId && item.code !== "HK03").map((item) => ({ value: item.id, label: item.code }))}
                 onChange={(value) => update({ term: value })} />
               <Select className="catalog-filter catalog-filter-narrow" aria-label="Lớp" prefix="Lớp" placeholder="Tất cả" allowClear showSearch optionFilterProp="label" loading={classes.isPending} value={classCode || undefined}
                 options={(classes.data ?? []).map((item) => ({ value: item.code, label: item.code }))}

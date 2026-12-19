@@ -128,6 +128,7 @@ search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), 
 AND ($3::bigint = 0 OR d.academic_year_id = $3)
 AND ($4::bigint = 0 OR d.academic_term_id = $4)
 AND ($5::text = '' OR d.class_code = $5)
+AND d.term_id <> 'HK03'
 AND access_record_visible($6::smallint, d.student_class_id, d.academic_year_id)
 `
 
@@ -207,6 +208,7 @@ FROM student_conduct_scores d
 JOIN academic_years y ON y.id = d.academic_year_id
 JOIN academic_terms t ON t.id = d.academic_term_id
 WHERE ($1::text = '' OR d.class_code = $1)
+AND d.term_id <> 'HK03'
 AND access_record_visible($2::smallint, d.student_class_id, d.academic_year_id)
 ORDER BY y.code DESC, t.code DESC
 LIMIT 1
@@ -246,6 +248,7 @@ search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), 
 AND ($3::bigint = 0 OR d.academic_year_id = $3)
 AND ($4::bigint = 0 OR d.academic_term_id = $4)
 AND ($5::text = '' OR d.class_code = $5)
+AND d.term_id <> 'HK03' -- the summer term is never assessed
 AND access_record_visible($6::smallint, d.student_class_id, d.academic_year_id)
 ORDER BY d.year_study DESC, d.term_id DESC, d.class_code, coalesce(nullif(btrim(s.detail_data->>'StudyProgramID'), ''), btrim(s.overview_data->>'StudyProgramID'), ''),
     regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
