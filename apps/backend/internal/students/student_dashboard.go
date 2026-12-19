@@ -181,12 +181,13 @@ func (s *Service) studentDashboardTerms(ctx context.Context, studentCode string,
 		}
 	}
 	for _, item := range conduct.Items {
-		term := termOf(item.AcademicTermID, item.YearStudy, item.TermID)
 		var source struct {
 			LastScore *json.Number `json:"LastScore"`
 		}
 		if json.Unmarshal(item.SourceData, &source) == nil && source.LastScore != nil {
 			if score, err := source.LastScore.Float64(); err == nil {
+				// A record without a score says nothing about the term, so it opens none.
+				term := termOf(item.AcademicTermID, item.YearStudy, item.TermID)
 				term.ConductScore, term.ConductRank = &score, conductRank(score)
 			}
 		}

@@ -154,6 +154,16 @@ it("never reads an open term's cumulative figures", async () => {
   expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26 · Xếp loại: —");
 });
 
+it("draws the charts over the main terms only, and keeps the summer term in the table", async () => {
+  const terms = [term(20, "HK01"), term(21, "HK02"), term(22, "HK03", { registered_credits: 7 })];
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard") ? response({ ...dashboard, terms }) : undefined));
+  mount("/sinh-vien/001");
+  await screen.findByRole("region", { name: "Toàn khoá" });
+  // HK03 is the only term with figures, so charts that skip it have nothing to draw.
+  expect(screen.getAllByText("Chưa có dữ liệu trong 2 học kỳ")).toHaveLength(3);
+  expect(screen.getByRole("cell", { name: "HK03 25-26" })).toBeInTheDocument();
+});
+
 it("leaves the header without a level when the student is not assessed", async () => {
   vi.stubGlobal("fetch", api((path) => path.includes("/dashboard")
     ? response({ ...dashboard, terms: [], attention: null, not_passed: [], notes: { total: 0, latest: null } })

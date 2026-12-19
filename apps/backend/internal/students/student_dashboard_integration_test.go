@@ -45,6 +45,11 @@ func TestStudentDashboard(t *testing.T) {
 		SELECT id, $1, $2, student_class_id, '9201CT0D', '', 'CT0D', 'Học phần', 3, '', '', false, false, 'PASSED', 1 FROM students WHERE student_id = '9201'`, year, term2)
 	exec(`INSERT INTO student_conduct_scores (student_id, academic_year_id, academic_term_id, student_class_id, year_study, term_id, class_code, source_data, imported_by)
 		SELECT id, $1, $2, student_class_id, '2051-2052', 'HK02', 'CTK47C', '{"LastScore":40}', 1 FROM students WHERE student_id = '9201'`, year, term2)
+	// The source sends a conduct record for every term, without a score where there is none; it opens no term.
+	exec(`INSERT INTO academic_terms (academic_year_id, code) VALUES ($1, 'HK03') ON CONFLICT (academic_year_id, code) DO NOTHING`, year)
+	exec(`INSERT INTO student_conduct_scores (student_id, academic_year_id, academic_term_id, student_class_id, year_study, term_id, class_code, source_data, imported_by)
+		SELECT s.id, $1, t.id, s.student_class_id, '2051-2052', 'HK03', 'CTK47C', '{"LastScore":null}', 1 FROM students s, academic_terms t
+		WHERE s.student_id = '9201' AND t.academic_year_id = $1 AND t.code = 'HK03'`, year)
 	exec(`INSERT INTO student_decisions (student_id, decision_number, academic_year_id, academic_term_id, year_study, term_id, decision_type_id, sign_date, source_update_date, source_data, imported_by)
 		SELECT id, v.num, $1, $2, '2051-2052', 'HK02', 1, v.signed::date, v.signed::date, v.data::jsonb, 1 FROM students,
 		(VALUES ('QD-1', '2052-03-01', '{"FullText":"Cảnh báo học vụ lần 1"}'), ('QD-2', '2052-04-01', '{}')) v(num, signed, data) WHERE student_id = '9201'`, year, term2)
