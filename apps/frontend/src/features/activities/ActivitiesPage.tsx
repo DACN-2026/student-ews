@@ -20,7 +20,7 @@ function present(row: ActivitySummary) {
 }
 
 export default function ActivitiesPage() {
-  const canImport = useCan("conduct.import");
+  const canImport = useCan("activities.import");
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [importOpen, setImportOpen] = useState(false);

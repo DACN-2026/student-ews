@@ -37,7 +37,7 @@ const detail = {
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-function mount(path: string, body: object = list, permissions: string[] = ["conduct.import"]) {
+function mount(path: string, body: object = list, permissions: string[] = ["activities.import"]) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     calls.push(String(input));
@@ -80,8 +80,9 @@ it("offers the import only to a role that may import", async () => {
   expect(await screen.findByRole("dialog")).toHaveTextContent("Nhập dữ liệu — Hoạt động");
 });
 
-it("hides the import without the permission", async () => {
-  mount("/hoat-dong", list, []);
+it("hides the import without its own permission", async () => {
+  // Importing conduct scores is a different permission.
+  mount("/hoat-dong", list, ["conduct.import"]);
   await screen.findByText("Hội thảo");
   expect(screen.queryByRole("button", { name: "Nhập dữ liệu" })).not.toBeInTheDocument();
 });

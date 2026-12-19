@@ -61,6 +61,7 @@ export const permissionLabels: Record<string, string> = {
   "decisions.import": "Nhập quyết định sinh viên",
   "tuition.import": "Nhập miễn giảm học phí",
   "conduct.import": "Nhập điểm rèn luyện",
+  "activities.import": "Nhập dữ liệu hoạt động",
   "registrations.import": "Nhập đăng ký học phần",
   "scores.import": "Nhập điểm học phần",
   "warnings.criteria.write": "Bộ tiêu chí cảnh báo",
