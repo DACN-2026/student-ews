@@ -3,8 +3,14 @@ package students
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
+	"github.com/jackc/pgx/v5"
 )
 
 // The three lists as the School sends them: more fields than the system reads, a draft activity, a
@@ -125,4 +131,96 @@ func TestActivityImportReplacesTerms(t *testing.T) {
 			t.Fatalf("%s changed data: %q", bad.name, got)
 		}
 	}
+}
+
+func TestStudentActivities(t *testing.T) {
+	ctx := context.Background()
+	pool := studentTestPool(t)
+	seedConductCatalog(t, pool)
+	s := NewService(pool)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 9001 is in the advisor's class, 9002 is not. Nobody was marked at activity 3.
+	exec(`INSERT INTO students (student_id, student_class_id)
+ SELECT v.code, c.id FROM (VALUES ('9001', 'CTK47C'), ('9002', 'CTK48C')) v(code, class) JOIN student_classes c ON c.code = v.class;
+ INSERT INTO admin_accounts (id, username, password_hash) VALUES (2, 'gv', 'x');
+ INSERT INTO account_roles (account_id, role) VALUES (2, 'ADVISOR');
+ INSERT INTO advisor_assignments (account_id, student_class_id, academic_year_id, created_by)
+ SELECT 2, c.id, y.id, 1 FROM student_classes c, academic_years y WHERE c.code = 'CTK47C' AND y.code = '2025-2026';
+ INSERT INTO school_activities (id, academic_term_id, name, ended_at)
+ SELECT v.id, t.id, v.name, v.ended::timestamptz
+ FROM (VALUES (1, '2024-2025', 'HK02', 'Cũ', '2025-04-01T10:00:00Z'), (2, '2025-2026', 'HK01', 'Hội thao', '2025-10-01T10:00:00Z'),
+   (3, '2025-2026', 'HK01', 'Chưa điểm danh', '2025-11-01T10:00:00Z')) v(id, year, term, name, ended)
+ JOIN academic_years y ON y.code = v.year JOIN academic_terms t ON t.academic_year_id = y.id AND t.code = v.term;
+ INSERT INTO activity_participations (id, activity_id, student_id, registration_status, attendance_status, evidence_status)
+ SELECT v.id, v.activity, s.id, 'approved', 'present', v.evidence
+ FROM (VALUES (1, 2, '9001', 'pending'), (2, 1, '9002', NULL)) v(id, activity, code, evidence) JOIN students s ON s.student_id = v.code;`)
+	var emptyTerm int64
+	if err := pool.QueryRow(ctx, "SELECT t.id FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id WHERE y.code = '2024-2025' AND t.code = 'HK01'").Scan(&emptyTerm); err != nil {
+		t.Fatal(err)
+	}
+	advisor := auth.WithActor(ctx, auth.Actor{AdminID: 2, Roles: []auth.Role{auth.RoleAdvisor}})
+	// The chosen term, the terms offered and each activity, as lines.
+	shown := func(c context.Context, code string, term int64) (lines []string) {
+		t.Helper()
+		list, err := s.StudentActivities(c, code, term)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chosen := "-"
+		if list.Term != nil {
+			chosen = list.Term.YearCode + " " + list.Term.TermCode
+		}
+		lines = []string{"term " + chosen}
+		for _, term := range list.Terms {
+			lines = append(lines, "offers "+term.YearCode+" "+term.TermCode)
+		}
+		text := func(v *string) string {
+			if v == nil {
+				return "-"
+			}
+			return *v
+		}
+		for _, a := range list.Items {
+			lines = append(lines, fmt.Sprintf("%d %s %s %s %s recorded=%v joined=%v", a.ActivityID, a.Name,
+				text(a.RegistrationStatus), text(a.AttendanceStatus), text(a.EvidenceStatus), a.AttendanceRecorded, a.Joined))
+		}
+		return lines
+	}
+	check := func(got []string, want ...string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+	offers := []string{"offers 2025-2026 HK01", "offers 2024-2025 HK02"}
+
+	latest := append(append([]string{"term 2025-2026 HK01"}, offers...),
+		"3 Chưa điểm danh - - - recorded=false joined=false",
+		"2 Hội thao approved present pending recorded=true joined=true")
+	check(shown(ctx, "9001", 0), latest...)
+	check(shown(advisor, "9001", 0), latest...)
+	// An activity the student never registered for is listed all the same.
+	list, err := s.StudentActivities(ctx, "9001", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(shown(ctx, "9001", list.Terms[1].ID), append(append([]string{"term 2024-2025 HK02"}, offers...), "1 Cũ - - - recorded=true joined=false")...)
+	check(shown(ctx, "9001", emptyTerm), append([]string{"term -"}, offers...)...)
+
+	for name, call := range map[string]struct {
+		ctx  context.Context
+		code string
+	}{"outside the advisor's classes": {advisor, "9002"}, "unknown student": {ctx, "0000"}} {
+		if _, err := s.StudentActivities(call.ctx, call.code, 0); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+
+	exec("DELETE FROM school_activities")
+	check(shown(ctx, "9001", 0), "term -")
 }

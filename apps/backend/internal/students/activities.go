@@ -256,3 +256,72 @@ func (s *Service) ImportActivities(ctx context.Context, in ActivityImportInput, 
 	result.Confirmed = true
 	return result, nil
 }
+
+type ActivityTerm struct {
+	ID       int64  `json:"academic_term_id"`
+	TermCode string `json:"term_code"`
+	YearCode string `json:"year_code"`
+}
+
+type StudentActivity struct {
+	ActivityID int64     `json:"activity_id"`
+	Name       string    `json:"name"`
+	EndedAt    time.Time `json:"ended_at"`
+	// The three statuses are null when the student did not register.
+	RegistrationStatus *string `json:"registration_status"`
+	AttendanceStatus   *string `json:"attendance_status"`
+	EvidenceStatus     *string `json:"evidence_status"`
+	// AttendanceRecorded is false while nobody has been marked present at the activity.
+	AttendanceRecorded bool `json:"attendance_recorded"`
+	Joined             bool `json:"joined"`
+}
+
+type StudentActivityList struct {
+	// Term is null when the chosen term, or any term, has no activity data.
+	Term  *ActivityTerm     `json:"term"`
+	Terms []ActivityTerm    `json:"terms"`
+	Items []StudentActivity `json:"items"`
+}
+
+// StudentActivities lists the activities of a term as one student took part in them. A termID of 0
+// means the latest term with activity data.
+func (s *Service) StudentActivities(ctx context.Context, studentCode string, termID int64) (StudentActivityList, error) {
+	list := StudentActivityList{Terms: []ActivityTerm{}, Items: []StudentActivity{}}
+	if err := s.StudentVisible(ctx, studentCode); err != nil {
+		return list, err
+	}
+	student, err := s.q.GetStudent(ctx, studentCode)
+	if err != nil {
+		return list, err
+	}
+	terms, err := s.q.ActivityTerms(ctx)
+	if err != nil {
+		return list, err
+	}
+	for _, t := range terms {
+		term := ActivityTerm{ID: t.ID, TermCode: t.TermCode, YearCode: t.YearCode}
+		list.Terms = append(list.Terms, term)
+		if term.ID == termID || termID == 0 && list.Term == nil {
+			list.Term = &term
+		}
+	}
+	if list.Term == nil {
+		return list, nil
+	}
+	rows, err := s.q.StudentTermActivities(ctx, db.StudentTermActivitiesParams{StudentID: student.ID, AcademicTermID: list.Term.ID})
+	if err != nil {
+		return list, err
+	}
+	optional := func(t pgtype.Text) *string {
+		if !t.Valid {
+			return nil
+		}
+		return &t.String
+	}
+	for _, r := range rows {
+		list.Items = append(list.Items, StudentActivity{ActivityID: r.ID, Name: r.Name, EndedAt: r.EndedAt.Time,
+			RegistrationStatus: optional(r.RegistrationStatus), AttendanceStatus: optional(r.AttendanceStatus), EvidenceStatus: optional(r.EvidenceStatus),
+			AttendanceRecorded: r.AttendanceRecorded, Joined: r.Joined})
+	}
+	return list, nil
+}

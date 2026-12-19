@@ -30,6 +30,39 @@ func (q *Queries) ActivityImportTerm(ctx context.Context, arg ActivityImportTerm
 	return id, err
 }
 
+const activityTerms = `-- name: ActivityTerms :many
+SELECT t.id, t.code AS term_code, y.code AS year_code FROM academic_terms t
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE EXISTS (SELECT 1 FROM school_activities a WHERE a.academic_term_id = t.id)
+ORDER BY y.code DESC, t.code DESC
+`
+
+type ActivityTermsRow struct {
+	ID       int64  `json:"id"`
+	TermCode string `json:"term_code"`
+	YearCode string `json:"year_code"`
+}
+
+func (q *Queries) ActivityTerms(ctx context.Context) ([]ActivityTermsRow, error) {
+	rows, err := q.db.Query(ctx, activityTerms)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActivityTermsRow
+	for rows.Next() {
+		var i ActivityTermsRow
+		if err := rows.Scan(&i.ID, &i.TermCode, &i.YearCode); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countTermParticipations = `-- name: CountTermParticipations :one
 SELECT count(*) FROM activity_participations p
 JOIN school_activities a ON a.id = p.activity_id
@@ -138,4 +171,61 @@ SELECT pg_advisory_xact_lock(360, 13)
 func (q *Queries) SerializeActivityImports(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, serializeActivityImports)
 	return err
+}
+
+const studentTermActivities = `-- name: StudentTermActivities :many
+SELECT a.id, a.name, a.ended_at, p.registration_status, p.attendance_status, p.evidence_status,
+    EXISTS (SELECT 1 FROM activity_participations x WHERE x.activity_id = a.id AND x.attendance_status = 'present')::boolean AS attendance_recorded,
+    coalesce(p.attendance_status = 'present' AND p.evidence_status IN ('approved', 'pending'), false)::boolean AS joined
+FROM school_activities a
+LEFT JOIN activity_participations p ON p.activity_id = a.id AND p.student_id = $1
+WHERE a.academic_term_id = $2
+ORDER BY a.ended_at DESC, a.id
+`
+
+type StudentTermActivitiesParams struct {
+	StudentID      int64 `json:"student_id"`
+	AcademicTermID int64 `json:"academic_term_id"`
+}
+
+type StudentTermActivitiesRow struct {
+	ID                 int64              `json:"id"`
+	Name               string             `json:"name"`
+	EndedAt            pgtype.Timestamptz `json:"ended_at"`
+	RegistrationStatus pgtype.Text        `json:"registration_status"`
+	AttendanceStatus   pgtype.Text        `json:"attendance_status"`
+	EvidenceStatus     pgtype.Text        `json:"evidence_status"`
+	AttendanceRecorded bool               `json:"attendance_recorded"`
+	Joined             bool               `json:"joined"`
+}
+
+// Every activity of the term with the student's own participation; joined as in the
+// academic_warning_activity view.
+func (q *Queries) StudentTermActivities(ctx context.Context, arg StudentTermActivitiesParams) ([]StudentTermActivitiesRow, error) {
+	rows, err := q.db.Query(ctx, studentTermActivities, arg.StudentID, arg.AcademicTermID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudentTermActivitiesRow
+	for rows.Next() {
+		var i StudentTermActivitiesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.EndedAt,
+			&i.RegistrationStatus,
+			&i.AttendanceStatus,
+			&i.EvidenceStatus,
+			&i.AttendanceRecorded,
+			&i.Joined,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

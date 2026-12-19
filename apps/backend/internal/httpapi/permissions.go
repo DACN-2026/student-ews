@@ -34,6 +34,7 @@ var routePermissions = map[string]auth.Permission{
 	"POST /student-decisions/imports/{action}":     auth.PermDecisionsImport,
 	"POST /tuition-exemptions/imports/{action}":    auth.PermTuitionImport,
 	"POST /conduct-scores/imports/{action}":        auth.PermConductImport,
+	"POST /activities/imports/{action}":            auth.PermConductImport,
 	"POST /course-registrations/imports/{action}":  auth.PermRegistrationsImport,
 	"POST /course-scores/imports/{action}":         auth.PermScoresImport,
 	"POST /course-scores/terms/{term_id}/finalize": auth.PermScoresImport,
