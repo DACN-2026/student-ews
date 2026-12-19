@@ -37,7 +37,7 @@ export default function ActivityDetailPage() {
                 loading={activity.isPending}
                 dataSource={data?.items ?? []}
                 pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
-                scroll={{ x: 800 }}
+                scroll={{ x: 700 }}
                 locale={{ emptyText: "Chưa có sinh viên đăng ký." }}
                 columns={[
                   { ...nowrapColumn, title: "MSSV", key: "student", render: (_, row) => <Link to={studentProfilePath(row.student_id, "hoat-dong", data?.term.academic_term_id)}>{row.student_id}</Link> },
