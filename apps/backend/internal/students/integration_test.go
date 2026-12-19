@@ -27,7 +27,7 @@ func studentTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("unsafe test database %q: %v", name, err)
 	}
 	// This database is dedicated to this suite and may be reset.
-	if _, err = pool.Exec(ctx, "TRUNCATE students, student_classes, cohorts, audit_events, admin_auth_events, admin_sessions, admin_accounts RESTART IDENTITY CASCADE"); err != nil {
+	if _, err = pool.Exec(ctx, "TRUNCATE students, student_classes, cohorts, school_activities, audit_events, admin_auth_events, admin_sessions, admin_accounts RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = pool.Exec(ctx, "INSERT INTO admin_accounts(id, username, password_hash) VALUES (1,'test','test')"); err != nil {

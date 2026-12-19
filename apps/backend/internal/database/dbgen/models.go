@@ -92,6 +92,15 @@ type AccountRole struct {
 	Role      string `json:"role"`
 }
 
+type ActivityParticipation struct {
+	ID                 int64       `json:"id"`
+	ActivityID         int64       `json:"activity_id"`
+	StudentID          int64       `json:"student_id"`
+	RegistrationStatus string      `json:"registration_status"`
+	AttendanceStatus   string      `json:"attendance_status"`
+	EvidenceStatus     pgtype.Text `json:"evidence_status"`
+}
+
 type AdminAccount struct {
 	ID                 int16              `json:"id"`
 	Username           string             `json:"username"`
@@ -307,6 +316,13 @@ type Major struct {
 	Name         string             `json:"name"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type SchoolActivity struct {
+	ID             int64              `json:"id"`
+	AcademicTermID int64              `json:"academic_term_id"`
+	Name           string             `json:"name"`
+	EndedAt        pgtype.Timestamptz `json:"ended_at"`
 }
 
 type Specialization struct {
