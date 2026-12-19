@@ -29,7 +29,11 @@ export const listConductScores = (params: URLSearchParams, studentId?: string) =
   (studentId ? "/api/v1/students/" + encodeURIComponent(studentId) + "/conduct-scores" : "/api/v1/conduct-scores") + "?" + params, pageSchema,
 );
 // One row per term, so a single page of 100 covers every term of a student.
-export const studentConductScores = (studentId: string) => listConductScores(new URLSearchParams({ page: "1", page_size: "100" }), studentId);
+// The summer term HK03 is never assessed for conduct, so a student's terms leave it out.
+export const studentConductScores = async (studentId: string) => {
+  const page = await listConductScores(new URLSearchParams({ page: "1", page_size: "100" }), studentId);
+  return { ...page, items: page.items.filter((item) => item.term_id !== "HK03") };
+};
 export const conductScoreHistory = (id: number, page: number) => fetchJSON(
   `/api/v1/conduct-scores/${id}/history?page=${page}&page_size=20`,
   z.object({ items: z.array(z.object({ id: z.number(), action: z.string(), admin_id: z.number(), occurred_at: z.string(), before_data: z.unknown(), after_data: z.unknown() })), pagination }),
