@@ -1041,6 +1041,11 @@ body {
   white-space: nowrap;
 }
 
+/* The warning list is full: a long criterion name wraps inside its chip so the table fits the page. */
+.warning-criteria-cell .warning-level-chip {
+  white-space: normal;
+}
+
 .warning-level-0 {
   border-color: #d9d9d9;
   background: #fff;

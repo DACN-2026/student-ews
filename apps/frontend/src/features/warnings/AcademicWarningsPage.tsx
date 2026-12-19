@@ -295,20 +295,20 @@ export default function AcademicWarningsPage() {
                 rowKey="id"
                 loading={results.isFetching && !results.data}
                 dataSource={typeof termId === "number" ? results.data?.items ?? [] : []}
-                scroll={{ x: 1186 }}
+                scroll={{ x: 1086 }}
                 locale={{ emptyText: "Không có sinh viên phù hợp." }}
                 onRow={(row) => ({ onClick: () => setReviewing(row), style: { cursor: "pointer" } })}
                 columns={[
-                  { ...nowrapColumn, width: 90, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `/canh-bao-hoc-tap${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
-                  { title: "Họ tên", width: 100, dataIndex: "student_name" },
+                  { ...nowrapColumn, width: 80, title: "MSSV", dataIndex: "student_id", render: (id: string) => <Link to={studentProfilePath(id, "canh-bao")} state={{ back: { to: `/canh-bao-hoc-tap${location.search}`, label: "Danh sách cảnh báo" } }} onClick={(e) => e.stopPropagation()}>{id}</Link> },
+                  { title: "Họ tên", width: 96, dataIndex: "student_name" },
                   { ...centerColumn, width: 66, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
-                  { ...wideNumberColumn, width: 92, title: "Mức cảnh báo", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
-                  { ...wideNumberColumn, width: 90, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
-                  { ...wideNumberColumn, width: 100, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text="Điểm rèn luyện không làm đổi mức cảnh báo. Điểm dưới 65: sinh viên Theo dõi, Chú ý được gắn nhãn Ưu tiên rà soát và xếp ngay sau sinh viên Nguy cơ, Vi phạm. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột." /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
-                  { ...wideNumberColumn, width: 100, title: <>Hoạt động <InfoHint label="Hoạt động tính thế nào" text={activityHelp.map((line) => <div key={line}>{line}</div>)} /></>, key: "activity", render: (_, row) => <ActivityCount row={row} /> },
-                  { ...centerColumn, width: 118, title: "Việc cần làm", key: "action", render: (_, row) => <ActionTag row={row} /> },
-                  { title: "Tiêu chí theo mức", width: 248, key: "criteria", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
-                  { ...wideNumberColumn, width: 84, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
+                  { ...wideNumberColumn, width: 86, title: "Mức cảnh báo", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
+                  { ...wideNumberColumn, width: 80, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
+                  { ...wideNumberColumn, width: 92, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text="Điểm rèn luyện không làm đổi mức cảnh báo. Điểm dưới 65: sinh viên Theo dõi, Chú ý được gắn nhãn Ưu tiên rà soát và xếp ngay sau sinh viên Nguy cơ, Vi phạm. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột." /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
+                  { ...wideNumberColumn, width: 92, title: <>Hoạt động <InfoHint label="Hoạt động tính thế nào" text={activityHelp.map((line) => <div key={line}>{line}</div>)} /></>, key: "activity", render: (_, row) => <ActivityCount row={row} /> },
+                  { ...centerColumn, width: 116, title: "Việc cần làm", key: "action", render: (_, row) => <ActionTag row={row} /> },
+                  { title: "Tiêu chí theo mức", width: 192, key: "criteria", className: "warning-criteria-cell", render: (_, row) => <CriterionTags evidence={row.evidence} /> },
+                  { ...wideNumberColumn, width: 88, title: "QĐ cảnh báo", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
                   { ...centerColumn, width: 98, title: "Xem xét", key: "review", fixed: "right", render: (_, row) => <ReviewTag row={row} /> },
                 ]}
                 pagination={{ current: page, pageSize: 20, total: results.data?.pagination.total_count ?? 0, showSizeChanger: false, onChange: (value) => update({ page: value }, false) }}
