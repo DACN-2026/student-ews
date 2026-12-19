@@ -34,6 +34,7 @@ const result = {
   ],
   has_official_warning: true, review_status: "PENDING", review_note: "", reviewed_at: null, run_id: 7, scores_finalized: true, updated_at: "2026-11-06T08:00:00Z",
   conduct_score: 72, conduct_term: { term_code: "HK01", year_code: "2026-2027" }, review_priority: false,
+  conduct_priority: false, activity_held: 0, activity_joined: 0, activity_priority: false,
 };
 const earlyResult = {
   ...result, scores_finalized: false,
@@ -343,7 +344,7 @@ it("explains the index and the levels only when asked", async () => {
   expect(await screen.findByText(/không phải quyết định cảnh báo học vụ/)).toBeInTheDocument();
 });
 
-const lowConduct = { ...result, id: 4, level: 1, student_name: "Sinh Viên Theo Dõi", conduct_score: 58, review_priority: true };
+const lowConduct = { ...result, id: 4, level: 1, student_name: "Sinh Viên Theo Dõi", conduct_score: 58, review_priority: true, conduct_priority: true };
 
 it("shows the conduct score and labels the students to review first", async () => {
   api({ items: [lowConduct, { ...result, id: 5, level: 2, student_name: "Sinh Viên Thiếu Điểm", conduct_score: null }] });
@@ -384,7 +385,7 @@ it("filters to the students labelled for review, and clears it", async () => {
 });
 
 it("says what to do in one column, leaving the level and the conduct score bare", async () => {
-  const student = (id: number, level: number, conduct_score: number | null, review_priority = false) => ({ ...result, id, level, conduct_score, review_priority, student_name: `SV ${id}` });
+  const student = (id: number, level: number, conduct_score: number | null, review_priority = false) => ({ ...result, id, level, conduct_score, review_priority, conduct_priority: review_priority, student_name: `SV ${id}` });
   api({ items: [student(11, 4, 40), student(12, 3, 90), student(13, 4, null), student(15, 2, 40, true), student(16, 0, 40)] });
   mount("/canh-bao-hoc-tap");
   await screen.findByText("SV 11");
@@ -437,7 +438,7 @@ it("closes the review on an outside click only while nothing was changed", async
 });
 
 it("shows why a student is put first for review: the score is marked and the label tells the rule", async () => {
-  const student = (id: number, conduct_score: number, review_priority: boolean) => ({ ...result, id, level: 2, conduct_score, review_priority, student_name: `SV ${id}` });
+  const student = (id: number, conduct_score: number, review_priority: boolean) => ({ ...result, id, level: 2, conduct_score, review_priority, conduct_priority: review_priority, student_name: `SV ${id}` });
   api({ items: [student(41, 64, true), student(42, 65, false)] });
   mount("/canh-bao-hoc-tap");
   await screen.findByText("SV 41");
@@ -446,4 +447,56 @@ it("shows why a student is put first for review: the score is marked and the lab
   expect(screen.queryByText("Điểm rèn luyện 64, dưới 65")).not.toBeInTheDocument();
   fireEvent.focus(screen.getByText("Ưu tiên rà soát"));
   expect(await screen.findByText("Điểm rèn luyện 64, dưới 65")).toBeInTheDocument();
+});
+
+const absent = { ...result, id: 51, level: 1, student_name: "SV Vắng", conduct_score: 80, review_priority: true, activity_held: 8, activity_joined: 0, activity_priority: true };
+
+it("shows how many activities each student joined, beside the conduct score", async () => {
+  api({ items: [absent,
+    { ...absent, id: 53, level: 3, student_name: "SV Nguy Cơ", review_priority: false, activity_priority: false },
+    { ...result, id: 54, level: 2, student_name: "SV Chưa Có" }] });
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("SV Vắng");
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent ?? "");
+  const column = (name: string) => headers.findIndex((text) => text.startsWith(name));
+  const cell = (student: string, name: string) => screen.getByText(student).closest("tr")!.cells[column(name)];
+  expect(column("Hoạt động")).toBe(column("Rèn luyện") + 1);
+  expect([cell("SV Vắng", "Hoạt động"), cell("SV Nguy Cơ", "Hoạt động"), cell("SV Chưa Có", "Hoạt động")].map((c) => c.textContent))
+    .toEqual(["0/8", "0/8", "Chưa có dữ liệu hoạt động"]);
+  expect(cell("SV Nguy Cơ", "Việc cần làm").textContent).toBe("Cần xử lý ngay");
+  // The colour marks the number behind the label: the activities here, not the conduct score.
+  expect(within(cell("SV Vắng", "Hoạt động")).getByText("0/8")).toHaveClass("conduct-priority");
+  expect(within(cell("SV Vắng", "Rèn luyện")).queryByText("80")?.className ?? "").not.toContain("conduct-priority");
+  expect(cell("SV Vắng", "Rèn luyện").querySelector(".conduct-priority")).toBeNull();
+  expect(cell("SV Nguy Cơ", "Hoạt động").querySelector(".conduct-priority")).toBeNull();
+  fireEvent.click(screen.getByText("SV Vắng"));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText("Hoạt động")).toBeInTheDocument();
+  expect(dialog.getByText("0/8")).toBeInTheDocument();
+});
+
+it("tells every reason of the label, one to a line", async () => {
+  api({ items: [absent, { ...absent, id: 52, student_name: "SV Hai Lý Do", conduct_score: 58, conduct_priority: true }] });
+  mount("/canh-bao-hoc-tap");
+  const label = async (student: string) => within((await screen.findByText(student)).closest("tr")!).getByText("Ưu tiên rà soát");
+  const absence = "Không tham gia hoạt động nào trong 8 hoạt động đã diễn ra";
+  fireEvent.focus(await label("SV Vắng"));
+  expect(await screen.findByText(absence)).toBeInTheDocument();
+  expect(screen.queryByText(/dưới 65$/)).not.toBeInTheDocument();
+  fireEvent.blur(await label("SV Vắng"));
+  fireEvent.focus(await label("SV Hai Lý Do"));
+  const conduct = await screen.findByText("Điểm rèn luyện 58, dưới 65");
+  expect([...conduct.parentElement!.children].map((line) => line.textContent)).toEqual(["Điểm rèn luyện 58, dưới 65", absence]);
+});
+
+it("filters to the students labelled for missing every activity, and clears it", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Hoạt động" }));
+  fireEvent.click(await screen.findByTitle("Ưu tiên rà soát"));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("activity=1"));
+  expect(assessmentCalls(calls).at(-1)!.url).toContain("priority=&");
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("activity=&"));
 });

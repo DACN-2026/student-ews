@@ -39,15 +39,17 @@ const evidenceSchema = z.object({
   copied_from: z.object({ academic_term_id: z.number(), year_code: z.string(), term_code: z.string(), assessment_id: z.number().nullable(), run_id: z.number().nullable() }).optional(),
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
-// What the conduct score adds to a result; it never changes the level.
-const conductSupport = {
+// What the conduct score and the activities add to a result; neither changes the level.
+const support = {
   conduct_score: z.number().nullable(),
   // The assessed term, or the latest earlier one with any conduct score.
   conduct_term: z.object({ term_code: z.string(), year_code: z.string() }).nullable(),
-  review_priority: z.boolean(),
+  // conduct_priority is the conduct score's own reason for the label, activity_priority the activities'.
+  conduct_priority: z.boolean(), review_priority: z.boolean(),
+  activity_held: z.number(), activity_joined: z.number(), activity_priority: z.boolean(),
 };
 const resultSchema = z.object({
-  ...conductSupport,
+  ...support,
   id: z.number(), student_id: z.string(), student_name: z.string(), class_code: z.string(), level: z.number().nullable(), score: z.number().nullable(),
   at_risk_count: z.number(), evidence: z.array(evidenceSchema),
   has_official_warning: z.boolean(), review_status: z.string(), review_note: z.string(), reviewed_at: z.string().nullable(),
@@ -59,7 +61,7 @@ const resultPageSchema = z.object({
   pagination: z.object({ page: z.number(), page_size: z.number(), total_count: z.number() }),
 });
 const historyTermSchema = z.object({
-  ...conductSupport,
+  ...support,
   id: z.number(), academic_term_id: z.number(), academic_year_id: z.number(), year_study: z.string(), term_code: z.string(), class_code: z.string(),
   level: z.number().nullable(), score: z.number().nullable(), at_risk_count: z.number(), evidence: z.array(evidenceSchema), has_official_warning: z.boolean(),
   review_status: z.string(), review_note: z.string(), reviewed_at: z.string().nullable(), updated_at: z.string(),

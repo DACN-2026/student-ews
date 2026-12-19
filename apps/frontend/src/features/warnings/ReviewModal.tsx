@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { studentProfilePath } from "../students/studentNavigation";
 import { criterionNames, debtStatuses, evidenceStatuses, levels, needsReview, reviewResult, reviewStatuses, termName, type DebtCourse, type Evidence, type WarningResult } from "./api";
 import ConductScore from "./ConductScore";
+import ActivityCount from "./ActivityCount";
 import LevelTag, { ActionTag } from "./LevelTag";
 import { useCan } from "../auth/session";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
@@ -54,6 +55,7 @@ export default function ReviewModal({ row, title, onClose, focusNote }: { row: W
           { key: "at-risk", label: "Tiêu chí từ mức Nguy cơ", children: row.at_risk_count },
           { key: "conduct", label: "Điểm rèn luyện", children: <Space size={6} wrap><ConductScore row={row} />
             {row.conduct_score !== null && row.conduct_term && <Typography.Text type="secondary">{termName(row.conduct_term)}</Typography.Text>}</Space> },
+          { key: "activity", label: "Hoạt động", children: <ActivityCount row={row} /> },
           { key: "official", label: "QĐ cảnh báo học vụ cho kỳ này", children: row.has_official_warning ? "Đã có" : "Chưa có" },
           { key: "updated", label: "Đánh giá lúc", children: dateTime(row.updated_at) },
         ]} />

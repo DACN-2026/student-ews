@@ -68,7 +68,7 @@ const warningTerm = (id: number, term: string, level: number, score: number, ext
   ],
   has_official_warning: false, review_status: "PENDING", review_note: "", reviewed_at: null, updated_at: "2026-11-15T07:00:00Z",
   run_id: 5, run_created_at: "2026-11-15T07:00:00Z", criteria_set_code: "QC-08-2021", scores_finalized: true, term_gpa_4: 1.1, cumulative_gpa_4: 1.9, cumulative_passed_credits: 40, year_level: 2,
-  conduct_score: 80, conduct_term: { term_code: term, year_code: "2024-2025" }, review_priority: false, ...extra,
+  conduct_score: 80, conduct_term: { term_code: term, year_code: "2024-2025" }, review_priority: false, conduct_priority: false, activity_held: 0, activity_joined: 0, activity_priority: false, ...extra,
 });
 const warningHistory = {
   terms: [warningTerm(31, "HK01", 1, 0.3), warningTerm(32, "HK02", 3, 0.7, { has_official_warning: true, review_note: "Đã gặp sinh viên" }), warningTerm(33, "HK03", 4, 0.9)],
@@ -342,7 +342,7 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
 
 it("lets a Theo dõi term labelled for review be reviewed from the profile", async () => {
   vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
-    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: 58, review_priority: true })] })
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: 58, review_priority: true, conduct_priority: true })] })
     : undefined));
   mount("/sinh-vien/001/canh-bao");
   const row = (await screen.findByText("Ưu tiên rà soát")).closest("tr")!;
@@ -355,6 +355,18 @@ it("lets a Theo dõi term labelled for review be reviewed from the profile", asy
   expect(within(row).queryByRole("button", { name: "Ghi nhận" })).not.toBeInTheDocument();
   fireEvent.click(within(row).getByText("58"));
   expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lưu xem xét" })).toBeInTheDocument();
+});
+
+it("shows the activities of each term in the warning history", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { review_priority: true, activity_held: 8, activity_priority: true })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const row = (await screen.findByText("Ưu tiên rà soát")).closest("tr")!;
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent ?? "");
+  const column = headers.indexOf("Hoạt động");
+  expect(column).toBe(headers.indexOf("Rèn luyện") + 1);
+  expect(row.cells[column].textContent).toBe("0/8");
 });
 
 it("names no borrowed term on the profile when the term has no conduct score for the student", async () => {

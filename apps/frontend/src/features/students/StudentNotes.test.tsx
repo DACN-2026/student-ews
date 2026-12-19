@@ -194,7 +194,7 @@ it("lists what was written while reviewing a warning beside the internal notes, 
     at_risk_count: 0, evidence: [], has_official_warning: false, review_status, review_note, reviewed_at, updated_at: "2026-12-01T00:00:00Z",
     run_id: 1, run_created_at: "2026-12-01T00:00:00Z", criteria_set_code: "QC-08-2021", scores_finalized: true,
     term_gpa_4: null, cumulative_gpa_4: null, cumulative_passed_credits: null, year_level: null,
-    conduct_score: null, conduct_term: null, review_priority: false,
+    conduct_score: null, conduct_term: null, review_priority: false, conduct_priority: false, activity_held: 0, activity_joined: 0, activity_priority: false,
   });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/academic-warnings")
     ? response({ observations: [], terms: [term(1, "HK01", "Đã gọi sinh viên", "CONFIRMED", "2026-12-02T01:00:00Z"), term(2, "HK02", "", "PENDING", null)] })
