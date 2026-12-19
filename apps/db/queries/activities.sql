@@ -30,7 +30,7 @@ INSERT INTO audit_events (entity_type, entity_id, action, before_data, after_dat
 VALUES ('activity_import', $1, 'import_replace', $2, $3, $4, $5);
 
 -- name: ActivityTerms :many
-SELECT t.id, t.code AS term_code, y.code AS year_code FROM academic_terms t
+SELECT t.id, t.code AS term_code, y.code AS year_code, t.is_current FROM academic_terms t
 JOIN academic_years y ON y.id = t.academic_year_id
 WHERE EXISTS (SELECT 1 FROM school_activities a WHERE a.academic_term_id = t.id)
 ORDER BY y.code DESC, t.code DESC;
@@ -45,3 +45,38 @@ FROM school_activities a
 LEFT JOIN activity_participations p ON p.activity_id = a.id AND p.student_id = sqlc.arg(student_id)
 WHERE a.academic_term_id = sqlc.arg(academic_term_id)
 ORDER BY a.ended_at DESC, a.id;
+
+-- The activities of a term with the registrations of the students the account may see. Attendance
+-- is taken or not for the whole activity, whoever is looking.
+-- name: TermActivities :many
+SELECT a.id, a.name, a.ended_at,
+    EXISTS (SELECT 1 FROM activity_participations x WHERE x.activity_id = a.id AND x.attendance_status = 'present')::boolean AS attendance_recorded,
+    count(p.id)::int AS registered,
+    (count(p.id) FILTER (WHERE p.attendance_status = 'present'))::int AS present
+FROM school_activities a
+LEFT JOIN (activity_participations p JOIN students s ON s.id = p.student_id
+    AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)) ON p.activity_id = a.id
+WHERE a.academic_term_id = sqlc.arg(academic_term_id)
+GROUP BY a.id
+ORDER BY a.ended_at DESC, a.id;
+
+-- name: GetActivity :one
+SELECT a.id, a.name, a.ended_at, t.id AS academic_term_id, t.code AS term_code, y.code AS year_code,
+    EXISTS (SELECT 1 FROM activity_participations x WHERE x.activity_id = a.id AND x.attendance_status = 'present')::boolean AS attendance_recorded
+FROM school_activities a
+JOIN academic_terms t ON t.id = a.academic_term_id
+JOIN academic_years y ON y.id = t.academic_year_id
+WHERE a.id = $1;
+
+-- Class by class, then Vietnamese name order: given name (the last word) first.
+-- name: ActivityParticipants :many
+SELECT sqlc.embed(s), coalesce(c.code, '')::text AS class_code, p.registration_status, p.attendance_status, p.evidence_status
+FROM activity_participations p
+JOIN students s ON s.id = p.student_id
+LEFT JOIN student_classes c ON c.id = s.student_class_id
+WHERE p.activity_id = sqlc.arg(activity_id)
+AND access_student_visible(sqlc.narg(scope_account_id)::smallint, s.student_class_id)
+ORDER BY c.code,
+    regexp_replace(btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')), '^.*\s', '') COLLATE "vi-x-icu",
+    btrim(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) COLLATE "vi-x-icu",
+    s.student_id;

@@ -142,6 +142,7 @@ func registerStudentRoutes(mux *http.ServeMux, options AuthOptions) {
 	}
 	mux.Handle("/conduct-scores", requireAuth(options.Service, routes))
 	mux.Handle("/conduct-scores/", requireAuth(options.Service, routes))
+	mux.Handle("/activities", requireAuth(options.Service, routes))
 	mux.Handle("/activities/", requireAuth(options.Service, routes))
 	mux.Handle("/course-registrations", requireAuth(options.Service, routes))
 	mux.Handle("/course-registrations/", requireAuth(options.Service, routes))

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
@@ -20,6 +21,37 @@ func registerActivityRoutes(routes *http.ServeMux, service *students.Service) {
 			return
 		}
 		result, err := service.StudentActivities(r.Context(), r.PathValue("id"), termID)
+		if err != nil {
+			writeActivityError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, result)
+	})
+	routes.HandleFunc("GET /activities", func(w http.ResponseWriter, r *http.Request) {
+		termID, err := optionalQueryID(r.URL.Query().Get("academic_term_id"))
+		if err != nil {
+			writeActivityError(w, r, err)
+			return
+		}
+		result, err := service.Activities(r.Context(), termID)
+		if err != nil {
+			writeActivityError(w, r, err)
+			return
+		}
+		writeJSON(w, 200, result)
+	})
+	routes.HandleFunc("GET /activities/{activity_id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("activity_id"), 10, 64)
+		var result students.ActivityDetail
+		if err == nil {
+			result, err = service.Activity(r.Context(), id)
+		} else {
+			err = pgx.ErrNoRows
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, r, 404, "not_found", "Không tìm thấy hoạt động.", nil)
+			return
+		}
 		if err != nil {
 			writeActivityError(w, r, err)
 			return

@@ -17,7 +17,7 @@ func TestActivityRoutesRequireImportPermission(t *testing.T) {
 	}
 	handler := New(fakePinger{}, testLogger(), AuthOptions{Service: authService, StudentService: students.NewService(nil), Origin: "https://academic.example.edu"})
 	for _, route := range []struct{ method, path string }{
-		{"POST", "/api/v1/activities/imports/preview"}, {"POST", "/api/v1/activities/imports/confirm"}, {"GET", "/api/v1/students/001/activities"},
+		{"POST", "/api/v1/activities/imports/preview"}, {"POST", "/api/v1/activities/imports/confirm"}, {"GET", "/api/v1/students/001/activities"}, {"GET", "/api/v1/activities"}, {"GET", "/api/v1/activities/1"},
 	} {
 		req := httptest.NewRequest(route.method, route.path, strings.NewReader(`{}`))
 		req.Header.Set("Origin", "https://academic.example.edu")
@@ -36,6 +36,8 @@ func TestActivityRoutesRequireImportPermission(t *testing.T) {
 		{auth.RoleAdvisor, "POST", "/activities/imports/confirm", false},
 		{auth.RoleStudentAffairs, "POST", "/activities/imports/confirm", true},
 		{auth.RoleAdvisor, "GET", "/students/001/activities", true},
+		{auth.RoleAdvisor, "GET", "/activities", true},
+		{auth.RoleAdvisor, "GET", "/activities/1", true},
 	} {
 		req := httptest.NewRequest(c.method, c.path, nil)
 		if got := authorize(httptest.NewRecorder(), req, auth.Actor{Roles: []auth.Role{c.role}}); got != c.allowed {

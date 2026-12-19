@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -324,4 +325,96 @@ func (s *Service) StudentActivities(ctx context.Context, studentCode string, ter
 			AttendanceRecorded: r.AttendanceRecorded, Joined: r.Joined})
 	}
 	return list, nil
+}
+
+type ActivitySummary struct {
+	ActivityID int64     `json:"activity_id"`
+	Name       string    `json:"name"`
+	EndedAt    time.Time `json:"ended_at"`
+	// Registered and Present count only the students the account may see.
+	Registered         int32 `json:"registered"`
+	Present            int32 `json:"present"`
+	AttendanceRecorded bool  `json:"attendance_recorded"`
+}
+
+type ActivityList struct {
+	// Term is null when the chosen term, or any term, has no activity data.
+	Term  *ActivityTerm     `json:"term"`
+	Terms []ActivityTerm    `json:"terms"`
+	Items []ActivitySummary `json:"items"`
+}
+
+type ActivityParticipant struct {
+	StudentID          string  `json:"student_id"`
+	Name               string  `json:"name"`
+	ClassCode          string  `json:"class_code"`
+	RegistrationStatus string  `json:"registration_status"`
+	AttendanceStatus   string  `json:"attendance_status"`
+	EvidenceStatus     *string `json:"evidence_status"`
+}
+
+type ActivityDetail struct {
+	ActivityID         int64                 `json:"activity_id"`
+	Name               string                `json:"name"`
+	EndedAt            time.Time             `json:"ended_at"`
+	Term               ActivityTerm          `json:"term"`
+	AttendanceRecorded bool                  `json:"attendance_recorded"`
+	Items              []ActivityParticipant `json:"items"`
+}
+
+// Activities lists the activities of a term. A termID of 0 means the current term, or the latest
+// term with activity data when the current one has none.
+func (s *Service) Activities(ctx context.Context, termID int64) (ActivityList, error) {
+	list := ActivityList{Terms: []ActivityTerm{}, Items: []ActivitySummary{}}
+	terms, err := s.q.ActivityTerms(ctx)
+	if err != nil {
+		return list, err
+	}
+	for _, t := range terms {
+		term := ActivityTerm{ID: t.ID, TermCode: t.TermCode, YearCode: t.YearCode}
+		list.Terms = append(list.Terms, term)
+		if term.ID == termID || termID == 0 && t.IsCurrent {
+			list.Term = &term
+		}
+	}
+	if list.Term == nil && termID == 0 && len(list.Terms) > 0 {
+		list.Term = &list.Terms[0]
+	}
+	if list.Term == nil {
+		return list, nil
+	}
+	rows, err := s.q.TermActivities(ctx, db.TermActivitiesParams{ScopeAccountID: auth.ScopeAccountID(ctx), AcademicTermID: list.Term.ID})
+	if err != nil {
+		return list, err
+	}
+	for _, r := range rows {
+		list.Items = append(list.Items, ActivitySummary{ActivityID: r.ID, Name: r.Name, EndedAt: r.EndedAt.Time,
+			Registered: r.Registered, Present: r.Present, AttendanceRecorded: r.AttendanceRecorded})
+	}
+	return list, nil
+}
+
+// Activity returns one activity and the students registered for it.
+func (s *Service) Activity(ctx context.Context, id int64) (ActivityDetail, error) {
+	detail := ActivityDetail{Items: []ActivityParticipant{}}
+	a, err := s.q.GetActivity(ctx, id)
+	if err != nil {
+		return detail, err
+	}
+	detail.ActivityID, detail.Name, detail.EndedAt, detail.AttendanceRecorded = a.ID, a.Name, a.EndedAt.Time, a.AttendanceRecorded
+	detail.Term = ActivityTerm{ID: a.AcademicTermID, TermCode: a.TermCode, YearCode: a.YearCode}
+	rows, err := s.q.ActivityParticipants(ctx, db.ActivityParticipantsParams{ActivityID: id, ScopeAccountID: auth.ScopeAccountID(ctx)})
+	if err != nil {
+		return detail, err
+	}
+	for _, r := range rows {
+		p := profile(r.Student, false)
+		participant := ActivityParticipant{StudentID: p.StudentID, Name: p.Name, ClassCode: r.ClassCode,
+			RegistrationStatus: r.RegistrationStatus, AttendanceStatus: r.AttendanceStatus}
+		if r.EvidenceStatus.Valid {
+			participant.EvidenceStatus = &r.EvidenceStatus.String
+		}
+		detail.Items = append(detail.Items, participant)
+	}
+	return detail, nil
 }

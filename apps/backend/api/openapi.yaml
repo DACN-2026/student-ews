@@ -2234,6 +2234,62 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /activities:
+    get:
+      operationId: listActivities
+      tags: [students]
+      summary: Activities of a term with how many students registered and were present
+      description: An advisor counts only the students of their classes.
+      security:
+        - AdminSessionCookie: []
+      parameters:
+        - name: academic_term_id
+          in: query
+          required: false
+          description: Defaults to the current term, or the latest term with activity data when the current one has none.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /activities/{activity_id}:
+    get:
+      operationId: getActivity
+      tags: [students]
+      summary: One activity and the students registered for it
+      description: An advisor sees only the students of their classes.
+      security:
+        - AdminSessionCookie: []
+      parameters:
+        - name: activity_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /activities/imports/preview:
     post:
       operationId: previewActivities
@@ -4994,6 +5050,77 @@ components:
           type: string
         year_code:
           type: string
+    ActivitySummary:
+      type: object
+      required: [activity_id, name, ended_at, registered, present, attendance_recorded]
+      properties:
+        activity_id:
+          type: integer
+        name:
+          type: string
+        ended_at:
+          type: string
+          format: date-time
+        registered:
+          type: integer
+        present:
+          type: integer
+        attendance_recorded:
+          type: boolean
+          description: False while nobody has been marked present at the activity.
+    ActivityList:
+      type: object
+      required: [term, terms, items]
+      properties:
+        term:
+          description: Null when the chosen term, or any term, has no activity data.
+          oneOf:
+            - $ref: '#/components/schemas/ActivityTerm'
+            - type: 'null'
+        terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityTerm'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivitySummary'
+    ActivityParticipant:
+      type: object
+      required: [student_id, name, class_code, registration_status, attendance_status, evidence_status]
+      properties:
+        student_id:
+          type: string
+        name:
+          type: string
+        class_code:
+          type: string
+        registration_status:
+          type: string
+        attendance_status:
+          type: string
+        evidence_status:
+          type: [string, 'null']
+          description: Null when no evidence was submitted.
+    ActivityDetail:
+      type: object
+      required: [activity_id, name, ended_at, term, attendance_recorded, items]
+      properties:
+        activity_id:
+          type: integer
+        name:
+          type: string
+        ended_at:
+          type: string
+          format: date-time
+        term:
+          $ref: '#/components/schemas/ActivityTerm'
+        attendance_recorded:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityParticipant'
     StudentActivity:
       type: object
       required: [activity_id, name, ended_at, registration_status, attendance_status, evidence_status, attendance_recorded, joined]
