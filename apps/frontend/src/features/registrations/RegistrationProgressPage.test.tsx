@@ -28,7 +28,14 @@ const report = (overrides = {}) => ({
 });
 const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
-function api(body: unknown) {
+// One row of the registration list, which names the term it belongs to.
+const registered = (termId: number) => ({
+  student_id: "900001", name: "Đúng Tiến Độ", academic_year_id: 10, academic_term_id: termId, year_study: "2026-2027", term_code: "HK02", class_code: "CTK46A", study_program_code: "CQ22CT-PM",
+  course_count: 1, civic_activities: 0, accumulating_credits: 3, non_accumulating_credits: 0, without_score: 1, not_passed: 0,
+  comparison: { status: "OK", out_of_plan: 0, missing_mandatory: 0, short_groups: 0, credits_differ: 0, review_count: 0 },
+});
+
+function api(body: unknown, newest: unknown[] = []) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -39,6 +46,7 @@ function api(body: unknown) {
     if (path.endsWith("/academic-years")) return catalog([{ id: 10, code: "2026-2027" }]);
     if (path.endsWith("/academic-terms")) return catalog([{ id: 20, academic_year_id: 10, code: "HK01" }]);
     if (path.endsWith("/student-classes")) return catalog([{ id: 30, code: "CTK46A" }]);
+    if (path.endsWith("/term-summaries")) return response({ items: newest, pagination: { page: 1, page_size: 1, total_count: newest.length }, study_programs: [] });
     return response(body);
   });
   return calls;
@@ -66,7 +74,15 @@ it("checks every class until one is picked, and names each student's class", asy
   expect(screen.getAllByRole("cell", { name: "CTK46A" })).toHaveLength(3);
 });
 
-it("checks the class in the current term and filters by status", async () => {
+it("checks the newest term that has registrations, even past the current one", async () => {
+  const calls = api(report(), [registered(21)]);
+  mount("/tien-do-dang-ky");
+  expect(await screen.findByText("Chưa Đăng Ký")).toBeInTheDocument();
+  const request = new URL(calls.find((url) => url.includes("/progress"))!, "http://localhost");
+  expect(Object.fromEntries(request.searchParams)).toEqual({ academic_term_id: "21" });
+});
+
+it("checks the class in the current term while nothing is registered, and filters by status", async () => {
   const calls = api(report());
   mount("/tien-do-dang-ky?class=30");
   expect(await screen.findByText("Chưa Đăng Ký")).toBeInTheDocument();

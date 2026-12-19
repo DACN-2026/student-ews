@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchJSON } from "../../shared/api/client";
+import { fetchJSON, getCurrentAcademicTerm } from "../../shared/api/client";
 
 const registrationSchema = z.object({
   id: z.number(), student_id: z.string(), name: z.string(),
@@ -65,6 +65,14 @@ export type RegistrationComparison = z.infer<typeof comparisonSchema>;
 export type ComparedRegistration = RegistrationComparison["items"][number];
 
 export const listCourseRegistrationTerms = (params: URLSearchParams) => fetchJSON("/api/v1/course-registrations/term-summaries?" + params, termSummaryPageSchema);
+// The term both registration pages open on: the newest one with a registration the account may see,
+// which the list names first, or the current term while nothing is registered.
+export async function defaultRegistrationTerm() {
+  const newest = (await listCourseRegistrationTerms(new URLSearchParams({ page: "1", page_size: "1" }))).items[0];
+  if (newest) return { yearId: newest.academic_year_id, termId: newest.academic_term_id };
+  const current = await getCurrentAcademicTerm();
+  return typeof current?.academic_year_id === "number" ? { yearId: current.academic_year_id, termId: current.id } : null;
+}
 export const studentRegistrationTerms = (studentId: string) => fetchJSON("/api/v1/students/" + encodeURIComponent(studentId) + "/course-registrations/terms", studentTermsSchema);
 export const courseRegistrationHistory = (id: number, page: number) => fetchJSON(
   `/api/v1/course-registrations/${id}/history?page=${page}&page_size=20`,
