@@ -59,6 +59,8 @@ it("previews the three lists before they can be imported", async () => {
   expect(await screen.findByText("Đã nhập dữ liệu hoạt động.")).toBeInTheDocument();
   expect(calls[1].url).toBe("/api/v1/activities/imports/confirm");
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["academic-warnings"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activities"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["student-activities"] });
   expect(confirmButton()).toBeDisabled();
   // The change log shows what the import writes to it, not the codes.
   expect(entityLabels.activity_import).toBe("Dữ liệu hoạt động");

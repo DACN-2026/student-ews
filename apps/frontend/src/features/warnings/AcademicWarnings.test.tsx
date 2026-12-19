@@ -4,8 +4,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAdminPage } from "../../app/navigation";
-import type { AdminSession } from "../../shared/api/client";
-import { SessionContext } from "../auth/session";
 import AcademicWarningsPage from "./AcademicWarningsPage";
 import CriteriaSetsPage from "./CriteriaSetsPage";
 import CriteriaSetDetailPage from "./CriteriaSetDetailPage";
@@ -503,21 +501,10 @@ it("filters to the students labelled for missing every activity, and clears it",
   await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("activity=&"));
 });
 
-it("offers the activity import only to a role that may import", async () => {
+it("leaves the activity import to the activity page", async () => {
   api();
   mount("/canh-bao-hoc-tap");
-  fireEvent.click(await screen.findByRole("button", { name: "Nhập hoạt động" }));
-  expect(await screen.findByRole("dialog")).toHaveTextContent("Nhập dữ liệu — Hoạt động");
-});
-
-it("hides the activity import without the permission", async () => {
-  api();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const session = { permissions: ["warnings.run"] } as unknown as AdminSession;
-  render(<QueryClientProvider client={client}><SessionContext.Provider value={session}><MemoryRouter initialEntries={["/canh-bao-hoc-tap"]}>
-    <AcademicWarningsPage />
-  </MemoryRouter></SessionContext.Provider></QueryClientProvider>);
-  expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
+  await screen.findByText("Sinh Viên Mẫu");
   expect(screen.queryByRole("button", { name: "Nhập hoạt động" })).not.toBeInTheDocument();
 });
 

@@ -44,6 +44,9 @@ describe("Academic module navigation", () => {
     expect(find("/he-thong/nhat-ky").group).toBe("Hệ thống");
     expect(adminNavigationItems.at(-1)?.label).toBe("Hệ thống");
     expect(find("/doi-chieu-tien-do").group).toBe("Theo dõi & báo cáo");
+    const paths = academicModules.map((module) => module.path);
+    expect(paths[paths.indexOf("/ren-luyen") + 1]).toBe("/hoat-dong");
+    expect(getAdminPage("/hoat-dong/5")).toMatchObject({ key: "/hoat-dong", title: "Chi tiết hoạt động" });
   });
 
   it("shows the scope and planned functions without presenting live data", () => {

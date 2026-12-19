@@ -5,21 +5,10 @@ import { termName } from "../warnings/api";
 import { centerColumn } from "../../shared/ui/columns";
 import InfoHint from "../../shared/ui/InfoHint";
 import LoadError from "../../shared/ui/LoadError";
-
-const reviews: Record<string, string> = { approved: "Đã duyệt", pending: "Chờ duyệt", rejected: "Bị từ chối" };
-const reviewName = (status: string) => reviews[status] ?? "Khác";
-const date = (value: string) => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-const upcoming = (row: StudentActivity) => new Date(row.ended_at).getTime() > Date.now();
-const present = (row: StudentActivity) => row.attendance_status === "present";
-
-// Nobody is absent from an activity that has not ended or has no attendance taken.
-function attendance(row: StudentActivity) {
-  if (present(row)) return "Có mặt";
-  return row.registration_status === "approved" && row.attendance_recorded && !upcoming(row) ? "Vắng" : "—";
-}
+import { activityDate, attendanceName, evidenceName, reviewName, upcoming } from "./format";
 
 function outcome(row: StudentActivity) {
-  if (upcoming(row)) return <Tag>Chưa diễn ra</Tag>;
+  if (upcoming(row.ended_at)) return <Tag>Chưa diễn ra</Tag>;
   if (!row.attendance_recorded) return <Tag>Chưa điểm danh</Tag>;
   return row.joined ? <Tag color="green">Đã tham gia</Tag> : <Tag>Không tham gia</Tag>;
 }
@@ -44,10 +33,10 @@ export default function StudentActivities({ studentId, termId, onTermChange }: {
       locale={{ emptyText: "Chưa có dữ liệu hoạt động" }}
       columns={[
         { title: "Hoạt động", dataIndex: "name" },
-        { ...centerColumn, title: "Ngày", dataIndex: "ended_at", render: date },
+        { ...centerColumn, title: "Ngày", dataIndex: "ended_at", render: activityDate },
         { ...centerColumn, title: "Đăng ký", key: "registration", render: (_, row) => row.registration_status ? reviewName(row.registration_status) : "Không đăng ký" },
-        { ...centerColumn, title: "Có mặt", key: "attendance", render: (_, row) => attendance(row) },
-        { ...centerColumn, title: "Minh chứng", key: "evidence", render: (_, row) => row.evidence_status ? reviewName(row.evidence_status) : present(row) ? "Chưa nộp" : "—" },
+        { ...centerColumn, title: "Có mặt", key: "attendance", render: (_, row) => attendanceName(row, row) },
+        { ...centerColumn, title: "Minh chứng", key: "evidence", render: (_, row) => evidenceName(row) },
         { ...centerColumn, title: <>Kết quả <InfoHint label="Kết quả tính thế nào" text="Đã tham gia là có mặt và minh chứng đã duyệt hoặc đang chờ duyệt." /></>, key: "outcome", render: (_, row) => outcome(row) },
       ]}
     /></div>

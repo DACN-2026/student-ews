@@ -40,7 +40,8 @@ export default function ActivityImport({ onClose }: { onClose: () => void }) {
     ),
     onSuccess: async (value) => {
       setResult(value);
-      if (value.confirmed) await client.invalidateQueries({ queryKey: ["academic-warnings"] });
+      if (!value.confirmed) return;
+      await Promise.all(["academic-warnings", "activities", "student-activities"].map((key) => client.invalidateQueries({ queryKey: [key] })));
     },
   });
   const busy = importing.isPending;
