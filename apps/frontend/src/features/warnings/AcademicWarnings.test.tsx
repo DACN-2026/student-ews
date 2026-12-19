@@ -523,9 +523,9 @@ it("shows the student's activities inside the review dialog, keeping what was ty
   fireEvent.click(within(dialog).getByRole("button", { name: "Xem các hoạt động" }));
   const cell = await within(dialog).findByText("Hội thảo");
   expect(calls.at(-1)!.url).toBe("/api/v1/students/900001/activities?academic_term_id=20");
-  const headers = within(cell.closest<HTMLElement>(".ant-table")!).getAllByRole("columnheader").map((header) => header.textContent);
-  expect(headers).toEqual(["Hoạt động", "Ngày", "Kết quả"]);
-  expect(within(cell.closest("tr")!).getAllByRole("cell").map((item) => item.textContent)).toEqual(["Hội thảo", "10/9/2026", "Không tham gia"]);
+  const headers = within(cell.closest<HTMLElement>(".ant-table")!).getAllByRole("columnheader").map((header) => header.textContent?.trim()).filter(Boolean);
+  expect(headers).toEqual(["Hoạt động", "Ngày", "Đăng ký", "Có mặt", "Minh chứng", "Kết quả"]);
+  expect(within(cell.closest("tr")!).getAllByRole("cell").map((item) => item.textContent)).toEqual(["Hội thảo", "10/9/2026", "Không đăng ký", "—", "—", "Không tham gia"]);
   expect(screen.queryByTestId("arrival")).not.toBeInTheDocument();
   expect(within(dialog).getByLabelText("Ghi chú xem xét")).toHaveValue("Đang gõ dở");
   fireEvent.click(within(dialog).getByRole("button", { name: "Ẩn các hoạt động" }));

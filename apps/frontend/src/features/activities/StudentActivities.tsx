@@ -1,12 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Select, Space, Table } from "antd";
-import { studentActivities, type StudentActivity } from "./api";
+import { Select, Space } from "antd";
+import { studentActivities } from "./api";
 import { termName } from "../warnings/api";
-import { centerColumn } from "../../shared/ui/columns";
-import InfoHint from "../../shared/ui/InfoHint";
 import LoadError from "../../shared/ui/LoadError";
-import ActivityOutcome from "./ActivityOutcome";
-import { activityDate, attendanceName, evidenceName, reviewName } from "./format";
+import ActivityTable from "./ActivityTable";
 
 // Tab "Hoạt động" of the 360 profile: every activity of a term and what the student did in it.
 export default function StudentActivities({ studentId, termId, onTermChange }: { studentId: string; termId?: number; onTermChange: (id: number) => void }) {
@@ -18,22 +15,6 @@ export default function StudentActivities({ studentId, termId, onTermChange }: {
         value={activities.data?.term?.academic_term_id} onChange={onTermChange}
         options={(activities.data?.terms ?? []).map((term) => ({ value: term.academic_term_id, label: termName(term) }))} />
     </div>
-    <div className="catalog-table-scroll"><Table<StudentActivity>
-      size="small"
-      rowKey="activity_id"
-      loading={activities.isPending}
-      dataSource={activities.data?.items ?? []}
-      pagination={false}
-      scroll={{ x: 800 }}
-      locale={{ emptyText: "Chưa có dữ liệu hoạt động" }}
-      columns={[
-        { title: "Hoạt động", dataIndex: "name" },
-        { ...centerColumn, title: "Ngày", dataIndex: "ended_at", render: activityDate },
-        { ...centerColumn, title: "Đăng ký", key: "registration", render: (_, row) => row.registration_status ? reviewName(row.registration_status) : "Không đăng ký" },
-        { ...centerColumn, title: "Có mặt", key: "attendance", render: (_, row) => attendanceName(row, row) },
-        { ...centerColumn, title: "Minh chứng", key: "evidence", render: (_, row) => evidenceName(row) },
-        { ...centerColumn, title: <>Kết quả <InfoHint label="Kết quả tính thế nào" text="Đã tham gia là có mặt và minh chứng đã duyệt hoặc đang chờ duyệt." /></>, key: "outcome", render: (_, row) => <ActivityOutcome row={row} /> },
-      ]}
-    /></div>
+    <div className="catalog-table-scroll"><ActivityTable items={activities.data?.items ?? []} loading={activities.isPending} scroll={{ x: 800 }} /></div>
   </Space>;
 }
