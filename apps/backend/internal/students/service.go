@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/activityapi"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
 	"github.com/jackc/pgx/v5"
@@ -25,11 +26,18 @@ var ErrInvalid = errors.New("invalid student data")
 func invalid(message string) error { return fmt.Errorf("%w: %s", ErrInvalid, message) }
 
 type Service struct {
-	pool *pgxpool.Pool
-	q    *db.Queries
+	pool       *pgxpool.Pool
+	q          *db.Queries
+	activities activityapi.Source
 }
 
-func NewService(pool *pgxpool.Pool) *Service { return &Service{pool, db.New(pool)} }
+func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: db.New(pool)} }
+
+// WithActivities sets where activity data is read from; without it, it is unavailable.
+func (s *Service) WithActivities(source activityapi.Source) *Service {
+	s.activities = source
+	return s
+}
 
 type Profile struct {
 	StudentID              string             `json:"student_id"`

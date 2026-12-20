@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/academicwarning"
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/activityapi"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	"github.com/jackc/pgx/v5"
 )
@@ -208,6 +209,8 @@ func writeAcademicWarning(w http.ResponseWriter, r *http.Request, status int, re
 		writeError(w, r, http.StatusConflict, "conflict", message(academicwarning.ErrConflict), nil)
 	case errors.Is(err, pgx.ErrNoRows):
 		writeError(w, r, http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu cảnh báo học tập.", nil)
+	case errors.Is(err, activityapi.ErrUnavailable):
+		writeError(w, r, http.StatusServiceUnavailable, "activity_api_unavailable", activityUnavailable+" Chưa chạy đánh giá.", nil)
 	default:
 		writeError(w, r, http.StatusServiceUnavailable, "service_unavailable", "Không thể xử lý cảnh báo học tập lúc này.", nil)
 	}

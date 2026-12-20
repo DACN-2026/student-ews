@@ -48,7 +48,6 @@ const (
 	PermDecisionsImport      Permission = "decisions.import"
 	PermTuitionImport        Permission = "tuition.import"
 	PermConductImport        Permission = "conduct.import"
-	PermActivitiesImport     Permission = "activities.import"
 	PermRegistrationsImport  Permission = "registrations.import"
 	PermScoresImport         Permission = "scores.import"
 	PermWarningCriteriaWrite Permission = "warnings.criteria.write"
@@ -61,7 +60,7 @@ const (
 // Permissions lists every permission in matrix order.
 var Permissions = []Permission{
 	PermCatalogWrite, PermCurriculumWrite, PermStudentsImport, PermStudentContactsWrite, PermStudentNotesWrite,
-	PermDecisionsImport, PermTuitionImport, PermConductImport, PermActivitiesImport, PermRegistrationsImport,
+	PermDecisionsImport, PermTuitionImport, PermConductImport, PermRegistrationsImport,
 	PermScoresImport,
 	PermWarningCriteriaWrite, PermWarningRun, PermWarningReview, PermProgressRun, PermAccountsManage,
 }
@@ -76,7 +75,7 @@ var RolePermissions = map[Role][]Permission{
 	},
 	RoleStudentAffairs: {
 		PermStudentsImport, PermStudentContactsWrite, PermStudentNotesWrite, PermDecisionsImport, PermTuitionImport,
-		PermConductImport, PermActivitiesImport, PermWarningRun, PermWarningReview, PermProgressRun,
+		PermConductImport, PermWarningRun, PermWarningReview, PermProgressRun,
 	},
 	RoleAdvisor: {PermStudentContactsWrite, PermStudentNotesWrite, PermWarningReview},
 }

@@ -19,12 +19,6 @@ type AcademicTerm struct {
 	ScoresFinalizedBy pgtype.Int2        `json:"scores_finalized_by"`
 }
 
-type AcademicWarningActivity struct {
-	AssessmentID int64 `json:"assessment_id"`
-	Held         int32 `json:"held"`
-	Joined       int32 `json:"joined"`
-}
-
 type AcademicWarningAssessment struct {
 	ID                 int64              `json:"id"`
 	StudentID          int64              `json:"student_id"`
@@ -41,6 +35,8 @@ type AcademicWarningAssessment struct {
 	ReviewedAt         pgtype.Timestamptz `json:"reviewed_at"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 	Score              pgtype.Float8      `json:"score"`
+	ActivityHeld       int32              `json:"activity_held"`
+	ActivityJoined     int32              `json:"activity_joined"`
 }
 
 type AcademicWarningConduct struct {
@@ -107,15 +103,6 @@ type AcademicYear struct {
 type AccountRole struct {
 	AccountID int16  `json:"account_id"`
 	Role      string `json:"role"`
-}
-
-type ActivityParticipation struct {
-	ID                 int64       `json:"id"`
-	ActivityID         int64       `json:"activity_id"`
-	StudentID          int64       `json:"student_id"`
-	RegistrationStatus string      `json:"registration_status"`
-	AttendanceStatus   string      `json:"attendance_status"`
-	EvidenceStatus     pgtype.Text `json:"evidence_status"`
 }
 
 type AdminAccount struct {
@@ -333,13 +320,6 @@ type Major struct {
 	Name         string             `json:"name"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-}
-
-type SchoolActivity struct {
-	ID             int64              `json:"id"`
-	AcademicTermID int64              `json:"academic_term_id"`
-	Name           string             `json:"name"`
-	EndedAt        pgtype.Timestamptz `json:"ended_at"`
 }
 
 type Specialization struct {

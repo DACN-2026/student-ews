@@ -783,6 +783,7 @@ paths:
       security:
       - AdminSessionCookie: []
       summary: Evaluate every student in scope of a term and store the results
+      description: Reads activity participation from the activity-management system's API and stores, with each result, the activities of the term held by then and how many the student joined. A 503 with code activity_api_unavailable, and no run, when the API cannot be reached.
       requestBody:
         required: true
         content:
@@ -2239,7 +2240,7 @@ paths:
       operationId: listActivities
       tags: [students]
       summary: Activities of a term with how many students registered and were present
-      description: An advisor counts only the students of their classes.
+      description: Read from the activity-management system's API on each request; a 503 with code activity_api_unavailable when it cannot be reached. An advisor counts only the students of their classes.
       security:
         - AdminSessionCookie: []
       parameters:
@@ -2268,7 +2269,7 @@ paths:
       operationId: getActivity
       tags: [students]
       summary: One activity and the students registered for it
-      description: An advisor sees only the students of their classes.
+      description: Read from the activity-management system's API on each request; a 503 with code activity_api_unavailable when it cannot be reached. An advisor sees only the students of their classes.
       security:
         - AdminSessionCookie: []
       parameters:
@@ -2288,68 +2289,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-  /activities/imports/preview:
-    post:
-      operationId: previewActivities
-      tags: [students]
-      summary: Preview an activity import without writing
-      security:
-        - AdminSessionCookie: []
-      parameters:
-        - $ref: '#/components/parameters/Origin'
-      requestBody:
-        required: true
-        description: The School's Hoạt động, Tham gia and Minh chứng lists, all three, at most 10 MiB and 50,000 rows each. Fields that are not listed here are ignored. The data of every term in the activity list is replaced; other terms are kept. Draft activities and cancelled registrations are left out.
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ActivityImportInput'
-      responses:
-        '200':
-          description: Row errors are listed in errors and nothing is written while there is any.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ActivityImportResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-  /activities/imports/confirm:
-    post:
-      operationId: confirmActivities
-      tags: [students]
-      summary: Replace the activity data of the terms in the file
-      security:
-        - AdminSessionCookie: []
-      parameters:
-        - $ref: '#/components/parameters/Origin'
-      requestBody:
-        required: true
-        description: The School's Hoạt động, Tham gia and Minh chứng lists, all three, at most 10 MiB and 50,000 rows each. Fields that are not listed here are ignored. The data of every term in the activity list is replaced; other terms are kept. Draft activities and cancelled registrations are left out.
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ActivityImportInput'
-      responses:
-        '200':
-          description: Row errors are listed in errors and nothing is written while there is any.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ActivityImportResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /conduct-scores/imports/preview:
@@ -4960,86 +4899,6 @@ components:
         UpdateDay: *id015
         UpdateStaff: *id016
       additionalProperties: false
-    ActivityImportInput:
-      type: object
-      required: [activities, participations, evidence]
-      properties:
-        activities:
-          type: array
-          items:
-            type: object
-            required: [activity_id, activity_name, year_study, term_id, end_time, is_draft]
-            properties:
-              activity_id:
-                type: integer
-              activity_name:
-                type: string
-              year_study:
-                type: string
-              term_id:
-                type: string
-              end_time:
-                type: string
-                format: date-time
-              is_draft:
-                type: boolean
-        participations:
-          type: array
-          items:
-            type: object
-            required: [participation_id, activity_id, student_code, registration_status, attendance_status]
-            properties:
-              participation_id:
-                type: integer
-              activity_id:
-                type: integer
-              student_code:
-                type: string
-              registration_status:
-                type: string
-              attendance_status:
-                type: string
-              cancelled_at:
-                type: [string, 'null']
-        evidence:
-          type: array
-          items:
-            type: object
-            required: [participation_id, evidence_status]
-            properties:
-              participation_id:
-                type: integer
-              evidence_status:
-                type: string
-                enum: [approved, pending, rejected]
-    ActivityImportResult:
-      type: object
-      required: [activities, participations, evidence, replaced, errors, confirmed]
-      properties:
-        activities:
-          type: integer
-          description: Activities the import keeps.
-        participations:
-          type: integer
-          description: Participations the import keeps.
-        evidence:
-          type: integer
-          description: Evidence files of the kept participations.
-        replaced:
-          type: integer
-          description: Participations now stored for the terms of the file.
-        errors:
-          type: array
-          items:
-            type: object
-            required: [row, message]
-            properties:
-              row:
-                type: integer
-              message:
-                type: string
-        confirmed:
-          type: boolean
     ActivityTerm:
       type: object
       required: [academic_term_id, term_code, year_code]

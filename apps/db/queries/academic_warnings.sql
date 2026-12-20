@@ -188,11 +188,12 @@ WHERE a.academic_term_id = $1;
 
 -- A run replaces the computed figures of a student's term and keeps its review (SPEC 09 §5).
 -- name: UpsertAcademicWarningAssessment :exec
-INSERT INTO academic_warning_assessments (student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence, has_official_warning)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO academic_warning_assessments (student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence, has_official_warning, activity_held, activity_joined)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (student_id, academic_term_id) DO UPDATE
 SET run_id = EXCLUDED.run_id, student_class_id = EXCLUDED.student_class_id, level = EXCLUDED.level, score = EXCLUDED.score, at_risk_count = EXCLUDED.at_risk_count,
-    evidence = EXCLUDED.evidence, has_official_warning = EXCLUDED.has_official_warning, updated_at = now();
+    evidence = EXCLUDED.evidence, has_official_warning = EXCLUDED.has_official_warning, activity_held = EXCLUDED.activity_held,
+    activity_joined = EXCLUDED.activity_joined, updated_at = now();
 
 -- Students of the run scope no longer evaluated in the term lose their earlier result.
 -- name: DeleteStaleAcademicWarningAssessments :exec
@@ -330,3 +331,7 @@ LEFT JOIN student_term_results tr ON tr.student_id = a.student_id AND tr.academi
 WHERE s.student_id = sqlc.arg(student_code)
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, a.student_class_id, a.academic_year_id)
 ORDER BY y.code, t.code;
+
+-- The student codes of a run, to match the activity data with.
+-- name: AcademicWarningStudentCodes :many
+SELECT id, student_id FROM students WHERE id = ANY (sqlc.arg(ids)::bigint[]);

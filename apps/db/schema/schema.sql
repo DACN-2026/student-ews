@@ -502,6 +502,10 @@ CREATE TABLE academic_warning_assessments (
     updated_at timestamptz NOT NULL DEFAULT now(),
     -- The score on 0–1 between the level cuts; NULL for results stored before it existed.
     score double precision CHECK (score BETWEEN 0 AND 1),
+    -- What the run counted from the activity-management system: the activities of the term held by
+    -- then (ended, with attendance taken) and how many of them the student joined.
+    activity_held integer NOT NULL DEFAULT 0 CHECK (activity_held >= 0),
+    activity_joined integer NOT NULL DEFAULT 0 CHECK (activity_joined >= 0),
     CONSTRAINT academic_warning_assessments_score_level_check CHECK ((score IS NULL) OR (level IS NOT NULL)),
     CONSTRAINT academic_warning_assessments_term_year_fk FOREIGN KEY (academic_term_id, academic_year_id)
         REFERENCES academic_terms (id, academic_year_id),
@@ -627,47 +631,12 @@ LEFT JOIN LATERAL (
 LEFT JOIN student_conduct_scores c ON c.student_id = a.student_id AND c.academic_term_id = s.term_id
     AND jsonb_typeof(c.source_data->'LastScore') = 'number';
 
--- Activity data of the School, only what the warnings need. It is replaced term by term by each
--- import and never edited here. Ids are the School's own.
-CREATE TABLE school_activities (
-    id bigint PRIMARY KEY,
-    academic_term_id bigint NOT NULL REFERENCES academic_terms (id),
-    name text NOT NULL,
-    ended_at timestamptz NOT NULL
-);
-CREATE INDEX school_activities_term_idx ON school_activities (academic_term_id, ended_at);
-
-CREATE TABLE activity_participations (
-    id bigint PRIMARY KEY,
-    activity_id bigint NOT NULL REFERENCES school_activities (id) ON DELETE CASCADE,
-    student_id bigint NOT NULL REFERENCES students (id),
-    registration_status text NOT NULL,
-    attendance_status text NOT NULL,
-    -- NULL: no evidence submitted.
-    evidence_status text CHECK (evidence_status IN ('approved', 'pending', 'rejected')),
-    UNIQUE (activity_id, student_id)
-);
-CREATE INDEX activity_participations_student_idx ON activity_participations (student_id);
-
--- The activities of the assessed term held by the time of the run, and how many of them the student
--- joined. An activity nobody was marked present at has no attendance yet and is left out. Joining
--- means present with evidence that was not rejected.
-CREATE VIEW academic_warning_activity AS
-SELECT a.id AS assessment_id, count(h.id)::int AS held, count(p.id)::int AS joined
-FROM academic_warning_assessments a
-LEFT JOIN school_activities h ON h.academic_term_id = a.academic_term_id AND h.ended_at <= a.updated_at
-    AND EXISTS (SELECT 1 FROM activity_participations x WHERE x.activity_id = h.id AND x.attendance_status = 'present')
-LEFT JOIN activity_participations p ON p.activity_id = h.id AND p.student_id = a.student_id
-    AND p.attendance_status = 'present' AND p.evidence_status IN ('approved', 'pending')
-GROUP BY a.id;
-
 -- What the conduct score and the activities add to each result. review_priority is the label shown
 -- for either of them; the level depends on neither.
 CREATE VIEW academic_warning_support AS
 SELECT w.assessment_id, w.conduct_term_id, w.score,
-    w.review_priority AS conduct_priority, v.held AS activity_held, v.joined AS activity_joined,
+    w.review_priority AS conduct_priority, a.activity_held, a.activity_joined,
     x.activity_priority, (w.review_priority OR x.activity_priority) AS review_priority
 FROM academic_warning_conduct w
-JOIN academic_warning_activity v ON v.assessment_id = w.assessment_id
 JOIN academic_warning_assessments a ON a.id = w.assessment_id
-CROSS JOIN LATERAL (SELECT coalesce(a.level IN (1, 2) AND v.held > 0 AND v.joined = 0, false) AS activity_priority) x;
+CROSS JOIN LATERAL (SELECT coalesce(a.level IN (1, 2) AND a.activity_held > 0 AND a.activity_joined = 0, false) AS activity_priority) x;

@@ -13,7 +13,7 @@ import (
 func TestAdvisorRunsHaveNoFacultyTotals(t *testing.T) {
 	ctx := context.Background()
 	pool := warningTestPool(t)
-	service := NewService(pool)
+	service := NewService(pool).WithActivities(fixedActivities{})
 	if _, err := pool.Exec(ctx, `INSERT INTO student_course_registrations (student_id, academic_year_id, academic_term_id, student_class_id, study_unit_id, schedule_study_unit_id, course_code, course_name, credits, curriculum_group_code, study_program_code, is_non_accumulating, is_civic_activity, result_status, imported_by)
  SELECT s.id, t.academic_year_id, t.id, s.student_class_id, s.student_id, '', 'CT1', 'CT1', 3, '', '', false, false, 'PASSED', 1
  FROM students s JOIN academic_terms t ON t.code = 'HK01' WHERE s.student_id IN ('A','B')`); err != nil {

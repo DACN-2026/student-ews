@@ -39,7 +39,6 @@ export type Permission =
   | "decisions.import"
   | "tuition.import"
   | "conduct.import"
-  | "activities.import"
   | "registrations.import"
   | "scores.import"
   | "warnings.criteria.write"

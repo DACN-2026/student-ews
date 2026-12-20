@@ -13,6 +13,7 @@ import (
 
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/academicwarning"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/access"
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/activityapi"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/catalog"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/config"
@@ -59,14 +60,15 @@ func run(logger *slog.Logger) error {
 		googleClient = googleauth.NewClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.AppOrigin+"/api/v1/auth/google/callback")
 	}
 
+	activities := activityapi.New(cfg.ActivityAPIURL, cfg.ActivityAPIKey)
 	server := &http.Server{
 		Addr: ":" + strconv.Itoa(int(cfg.APIPort)),
 		Handler: httpapi.New(pool, logger, httpapi.AuthOptions{
 			Service:                authService,
 			CatalogService:         catalog.NewService(pool),
 			CurriculumService:      curriculum.NewService(pool),
-			StudentService:         students.NewService(pool),
-			AcademicWarningService: academicwarning.NewService(pool),
+			StudentService:         students.NewService(pool).WithActivities(activities),
+			AcademicWarningService: academicwarning.NewService(pool).WithActivities(activities),
 			AccessService:          access.NewService(pool),
 			GoogleClient:           googleClient,
 			Origin:                 cfg.AppOrigin,

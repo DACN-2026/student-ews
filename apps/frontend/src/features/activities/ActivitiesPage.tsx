@@ -1,13 +1,10 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Card, Select, Space, Table, Tag } from "antd";
+import { Card, Select, Space, Table, Tag } from "antd";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useCan } from "../auth/session";
 import { termName } from "../warnings/api";
 import { centerColumn, numberColumn } from "../../shared/ui/columns";
 import { FilterBar } from "../../shared/ui/FilterBar";
 import LoadError from "../../shared/ui/LoadError";
-import ActivityImport from "./ActivityImport";
 import { listActivities, type ActivitySummary } from "./api";
 import { activityDate, upcoming } from "./format";
 
@@ -20,10 +17,8 @@ function present(row: ActivitySummary) {
 }
 
 export default function ActivitiesPage() {
-  const canImport = useCan("activities.import");
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [importOpen, setImportOpen] = useState(false);
   const termId = Number(params.get("term")) || undefined;
   const activities = useQuery({ queryKey: ["activities", "list", termId], queryFn: () => listActivities(termId) });
   const path = (row: ActivitySummary) => `${activitiesPath}/${row.activity_id}`;
@@ -33,9 +28,6 @@ export default function ActivitiesPage() {
       <Space orientation="vertical" size="large" className="catalog-page-content">
         <Card className="catalog-card">
           <Space orientation="vertical" size="middle" className="w-full">
-            <div className="catalog-toolbar">
-              {canImport && <Button type="primary" onClick={() => setImportOpen(true)}>Nhập dữ liệu</Button>}
-            </div>
             <FilterBar total={activities.data?.items.length}>
               <Select className="catalog-filter" aria-label="Học kỳ hoạt động" prefix="Học kỳ" placeholder="Chọn" loading={activities.isPending}
                 value={activities.data?.term?.academic_term_id} onChange={(value) => setParams({ term: String(value) }, { replace: true })}
@@ -62,7 +54,6 @@ export default function ActivitiesPage() {
           </Space>
         </Card>
       </Space>
-      {importOpen && <ActivityImport onClose={() => setImportOpen(false)} />}
     </div>
   );
 }

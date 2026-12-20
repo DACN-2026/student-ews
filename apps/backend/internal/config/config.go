@@ -24,6 +24,9 @@ type Config struct {
 	// Google sign-in is enabled only when both are set (SPEC 13 §5.4).
 	GoogleClientID     string
 	GoogleClientSecret string
+	// The activity-management system's API; activity data is unavailable while the URL is empty.
+	ActivityAPIURL string
+	ActivityAPIKey string
 }
 
 type lookupEnv func(string) (string, bool)
@@ -89,6 +92,14 @@ func fromEnv(lookup lookupEnv) (Config, error) {
 		return Config{}, errors.New("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together")
 	}
 
+	activityAPIURL := valueOrDefault(lookup, "ACTIVITY_API_URL", "")
+	if activityAPIURL != "" {
+		parsed, err := url.Parse(activityAPIURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return Config{}, errors.New("ACTIVITY_API_URL must be an HTTP or HTTPS URL")
+		}
+	}
+
 	return Config{
 		APIPort:             uint16(apiPort),
 		DBHost:              valueOrDefault(lookup, "DB_HOST", "localhost"),
@@ -102,6 +113,8 @@ func fromEnv(lookup lookupEnv) (Config, error) {
 		SessionCookieSecure: cookieSecure,
 		GoogleClientID:      googleClientID,
 		GoogleClientSecret:  googleClientSecret,
+		ActivityAPIURL:      activityAPIURL,
+		ActivityAPIKey:      valueOrDefault(lookup, "ACTIVITY_API_KEY", ""),
 	}, nil
 }
 

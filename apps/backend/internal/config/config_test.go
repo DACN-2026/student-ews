@@ -148,3 +148,26 @@ func TestFromEnvRequiresBothGoogleCredentials(t *testing.T) {
 		t.Fatalf("expected GOOGLE_CLIENT_SECRET error, got %v", err)
 	}
 }
+
+func TestFromEnvReadsActivityAPI(t *testing.T) {
+	values := map[string]string{
+		"DB_PASSWORD":      "test-password",
+		"ADMIN_USERNAME":   "admin",
+		"ADMIN_PASSWORD":   "at-least-12-test-characters",
+		"APP_ORIGIN":       "http://localhost:8811",
+		"ACTIVITY_API_URL": "https://activity.example.edu/api",
+		"ACTIVITY_API_KEY": "key",
+	}
+	lookup := func(key string) (string, bool) {
+		value, ok := values[key]
+		return value, ok
+	}
+	cfg, err := fromEnv(lookup)
+	if err != nil || cfg.ActivityAPIURL != "https://activity.example.edu/api" || cfg.ActivityAPIKey != "key" {
+		t.Fatalf("config %+v, %v", cfg, err)
+	}
+	values["ACTIVITY_API_URL"] = "activity.example.edu"
+	if _, err = fromEnv(lookup); err == nil || !strings.Contains(err.Error(), "ACTIVITY_API_URL") {
+		t.Fatalf("expected ACTIVITY_API_URL error, got %v", err)
+	}
+}

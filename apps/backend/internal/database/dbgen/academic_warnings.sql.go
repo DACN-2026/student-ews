@@ -486,6 +486,36 @@ func (q *Queries) AcademicWarningSourceAssessments(ctx context.Context, academic
 	return items, nil
 }
 
+const academicWarningStudentCodes = `-- name: AcademicWarningStudentCodes :many
+SELECT id, student_id FROM students WHERE id = ANY ($1::bigint[])
+`
+
+type AcademicWarningStudentCodesRow struct {
+	ID        int64  `json:"id"`
+	StudentID string `json:"student_id"`
+}
+
+// The student codes of a run, to match the activity data with.
+func (q *Queries) AcademicWarningStudentCodes(ctx context.Context, ids []int64) ([]AcademicWarningStudentCodesRow, error) {
+	rows, err := q.db.Query(ctx, academicWarningStudentCodes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AcademicWarningStudentCodesRow
+	for rows.Next() {
+		var i AcademicWarningStudentCodesRow
+		if err := rows.Scan(&i.ID, &i.StudentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const academicWarningTerm = `-- name: AcademicWarningTerm :one
 SELECT t.id, t.academic_year_id, t.code AS term_code, y.code AS year_code, (t.scores_finalized_at IS NOT NULL)::boolean AS scores_finalized
 FROM academic_terms t JOIN academic_years y ON y.id = t.academic_year_id
@@ -750,7 +780,7 @@ func (q *Queries) InsertAcademicWarningCriterion(ctx context.Context, arg Insert
 }
 
 const listAcademicWarningAssessments = `-- name: ListAcademicWarningAssessments :many
-SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.student_class_id, a.level, a.at_risk_count, a.evidence, a.has_official_warning, a.review_status, a.review_note, a.reviewed_at, a.updated_at, a.score, s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
+SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.student_class_id, a.level, a.at_risk_count, a.evidence, a.has_official_warning, a.review_status, a.review_note, a.reviewed_at, a.updated_at, a.score, a.activity_held, a.activity_joined, s.student_id AS student_code, coalesce(c.code, '')::text AS class_code,
     (SELECT r.scores_finalized FROM academic_warning_runs r WHERE r.id = a.run_id)::boolean AS scores_finalized,
     (SELECT r.criteria_snapshot FROM academic_warning_runs r WHERE r.id = a.run_id)::jsonb AS criteria_snapshot,
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name,
@@ -854,6 +884,8 @@ func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAc
 			&i.AcademicWarningAssessment.ReviewedAt,
 			&i.AcademicWarningAssessment.UpdatedAt,
 			&i.AcademicWarningAssessment.Score,
+			&i.AcademicWarningAssessment.ActivityHeld,
+			&i.AcademicWarningAssessment.ActivityJoined,
 			&i.StudentCode,
 			&i.ClassCode,
 			&i.ScoresFinalized,
@@ -1015,7 +1047,7 @@ func (q *Queries) ListAcademicWarningRuns(ctx context.Context, academicTermID in
 }
 
 const lockAcademicWarningAssessment = `-- name: LockAcademicWarningAssessment :one
-SELECT id, student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, score FROM academic_warning_assessments a WHERE a.id = $1
+SELECT id, student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, score, activity_held, activity_joined FROM academic_warning_assessments a WHERE a.id = $1
 AND access_record_visible($2::smallint, a.student_class_id, a.academic_year_id)
 FOR UPDATE
 `
@@ -1044,6 +1076,8 @@ func (q *Queries) LockAcademicWarningAssessment(ctx context.Context, arg LockAca
 		&i.ReviewedAt,
 		&i.UpdatedAt,
 		&i.Score,
+		&i.ActivityHeld,
+		&i.ActivityJoined,
 	)
 	return i, err
 }
@@ -1099,7 +1133,7 @@ const reviewAcademicWarningAssessment = `-- name: ReviewAcademicWarningAssessmen
 UPDATE academic_warning_assessments
 SET review_status = $2, review_note = $3, reviewed_at = now()
 WHERE id = $1
-RETURNING id, student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, score
+RETURNING id, student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, score, activity_held, activity_joined
 `
 
 type ReviewAcademicWarningAssessmentParams struct {
@@ -1127,6 +1161,8 @@ func (q *Queries) ReviewAcademicWarningAssessment(ctx context.Context, arg Revie
 		&i.ReviewedAt,
 		&i.UpdatedAt,
 		&i.Score,
+		&i.ActivityHeld,
+		&i.ActivityJoined,
 	)
 	return i, err
 }
@@ -1305,11 +1341,12 @@ func (q *Queries) UpdateAcademicWarningCriteriaSet(ctx context.Context, arg Upda
 }
 
 const upsertAcademicWarningAssessment = `-- name: UpsertAcademicWarningAssessment :exec
-INSERT INTO academic_warning_assessments (student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence, has_official_warning)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO academic_warning_assessments (student_id, academic_year_id, academic_term_id, run_id, student_class_id, level, score, at_risk_count, evidence, has_official_warning, activity_held, activity_joined)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (student_id, academic_term_id) DO UPDATE
 SET run_id = EXCLUDED.run_id, student_class_id = EXCLUDED.student_class_id, level = EXCLUDED.level, score = EXCLUDED.score, at_risk_count = EXCLUDED.at_risk_count,
-    evidence = EXCLUDED.evidence, has_official_warning = EXCLUDED.has_official_warning, updated_at = now()
+    evidence = EXCLUDED.evidence, has_official_warning = EXCLUDED.has_official_warning, activity_held = EXCLUDED.activity_held,
+    activity_joined = EXCLUDED.activity_joined, updated_at = now()
 `
 
 type UpsertAcademicWarningAssessmentParams struct {
@@ -1323,6 +1360,8 @@ type UpsertAcademicWarningAssessmentParams struct {
 	AtRiskCount        int32         `json:"at_risk_count"`
 	Evidence           []byte        `json:"evidence"`
 	HasOfficialWarning bool          `json:"has_official_warning"`
+	ActivityHeld       int32         `json:"activity_held"`
+	ActivityJoined     int32         `json:"activity_joined"`
 }
 
 // A run replaces the computed figures of a student's term and keeps its review (SPEC 09 §5).
@@ -1338,6 +1377,8 @@ func (q *Queries) UpsertAcademicWarningAssessment(ctx context.Context, arg Upser
 		arg.AtRiskCount,
 		arg.Evidence,
 		arg.HasOfficialWarning,
+		arg.ActivityHeld,
+		arg.ActivityJoined,
 	)
 	return err
 }
