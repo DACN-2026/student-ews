@@ -9,16 +9,22 @@ export default function LevelTag({ level, empty = "Chưa đủ dữ liệu" }: {
   return <span className={`warning-level-chip warning-level-${level}`}>{levels[level]?.label ?? level}</span>;
 }
 
+type ActionRow = { level: number | null; review_priority: boolean; conduct_priority: boolean; conduct_score: number | null; activity_priority: boolean; activity_held: number };
+
 // What the advisor has to do: handle at once from Nguy cơ upwards, review first when the conduct
-// score labels a Theo dõi or Chú ý student. The two never apply to the same row.
-export function ActionTag({ row }: { row: { level: number | null; review_priority: boolean; conduct_score: number | null } }) {
+// score or the activities label a Theo dõi or Chú ý student. The two never apply to the same row.
+export function ActionTag({ row }: { row: ActionRow }) {
   if (row.level !== null && row.level >= atRiskLevel) return <Tag color="red">Cần xử lý ngay</Tag>;
-  if (row.review_priority) return (
-    <Tooltip title={`Điểm rèn luyện ${row.conduct_score}, dưới 65`} trigger={["hover", "focus"]}>
+  if (!row.review_priority) return "—";
+  const reasons = [
+    ...row.conduct_priority ? [`Điểm rèn luyện ${row.conduct_score}, dưới 65`] : [],
+    ...row.activity_priority ? [`Không tham gia hoạt động nào trong ${row.activity_held} hoạt động đã diễn ra`] : [],
+  ];
+  return (
+    <Tooltip title={reasons.map((reason) => <div key={reason}>{reason}</div>)} trigger={["hover", "focus"]}>
       <Tag color="orange" tabIndex={0}>Ưu tiên rà soát</Tag>
     </Tooltip>
   );
-  return "—";
 }
 
 // CriterionTags shows each criterion above the safe level with its level; hover for value and threshold.

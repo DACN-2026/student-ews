@@ -9,6 +9,7 @@ import LevelTag, { ActionTag, CriterionTags } from "./LevelTag";
 import ReviewTag from "./ReviewTag";
 import ReviewModal from "./ReviewModal";
 import ConductScore from "./ConductScore";
+import ActivityCount from "./ActivityCount";
 import ScoreTrend, { ScoreLegend } from "./ScoreTrend";
 import ThresholdTrend from "./ThresholdTrend";
 import { centerColumn, wideNumberColumn } from "../../shared/ui/columns";
@@ -134,7 +135,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
 
     <Card className="catalog-card" size="small" title={<Space size={4}>Chi tiết theo học kỳ<InfoHint label="Cách đọc bảng" text="Mỗi học kỳ là kết quả của lần chạy đánh giá gần nhất, theo ngưỡng của bộ tiêu chí lúc chạy; chạy lại một kỳ sẽ thay kết quả kỳ đó. Kỳ chưa được đánh giá không hiển thị. Nhận xét và các ô tóm tắt chỉ xét học kỳ chính. Bấm một học kỳ trên biểu đồ hoặc bảng để xem căn cứ và cập nhật xem xét." /></Space>}>
       <div className="catalog-table-scroll">
-        <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 1262 }} dataSource={[...terms].reverse()}
+        <Table<HistoryTerm> size="small" rowKey="id" pagination={false} scroll={{ x: 1362 }} dataSource={[...terms].reverse()}
           onRow={(term) => ({ onClick: () => setReviewing(term), style: { cursor: "pointer" } })}
           columns={[
             { ...centerColumn, width: 120, title: "Học kỳ", key: "term", render: (_, term) => term.scores_finalized ? termLabel(term) : <Space size={4}>{termLabel(term)}<Tag color="gold">Đầu kỳ</Tag></Space> },
@@ -146,6 +147,7 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
               {term.conduct_score !== null && term.conduct_term && (term.conduct_term.term_code !== term.term_code || term.conduct_term.year_code !== term.year_study) &&
                 <Typography.Text type="secondary">Điểm {termName(term.conduct_term)}</Typography.Text>}
             </Space> },
+            { ...wideNumberColumn, width: 100, title: "Hoạt động", key: "activity", render: (_, term) => <ActivityCount row={term} /> },
             { ...centerColumn, width: 126, title: "Việc cần làm", key: "action", render: (_, term) => <ActionTag row={term} /> },
             { title: "Tiêu chí theo mức", width: 248, key: "criteria", render: (_, term) => <CriterionTags evidence={term.evidence} /> },
             { ...wideNumberColumn, width: 90, title: "QĐ của Trường", dataIndex: "has_official_warning", render: (value: boolean) => value ? <Tag color="orange">Đã có QĐ</Tag> : "—" },
@@ -158,6 +160,6 @@ export default function StudentWarningHistory({ studentId, studentName }: { stud
       </div>
     </Card>
 
-    {reviewing && <ReviewModal row={asResult(reviewing)} title={`${studentId} · ${studentName} · ${termLabel(reviewing)}`} onClose={closeReview} focusNote={reviewing === linked} />}
+    {reviewing && <ReviewModal row={asResult(reviewing)} termId={reviewing.academic_term_id} title={`${studentId} · ${studentName} · ${termLabel(reviewing)}`} onClose={closeReview} focusNote={reviewing === linked} />}
   </Space>;
 }

@@ -65,6 +65,8 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
   const registered = studied.reduce((sum, term) => sum + term.registered_credits!, 0);
   const assessed = (warnings.data?.terms ?? []).filter((term) => term.term_code !== "HK03" && term.scores_finalized && typeof term.level === "number");
   const atRisk = assessed.filter((term) => term.level! >= atRiskLevel).length;
+  // The charts compare the main terms; the summer term stays in the table below.
+  const charted = data.terms.filter((term) => term.term_code !== "HK03");
 
   return <Space orientation="vertical" size="large" className="w-full">
     <section aria-labelledby="student-overview-course" className="w-full">
@@ -86,15 +88,15 @@ export default function StudentDashboard({ studentId, termId, onTermChange, tabP
 
         <div className="report-grid">
           <Card className="catalog-card" size="small" title="Điểm trung bình hệ 4 theo kỳ">
-            <TrendChart<Term> title="Điểm trung bình hệ 4 theo kỳ" kind="line" domain={[0, 4]} points={data.terms}
+            <TrendChart<Term> title="Điểm trung bình hệ 4 theo kỳ" kind="line" domain={[0, 4]} points={charted}
               series={[{ key: "term", label: "TB học kỳ", value: (term) => term.term_gpa_4 }, { key: "cumulative", label: "TB tích lũy", value: (term) => term.cumulative_gpa_4 }]} />
           </Card>
           <Card className="catalog-card" size="small" title="Tín chỉ theo kỳ">
-            <TrendChart<Term> title="Tín chỉ theo kỳ" kind="bar" points={data.terms}
+            <TrendChart<Term> title="Tín chỉ theo kỳ" kind="bar" points={charted}
               series={[{ key: "registered", label: "TC đăng ký", value: (term) => term.registered_credits }, { key: "passed", label: "TC đạt trong kỳ", value: (term) => term.term_passed_credits }]} />
           </Card>
           <Card className="catalog-card" size="small" title="Điểm rèn luyện theo kỳ">
-            <TrendChart<Term> title="Điểm rèn luyện theo kỳ" kind="bar" points={data.terms}
+            <TrendChart<Term> title="Điểm rèn luyện theo kỳ" kind="bar" points={charted}
               series={[{ key: "conduct", label: "Điểm rèn luyện", value: (term) => term.conduct_score }]} />
           </Card>
           <Card className="catalog-card" size="small" title="Mức cảnh báo qua các kỳ" extra={<Link state={state} to={tabPath("canh-bao")}>Xem chi tiết</Link>}>

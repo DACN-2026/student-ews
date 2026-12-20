@@ -106,6 +106,17 @@ it("lists a student's terms in the profile tab without mixing students",async()=
  rerender(tab("002"));expect(await screen.findByRole("link",{name:"2024-2025 / HK02"})).toHaveAttribute("href","/ren-luyen/002/20");
  expect(mock.mock.calls.some(([url])=>String(url)==="/api/v1/students/002/conduct-scores?page=1&page_size=100")).toBe(true);
 });
+it("offers no summer term to filter by, since it is never assessed",async()=>{
+ const rest=catalogFetch(async()=>response(page([score()])));
+ const items=["HK01","HK02","HK03"].map((code,index)=>({id:20+index,academic_year_id:10,code}));
+ vi.stubGlobal("fetch",async(input:RequestInfo|URL,init?:RequestInit)=>new URL(String(input),"http://localhost").pathname.endsWith("/academic-terms")
+  ? response({items,pagination:{page:1,page_size:100,total_count:items.length}}) : rest(input,init));
+ mount("/ren-luyen?year=10");
+ fireEvent.mouseDown(await screen.findByRole("combobox",{name:"Học kỳ"}));
+ expect(await screen.findByText("HK02",{selector:".ant-select-item-option-content"})).toBeInTheDocument();
+ expect(screen.queryByText("HK03",{selector:".ant-select-item-option-content"})).not.toBeInTheDocument();
+});
+
 it("selects catalog metadata with S9, shows summary only, rejects stale confirmation and resets on metadata/file changes",async()=>{
  let stale=true;
  const bodies: string[]=[];

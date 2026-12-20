@@ -317,7 +317,7 @@ func TestConductCatalogMigrationBackfill(t *testing.T) {
 	defer func() { _ = tx.Rollback(ctx) }()
 	// Unwind the newer migrations that reference academic_terms(id, academic_year_id) first,
 	// matching Goose's reverse order.
-	for _, name := range []string{"00036_curriculum_progress_assessments.sql", "00033_academic_warning_levels.sql", "00030_course_recognitions.sql", "00026_academic_warnings.sql", "00025_course_scores.sql", "00023_student_course_registrations.sql", "00014_student_decision_academic_period_links.sql"} {
+	for _, name := range []string{"00044_academic_warning_activity_view.sql", "00042_academic_warning_conduct_view.sql", "00036_curriculum_progress_assessments.sql", "00033_academic_warning_levels.sql", "00030_course_recognitions.sql", "00026_academic_warnings.sql", "00025_course_scores.sql", "00023_student_course_registrations.sql", "00014_student_decision_academic_period_links.sql"} {
 		laterMigration, err := os.ReadFile("../../../db/migrations/" + name)
 		if err != nil {
 			t.Fatal(err)

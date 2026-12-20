@@ -8,7 +8,7 @@ import { roleLabels } from "../shared/api/client";
 
 const admin = { ...nonAdminSession, roles: ["ADMIN"], permissions: ["accounts.manage"] } as typeof nonAdminSession;
 const sections = ["Đào tạo", "Sinh viên", "Đăng ký & kết quả", "Theo dõi & báo cáo", "Danh mục", "Hệ thống"];
-const pageCount = 23;
+const pageCount = 24;
 const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 
 beforeEach(() => {

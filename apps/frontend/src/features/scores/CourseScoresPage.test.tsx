@@ -67,14 +67,15 @@ it("lists source term results for the current term and shows empty values as a d
   expect(getAdminPage("/diem-so/900001/20")?.section).toBe("Điểm học phần");
 });
 
-it("opens on the latest finalized term while the current one is still open", async () => {
-  const calls = api(() => ({ items: [result({ academic_term_id: 19 })], pagination: { page: 1, page_size: 20, total_count: 1 } }),
+it("opens on the current term, not the latest one with finalized scores", async () => {
+  const calls = api(() => ({ items: [result({})], pagination: { page: 1, page_size: 20, total_count: 1 } }),
     { latest_finalized: { academic_term_id: 19, academic_year_id: 9, year_study: "2025-2026", term_code: "HK02" } });
   mount("/diem-so");
   expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
+  expect(await screen.findByText(/chưa chốt điểm\./)).toBeInTheDocument();
   const lists = calls.filter((url) => url.includes("/term-results"));
   expect(lists.length).toBeGreaterThan(0);
-  expect(lists.every((url) => url.includes("academic_year_id=9&academic_term_id=19"))).toBe(true);
+  expect(lists.every((url) => url.includes("academic_year_id=10&academic_term_id=20"))).toBe(true);
 });
 
 it("shows a term's source summary, absences and attempts without imported scores", async () => {

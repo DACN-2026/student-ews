@@ -3,9 +3,8 @@ import { SearchOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Select, Space, Table, Typography } from "antd";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { getCurrentAcademicTerm } from "../../shared/api/client";
 import { conductCatalogOptions } from "../conduct/api";
-import { listCourseRegistrationTerms, type CourseRegistrationTermSummary } from "./api";
+import { defaultRegistrationTerm, listCourseRegistrationTerms, type CourseRegistrationTermSummary } from "./api";
 import ComparisonBadge from "./ComparisonBadge";
 import CourseRegistrationImport from "./CourseRegistrationImport";
 import { useCan } from "../auth/session";
@@ -17,7 +16,7 @@ export const registrationDetailPath = (row: Pick<CourseRegistrationTermSummary, 
   `/dang-ky-hoc-phan/${encodeURIComponent(row.student_id)}/${row.academic_term_id}`;
 
 // Filters live in the URL so returning from a student keeps them. Without a year the page
-// opens on the current term; year=all is the explicit choice of every term.
+// opens on the newest term with registrations; year=all is the explicit choice of every term.
 export default function CourseRegistrationsPage() {
   const canImport = useCan("registrations.import");
   const navigate = useNavigate();
@@ -25,11 +24,9 @@ export default function CourseRegistrationsPage() {
   const [params, setParams] = useSearchParams();
   const [importOpen, setImportOpen] = useState(false);
   const yearParam = params.get("year");
-  const current = useQuery({ queryKey: ["course-registrations", "current-term"], queryFn: getCurrentAcademicTerm, enabled: yearParam === null });
-  const currentYear = current.data?.academic_year_id;
-  const usesCurrent = yearParam === null && typeof currentYear === "number";
-  const yearId = usesCurrent ? currentYear as number : yearParam && yearParam !== "all" ? Number(yearParam) : undefined;
-  const termId = usesCurrent ? current.data?.id : params.get("term") ? Number(params.get("term")) : undefined;
+  const opening = useQuery({ queryKey: ["course-registrations", "default-term"], queryFn: defaultRegistrationTerm, enabled: yearParam === null });
+  const yearId = yearParam === null ? opening.data?.yearId : yearParam !== "all" ? Number(yearParam) : undefined;
+  const termId = yearParam === null ? opening.data?.termId : params.get("term") ? Number(params.get("term")) : undefined;
   const page = Number(params.get("page")) || 1;
   const search = params.get("search") ?? "";
   const course = params.get("course") ?? "";
@@ -54,7 +51,7 @@ export default function CourseRegistrationsPage() {
   const summaries = useQuery({
     queryKey: ["course-registrations", "term-summaries", query.toString()],
     queryFn: () => listCourseRegistrationTerms(query),
-    enabled: yearParam !== null || !current.isPending,
+    enabled: yearParam !== null || !opening.isPending,
   });
   const narrowed = [search, classCode, program, course].some(Boolean);
   const clearFilters = () => update({ search: undefined, class: undefined, program: undefined, course: undefined });

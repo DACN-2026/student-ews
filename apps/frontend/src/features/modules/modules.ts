@@ -177,6 +177,19 @@ export const academicModules = [
     "scope": "Nhập JSON S9 · Tra cứu · Lịch sử"
   },
   {
+    "path": "/hoat-dong",
+    "title": "Hoạt động",
+    "group": "Đăng ký & kết quả",
+    "description": "Nhập và xem dữ liệu hoạt động của Trường theo học kỳ.",
+    "features": [
+      "Nhập ba danh sách Hoạt động, Tham gia, Minh chứng có xem trước và xác nhận",
+      "Xem hoạt động của kỳ và sinh viên đăng ký từng hoạt động",
+      "Chỉ xem; không thêm, sửa hay xóa"
+    ],
+    "columns": ["Hoạt động", "Ngày", "Số đăng ký", "Số có mặt"],
+    "scope": "Nhập JSON · Tra cứu"
+  },
+  {
     "path": "/tien-do-dang-ky",
     "title": "Tiến độ đăng ký",
     "group": "Theo dõi & báo cáo",

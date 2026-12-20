@@ -32,6 +32,9 @@ func TestConductScoresPointToTheLatestTermWithScores(t *testing.T) {
 	// Scores exist for the first two terms, none for the third.
 	exec(`INSERT INTO student_conduct_scores (student_id, academic_year_id, academic_term_id, student_class_id, year_study, term_id, class_code, source_data, imported_by)
  SELECT s.id, t.academic_year_id, t.id, s.student_class_id, '2041-2042', t.code, 'CTK47C', '{}', 1 FROM students s, academic_terms t WHERE s.student_id = '9501' AND t.id = ANY ($1)`, []int64{term1, term2})
+	// The summer term is never assessed: a record the source still sends for it is listed nowhere.
+	exec(`INSERT INTO student_conduct_scores (student_id, academic_year_id, academic_term_id, student_class_id, year_study, term_id, class_code, source_data, imported_by)
+ SELECT s.id, t.academic_year_id, t.id, s.student_class_id, '2041-2042', t.code, 'CTK47C', '{"LastScore":80}', 1 FROM students s, academic_terms t WHERE s.student_id = '9501' AND t.id = $1`, term3)
 	list := func(ctx context.Context, params db.ListConductScoresParams) ConductScorePage {
 		t.Helper()
 		params.AcademicYearID, params.PageLimit = year, 20
@@ -40,6 +43,13 @@ func TestConductScoresPointToTheLatestTermWithScores(t *testing.T) {
 			t.Fatal(err)
 		}
 		return page
+	}
+
+	for _, params := range []db.ListConductScoresParams{{}, {StudentCode: "9501"}} {
+		page := list(ctx, params)
+		if len(page.Items) != 2 || page.Pagination.TotalCount != 2 {
+			t.Fatalf("listed %d of %d records for %+v, want the two main terms", len(page.Items), page.Pagination.TotalCount, params)
+		}
 	}
 
 	got := list(ctx, db.ListConductScoresParams{AcademicTermID: term3}).LatestTerm

@@ -34,6 +34,7 @@ const result = {
   ],
   has_official_warning: true, review_status: "PENDING", review_note: "", reviewed_at: null, run_id: 7, scores_finalized: true, updated_at: "2026-11-06T08:00:00Z",
   conduct_score: 72, conduct_term: { term_code: "HK01", year_code: "2026-2027" }, review_priority: false,
+  conduct_priority: false, activity_held: 0, activity_joined: 0, activity_priority: false,
 };
 const earlyResult = {
   ...result, scores_finalized: false,
@@ -62,6 +63,10 @@ function api({ early = false, hidden = false, reopened = false, runs, sets = [se
     if (path.endsWith("/run-preview")) return response(early || reopened
       ? { scores_finalized: false, student_count: 38, registered_students: 38, pending_students: 38, term_result_students: 0, copy_sources: copySources, copy_source_students: url.includes("copy_source_term_id=19") ? 35 : 0 }
       : { scores_finalized: true, student_count: 38, registered_students: 38, pending_students: 5, term_result_students: 30, copy_sources: [], copy_source_students: 0 });
+    if (path.startsWith("/api/v1/students/900001/activities")) return response({
+      term: { academic_term_id: 20, term_code: "HK01", year_code: "2026-2027" }, terms: [{ academic_term_id: 20, term_code: "HK01", year_code: "2026-2027" }],
+      items: [{ activity_id: 1, name: "Hội thảo", ended_at: "2026-09-10T03:00:00Z", registration_status: null, attendance_status: null, evidence_status: null, attendance_recorded: true, joined: false }],
+    });
     if (path.endsWith("/criteria-types")) return response(types);
     if (path.endsWith("/criteria-sets") && method === "GET") return response(sets);
     if (path.endsWith("/criteria-sets") && method === "POST") return response({ ...set, id: 2, is_default: false }, 201);
@@ -343,7 +348,7 @@ it("explains the index and the levels only when asked", async () => {
   expect(await screen.findByText(/không phải quyết định cảnh báo học vụ/)).toBeInTheDocument();
 });
 
-const lowConduct = { ...result, id: 4, level: 1, student_name: "Sinh Viên Theo Dõi", conduct_score: 58, review_priority: true };
+const lowConduct = { ...result, id: 4, level: 1, student_name: "Sinh Viên Theo Dõi", conduct_score: 58, review_priority: true, conduct_priority: true };
 
 it("shows the conduct score and labels the students to review first", async () => {
   api({ items: [lowConduct, { ...result, id: 5, level: 2, student_name: "Sinh Viên Thiếu Điểm", conduct_score: null }] });
@@ -384,7 +389,7 @@ it("filters to the students labelled for review, and clears it", async () => {
 });
 
 it("says what to do in one column, leaving the level and the conduct score bare", async () => {
-  const student = (id: number, level: number, conduct_score: number | null, review_priority = false) => ({ ...result, id, level, conduct_score, review_priority, student_name: `SV ${id}` });
+  const student = (id: number, level: number, conduct_score: number | null, review_priority = false) => ({ ...result, id, level, conduct_score, review_priority, conduct_priority: review_priority, student_name: `SV ${id}` });
   api({ items: [student(11, 4, 40), student(12, 3, 90), student(13, 4, null), student(15, 2, 40, true), student(16, 0, 40)] });
   mount("/canh-bao-hoc-tap");
   await screen.findByText("SV 11");
@@ -437,7 +442,7 @@ it("closes the review on an outside click only while nothing was changed", async
 });
 
 it("shows why a student is put first for review: the score is marked and the label tells the rule", async () => {
-  const student = (id: number, conduct_score: number, review_priority: boolean) => ({ ...result, id, level: 2, conduct_score, review_priority, student_name: `SV ${id}` });
+  const student = (id: number, conduct_score: number, review_priority: boolean) => ({ ...result, id, level: 2, conduct_score, review_priority, conduct_priority: review_priority, student_name: `SV ${id}` });
   api({ items: [student(41, 64, true), student(42, 65, false)] });
   mount("/canh-bao-hoc-tap");
   await screen.findByText("SV 41");
@@ -446,4 +451,93 @@ it("shows why a student is put first for review: the score is marked and the lab
   expect(screen.queryByText("Điểm rèn luyện 64, dưới 65")).not.toBeInTheDocument();
   fireEvent.focus(screen.getByText("Ưu tiên rà soát"));
   expect(await screen.findByText("Điểm rèn luyện 64, dưới 65")).toBeInTheDocument();
+});
+
+const absent = { ...result, id: 51, level: 1, student_name: "SV Vắng", conduct_score: 80, review_priority: true, activity_held: 8, activity_joined: 0, activity_priority: true };
+
+it("shows how many activities each student joined, beside the conduct score", async () => {
+  api({ items: [absent,
+    { ...absent, id: 53, level: 3, student_name: "SV Nguy Cơ", review_priority: false, activity_priority: false },
+    { ...result, id: 54, level: 2, student_name: "SV Chưa Có" }] });
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("SV Vắng");
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent ?? "");
+  const column = (name: string) => headers.findIndex((text) => text.startsWith(name));
+  const cell = (student: string, name: string) => screen.getByText(student).closest("tr")!.cells[column(name)];
+  expect(column("Hoạt động")).toBe(column("Rèn luyện") + 1);
+  expect([cell("SV Vắng", "Hoạt động"), cell("SV Nguy Cơ", "Hoạt động"), cell("SV Chưa Có", "Hoạt động")].map((c) => c.textContent))
+    .toEqual(["0/8", "0/8", "Chưa có dữ liệu hoạt động"]);
+  expect(cell("SV Nguy Cơ", "Việc cần làm").textContent).toBe("Cần xử lý ngay");
+  // The colour marks the number behind the label: the activities here, not the conduct score.
+  expect(within(cell("SV Vắng", "Hoạt động")).getByText("0/8")).toHaveClass("conduct-priority");
+  expect(within(cell("SV Vắng", "Rèn luyện")).queryByText("80")?.className ?? "").not.toContain("conduct-priority");
+  expect(cell("SV Vắng", "Rèn luyện").querySelector(".conduct-priority")).toBeNull();
+  expect(cell("SV Nguy Cơ", "Hoạt động").querySelector(".conduct-priority")).toBeNull();
+  fireEvent.click(screen.getByText("SV Vắng"));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText("Hoạt động")).toBeInTheDocument();
+  expect(dialog.getByText("0/8")).toBeInTheDocument();
+});
+
+it("tells every reason of the label, one to a line", async () => {
+  api({ items: [absent, { ...absent, id: 52, student_name: "SV Hai Lý Do", conduct_score: 58, conduct_priority: true }] });
+  mount("/canh-bao-hoc-tap");
+  const label = async (student: string) => within((await screen.findByText(student)).closest("tr")!).getByText("Ưu tiên rà soát");
+  const absence = "Không tham gia hoạt động nào trong 8 hoạt động đã diễn ra";
+  fireEvent.focus(await label("SV Vắng"));
+  expect(await screen.findByText(absence)).toBeInTheDocument();
+  expect(screen.queryByText(/dưới 65$/)).not.toBeInTheDocument();
+  fireEvent.blur(await label("SV Vắng"));
+  fireEvent.focus(await label("SV Hai Lý Do"));
+  const conduct = await screen.findByText("Điểm rèn luyện 58, dưới 65");
+  expect([...conduct.parentElement!.children].map((line) => line.textContent)).toEqual(["Điểm rèn luyện 58, dưới 65", absence]);
+});
+
+it("filters to the students labelled for missing every activity, and clears it", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Hoạt động" }));
+  fireEvent.click(await screen.findByTitle("Ưu tiên rà soát"));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("activity=1"));
+  expect(assessmentCalls(calls).at(-1)!.url).toContain("priority=&");
+  fireEvent.click(screen.getByRole("button", { name: "Xóa lọc" }));
+  await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("activity=&"));
+});
+
+it("leaves the activity import to the activity page", async () => {
+  api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  expect(screen.queryByRole("button", { name: "Nhập hoạt động" })).not.toBeInTheDocument();
+});
+
+it("shows the student's activities inside the review dialog, keeping what was typed", async () => {
+  const calls = api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.click(screen.getByText("Chờ xem xét"));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Ghi chú xem xét"), { target: { value: "Đang gõ dở" } });
+  expect(calls.some((call) => call.url.includes("/activities"))).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Xem các hoạt động" }));
+  const cell = await within(dialog).findByText("Hội thảo");
+  expect(calls.at(-1)!.url).toBe("/api/v1/students/900001/activities?academic_term_id=20");
+  const headers = within(cell.closest<HTMLElement>(".ant-table")!).getAllByRole("columnheader").map((header) => header.textContent?.trim()).filter(Boolean);
+  expect(headers).toEqual(["Hoạt động", "Ngày", "Đăng ký", "Có mặt", "Minh chứng", "Kết quả"]);
+  expect(within(cell.closest("tr")!).getAllByRole("cell").map((item) => item.textContent)).toEqual(["Hội thảo", "10/9/2026", "Không đăng ký", "—", "—", "Không tham gia"]);
+  expect(screen.queryByTestId("arrival")).not.toBeInTheDocument();
+  expect(within(dialog).getByLabelText("Ghi chú xem xét")).toHaveValue("Đang gõ dở");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Ẩn các hoạt động" }));
+  expect(within(dialog).queryByText("Hội thảo")).not.toBeInTheDocument();
+});
+
+it("opens the profile from the review dialog in a new tab, leaving the dialog open", async () => {
+  api();
+  mount("/canh-bao-hoc-tap");
+  await screen.findByText("Sinh Viên Mẫu");
+  fireEvent.click(screen.getByText("Chờ xem xét"));
+  const link = within(await screen.findByRole("dialog")).getByRole("link", { name: "Mở hồ sơ 360" });
+  expect(link).toHaveAttribute("href", "/sinh-vien/900001");
+  expect(link).toHaveAttribute("target", "_blank");
 });

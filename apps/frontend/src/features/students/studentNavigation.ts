@@ -8,6 +8,7 @@ export const studentTabs: Record<string, string> = {
   "canh-bao": "Cảnh báo học tập",
   "dang-ky": "Đăng ký học phần",
   "ren-luyen": "Điểm rèn luyện",
+  "hoat-dong": "Hoạt động",
   "quyet-dinh": "Quyết định",
   "mien-giam": "Miễn giảm học phí",
   "ghi-chu": "Ghi chú nội bộ",

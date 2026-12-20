@@ -17,6 +17,7 @@ func TestRolePermissionMatrix(t *testing.T) {
 		PermDecisionsImport:      {RoleAdmin, RoleSpecialist, RoleStudentAffairs},
 		PermTuitionImport:        {RoleAdmin, RoleStudentAffairs},
 		PermConductImport:        {RoleAdmin, RoleStudentAffairs},
+		PermActivitiesImport:     {RoleAdmin, RoleStudentAffairs},
 		PermRegistrationsImport:  {RoleAdmin, RoleSpecialist},
 		PermScoresImport:         {RoleAdmin, RoleSpecialist},
 		PermWarningCriteriaWrite: {RoleAdmin, RoleSpecialist},

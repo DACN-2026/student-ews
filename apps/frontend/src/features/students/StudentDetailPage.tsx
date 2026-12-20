@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Descriptions, Form, Input, Modal, Space, Table, Tabs, Tag, Typography } from "antd";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import StudentActivities from "../activities/StudentActivities";
 import StudentConductScores from "../conduct/StudentConductScores";
 import DecisionsPage from "../decisions/DecisionsPage";
 import { StudentCurriculumProgressView } from "../progress/CurriculumProgressDetailPage";
@@ -163,6 +164,7 @@ export default function StudentDetailPage() {
           {activeTab === "canh-bao" && <StudentWarningHistory studentId={studentId} studentName={student.name} />}
           {activeTab === "dang-ky" && <StudentRegistrationTerms studentId={studentId} />}
           {activeTab === "ren-luyen" && <StudentConductScores studentId={studentId} />}
+          {activeTab === "hoat-dong" && <StudentActivities studentId={studentId} termId={termId} onTermChange={goTerm("hoat-dong")} />}
           {activeTab === "quyet-dinh" && <DecisionsPage studentId={studentId} />}
           {activeTab === "mien-giam" && <TuitionExemptionsPage studentId={studentId} />}
           {activeTab === "ghi-chu" && <StudentNotes key={studentId} studentId={studentId} />}

@@ -7,6 +7,7 @@ search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), 
 AND (sqlc.arg(academic_year_id)::bigint = 0 OR d.academic_year_id = sqlc.arg(academic_year_id))
 AND (sqlc.arg(academic_term_id)::bigint = 0 OR d.academic_term_id = sqlc.arg(academic_term_id))
 AND (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))
+AND d.term_id <> 'HK03' -- the summer term is never assessed
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, d.student_class_id, d.academic_year_id)
 -- Newest term first; inside it class, specialization (the program code ends in it), then
 -- Vietnamese name order: given name (the last word) first, then the whole name.
@@ -23,6 +24,7 @@ FROM student_conduct_scores d
 JOIN academic_years y ON y.id = d.academic_year_id
 JOIN academic_terms t ON t.id = d.academic_term_id
 WHERE (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))
+AND d.term_id <> 'HK03'
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, d.student_class_id, d.academic_year_id)
 ORDER BY y.code DESC, t.code DESC
 LIMIT 1;
@@ -36,6 +38,7 @@ search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), 
 AND (sqlc.arg(academic_year_id)::bigint = 0 OR d.academic_year_id = sqlc.arg(academic_year_id))
 AND (sqlc.arg(academic_term_id)::bigint = 0 OR d.academic_term_id = sqlc.arg(academic_term_id))
 AND (sqlc.arg(class_code)::text = '' OR d.class_code = sqlc.arg(class_code))
+AND d.term_id <> 'HK03'
 AND access_record_visible(sqlc.narg(scope_account_id)::smallint, d.student_class_id, d.academic_year_id);
 
 -- name: GetConductScore :one

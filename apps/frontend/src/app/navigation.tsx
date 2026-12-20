@@ -2,7 +2,7 @@ import {
   ApartmentOutlined, AppstoreOutlined, AuditOutlined, BankOutlined, BarChartOutlined, BookOutlined,
   CalendarOutlined, CarryOutOutlined, FieldTimeOutlined, FileProtectOutlined, FormOutlined, HistoryOutlined,
   IdcardOutlined, PercentageOutlined, ProfileOutlined, ReadOutlined, SafetyOutlined, SlidersOutlined,
-  StarOutlined, TagsOutlined, TeamOutlined, UserOutlined, WarningOutlined,
+  StarOutlined, TagsOutlined, TeamOutlined, TrophyOutlined, UserOutlined, WarningOutlined,
 } from "@ant-design/icons";
 import type { ReactNode } from "react";
 import { catalogNavigation } from "../features/catalog/catalogConfig";
@@ -32,6 +32,7 @@ const pageIcons: Record<string, ReactNode> = {
   "/dang-ky-hoc-phan": <FormOutlined aria-hidden="true" />,
   "/diem-so": <ReadOutlined aria-hidden="true" />,
   "/ren-luyen": <StarOutlined aria-hidden="true" />,
+  "/hoat-dong": <TrophyOutlined aria-hidden="true" />,
   "/tien-do-dang-ky": <CarryOutOutlined aria-hidden="true" />,
   "/doi-chieu-tien-do": <AuditOutlined aria-hidden="true" />,
   "/canh-bao-hoc-tap": <WarningOutlined aria-hidden="true" />,
@@ -98,6 +99,7 @@ export function getAdminPage(pathname: string) {
   if(/^\/dang-ky-hoc-phan\/[^/]+(?:\/[1-9][0-9]*)?$/.test(path))return {key:"/dang-ky-hoc-phan",title:"Chi tiết sinh viên",group:"Đăng ký & kết quả",section:"Đăng ký học phần"};
   if(/^\/diem-so\/[^/]+(?:\/[1-9][0-9]*)?$/.test(path))return {key:"/diem-so",title:"Chi tiết sinh viên",group:"Đăng ký & kết quả",section:"Điểm học phần"};
   if(/^\/ren-luyen\/[^/]+(?:\/[1-9][0-9]*)?$/.test(path))return {key:"/ren-luyen",title:"Chi tiết sinh viên",group:"Đăng ký & kết quả",section:"Điểm rèn luyện"};
+  if(/^\/hoat-dong\/[1-9][0-9]*$/.test(path))return {key:"/hoat-dong",title:"Chi tiết hoạt động",group:"Đăng ký & kết quả",section:"Hoạt động"};
   const studentMatch=path.match(/^\/sinh-vien\/[^/]+(?:\/([^/]+))?$/);
   if(studentMatch)return {key:"/sinh-vien",title:studentTabs[studentMatch[1]??"tong-quan"]??"Hồ sơ sinh viên",group:"Sinh viên",section:"Sinh viên"};
   if(/^\/bo-tieu-chi-canh-bao\/[1-9][0-9]*$/.test(path))return {key:"/bo-tieu-chi-canh-bao",title:"Chi tiết bộ tiêu chí",group:"Theo dõi & báo cáo",section:"Bộ tiêu chí cảnh báo"};

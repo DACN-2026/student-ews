@@ -526,25 +526,27 @@ const countAcademicWarningAssessments = `-- name: CountAcademicWarningAssessment
 SELECT count(*)
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
-JOIN academic_warning_conduct w ON w.assessment_id = a.id
+JOIN academic_warning_support w ON w.assessment_id = a.id
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
-AND (NOT $2::boolean OR w.review_priority)
-AND ($3::smallint IS NULL OR a.level = $3 OR $3 = -1 AND a.level IS NULL)
-AND ($4::text = '' OR a.review_status = $4)
-AND ($4::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2 OR w.review_priority)
-AND ($5::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
-    WHERE e->>'criterion_type' = $5 AND (e->>'level')::int > 0
-    AND ($6::int = 0 OR (e->>'level')::int = $6)))
-AND ($7::text = '' OR c.code = $7)
-AND ($8::text = '' OR search_text(s.student_id) LIKE '%' || search_text($8) || '%' OR
-search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($8) || '%')
-AND access_record_visible($9::smallint, a.student_class_id, a.academic_year_id)
+AND (NOT $2::boolean OR w.conduct_priority)
+AND (NOT $3::boolean OR w.activity_priority)
+AND ($4::smallint IS NULL OR a.level = $4 OR $4 = -1 AND a.level IS NULL)
+AND ($5::text = '' OR a.review_status = $5)
+AND ($5::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2 OR w.review_priority)
+AND ($6::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = $6 AND (e->>'level')::int > 0
+    AND ($7::int = 0 OR (e->>'level')::int = $7)))
+AND ($8::text = '' OR c.code = $8)
+AND ($9::text = '' OR search_text(s.student_id) LIKE '%' || search_text($9) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($9) || '%')
+AND access_record_visible($10::smallint, a.student_class_id, a.academic_year_id)
 `
 
 type CountAcademicWarningAssessmentsParams struct {
 	AcademicTermID int64       `json:"academic_term_id"`
 	PriorityOnly   bool        `json:"priority_only"`
+	ActivityOnly   bool        `json:"activity_only"`
 	Level          pgtype.Int2 `json:"level"`
 	ReviewStatus   string      `json:"review_status"`
 	CriterionType  string      `json:"criterion_type"`
@@ -554,13 +556,15 @@ type CountAcademicWarningAssessmentsParams struct {
 	ScopeAccountID pgtype.Int2 `json:"scope_account_id"`
 }
 
+// Each filter keeps its own reason of the review label.
 // A level filter of -1 keeps the students without a level.
-// No review waits for a student below Chú ý (level 2), unless the conduct score labels the student.
+// No review waits for a student below Chú ý (level 2), unless the conduct score or the activities label the student.
 // One criterion above the safe level; level 0 means any level.
 func (q *Queries) CountAcademicWarningAssessments(ctx context.Context, arg CountAcademicWarningAssessmentsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAcademicWarningAssessments,
 		arg.AcademicTermID,
 		arg.PriorityOnly,
+		arg.ActivityOnly,
 		arg.Level,
 		arg.ReviewStatus,
 		arg.CriterionType,
@@ -751,32 +755,35 @@ SELECT a.id, a.student_id, a.academic_year_id, a.academic_term_id, a.run_id, a.s
     (SELECT r.criteria_snapshot FROM academic_warning_runs r WHERE r.id = a.run_id)::jsonb AS criteria_snapshot,
 coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')::text AS student_name,
     w.score AS conduct_score, coalesce(ct.code, '')::text AS conduct_term_code, coalesce(cy.code, '')::text AS conduct_year_code,
-    w.review_priority::boolean AS review_priority
+    w.review_priority::boolean AS review_priority, w.conduct_priority::boolean AS conduct_priority,
+    w.activity_priority::boolean AS activity_priority, w.activity_held::integer AS activity_held, w.activity_joined::integer AS activity_joined
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
-JOIN academic_warning_conduct w ON w.assessment_id = a.id
+JOIN academic_warning_support w ON w.assessment_id = a.id
 LEFT JOIN academic_terms ct ON ct.id = w.conduct_term_id
 LEFT JOIN academic_years cy ON cy.id = ct.academic_year_id
 LEFT JOIN student_classes c ON c.id = a.student_class_id
 WHERE a.academic_term_id = $1
-AND (NOT $2::boolean OR w.review_priority)
-AND ($3::smallint IS NULL OR a.level = $3 OR $3 = -1 AND a.level IS NULL)
-AND ($4::text = '' OR a.review_status = $4)
-AND ($4::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2 OR w.review_priority)
-AND ($5::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
-    WHERE e->>'criterion_type' = $5 AND (e->>'level')::int > 0
-    AND ($6::int = 0 OR (e->>'level')::int = $6)))
-AND ($7::text = '' OR c.code = $7)
-AND ($8::text = '' OR search_text(s.student_id) LIKE '%' || search_text($8) || '%' OR
-search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($8) || '%')
-AND access_record_visible($9::smallint, a.student_class_id, a.academic_year_id)
+AND (NOT $2::boolean OR w.conduct_priority)
+AND (NOT $3::boolean OR w.activity_priority)
+AND ($4::smallint IS NULL OR a.level = $4 OR $4 = -1 AND a.level IS NULL)
+AND ($5::text = '' OR a.review_status = $5)
+AND ($5::text <> 'PENDING' OR a.level IS NULL OR a.level >= 2 OR w.review_priority)
+AND ($6::text = '' OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.evidence) e
+    WHERE e->>'criterion_type' = $6 AND (e->>'level')::int > 0
+    AND ($7::int = 0 OR (e->>'level')::int = $7)))
+AND ($8::text = '' OR c.code = $8)
+AND ($9::text = '' OR search_text(s.student_id) LIKE '%' || search_text($9) || '%' OR
+search_text(coalesce(nullif(btrim(s.detail_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.detail_data->>'StudentName'), ''), nullif(btrim(s.detail_data->>'FirstName'), ''), nullif(btrim(s.overview_data->>'StudentNameWithoutID'), ''), nullif(btrim(s.overview_data->>'StudentName'), ''), s.overview_data->>'FirstName', '')) LIKE '%' || search_text($9) || '%')
+AND access_record_visible($10::smallint, a.student_class_id, a.academic_year_id)
 ORDER BY (a.level >= 3) DESC NULLS LAST, w.review_priority DESC, a.level DESC NULLS LAST, a.score DESC NULLS LAST, a.at_risk_count DESC, s.student_id
-LIMIT $11 OFFSET $10
+LIMIT $12 OFFSET $11
 `
 
 type ListAcademicWarningAssessmentsParams struct {
 	AcademicTermID int64       `json:"academic_term_id"`
 	PriorityOnly   bool        `json:"priority_only"`
+	ActivityOnly   bool        `json:"activity_only"`
 	Level          pgtype.Int2 `json:"level"`
 	ReviewStatus   string      `json:"review_status"`
 	CriterionType  string      `json:"criterion_type"`
@@ -799,15 +806,21 @@ type ListAcademicWarningAssessmentsRow struct {
 	ConductTermCode           string                    `json:"conduct_term_code"`
 	ConductYearCode           string                    `json:"conduct_year_code"`
 	ReviewPriority            bool                      `json:"review_priority"`
+	ConductPriority           bool                      `json:"conduct_priority"`
+	ActivityPriority          bool                      `json:"activity_priority"`
+	ActivityHeld              int32                     `json:"activity_held"`
+	ActivityJoined            int32                     `json:"activity_joined"`
 }
 
+// Each filter keeps its own reason of the review label.
 // A level filter of -1 keeps the students without a level.
-// No review waits for a student below Chú ý (level 2), unless the conduct score labels the student.
+// No review waits for a student below Chú ý (level 2), unless the conduct score or the activities label the student.
 // One criterion above the safe level; level 0 means any level.
 func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAcademicWarningAssessmentsParams) ([]ListAcademicWarningAssessmentsRow, error) {
 	rows, err := q.db.Query(ctx, listAcademicWarningAssessments,
 		arg.AcademicTermID,
 		arg.PriorityOnly,
+		arg.ActivityOnly,
 		arg.Level,
 		arg.ReviewStatus,
 		arg.CriterionType,
@@ -850,6 +863,10 @@ func (q *Queries) ListAcademicWarningAssessments(ctx context.Context, arg ListAc
 			&i.ConductTermCode,
 			&i.ConductYearCode,
 			&i.ReviewPriority,
+			&i.ConductPriority,
+			&i.ActivityPriority,
+			&i.ActivityHeld,
+			&i.ActivityJoined,
 		); err != nil {
 			return nil, err
 		}
@@ -1142,10 +1159,11 @@ SELECT a.id, a.academic_term_id, a.academic_year_id, y.code AS year_code, t.code
     (CASE WHEN t.scores_finalized_at IS NOT NULL THEN tr.cumulative_gpa_4 END)::numeric AS cumulative_gpa_4,
     (CASE WHEN t.scores_finalized_at IS NOT NULL THEN tr.cumulative_passed_credits END)::numeric AS cumulative_passed_credits,
     w.score AS conduct_score, coalesce(ct.code, '')::text AS conduct_term_code, coalesce(cy.code, '')::text AS conduct_year_code,
-    w.review_priority::boolean AS review_priority
+    w.review_priority::boolean AS review_priority, w.conduct_priority::boolean AS conduct_priority,
+    w.activity_priority::boolean AS activity_priority, w.activity_held::integer AS activity_held, w.activity_joined::integer AS activity_joined
 FROM academic_warning_assessments a
 JOIN students s ON s.id = a.student_id
-JOIN academic_warning_conduct w ON w.assessment_id = a.id
+JOIN academic_warning_support w ON w.assessment_id = a.id
 LEFT JOIN academic_terms ct ON ct.id = w.conduct_term_id
 LEFT JOIN academic_years cy ON cy.id = ct.academic_year_id
 JOIN academic_terms t ON t.id = a.academic_term_id
@@ -1192,6 +1210,10 @@ type StudentAcademicWarningHistoryRow struct {
 	ConductTermCode         string             `json:"conduct_term_code"`
 	ConductYearCode         string             `json:"conduct_year_code"`
 	ReviewPriority          bool               `json:"review_priority"`
+	ConductPriority         bool               `json:"conduct_priority"`
+	ActivityPriority        bool               `json:"activity_priority"`
+	ActivityHeld            int32              `json:"activity_held"`
+	ActivityJoined          int32              `json:"activity_joined"`
 }
 
 // Stored results of one student, oldest term first, with the run that evaluated each term and the
@@ -1233,6 +1255,10 @@ func (q *Queries) StudentAcademicWarningHistory(ctx context.Context, arg Student
 			&i.ConductTermCode,
 			&i.ConductYearCode,
 			&i.ReviewPriority,
+			&i.ConductPriority,
+			&i.ActivityPriority,
+			&i.ActivityHeld,
+			&i.ActivityJoined,
 		); err != nil {
 			return nil, err
 		}

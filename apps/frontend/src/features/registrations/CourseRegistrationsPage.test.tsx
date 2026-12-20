@@ -60,16 +60,32 @@ function mount(path: string | { pathname: string; state: unknown }, session: typ
     <Route path="/tab" element={<StudentRegistrationTerms studentId="900001" />} />
   </Routes></MemoryRouter></ConfigProvider></QueryClientProvider></SessionContext.Provider>);
 }
-const listCalls = (calls: string[]) => calls.filter((url) => url.includes("/term-summaries"));
+// The page's own list requests; the one-row request only finds which term to open.
+const listCalls = (calls: string[]) => calls.filter((url) => url.includes("/term-summaries") && url.includes("page_size=20"));
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-it("opens on the current term, shows one row per student term and coverage", async () => {
+it("shows one row per student term and coverage", async () => {
   const calls = api(() => summaryPage());
   mount("/dang-ky-hoc-phan");
   expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
   expect(screen.getByText("Khớp kế hoạch")).toBeInTheDocument();
   expect(listCalls(calls).every((url) => url.includes("academic_year_id=10") && url.includes("academic_term_id=20"))).toBe(true);
+});
+
+it("opens on the newest term that has registrations, even past the current one", async () => {
+  const calls = api(() => summaryPage([summary({ academic_term_id: 21, term_code: "HK02" })]));
+  mount("/dang-ky-hoc-phan");
+  expect(await screen.findByText("Sinh Viên Mẫu")).toBeInTheDocument();
+  await waitFor(() => expect(listCalls(calls).length).toBeGreaterThan(0));
+  expect(listCalls(calls).every((url) => url.includes("academic_year_id=10&academic_term_id=21"))).toBe(true);
+});
+
+it("opens on the current term while nothing is registered", async () => {
+  const calls = api(() => summaryPage([]));
+  mount("/dang-ky-hoc-phan");
+  await waitFor(() => expect(listCalls(calls).length).toBeGreaterThan(0));
+  expect(listCalls(calls).every((url) => url.includes("academic_year_id=10&academic_term_id=20"))).toBe(true);
 });
 
 it("names each filter, searches first and clears what narrows the list but not the term", async () => {
@@ -86,11 +102,10 @@ it("names each filter, searches first and clears what narrows the list but not t
   expect(screen.queryByRole("button", { name: "Xóa lọc" })).not.toBeInTheDocument();
 });
 
-it("lists every term when no current term is set or the year is cleared", async () => {
-  const calls = api(() => summaryPage(), null);
+it("lists every term when nothing is registered and no current term is set", async () => {
+  const calls = api(() => summaryPage([]), null);
   mount("/dang-ky-hoc-phan");
-  await screen.findByText("Sinh Viên Mẫu");
-  expect(listCalls(calls).some((url) => !url.includes("academic_term_id"))).toBe(true);
+  await waitFor(() => expect(listCalls(calls).some((url) => !url.includes("academic_term_id"))).toBe(true));
 });
 
 it("keeps the all-terms choice from the URL instead of reapplying the current term", async () => {

@@ -66,3 +66,9 @@ func TestAuthorize(t *testing.T) {
 		})
 	}
 }
+
+func TestActivityImportHasItsOwnPermission(t *testing.T) {
+	if got := routePermissions["POST /activities/imports/{action}"]; got != "activities.import" {
+		t.Fatalf("permission = %q", got)
+	}
+}

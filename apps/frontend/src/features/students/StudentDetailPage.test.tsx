@@ -68,7 +68,7 @@ const warningTerm = (id: number, term: string, level: number, score: number, ext
   ],
   has_official_warning: false, review_status: "PENDING", review_note: "", reviewed_at: null, updated_at: "2026-11-15T07:00:00Z",
   run_id: 5, run_created_at: "2026-11-15T07:00:00Z", criteria_set_code: "QC-08-2021", scores_finalized: true, term_gpa_4: 1.1, cumulative_gpa_4: 1.9, cumulative_passed_credits: 40, year_level: 2,
-  conduct_score: 80, conduct_term: { term_code: term, year_code: "2024-2025" }, review_priority: false, ...extra,
+  conduct_score: 80, conduct_term: { term_code: term, year_code: "2024-2025" }, review_priority: false, conduct_priority: false, activity_held: 0, activity_joined: 0, activity_priority: false, ...extra,
 });
 const warningHistory = {
   terms: [warningTerm(31, "HK01", 1, 0.3), warningTerm(32, "HK02", 3, 0.7, { has_official_warning: true, review_note: "Đã gặp sinh viên" }), warningTerm(33, "HK03", 4, 0.9)],
@@ -152,6 +152,16 @@ it("never reads an open term's cumulative figures", async () => {
   mount("/sinh-vien/001");
   const course = await screen.findByRole("region", { name: "Toàn khoá" });
   expect(tile(course, "TB tích lũy (hệ 4)")).toHaveTextContent("3.00Kỳ HK01 25-26 · Xếp loại: —");
+});
+
+it("draws the charts over the main terms only, and keeps the summer term in the table", async () => {
+  const terms = [term(20, "HK01"), term(21, "HK02"), term(22, "HK03", { registered_credits: 7 })];
+  vi.stubGlobal("fetch", api((path) => path.includes("/dashboard") ? response({ ...dashboard, terms }) : undefined));
+  mount("/sinh-vien/001");
+  await screen.findByRole("region", { name: "Toàn khoá" });
+  // HK03 is the only term with figures, so charts that skip it have nothing to draw.
+  expect(screen.getAllByText("Chưa có dữ liệu trong 2 học kỳ")).toHaveLength(3);
+  expect(screen.getByRole("cell", { name: "HK03 25-26" })).toBeInTheDocument();
 });
 
 it("leaves the header without a level when the student is not assessed", async () => {
@@ -342,7 +352,7 @@ it("marks the early terms of the warning tab with a tag and keeps explanations b
 
 it("lets a Theo dõi term labelled for review be reviewed from the profile", async () => {
   vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
-    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: 58, review_priority: true })] })
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { conduct_score: 58, review_priority: true, conduct_priority: true })] })
     : undefined));
   mount("/sinh-vien/001/canh-bao");
   const row = (await screen.findByText("Ưu tiên rà soát")).closest("tr")!;
@@ -355,6 +365,18 @@ it("lets a Theo dõi term labelled for review be reviewed from the profile", asy
   expect(within(row).queryByRole("button", { name: "Ghi nhận" })).not.toBeInTheDocument();
   fireEvent.click(within(row).getByText("58"));
   expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lưu xem xét" })).toBeInTheDocument();
+});
+
+it("shows the activities of each term in the warning history", async () => {
+  vi.stubGlobal("fetch", api((path) => path.endsWith("/academic-warnings")
+    ? response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { review_priority: true, activity_held: 8, activity_priority: true })] })
+    : undefined));
+  mount("/sinh-vien/001/canh-bao");
+  const row = (await screen.findByText("Ưu tiên rà soát")).closest("tr")!;
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent ?? "");
+  const column = headers.indexOf("Hoạt động");
+  expect(column).toBe(headers.indexOf("Rèn luyện") + 1);
+  expect(row.cells[column].textContent).toBe("0/8");
 });
 
 it("names no borrowed term on the profile when the term has no conduct score for the student", async () => {
@@ -389,4 +411,25 @@ it("opens the review of the term a note link asks for, at the note, and lets go 
   fireEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.getByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001\/canh-bao$/);
+});
+
+it("shows the activities of a warning term inside its review, and the tab beside conduct scores", async () => {
+  const fetch = api((path) => {
+    if (path.endsWith("/academic-warnings")) return response({ ...warningHistory, terms: [warningTerm(31, "HK01", 1, 0.3, { review_priority: true, activity_held: 1, activity_priority: true })] });
+    if (path.startsWith("/api/v1/students/001/activities")) return response({
+      term: { academic_term_id: 31, term_code: "HK01", year_code: "2024-2025" }, terms: [{ academic_term_id: 31, term_code: "HK01", year_code: "2024-2025" }],
+      items: [{ activity_id: 1, name: "Hội thảo", ended_at: "2024-10-10T03:00:00Z", registration_status: null, attendance_status: null, evidence_status: null, attendance_recorded: true, joined: false }],
+    });
+    return undefined;
+  });
+  vi.stubGlobal("fetch", fetch);
+  mount("/sinh-vien/001/canh-bao");
+  fireEvent.click(within((await screen.findByText("Ưu tiên rà soát")).closest("tr")!).getByText("Chờ xem xét"));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Xem các hoạt động" }));
+  expect(await within(dialog).findByText("Hội thảo")).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([input]) => String(input) === "/api/v1/students/001/activities?academic_term_id=31")).toBe(true);
+  expect(screen.getByLabelText("URL")).toHaveTextContent(/^\/sinh-vien\/001\/canh-bao/);
+  const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
+  expect(tabs.indexOf("Hoạt động")).toBe(tabs.indexOf("Điểm rèn luyện") + 1);
 });
