@@ -505,13 +505,6 @@ it("filters to the students labelled for missing every activity, and clears it",
   await waitFor(() => expect(assessmentCalls(calls).at(-1)!.url).toContain("activity=&"));
 });
 
-it("leaves the activity import to the activity page", async () => {
-  api();
-  mount("/canh-bao-hoc-tap");
-  await screen.findByText("Sinh Viên Mẫu");
-  expect(screen.queryByRole("button", { name: "Nhập hoạt động" })).not.toBeInTheDocument();
-});
-
 it("shows the student's activities inside the review dialog, keeping what was typed", async () => {
   const calls = api();
   mount("/canh-bao-hoc-tap");

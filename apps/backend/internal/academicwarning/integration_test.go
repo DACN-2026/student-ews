@@ -56,7 +56,7 @@ func warningTestPool(t *testing.T) *pgxpool.Pool {
 func TestRunEvaluatesTermAndKeepsSnapshot(t *testing.T) {
 	ctx := context.Background()
 	pool := warningTestPool(t)
-	service := NewService(pool)
+	service := NewService(pool).WithActivities(fixedActivities{})
 	exec := func(sql string) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, sql); err != nil {
@@ -334,7 +334,7 @@ func previewIs(got, want RunPreview) bool {
 func TestRunCopiesScoreCriteria(t *testing.T) {
 	ctx := context.Background()
 	pool := warningTestPool(t)
-	service := NewService(pool)
+	service := NewService(pool).WithActivities(fixedActivities{})
 	exec := func(sql string) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, sql); err != nil {

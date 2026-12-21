@@ -180,14 +180,14 @@ export const academicModules = [
     "path": "/hoat-dong",
     "title": "Hoạt động",
     "group": "Đăng ký & kết quả",
-    "description": "Nhập và xem dữ liệu hoạt động của Trường theo học kỳ.",
+    "description": "Xem dữ liệu hoạt động theo học kỳ, lấy trực tiếp từ API của hệ thống quản lý hoạt động.",
     "features": [
-      "Nhập ba danh sách Hoạt động, Tham gia, Minh chứng có xem trước và xác nhận",
+      "Lấy Hoạt động, Tham gia, Minh chứng từ API mỗi lần xem; không lưu vào cơ sở dữ liệu",
       "Xem hoạt động của kỳ và sinh viên đăng ký từng hoạt động",
       "Chỉ xem; không thêm, sửa hay xóa"
     ],
     "columns": ["Hoạt động", "Ngày", "Số đăng ký", "Số có mặt"],
-    "scope": "Nhập JSON · Tra cứu"
+    "scope": "API hệ thống quản lý hoạt động · Tra cứu"
   },
   {
     "path": "/tien-do-dang-ky",

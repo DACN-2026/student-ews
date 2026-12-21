@@ -9,7 +9,7 @@ import (
 func TestStudyStatusFollowsDecisionsOfTheTerm(t *testing.T) {
 	ctx := context.Background()
 	pool := warningTestPool(t)
-	service := NewService(pool)
+	service := NewService(pool).WithActivities(fixedActivities{})
 	// A, B, C and D registered in 2024-2025 HK01 only; E registers in both, so HK02 and HK03 have data.
 	// A takes leave from HK02 and returns in HK03; B withdraws in HK03; C has no status decision;
 	// D was never given one but the source profile already says on leave.

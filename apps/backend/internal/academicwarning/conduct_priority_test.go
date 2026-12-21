@@ -13,7 +13,7 @@ import (
 func TestConductPriority(t *testing.T) {
 	ctx := context.Background()
 	pool := warningTestPool(t)
-	service := NewService(pool)
+	service := NewService(pool).WithActivities(fixedActivities{})
 	exec := func(sql string) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, sql); err != nil {

@@ -37,14 +37,14 @@ const detail = {
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-function mount(path: string, body: object = list, permissions: string[] = ["activities.import"]) {
+function mount(path: string, body: object = list, status = 200) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     calls.push(String(input));
-    return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ConfigProvider theme={{ token: { motion: false } }}>
-    <SessionContext.Provider value={{ permissions } as unknown as AdminSession}><MemoryRouter initialEntries={[path]}><Routes>
+    <SessionContext.Provider value={{ permissions: [] } as unknown as AdminSession}><MemoryRouter initialEntries={[path]}><Routes>
       <Route path="/hoat-dong" element={<ActivitiesPage />} />
       <Route path="/hoat-dong/:activityId" element={<ActivityDetailPage />} />
     </Routes></MemoryRouter></SessionContext.Provider>
@@ -74,16 +74,10 @@ it("says when there is no activity data", async () => {
   expect(await screen.findByText("Chưa có dữ liệu hoạt động")).toBeInTheDocument();
 });
 
-it("offers the import only to a role that may import", async () => {
-  mount("/hoat-dong");
-  fireEvent.click(await screen.findByRole("button", { name: "Nhập dữ liệu" }));
-  expect(await screen.findByRole("dialog")).toHaveTextContent("Nhập dữ liệu — Hoạt động");
-});
-
-it("hides the import without its own permission", async () => {
-  // Importing conduct scores is a different permission.
-  mount("/hoat-dong", list, ["conduct.import"]);
-  await screen.findByText("Hội thảo");
+it("says when the activity-management system cannot be reached", async () => {
+  const message = "Không lấy được dữ liệu từ hệ thống quản lý hoạt động. Thử lại sau.";
+  mount("/hoat-dong", { error: { code: "activity_api_unavailable", message, request_id: "r" } }, 503);
+  expect(await screen.findByText(message)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nhập dữ liệu" })).not.toBeInTheDocument();
 });
 

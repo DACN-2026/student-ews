@@ -1,13 +1,6 @@
 import { z } from "zod";
 import { fetchJSON } from "../../shared/api/client";
 
-const importSchema = z.object({
-  activities: z.number(), participations: z.number(), evidence: z.number(), replaced: z.number(),
-  errors: z.array(z.object({ row: z.number(), message: z.string() })),
-  confirmed: z.boolean(),
-});
-export type ActivityImportResult = z.infer<typeof importSchema>;
-export type ActivityLists = Record<"activities" | "participations" | "evidence", unknown[]>;
 const termSchema = z.object({ academic_term_id: z.number(), term_code: z.string(), year_code: z.string() });
 const studentActivitiesSchema = z.object({
   // Null when the chosen term, or any term, has no activity data.
@@ -46,7 +39,3 @@ const activityDetailSchema = z.object({
 });
 export type ActivityParticipant = z.infer<typeof activityDetailSchema>["items"][number];
 export const getActivity = (activityId: string) => fetchJSON(`/api/v1/activities/${encodeURIComponent(activityId)}`, activityDetailSchema);
-export const importActivities = (lists: ActivityLists, confirm: boolean) => fetchJSON(
-  "/api/v1/activities/imports/" + (confirm ? "confirm" : "preview"),
-  importSchema, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lists) },
-);

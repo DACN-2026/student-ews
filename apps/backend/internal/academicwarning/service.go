@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/activityapi"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/auth"
 	"github.com/DalatCoder/cntt-academic-360/apps/backend/internal/curriculum"
 	db "github.com/DalatCoder/cntt-academic-360/apps/backend/internal/database/dbgen"
@@ -19,11 +22,18 @@ import (
 )
 
 type Service struct {
-	pool *pgxpool.Pool
-	q    *db.Queries
+	pool       *pgxpool.Pool
+	q          *db.Queries
+	activities activityapi.Source
 }
 
-func NewService(pool *pgxpool.Pool) *Service { return &Service{pool, db.New(pool)} }
+func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: db.New(pool)} }
+
+// WithActivities sets where a run reads activity participation from; without it, runs fail.
+func (s *Service) WithActivities(source activityapi.Source) *Service {
+	s.activities = source
+	return s
+}
 
 type CriteriaSet struct {
 	ID          int64              `json:"id"`
@@ -451,6 +461,15 @@ func (s *Service) CreateRun(ctx context.Context, termID, setID int64, scope RunS
 	if termID < 1 || setID < 0 {
 		return Run{}, invalid("Cần chọn học kỳ và bộ tiêu chí hợp lệ.")
 	}
+	// Read before the transaction opens, so that a slow API holds no lock.
+	if s.activities == nil {
+		return Run{}, fmt.Errorf("%w: no source", activityapi.ErrUnavailable)
+	}
+	activities, err := s.activities.Load(ctx)
+	if err != nil {
+		return Run{}, err
+	}
+	ranAt := time.Now()
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return Run{}, err
@@ -520,6 +539,15 @@ func (s *Service) CreateRun(ctx context.Context, termID, setID int64, scope RunS
 	if source != nil {
 		sourceTermID, copied = pgtype.Int8{Int64: source.term.ID, Valid: true}, source.criteria
 	}
+	held, joined := activities.Tally(term.YearCode, term.TermCode, ranAt)
+	codes, err := q.AcademicWarningStudentCodes(ctx, studentIDs)
+	if err != nil {
+		return Run{}, err
+	}
+	codeOf := map[int64]string{}
+	for _, c := range codes {
+		codeOf[c.ID] = c.StudentID
+	}
 	row, err := q.CreateAcademicWarningRun(ctx, db.CreateAcademicWarningRunParams{AcademicYearID: term.AcademicYearID, AcademicTermID: termID, CriteriaSetID: set.ID, CriteriaSnapshot: snapshot, StudentCount: int32(len(facts)), LevelCounts: levelCounts, CreatedBy: actor, CohortIds: scope.CohortIDs, StudentClassIds: scope.StudentClassIDs, ScoresFinalized: term.ScoresFinalized, CopySourceTermID: sourceTermID, CopiedCriteria: copied})
 	if err != nil {
 		return Run{}, err
@@ -537,7 +565,8 @@ func (s *Service) CreateRun(ctx context.Context, termID, setID int64, scope RunS
 		if r.Score != nil {
 			score = pgtype.Float8{Float64: *r.Score, Valid: true}
 		}
-		if err = q.UpsertAcademicWarningAssessment(ctx, db.UpsertAcademicWarningAssessmentParams{StudentID: f.StudentID, AcademicYearID: term.AcademicYearID, AcademicTermID: termID, RunID: row.ID, StudentClassID: pgtype.Int8{Int64: f.StudentClassID, Valid: f.StudentClassID > 0}, Level: level, Score: score, AtRiskCount: int32(r.AtRiskCount), Evidence: evidence, HasOfficialWarning: f.HasOfficialWarning}); err != nil {
+		if err = q.UpsertAcademicWarningAssessment(ctx, db.UpsertAcademicWarningAssessmentParams{StudentID: f.StudentID, AcademicYearID: term.AcademicYearID, AcademicTermID: termID, RunID: row.ID, StudentClassID: pgtype.Int8{Int64: f.StudentClassID, Valid: f.StudentClassID > 0}, Level: level, Score: score, AtRiskCount: int32(r.AtRiskCount), Evidence: evidence, HasOfficialWarning: f.HasOfficialWarning,
+			ActivityHeld: int32(held), ActivityJoined: int32(joined[codeOf[f.StudentID]])}); err != nil {
 			return Run{}, err
 		}
 	}

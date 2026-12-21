@@ -74,7 +74,7 @@ describe("AccessPage", () => {
 
   it("shows the role and permission matrix on its own page", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse([
-      { code: "ADMIN", name: "Quản trị hệ thống", full_scope: true, permissions: ["accounts.manage", "activities.import"] },
+      { code: "ADMIN", name: "Quản trị hệ thống", full_scope: true, permissions: ["accounts.manage", "conduct.import"] },
       { code: "ADVISOR", name: "GVCN", full_scope: false, permissions: [] },
     ])));
     renderPage("/he-thong/phan-quyen", <PermissionsPage />);
@@ -82,6 +82,6 @@ describe("AccessPage", () => {
     expect((await screen.findAllByText("Quản trị hệ thống")).length).toBeGreaterThan(0);
     expect(screen.getByText("Lớp được phân công")).toHaveStyle({ textAlign: "center" });
     expect(screen.queryByRole("tab", { name: "Tài khoản" })).not.toBeInTheDocument();
-    expect(within(screen.getByText("Nhập dữ liệu hoạt động").closest("tr")!).getByText("Có")).toBeInTheDocument();
+    expect(within(screen.getByText("Nhập điểm rèn luyện").closest("tr")!).getByText("Có")).toBeInTheDocument();
   });
 });
