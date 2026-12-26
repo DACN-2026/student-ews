@@ -9,7 +9,7 @@ export default function LevelTag({ level, empty = "Chưa đủ dữ liệu" }: {
   return <span className={`warning-level-chip warning-level-${level}`}>{levels[level]?.label ?? level}</span>;
 }
 
-type ActionRow = { level: number | null; review_priority: boolean; conduct_priority: boolean; conduct_score: number | null; activity_priority: boolean; activity_held: number };
+type ActionRow = { level: number | null; review_priority: boolean; conduct_priority: boolean; conduct_score: number | null; conduct_score_threshold?: number; activity_priority: boolean; activity_held: number };
 
 // What the advisor has to do: handle at once from Nguy cơ upwards, review first when the conduct
 // score or the activities label a Theo dõi or Chú ý student. The two never apply to the same row.
@@ -17,7 +17,7 @@ export function ActionTag({ row }: { row: ActionRow }) {
   if (row.level !== null && row.level >= atRiskLevel) return <Tag color="red">Cần xử lý ngay</Tag>;
   if (!row.review_priority) return "—";
   const reasons = [
-    ...row.conduct_priority ? [`Điểm rèn luyện ${row.conduct_score}, dưới 65`] : [],
+    ...row.conduct_priority ? [`Điểm rèn luyện ${row.conduct_score}, dưới ${row.conduct_score_threshold ?? 65}`] : [],
     ...row.activity_priority ? [`Không tham gia hoạt động nào trong ${row.activity_held} hoạt động đã diễn ra`] : [],
   ];
   return (

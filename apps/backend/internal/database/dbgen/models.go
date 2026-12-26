@@ -47,13 +47,14 @@ type AcademicWarningConduct struct {
 }
 
 type AcademicWarningCriteriaSet struct {
-	ID          int64              `json:"id"`
-	Code        string             `json:"code"`
-	Name        string             `json:"name"`
-	Description string             `json:"description"`
-	IsDefault   bool               `json:"is_default"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ID                    int64              `json:"id"`
+	Code                  string             `json:"code"`
+	Name                  string             `json:"name"`
+	Description           string             `json:"description"`
+	ConductScoreThreshold int16              `json:"conduct_score_threshold"`
+	IsDefault             bool               `json:"is_default"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
 }
 
 type AcademicWarningCriterium struct {

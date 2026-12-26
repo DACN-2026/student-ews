@@ -8808,6 +8808,11 @@ components:
         description:
           type: string
           maxLength: 2000
+        conduct_score_threshold:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Flag students at Theo dõi or Chú ý when their conduct score is below this value. When omitted, a new set takes 65 and an existing set keeps its value.
         criteria:
           type: array
           items:
@@ -8816,7 +8821,7 @@ components:
       allOf:
       - $ref: '#/components/schemas/AcademicWarningCriteriaSetInput'
       - type: object
-        required: [id, is_default, created_at, updated_at]
+        required: [id, conduct_score_threshold, is_default, created_at, updated_at]
         properties:
           id:
             type: integer
@@ -8901,6 +8906,11 @@ components:
           type: object
           required: [criteria]
           properties:
+            conduct_score_threshold:
+              type: [integer, 'null']
+              minimum: 0
+              maximum: 100
+              description: Threshold captured for this run; null for runs created before this setting existed (treated as 65).
             criteria:
               type: array
               items:
@@ -8987,7 +8997,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, academic_term_id, academic_year_id, year_study, term_code, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, run_id, run_created_at, criteria_set_code, scores_finalized, term_gpa_4, cumulative_gpa_4, cumulative_passed_credits, year_level, conduct_score, conduct_term, conduct_priority, review_priority, activity_held, activity_joined, activity_priority]
+            required: [id, academic_term_id, academic_year_id, year_study, term_code, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, updated_at, run_id, run_created_at, criteria_set_code, scores_finalized, term_gpa_4, cumulative_gpa_4, cumulative_passed_credits, year_level, conduct_score, conduct_score_threshold, conduct_term, conduct_priority, review_priority, activity_held, activity_joined, activity_priority]
             properties:
               scores_finalized:
                 type: boolean
@@ -9054,6 +9064,11 @@ components:
               conduct_score:
                 type: [number, 'null']
                 description: Conduct score of conduct_term; it never changes the level.
+              conduct_score_threshold:
+                type: integer
+                minimum: 0
+                maximum: 100
+                description: Threshold captured by the run's criteria set; 65 for runs created before this setting existed.
               conduct_term:
                 type: [object, 'null']
                 required: [term_code, year_code]
@@ -9068,7 +9083,7 @@ components:
                 description: conduct_priority or activity_priority.
               conduct_priority:
                 type: boolean
-                description: Level 1 or 2 with a conduct score below 65.
+                description: Level 1 or 2 with a conduct score below the threshold captured by the run.
               activity_held:
                 type: integer
                 description: Activities of the term held by the time of the run.
@@ -9136,7 +9151,7 @@ components:
           description: Students with a term GPA from the source.
     AcademicWarningResult:
       type: object
-      required: [id, student_id, student_name, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, run_id, scores_finalized, updated_at, conduct_score, conduct_term, conduct_priority, review_priority, activity_held, activity_joined, activity_priority]
+      required: [id, student_id, student_name, class_code, level, score, at_risk_count, evidence, has_official_warning, review_status, review_note, reviewed_at, run_id, scores_finalized, updated_at, conduct_score, conduct_score_threshold, conduct_term, conduct_priority, review_priority, activity_held, activity_joined, activity_priority]
       properties:
         scores_finalized:
           type: boolean
@@ -9188,6 +9203,11 @@ components:
         conduct_score:
           type: [number, 'null']
           description: Conduct score of conduct_term; it never changes the level.
+        conduct_score_threshold:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Threshold captured by the run's criteria set; 65 for runs created before this setting existed.
         conduct_term:
           type: [object, 'null']
           required: [term_code, year_code]
@@ -9202,7 +9222,7 @@ components:
           description: conduct_priority or activity_priority.
         conduct_priority:
           type: boolean
-          description: Level 1 or 2 with a conduct score below 65.
+          description: Level 1 or 2 with a conduct score below the threshold captured by the run.
         activity_held:
           type: integer
           description: Activities of the term held by the time of the run.

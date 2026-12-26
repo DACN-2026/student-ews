@@ -11,16 +11,18 @@ const criterionTypeSchema = z.object({
 export type CriterionType = z.infer<typeof criterionTypeSchema>;
 const criteriaSetSchema = z.object({
   id: z.number(), code: z.string(), name: z.string(), description: z.string(), is_default: z.boolean(), criteria: z.array(criterionSchema),
+  conduct_score_threshold: z.number().int().min(0).max(100).optional(),
   created_at: z.string(), updated_at: z.string(),
 });
 export type CriteriaSet = z.infer<typeof criteriaSetSchema>;
 export type CriteriaSetInput = Pick<CriteriaSet, "code" | "name" | "description"> & {
+  conduct_score_threshold: number;
   criteria: Omit<Criterion, "sort_order">[];
 };
 const runSchema = z.object({
   id: z.number(), academic_year_id: z.number(), academic_term_id: z.number(), year_code: z.string(), term_code: z.string(),
   criteria_set_id: z.number(), criteria_set_code: z.string(), criteria_set_name: z.string(),
-  criteria_snapshot: z.object({ criteria: z.array(criterionSchema) }),
+  criteria_snapshot: z.object({ criteria: z.array(criterionSchema), conduct_score_threshold: z.number().int().min(0).max(100).nullable().optional() }),
   cohort_ids: z.array(z.number()), student_class_ids: z.array(z.number()), cohort_codes: z.array(z.string()), class_codes: z.array(z.string()),
   student_count: z.number(), scores_finalized: z.boolean(), level_counts: z.array(z.number()), created_at: z.string(),
   // True when the two counts are withheld: they cover the whole faculty.
@@ -42,6 +44,7 @@ export type Evidence = z.infer<typeof evidenceSchema>;
 // What the conduct score and the activities add to a result; neither changes the level.
 const support = {
   conduct_score: z.number().nullable(),
+  conduct_score_threshold: z.number().int().min(0).max(100).optional(),
   // The assessed term, or the latest earlier one with any conduct score.
   conduct_term: z.object({ term_code: z.string(), year_code: z.string() }).nullable(),
   // conduct_priority is the conduct score's own reason for the label, activity_priority the activities'.

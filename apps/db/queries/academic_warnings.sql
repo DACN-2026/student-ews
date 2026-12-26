@@ -14,13 +14,13 @@ SELECT * FROM academic_warning_criteria_sets WHERE id = $1 FOR UPDATE;
 SELECT * FROM academic_warning_criteria WHERE criteria_set_id = $1 ORDER BY sort_order, id;
 
 -- name: CreateAcademicWarningCriteriaSet :one
-INSERT INTO academic_warning_criteria_sets (code, name, description)
-VALUES ($1, $2, $3)
+INSERT INTO academic_warning_criteria_sets (code, name, description, conduct_score_threshold)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: UpdateAcademicWarningCriteriaSet :one
 UPDATE academic_warning_criteria_sets
-SET code = $2, name = $3, description = $4, updated_at = now()
+SET code = $2, name = $3, description = $4, conduct_score_threshold = $5, updated_at = now()
 WHERE id = $1
 RETURNING *;
 

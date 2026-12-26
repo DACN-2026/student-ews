@@ -212,7 +212,7 @@ it("opens a set and edits the level margins of a criterion in a drawer", async (
   await waitFor(() => expect(calls.find((call) => call.method === "PUT")).toBeDefined());
   const put = calls.find((call) => call.method === "PUT")!;
   expect(put.url).toBe("/api/v1/academic-warnings/criteria-sets/1");
-  expect(put.body).toEqual({ code: "QC-08-2021", name: "Theo quy chế", description: "", criteria: [
+  expect(put.body).toEqual({ code: "QC-08-2021", name: "Theo quy chế", description: "", conduct_score_threshold: 65, criteria: [
     { criterion_type: "TERM_GPA", params: { first_term_min: 0.8, min: 1, level_margins: [1, 0.5, 0.3] }, is_enabled: true },
     { criterion_type: "CUMULATIVE_GPA_BY_YEAR", params: types[1].default_params, is_enabled: true },
   ] });
@@ -229,6 +229,21 @@ it("turns a criterion off from the set's page", async () => {
   ] }));
 });
 
+it("saves a new conduct threshold and keeps it when a criterion changes", async () => {
+  const calls = api({ sets: [{ ...set, conduct_score_threshold: 70 }] });
+  mount("/bo-tieu-chi-canh-bao/1");
+  const input = await screen.findByLabelText("Ngưỡng điểm rèn luyện");
+  const save = screen.getByRole("button", { name: "Lưu ngưỡng" });
+  expect(input).toHaveValue("70");
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByRole("switch", { name: "Bật TB học kỳ" }));
+  await waitFor(() => expect(calls.find((call) => call.method === "PUT")?.body).toMatchObject({ conduct_score_threshold: 70 }));
+  fireEvent.change(input, { target: { value: "80" } });
+  fireEvent.click(save);
+  await waitFor(() => expect(calls.filter((call) => call.method === "PUT")).toHaveLength(2));
+  expect(calls.filter((call) => call.method === "PUT")[1]!.body).toMatchObject({ code: "QC-08-2021", conduct_score_threshold: 80, criteria: [{ is_enabled: true }, { is_enabled: true }] });
+});
+
 it("creates a set with every criterion at its defaults and opens it", async () => {
   const calls = api();
   mount("/bo-tieu-chi-canh-bao");
@@ -239,7 +254,7 @@ it("creates a set with every criterion at its defaults and opens it", async () =
   fireEvent.change(within(dialog).getByLabelText("Mã bộ"), { target: { value: "THU-NGHIEM" } });
   fireEvent.change(within(dialog).getByLabelText("Tên bộ"), { target: { value: "Thử nghiệm" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Tạo bộ tiêu chí" }));
-  await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({ code: "THU-NGHIEM", name: "Thử nghiệm", description: "", criteria: [
+  await waitFor(() => expect(calls.find((call) => call.method === "POST")?.body).toEqual({ code: "THU-NGHIEM", name: "Thử nghiệm", description: "", conduct_score_threshold: 65, criteria: [
     { criterion_type: "TERM_GPA", params: types[0].default_params, is_enabled: true },
     { criterion_type: "CUMULATIVE_GPA_BY_YEAR", params: types[1].default_params, is_enabled: true },
   ] }));
@@ -451,6 +466,19 @@ it("shows why a student is put first for review: the score is marked and the lab
   expect(screen.queryByText("Điểm rèn luyện 64, dưới 65")).not.toBeInTheDocument();
   fireEvent.focus(screen.getByText("Ưu tiên rà soát"));
   expect(await screen.findByText("Điểm rèn luyện 64, dưới 65")).toBeInTheDocument();
+});
+
+it("names the threshold in use on the list, on the label and before a run", async () => {
+  api({ sets: [{ ...set, conduct_score_threshold: 70 }],
+    items: [{ ...result, id: 43, level: 2, conduct_score: 72, conduct_score_threshold: 80, conduct_priority: true, review_priority: true }] });
+  mount("/canh-bao-hoc-tap");
+  fireEvent.focus(await screen.findByText("Ưu tiên rà soát"));
+  expect(await screen.findByText("Điểm rèn luyện 72, dưới 80")).toBeInTheDocument();
+  fireEvent.focus(screen.getByRole("button", { name: "Điểm rèn luyện dùng thế nào" }));
+  expect(await screen.findByText(/Điểm dưới 80: sinh viên Theo dõi, Chú ý/)).toBeInTheDocument();
+  // The stored results used 80; the next run will use the set's 70.
+  fireEvent.click(screen.getByRole("button", { name: "Chạy đánh giá" }));
+  expect(await screen.findByText("Ưu tiên rà soát: sinh viên Theo dõi, Chú ý có điểm rèn luyện dưới 70.")).toBeInTheDocument();
 });
 
 const absent = { ...result, id: 51, level: 1, student_name: "SV Vắng", conduct_score: 80, review_priority: true, activity_held: 8, activity_joined: 0, activity_priority: true };

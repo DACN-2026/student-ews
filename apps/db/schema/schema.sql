@@ -438,6 +438,7 @@ CREATE TABLE academic_warning_criteria_sets (
     code text NOT NULL UNIQUE CHECK (btrim(code) <> ''),
     name text NOT NULL CHECK (btrim(name) <> ''),
     description text NOT NULL DEFAULT '',
+    conduct_score_threshold smallint NOT NULL DEFAULT 65 CHECK (conduct_score_threshold BETWEEN 0 AND 100),
     is_default boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
@@ -611,12 +612,13 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
 $$;
 
 -- What the conduct score adds to each academic warning result. The level itself never depends on it;
--- this is the only place that holds the threshold of 65.
+-- the threshold is stored with the criteria set and snapshotted on the run.
 CREATE VIEW academic_warning_conduct AS
 SELECT a.id AS assessment_id, s.term_id AS conduct_term_id,
     (c.source_data->>'LastScore')::numeric AS score,
-    coalesce(a.level IN (1, 2) AND (c.source_data->>'LastScore')::numeric < 65, false) AS review_priority
+    coalesce(a.level IN (1, 2) AND (c.source_data->>'LastScore')::numeric < coalesce((r.criteria_snapshot->>'conduct_score_threshold')::smallint, 65), false) AS review_priority
 FROM academic_warning_assessments a
+JOIN academic_warning_runs r ON r.id = a.run_id
 JOIN academic_terms t ON t.id = a.academic_term_id
 JOIN academic_years y ON y.id = t.academic_year_id
 -- The latest term up to the assessed one that has any conduct score.
