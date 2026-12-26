@@ -609,25 +609,32 @@ func (q *Queries) CountAcademicWarningAssessments(ctx context.Context, arg Count
 }
 
 const createAcademicWarningCriteriaSet = `-- name: CreateAcademicWarningCriteriaSet :one
-INSERT INTO academic_warning_criteria_sets (code, name, description)
-VALUES ($1, $2, $3)
-RETURNING id, code, name, description, is_default, created_at, updated_at
+INSERT INTO academic_warning_criteria_sets (code, name, description, conduct_score_threshold)
+VALUES ($1, $2, $3, $4)
+RETURNING id, code, name, description, conduct_score_threshold, is_default, created_at, updated_at
 `
 
 type CreateAcademicWarningCriteriaSetParams struct {
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Code                  string `json:"code"`
+	Name                  string `json:"name"`
+	Description           string `json:"description"`
+	ConductScoreThreshold int16  `json:"conduct_score_threshold"`
 }
 
 func (q *Queries) CreateAcademicWarningCriteriaSet(ctx context.Context, arg CreateAcademicWarningCriteriaSetParams) (AcademicWarningCriteriaSet, error) {
-	row := q.db.QueryRow(ctx, createAcademicWarningCriteriaSet, arg.Code, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, createAcademicWarningCriteriaSet,
+		arg.Code,
+		arg.Name,
+		arg.Description,
+		arg.ConductScoreThreshold,
+	)
 	var i AcademicWarningCriteriaSet
 	err := row.Scan(
 		&i.ID,
 		&i.Code,
 		&i.Name,
 		&i.Description,
+		&i.ConductScoreThreshold,
 		&i.IsDefault,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -737,7 +744,7 @@ func (q *Queries) DeleteStaleAcademicWarningAssessments(ctx context.Context, arg
 }
 
 const getAcademicWarningCriteriaSet = `-- name: GetAcademicWarningCriteriaSet :one
-SELECT id, code, name, description, is_default, created_at, updated_at FROM academic_warning_criteria_sets WHERE id = $1
+SELECT id, code, name, description, conduct_score_threshold, is_default, created_at, updated_at FROM academic_warning_criteria_sets WHERE id = $1
 `
 
 func (q *Queries) GetAcademicWarningCriteriaSet(ctx context.Context, id int64) (AcademicWarningCriteriaSet, error) {
@@ -748,6 +755,7 @@ func (q *Queries) GetAcademicWarningCriteriaSet(ctx context.Context, id int64) (
 		&i.Code,
 		&i.Name,
 		&i.Description,
+		&i.ConductScoreThreshold,
 		&i.IsDefault,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -942,7 +950,7 @@ func (q *Queries) ListAcademicWarningCriteria(ctx context.Context) ([]AcademicWa
 }
 
 const listAcademicWarningCriteriaSets = `-- name: ListAcademicWarningCriteriaSets :many
-SELECT id, code, name, description, is_default, created_at, updated_at FROM academic_warning_criteria_sets ORDER BY is_default DESC, code
+SELECT id, code, name, description, conduct_score_threshold, is_default, created_at, updated_at FROM academic_warning_criteria_sets ORDER BY is_default DESC, code
 `
 
 func (q *Queries) ListAcademicWarningCriteriaSets(ctx context.Context) ([]AcademicWarningCriteriaSet, error) {
@@ -959,6 +967,7 @@ func (q *Queries) ListAcademicWarningCriteriaSets(ctx context.Context) ([]Academ
 			&i.Code,
 			&i.Name,
 			&i.Description,
+			&i.ConductScoreThreshold,
 			&i.IsDefault,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -1083,7 +1092,7 @@ func (q *Queries) LockAcademicWarningAssessment(ctx context.Context, arg LockAca
 }
 
 const lockAcademicWarningCriteriaSet = `-- name: LockAcademicWarningCriteriaSet :one
-SELECT id, code, name, description, is_default, created_at, updated_at FROM academic_warning_criteria_sets WHERE id = $1 FOR UPDATE
+SELECT id, code, name, description, conduct_score_threshold, is_default, created_at, updated_at FROM academic_warning_criteria_sets WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockAcademicWarningCriteriaSet(ctx context.Context, id int64) (AcademicWarningCriteriaSet, error) {
@@ -1094,6 +1103,7 @@ func (q *Queries) LockAcademicWarningCriteriaSet(ctx context.Context, id int64) 
 		&i.Code,
 		&i.Name,
 		&i.Description,
+		&i.ConductScoreThreshold,
 		&i.IsDefault,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -1168,7 +1178,7 @@ func (q *Queries) ReviewAcademicWarningAssessment(ctx context.Context, arg Revie
 }
 
 const setDefaultAcademicWarningCriteriaSet = `-- name: SetDefaultAcademicWarningCriteriaSet :one
-UPDATE academic_warning_criteria_sets SET is_default = true, updated_at = now() WHERE id = $1 RETURNING id, code, name, description, is_default, created_at, updated_at
+UPDATE academic_warning_criteria_sets SET is_default = true, updated_at = now() WHERE id = $1 RETURNING id, code, name, description, conduct_score_threshold, is_default, created_at, updated_at
 `
 
 func (q *Queries) SetDefaultAcademicWarningCriteriaSet(ctx context.Context, id int64) (AcademicWarningCriteriaSet, error) {
@@ -1179,6 +1189,7 @@ func (q *Queries) SetDefaultAcademicWarningCriteriaSet(ctx context.Context, id i
 		&i.Code,
 		&i.Name,
 		&i.Description,
+		&i.ConductScoreThreshold,
 		&i.IsDefault,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -1308,16 +1319,17 @@ func (q *Queries) StudentAcademicWarningHistory(ctx context.Context, arg Student
 
 const updateAcademicWarningCriteriaSet = `-- name: UpdateAcademicWarningCriteriaSet :one
 UPDATE academic_warning_criteria_sets
-SET code = $2, name = $3, description = $4, updated_at = now()
+SET code = $2, name = $3, description = $4, conduct_score_threshold = $5, updated_at = now()
 WHERE id = $1
-RETURNING id, code, name, description, is_default, created_at, updated_at
+RETURNING id, code, name, description, conduct_score_threshold, is_default, created_at, updated_at
 `
 
 type UpdateAcademicWarningCriteriaSetParams struct {
-	ID          int64  `json:"id"`
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID                    int64  `json:"id"`
+	Code                  string `json:"code"`
+	Name                  string `json:"name"`
+	Description           string `json:"description"`
+	ConductScoreThreshold int16  `json:"conduct_score_threshold"`
 }
 
 func (q *Queries) UpdateAcademicWarningCriteriaSet(ctx context.Context, arg UpdateAcademicWarningCriteriaSetParams) (AcademicWarningCriteriaSet, error) {
@@ -1326,6 +1338,7 @@ func (q *Queries) UpdateAcademicWarningCriteriaSet(ctx context.Context, arg Upda
 		arg.Code,
 		arg.Name,
 		arg.Description,
+		arg.ConductScoreThreshold,
 	)
 	var i AcademicWarningCriteriaSet
 	err := row.Scan(
@@ -1333,6 +1346,7 @@ func (q *Queries) UpdateAcademicWarningCriteriaSet(ctx context.Context, arg Upda
 		&i.Code,
 		&i.Name,
 		&i.Description,
+		&i.ConductScoreThreshold,
 		&i.IsDefault,
 		&i.CreatedAt,
 		&i.UpdatedAt,

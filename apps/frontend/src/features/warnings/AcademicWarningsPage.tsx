@@ -149,6 +149,7 @@ function RunModal({ initial, onClose, onCreated }: { initial: RunTarget; onClose
                 { title: `${levels[1].label} / ${levels[2].label} / ${levels[3].label}`, key: "levels", render: (_, c) => c.is_enabled ? levelRanges(c).join(" · ") || "—" : "—" },
               ]}
             />
+            <Typography.Paragraph className="mt-3 mb-0">{`Ưu tiên rà soát: sinh viên Theo dõi, Chú ý có điểm rèn luyện dưới ${selected.conduct_score_threshold ?? 65}.`}</Typography.Paragraph>
           </Card>
         )}
         <Card size="small" title={year && term ? `Dữ liệu đến hết học kỳ ${year.code}/${term.code}` : "Dữ liệu học kỳ"}>
@@ -243,6 +244,8 @@ export default function AcademicWarningsPage() {
   // Named in the heading only when the assessed term has no conduct score of its own.
   const conductTerm = results.data?.items[0]?.conduct_term;
   const borrowed = conductTerm && run && (conductTerm.term_code !== run.term_code || conductTerm.year_code !== run.year_code) ? conductTerm : undefined;
+  // The thresholds behind the rows shown; runs of different scopes may have used different ones.
+  const thresholds = [...new Set(results.data?.items.map((item) => item.conduct_score_threshold ?? 65))].sort((a, b) => a - b);
   return (
     <div className="admin-page catalog-page">
       <h1 className="admin-visually-hidden">Cảnh báo học tập</h1>
@@ -304,7 +307,7 @@ export default function AcademicWarningsPage() {
                   { ...centerColumn, width: 66, title: "Lớp", dataIndex: "class_code", render: (value: string) => value || "—" },
                   { ...wideNumberColumn, width: 86, title: "Mức cảnh báo", dataIndex: "level", render: (value: number | null) => <LevelTag level={value} /> },
                   { ...wideNumberColumn, width: 80, title: <>Mức rủi ro <InfoHint label="Mức rủi ro là gì" text={scoreHelp} /></>, dataIndex: "score", render: (value: number | null) => scorePercent(value) },
-                  { ...wideNumberColumn, width: 92, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text="Điểm rèn luyện không làm đổi mức cảnh báo. Điểm dưới 65: sinh viên Theo dõi, Chú ý được gắn nhãn Ưu tiên rà soát và xếp ngay sau sinh viên Nguy cơ, Vi phạm. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột." /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
+                  { ...wideNumberColumn, width: 92, title: <>Rèn luyện{borrowed && ` ${termName(borrowed)}`} <InfoHint label="Điểm rèn luyện dùng thế nào" text={`Điểm rèn luyện không làm đổi mức cảnh báo. Điểm dưới ${thresholds.length > 1 ? `ngưỡng lúc chạy đánh giá (${thresholds.join(", ")})` : thresholds[0] ?? "ngưỡng của bộ tiêu chí"}: sinh viên Theo dõi, Chú ý được gắn nhãn Ưu tiên rà soát và xếp ngay sau sinh viên Nguy cơ, Vi phạm. Học kỳ chưa có điểm rèn luyện dùng điểm của học kỳ gần nhất trước đó, ghi trên đầu cột.`} /></>, key: "conduct", render: (_, row) => <ConductScore row={row} /> },
                   { ...wideNumberColumn, width: 92, title: <>Hoạt động <InfoHint label="Hoạt động tính thế nào" text={activityHelp.map((line) => <div key={line}>{line}</div>)} /></>, key: "activity", render: (_, row) => <ActivityCount row={row} /> },
                   { ...centerColumn, width: 116, title: "Việc cần làm", key: "action", render: (_, row) => <ActionTag row={row} /> },
                   { title: "Tiêu chí theo mức", width: 192, key: "criteria", className: "warning-criteria-cell", render: (_, row) => <CriterionTags evidence={row.evidence} /> },

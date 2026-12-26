@@ -36,25 +36,27 @@ func (s *Service) WithActivities(source activityapi.Source) *Service {
 }
 
 type CriteriaSet struct {
-	ID          int64              `json:"id"`
-	Code        string             `json:"code"`
-	Name        string             `json:"name"`
-	Description string             `json:"description"`
-	IsDefault   bool               `json:"is_default"`
-	Criteria    []Criterion        `json:"criteria"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ID                    int64              `json:"id"`
+	Code                  string             `json:"code"`
+	Name                  string             `json:"name"`
+	Description           string             `json:"description"`
+	ConductScoreThreshold int16              `json:"conduct_score_threshold"`
+	IsDefault             bool               `json:"is_default"`
+	Criteria              []Criterion        `json:"criteria"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
 }
 
 type CriteriaSetInput struct {
-	Code        string      `json:"code"`
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	Criteria    []Criterion `json:"criteria"`
+	Code                  string      `json:"code"`
+	Name                  string      `json:"name"`
+	Description           string      `json:"description"`
+	ConductScoreThreshold *int16      `json:"conduct_score_threshold"`
+	Criteria              []Criterion `json:"criteria"`
 }
 
 func criteriaSet(row db.AcademicWarningCriteriaSet, criteria []db.AcademicWarningCriterium) CriteriaSet {
-	set := CriteriaSet{ID: row.ID, Code: row.Code, Name: row.Name, Description: row.Description, IsDefault: row.IsDefault, Criteria: []Criterion{}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	set := CriteriaSet{ID: row.ID, Code: row.Code, Name: row.Name, Description: row.Description, ConductScoreThreshold: row.ConductScoreThreshold, IsDefault: row.IsDefault, Criteria: []Criterion{}, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	for _, c := range criteria {
 		if c.CriteriaSetID == row.ID {
 			set.Criteria = append(set.Criteria, Criterion{Type: c.CriterionType, Params: c.Params, IsEnabled: c.IsEnabled, SortOrder: c.SortOrder})
@@ -64,7 +66,8 @@ func criteriaSet(row db.AcademicWarningCriteriaSet, criteria []db.AcademicWarnin
 }
 
 func (set CriteriaSet) config() Config {
-	return Config{Criteria: set.Criteria}
+	threshold := set.ConductScoreThreshold
+	return Config{Criteria: set.Criteria, ConductScoreThreshold: &threshold}
 }
 
 func validateInput(in CriteriaSetInput) (CriteriaSetInput, error) {
@@ -78,6 +81,8 @@ func validateInput(in CriteriaSetInput) (CriteriaSetInput, error) {
 		return in, invalid("Tên bộ tiêu chí cần từ 1 đến 200 ký tự.")
 	case utf8.RuneCountInString(in.Description) > 2000:
 		return in, invalid("Mô tả không quá 2.000 ký tự.")
+	case in.ConductScoreThreshold != nil && (*in.ConductScoreThreshold < 0 || *in.ConductScoreThreshold > 100):
+		return in, invalid("Ngưỡng điểm rèn luyện phải từ 0 đến 100.")
 	}
 	criteria, err := normalizeCriteria(in.Criteria)
 	in.Criteria = criteria
@@ -122,7 +127,8 @@ func loadCriteriaSet(ctx context.Context, q *db.Queries, id int64, lock bool) (C
 	return criteriaSet(row, criteria), nil
 }
 
-// SaveCriteriaSet creates a set when id is 0, otherwise replaces the set's content.
+// SaveCriteriaSet creates a set when id is 0, otherwise replaces the set's content. Without a conduct
+// threshold a new set takes the default and an existing one keeps its own.
 func (s *Service) SaveCriteriaSet(ctx context.Context, id int64, in CriteriaSetInput, request string, actor int16) (CriteriaSet, error) {
 	in, err := validateInput(in)
 	if err != nil {
@@ -137,8 +143,12 @@ func (s *Service) SaveCriteriaSet(ctx context.Context, id int64, in CriteriaSetI
 	var before *CriteriaSet
 	var row db.AcademicWarningCriteriaSet
 	action := "create"
+	threshold := DefaultConductScoreThreshold
+	if in.ConductScoreThreshold != nil {
+		threshold = *in.ConductScoreThreshold
+	}
 	if id == 0 {
-		row, err = q.CreateAcademicWarningCriteriaSet(ctx, db.CreateAcademicWarningCriteriaSetParams{Code: in.Code, Name: in.Name, Description: in.Description})
+		row, err = q.CreateAcademicWarningCriteriaSet(ctx, db.CreateAcademicWarningCriteriaSetParams{Code: in.Code, Name: in.Name, Description: in.Description, ConductScoreThreshold: threshold})
 	} else {
 		action = "update"
 		current, lockErr := loadCriteriaSet(ctx, q, id, true)
@@ -146,7 +156,10 @@ func (s *Service) SaveCriteriaSet(ctx context.Context, id int64, in CriteriaSetI
 			return CriteriaSet{}, lockErr
 		}
 		before = &current
-		row, err = q.UpdateAcademicWarningCriteriaSet(ctx, db.UpdateAcademicWarningCriteriaSetParams{ID: id, Code: in.Code, Name: in.Name, Description: in.Description})
+		if in.ConductScoreThreshold == nil {
+			threshold = current.ConductScoreThreshold
+		}
+		row, err = q.UpdateAcademicWarningCriteriaSet(ctx, db.UpdateAcademicWarningCriteriaSetParams{ID: id, Code: in.Code, Name: in.Name, Description: in.Description, ConductScoreThreshold: threshold})
 	}
 	if err != nil {
 		return CriteriaSet{}, duplicateCode(err)
@@ -623,7 +636,8 @@ type ConductTerm struct {
 
 // ConductSupport is what the conduct score adds to a result: it never changes the level.
 type ConductSupport struct {
-	ConductScore *float64 `json:"conduct_score"`
+	ConductScore          *float64 `json:"conduct_score"`
+	ConductScoreThreshold int16    `json:"conduct_score_threshold"`
 	// ConductTerm is the assessed term, or the latest earlier one with any conduct score.
 	ConductTerm *ConductTerm `json:"conduct_term"`
 	// ConductPriority is true when the conduct score labels the student; ReviewPriority when the
@@ -685,8 +699,18 @@ func resultItem(r db.AcademicWarningAssessment, studentID, name, classCode strin
 	return item
 }
 
-func conductSupport(score pgtype.Numeric, termCode, yearCode string, conductPriority, reviewPriority bool) ConductSupport {
-	c := ConductSupport{ConductScore: optionalFloat(score), ConductPriority: conductPriority, ReviewPriority: reviewPriority}
+func conductThreshold(snapshot []byte) int16 {
+	var config struct {
+		Threshold *int16 `json:"conduct_score_threshold"`
+	}
+	if err := json.Unmarshal(snapshot, &config); err == nil && config.Threshold != nil && *config.Threshold >= 0 && *config.Threshold <= 100 {
+		return *config.Threshold
+	}
+	return DefaultConductScoreThreshold
+}
+
+func conductSupport(score pgtype.Numeric, termCode, yearCode string, conductPriority, reviewPriority bool, threshold int16) ConductSupport {
+	c := ConductSupport{ConductScore: optionalFloat(score), ConductScoreThreshold: threshold, ConductPriority: conductPriority, ReviewPriority: reviewPriority}
 	if termCode != "" {
 		c.ConductTerm = &ConductTerm{TermCode: termCode, YearCode: yearCode}
 	}
@@ -760,7 +784,7 @@ func (s *Service) ListResults(ctx context.Context, termID int64, f ResultFilter)
 	}
 	for _, row := range rows {
 		item := resultItem(row.AcademicWarningAssessment, row.StudentCode, row.StudentName, row.ClassCode, row.ScoresFinalized)
-		item.ConductSupport = conductSupport(row.ConductScore, row.ConductTermCode, row.ConductYearCode, row.ConductPriority, row.ReviewPriority)
+		item.ConductSupport = conductSupport(row.ConductScore, row.ConductTermCode, row.ConductYearCode, row.ConductPriority, row.ReviewPriority, conductThreshold(row.CriteriaSnapshot))
 		item.ActivitySupport = ActivitySupport{ActivityHeld: row.ActivityHeld, ActivityJoined: row.ActivityJoined, ActivityPriority: row.ActivityPriority}
 		if item.Evidence, err = explainedEvidence(item.Evidence, row.CriteriaSnapshot); err != nil {
 			return page, err

@@ -54,7 +54,7 @@ export default function CriteriaSetsPage() {
       {creating && types.data && (
         <CriteriaSetModal mode="create" onCancel={() => setCreating(false)}
           onSave={async (fields) => {
-            const created = await saveCriteriaSet(undefined, { ...fields, criteria: criteriaInput(initialRows(types.data)) });
+            const created = await saveCriteriaSet(undefined, { ...fields, conduct_score_threshold: 65, criteria: criteriaInput(initialRows(types.data)) });
             await client.invalidateQueries({ queryKey: ["academic-warnings", "criteria-sets"] });
             void navigate(criteriaSetPath(created.id));
           }} />

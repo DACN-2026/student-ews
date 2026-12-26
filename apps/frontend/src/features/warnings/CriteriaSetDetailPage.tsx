@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Popconfirm, Space, Switch, Tag, Typography } from "antd";
+import { Alert, Button, Card, InputNumber, Popconfirm, Space, Switch, Tag, Typography } from "antd";
 import { useNavigate, useParams } from "react-router";
 import { deleteCriteriaSet, levels, listCriteriaSets, listCriterionTypes, makeDefaultCriteriaSet, saveCriteriaSet, type CriteriaSet } from "./api";
 import CriteriaSetModal from "./CriteriaSetModal";
@@ -21,20 +21,26 @@ export default function CriteriaSetDetailPage() {
   const navigate = useNavigate();
   const [info, setInfo] = useState<"edit" | "clone">();
   const [editing, setEditing] = useState<string>();
+  const [thresholdDraft, setThresholdDraft] = useState<{ setId: number; value: number }>();
   const types = useQuery({ queryKey: ["academic-warnings", "criteria-types"], queryFn: listCriterionTypes });
   const sets = useQuery({ queryKey: ["academic-warnings", "criteria-sets"], queryFn: listCriteriaSets });
   const set = sets.data?.find((item) => item.id === id);
   const rows = types.data && set ? initialRows(types.data, set) : [];
+  const conductThreshold = set ? thresholdDraft?.setId === set.id ? thresholdDraft.value : set.conduct_score_threshold ?? 65 : 65;
   const refresh = () => client.invalidateQueries({ queryKey: ["academic-warnings", "criteria-sets"] });
   const saveRows = (current: CriteriaSet, next: Row[]) =>
-    saveCriteriaSet(current.id, { code: current.code, name: current.name, description: current.description, criteria: criteriaInput(next) }).then(refresh);
+    saveCriteriaSet(current.id, { code: current.code, name: current.name, description: current.description, conduct_score_threshold: current.conduct_score_threshold ?? 65, criteria: criteriaInput(next) }).then(refresh);
+  const saveThreshold = useMutation({
+    mutationFn: (threshold: number) => saveCriteriaSet(set!.id, { code: set!.code, name: set!.name, description: set!.description, conduct_score_threshold: threshold, criteria: criteriaInput(rows) }),
+    onSuccess: async () => { setThresholdDraft(undefined); await refresh(); },
+  });
   const toggle = useMutation({
     mutationFn: ({ type, enabled }: { type: string; enabled: boolean }) =>
       saveRows(set!, rows.map((row) => row.criterion_type === type ? { ...row, is_enabled: enabled } : row)),
   });
   const makeDefault = useMutation({ mutationFn: makeDefaultCriteriaSet, onSuccess: refresh });
   const remove = useMutation({ mutationFn: deleteCriteriaSet, onSuccess: async () => { await refresh(); void navigate("/bo-tieu-chi-canh-bao"); } });
-  const actionError = toggle.error ?? makeDefault.error ?? remove.error;
+  const actionError = toggle.error ?? saveThreshold.error ?? makeDefault.error ?? remove.error;
   const editingRow = rows.find((row) => row.criterion_type === editing);
 
   return (
@@ -66,8 +72,23 @@ export default function CriteriaSetDetailPage() {
               <Typography.Text type="secondary">Cập nhật {formatTime(set.updated_at)}</Typography.Text>
             </Space>
           </Card>
-          {canWrite && <Alert type="info" showIcon title="Mỗi thay đổi được lưu ngay và áp dụng từ lần chạy đánh giá sau; kết quả đã lưu của các học kỳ giữ nguyên cho tới khi chạy lại." />}
+          {canWrite && <Alert type="info" showIcon title="Sau khi lưu, thay đổi áp dụng từ lần chạy đánh giá sau; kết quả đã lưu của các học kỳ giữ nguyên cho tới khi chạy lại." />}
           {actionError && <Alert type="error" showIcon closable title={actionError.message} />}
+          <Card className="catalog-card" title="Điểm rèn luyện">
+            <Space wrap>
+              <Typography.Text>Ưu tiên rà soát khi điểm dưới</Typography.Text>
+              <InputNumber aria-label="Ngưỡng điểm rèn luyện" min={0} max={100} precision={0} value={conductThreshold}
+                disabled={!canWrite || saveThreshold.isPending}
+                onChange={(value) => value !== null && setThresholdDraft({ setId: set.id, value })} />
+              <Typography.Text>điểm</Typography.Text>
+              {canWrite && <Button type="primary" loading={saveThreshold.isPending}
+                disabled={conductThreshold === (set.conduct_score_threshold ?? 65)}
+                onClick={() => saveThreshold.mutate(conductThreshold)}>Lưu ngưỡng</Button>}
+            </Space>
+            <Typography.Paragraph type="secondary" style={{ margin: "12px 0 0" }}>
+              Chỉ áp dụng cho sinh viên mức Theo dõi hoặc Chú ý. Điểm rèn luyện không làm đổi mức cảnh báo.
+            </Typography.Paragraph>
+          </Card>
           <Card className="catalog-card" title={<>{`Tiêu chí (${rows.filter((row) => row.is_enabled).length}/${rows.length} đang bật)`} <InfoHint text={`Mỗi tiêu chí xếp sinh viên vào 5 mức; mức ${levels[4].label} là đúng điều kiện cảnh báo của quy chế. Mức của sinh viên là mức cao nhất trong các tiêu chí đang bật.`} /></>}>
             <Space orientation="vertical" size="middle" className="w-full">
               {rows.map((row) => (
@@ -93,7 +114,7 @@ export default function CriteriaSetDetailPage() {
       {set && info && (
         <CriteriaSetModal mode={info} initial={set} onCancel={() => setInfo(undefined)}
           onSave={async (fields) => {
-            const saved = await saveCriteriaSet(info === "edit" ? set.id : undefined, { ...fields, criteria: criteriaInput(rows) });
+            const saved = await saveCriteriaSet(info === "edit" ? set.id : undefined, { ...fields, conduct_score_threshold: set.conduct_score_threshold ?? 65, criteria: criteriaInput(rows) });
             await refresh();
             setInfo(undefined);
             if (info === "clone") void navigate(criteriaSetPath(saved.id));

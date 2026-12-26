@@ -19,11 +19,12 @@ func invalid(message string) error  { return fmt.Errorf("%w: %s", ErrInvalid, me
 func conflict(message string) error { return fmt.Errorf("%w: %s", ErrConflict, message) }
 
 const (
-	TermFailedCreditRatio    = "TERM_FAILED_CREDIT_RATIO"
-	OutstandingFailedCredits = "OUTSTANDING_FAILED_CREDITS"
-	TermGPA                  = "TERM_GPA"
-	NoRegistration           = "NO_REGISTRATION"
-	CumulativeGPAByYear      = "CUMULATIVE_GPA_BY_YEAR"
+	DefaultConductScoreThreshold int16 = 65
+	TermFailedCreditRatio              = "TERM_FAILED_CREDIT_RATIO"
+	OutstandingFailedCredits           = "OUTSTANDING_FAILED_CREDITS"
+	TermGPA                            = "TERM_GPA"
+	NoRegistration                     = "NO_REGISTRATION"
+	CumulativeGPAByYear                = "CUMULATIVE_GPA_BY_YEAR"
 )
 
 type CriterionType struct {
@@ -61,7 +62,8 @@ type Criterion struct {
 
 // Config is what an evaluation needs from a criteria set; runs store it as their snapshot.
 type Config struct {
-	Criteria []Criterion `json:"criteria"`
+	Criteria              []Criterion `json:"criteria"`
+	ConductScoreThreshold *int16      `json:"conduct_score_threshold"`
 }
 
 type params struct {
